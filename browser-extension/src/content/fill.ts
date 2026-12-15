@@ -152,7 +152,7 @@ function settle(view: Window | null): Promise<void> {
   // A macrotask lets React/Vue/Angular flush their scheduled re-render;
   // the second, short wait covers frameworks that reset on a timer.
   const wait = (ms: number) => new Promise<void>(resolve => (view ?? globalThis).setTimeout(resolve, ms));
-  return wait(0).then(() => wait(40));
+  return wait(0).then(() => wait(20));
 }
 
 /**

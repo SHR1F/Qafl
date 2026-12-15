@@ -18,6 +18,7 @@ import { hostOf, registrableDomain } from '../shared/psl';
 import type { FillOutcome } from './fill';
 import { PersistedMap } from './sessionStore';
 import type { KeyValueArea } from './sessionStore';
+import { sameAccount } from './signIn';
 
 /**
  * "Sign in automatically": one pick signs you in. When the person picks a
@@ -37,6 +38,8 @@ export interface AutoRun {
   tabId: number;
   site: string;
   uuid: string;
+  /** Account name of the picked login, checked against any account printed on step 2. */
+  username?: string;
   hasTotp: boolean;
   /**
    * The next step to fill (and submit) when its page appears. `start` is
@@ -89,7 +92,7 @@ export class AutoSignIn {
    * led there; that report is replayed once the press is recorded.
    */
   private readonly lastReport = new Map<number, {
-    frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[] }; at: number;
+    frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[]; account?: string }; at: number;
   }>();
 
   constructor(private readonly deps: AutoSignInDeps) {
@@ -109,7 +112,8 @@ export class AutoSignIn {
 
   /** After a pick was filled: remember what comes next, or finish. */
   async picked(
-    tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'>, outcome: FillOutcome, startedAt?: number,
+    tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'> & { username?: string },
+    outcome: FillOutcome, startedAt?: number,
   ): Promise<void> {
     await this.record(tabId, url, entry, outcome);
     // The next step may already be on screen: it was reported while the fill
@@ -118,29 +122,33 @@ export class AutoSignIn {
     const run = await this.runs.get(String(tabId));
     if (!run || !last || startedAt === undefined || last.at < startedAt) return;
     if (registrableDomain(last.frame.url) !== run.site) return;
-    const due = run.next === 'otp' ? last.frame.intent === 'otp'
+    const due = run.next === 'otp'
+      ? (last.frame.intent === 'otp' || last.frame.kinds.includes('otp'))
       : last.frame.intent === 'login' && last.frame.kinds.includes('password');
     if (due) void this.fieldsDetected(tabId, last.frame).catch(() => undefined);
   }
 
-  private async record(tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'>, outcome: FillOutcome):
-  Promise<void> {
+  private async record(
+    tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'> & { username?: string },
+    outcome: FillOutcome,
+  ): Promise<void> {
     const site = registrableDomain(url);
     if (!site || !outcome.filled || !outcome.submitted) {
       await this.end(tabId);
       return;
     }
     const passwordSubmitted = outcome.submitted !== 'identifier';
+    const username = entry.username ? { username: entry.username } : {};
     if (passwordSubmitted && !entry.hasTotp) {
       // Nothing more to do: a one-step sign-in was submitted.
       await this.runs.set(String(tabId), {
-        tabId, site, uuid: entry.uuid, hasTotp: false, next: 'otp', passwordSubmitted: true,
+        tabId, site, uuid: entry.uuid, ...username, hasTotp: false, next: 'otp', passwordSubmitted: true,
         until: this.now() + STEP_WINDOW_MS,
       });
       return;
     }
     await this.runs.set(String(tabId), {
-      tabId, site, uuid: entry.uuid, hasTotp: entry.hasTotp,
+      tabId, site, uuid: entry.uuid, ...username, hasTotp: entry.hasTotp,
       next: passwordSubmitted ? 'otp' : 'password', passwordSubmitted,
       until: this.now() + STEP_WINDOW_MS,
     });
@@ -151,12 +159,14 @@ export class AutoSignIn {
    * `entry`. Its first sign-in step is filled when it appears on that site
    * (pressed only when `submit`), then the run carries on as after a pick.
    */
-  async opened(tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'>, submit: boolean):
-  Promise<void> {
+  async opened(
+    tabId: number, url: string, entry: Pick<EntrySummary, 'uuid' | 'hasTotp'> & { username?: string }, submit: boolean,
+  ): Promise<void> {
     const site = registrableDomain(url);
     if (!site) return;
     await this.runs.set(String(tabId), {
-      tabId, site, uuid: entry.uuid, hasTotp: entry.hasTotp, next: 'start', passwordSubmitted: false, submit,
+      tabId, site, uuid: entry.uuid, ...(entry.username ? { username: entry.username } : {}),
+      hasTotp: entry.hasTotp, next: 'start', passwordSubmitted: false, submit,
       until: this.now() + OPEN_WINDOW_MS,
     });
   }
@@ -177,7 +187,7 @@ export class AutoSignIn {
    * after Sign in (a wrong password: never retried).
    */
   fieldsDetected(
-    tabId: number, frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[] },
+    tabId: number, frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[]; account?: string },
   ): Promise<FillOutcome | undefined> {
     this.lastReport.set(tabId, { frame, at: this.now() });
     const previous = this.queues.get(tabId) ?? Promise.resolve();
@@ -190,7 +200,7 @@ export class AutoSignIn {
   }
 
   private async step(
-    tabId: number, frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[] },
+    tabId: number, frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[]; account?: string },
   ): Promise<FillOutcome | undefined> {
     const run = await this.live(tabId, frame.url);
     if (!run) return undefined;
@@ -208,6 +218,17 @@ export class AutoSignIn {
       if (submit) await this.picked(tabId, frame.url, run, outcome, startedAt);
       return outcome;
     }
+    // Enforce the "100% right account" rule: if the page explicitly names a
+    // different account than the one picked on step 1, stop immediately.
+    if (frame.account && run.username && !sameAccount(run.username, frame.account)) {
+      await this.end(tabId);
+      return undefined;
+    }
+    if ((frame.intent === 'otp' || frame.kinds.includes('otp')) && run.next === 'otp' && run.passwordSubmitted) {
+      await this.end(tabId);
+      if (!run.hasTotp) return undefined;
+      return this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'otp', true);
+    }
     if (frame.intent === 'login' && frame.kinds.includes('password')) {
       if (run.passwordSubmitted) {
         // The password step again after Sign in: wrong password. Stop for good.
@@ -220,11 +241,6 @@ export class AutoSignIn {
       const outcome = await this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'login', true);
       if (!outcome.filled || outcome.submitted !== 'password' || !run.hasTotp) await this.end(tabId);
       return outcome;
-    }
-    if (frame.intent === 'otp' && run.next === 'otp' && run.passwordSubmitted) {
-      await this.end(tabId);
-      if (!run.hasTotp) return undefined;
-      return this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'otp', true);
     }
     return undefined;
   }

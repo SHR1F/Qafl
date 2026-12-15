@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flow 5 — Button Labels, Role Buttons, and Buttonless Enter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 32px; color: #111; }
+    .card { width: 380px; border: 1px solid #d4d4d8; border-radius: 8px; padding: 24px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { display: block; width: 320px; height: 36px; padding: 4px 10px; margin-bottom: 14px; font-size: 14px; }
+    button, .fake-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 36px; padding: 0 18px; font-size: 14px; cursor: pointer;
+      border: 1px solid #9ca3af; border-radius: 6px; background: #f3f4f6;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 id="title">Sign in</h1>
+    <div id="mount"></div>
+    <pre id="state">{"signedIn":""}</pre>
+  </main>
+  <script>
+    const variant = new URLSearchParams(location.search).get('variant') || 'en-next-signin';
+    const mount = document.getElementById('mount');
+    const stateEl = document.getElementById('state');
+    const titleEl = document.getElementById('title');
+
+    const CONFIGS = {
+      'en-next-signin': { lang: 'en', dir: 'ltr', step1: 'Next', step2: 'Sign in', emailLabel: 'Email', pwLabel: 'Password', mode: 'button' },
+      'en-continue-login': { lang: 'en', dir: 'ltr', step1: 'Continue', step2: 'Log in', emailLabel: 'Email', pwLabel: 'Password', mode: 'button' },
+      'ar-tali-dukhul': { lang: 'ar', dir: 'rtl', step1: 'التالي', step2: 'تسجيل الدخول', emailLabel: 'البريد الإلكتروني', pwLabel: 'كلمة المرور', mode: 'button' },
+      'ar-mutabaa-dukhul': { lang: 'ar', dir: 'rtl', step1: 'متابعة', step2: 'تسجيل الدخول', emailLabel: 'البريد الإلكتروني', pwLabel: 'كلمة المرور', mode: 'button' },
+      'div-role-button': { lang: 'en', dir: 'ltr', step1: 'Next', step2: 'Sign in', emailLabel: 'Email', pwLabel: 'Password', mode: 'div-role' },
+      'no-button-enter': { lang: 'en', dir: 'ltr', step1: '', step2: '', emailLabel: 'Email', pwLabel: 'Password', mode: 'no-button' },
+    };
+
+    const cfg = CONFIGS[variant] || CONFIGS['en-next-signin'];
+    document.documentElement.lang = cfg.lang;
+    document.documentElement.dir = cfg.dir;
+    titleEl.textContent = cfg.lang === 'ar' ? 'تسجيل الدخول' : 'Sign in';
+
+    let chosenEmail = '';
+    let submittedVia = '';
+
+    function finish(password, via) {
+      submittedVia = via;
+      if (chosenEmail === 'alice@qafl.test' && password === 'e2e-login-password-1') {
+        mount.innerHTML = '<h2>Welcome</h2>';
+        stateEl.textContent = JSON.stringify({ signedIn: chosenEmail, variant, submittedVia });
+      } else {
+        stateEl.textContent = JSON.stringify({ signedIn: '', variant, submittedVia });
+      }
+    }
+
+    function renderStep2() {
+      mount.innerHTML = '';
+      if (cfg.mode === 'div-role') {
+        const box = document.createElement('div');
+        box.id = 'step2-box';
+        const label = document.createElement('label');
+        label.htmlFor = 'password';
+        label.textContent = cfg.pwLabel;
+        const pw = document.createElement('input');
+        pw.id = 'password';
+        pw.name = 'password';
+        pw.type = 'password';
+        pw.autocomplete = 'current-password';
+        const btn = document.createElement('div');
+        btn.id = 'signin-div';
+        btn.className = 'fake-btn';
+        btn.setAttribute('role', 'button');
+        btn.tabIndex = 0;
+        btn.textContent = cfg.step2;
+        btn.addEventListener('click', () => finish(pw.value, 'div-role-button'));
+        box.append(label, pw, btn);
+        mount.appendChild(box);
+        return;
+      }
+
+      const form = document.createElement('form');
+      form.id = 'step2-form';
+      form.noValidate = true;
+      const label = document.createElement('label');
+      label.htmlFor = 'password';
+      label.textContent = cfg.pwLabel;
+      const pw = document.createElement('input');
+      pw.id = 'password';
+      pw.name = 'password';
+      pw.type = 'password';
+      pw.autocomplete = 'current-password';
+      form.append(label, pw);
+
+      if (cfg.mode === 'button') {
+        const btn = document.createElement('button');
+        btn.id = 'signin-btn';
+        btn.type = 'submit';
+        btn.textContent = cfg.step2;
+        form.appendChild(btn);
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          finish(pw.value, 'button');
+        });
+      } else {
+        pw.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            finish(pw.value, 'enter-keydown');
+          }
+        });
+        form.addEventListener('submit', e => {
+          e.preventDefault();
+          finish(pw.value, 'form-submit');
+        });
+      }
+      mount.appendChild(form);
+    }
+
+    function renderStep1() {
+      mount.innerHTML = '';
+      if (cfg.mode === 'div-role') {
+        const box = document.createElement('div');
+        box.id = 'step1-box';
+        const label = document.createElement('label');
+        label.htmlFor = 'email';
+        label.textContent = cfg.emailLabel;
+        const email = document.createElement('input');
+        email.id = 'email';
+        email.name = 'email';
+        email.type = 'email';
+        email.autocomplete = 'username';
+        const btn = document.createElement('div');
+        btn.id = 'next-div';
+        btn.className = 'fake-btn';
+        btn.setAttribute('role', 'button');
+        btn.tabIndex = 0;
+        btn.textContent = cfg.step1;
+        btn.addEventListener('click', () => {
+          chosenEmail = email.value.trim();
+          if (chosenEmail) renderStep2();
+        });
+        box.append(label, email, btn);
+        mount.appendChild(box);
+        return;
+      }
+
+      const form = document.createElement('form');
+      form.id = 'step1-form';
+      form.noValidate = true;
+      const label = document.createElement('label');
+      label.htmlFor = 'email';
+      label.textContent = cfg.emailLabel;
+      const email = document.createElement('input');
+      email.id = 'email';
+      email.name = 'email';
+      email.type = 'email';
+      email.autocomplete = 'username';
+      form.append(label, email);
+
+      if (cfg.mode === 'button') {
+        const btn = document.createElement('button');
+        btn.id = 'next-btn';
+        btn.type = 'submit';
+        btn.textContent = cfg.step1;
+        form.appendChild(btn);
+      }
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        chosenEmail = email.value.trim();
+        if (chosenEmail) renderStep2();
+      });
+      mount.appendChild(form);
+    }
+
+    renderStep1();
+  </script>
+</body>
+</html>

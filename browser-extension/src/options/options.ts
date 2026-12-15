@@ -123,12 +123,30 @@ function addSiteRow(id: string, label: OptionsKey, sites: string[], patchFor: (s
   const add = el('button', 'ghost add-site', t('add'));
   add.type = 'button';
   add.disabled = working || !settings;
+  const errorEl = el('p', 'row-hint');
+  errorEl.id = id + '-error';
+  errorEl.setAttribute('role', 'alert');
+  errorEl.hidden = true;
+  const clearInvalid = () => {
+    if (input.getAttribute('aria-invalid') === 'true') {
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+      errorEl.hidden = true;
+      errorEl.textContent = '';
+    }
+  };
+  input.addEventListener('input', clearInvalid);
   const submit = () => {
     const site = cleanSite(input.value);
     if (!site) {
       input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', errorEl.id);
+      errorEl.textContent = t('invalidSite');
+      errorEl.hidden = false;
+      input.focus();
       return;
     }
+    clearInvalid();
     void patch(patchFor([...new Set([...sites, site])]), id);
   };
   add.addEventListener('click', submit);
@@ -137,7 +155,7 @@ function addSiteRow(id: string, label: OptionsKey, sites: string[], patchFor: (s
   });
   const text = el('label', '', t(label));
   text.htmlFor = id;
-  return el('div', 'row add-site-row', text, el('div', 'add-site-controls', input, add));
+  return el('div', 'row add-site-row', el('div', 'row-text', text, errorEl), el('div', 'add-site-controls', input, add));
 }
 
 
@@ -152,7 +170,10 @@ function siteList(
   title.id = headingId;
   title.tabIndex = -1;
   if (!sites.length) {
-    return [el('div', 'row', el('p', 'empty', t(emptyText)))];
+    const empty = el('p', 'empty', t(emptyText));
+    empty.id = headingId;
+    empty.tabIndex = -1;
+    return [el('div', 'row', empty)];
   }
   return [
     el('div', 'row list-heading-row', title),
@@ -208,6 +229,15 @@ function commandLabel(command: chrome.commands.Command): string {
 
 function valueRow(label: OptionsKey, value: string): HTMLElement {
   return el('div', 'row', el('span', 'row-label', t(label)), el('span', 'row-value tech', value));
+}
+
+function isFirefoxBrowser(): boolean {
+  try {
+    if (chrome.runtime?.getURL?.('').startsWith('moz-extension://')) return true;
+  } catch {
+    // Ignore missing runtime.getURL.
+  }
+  return typeof navigator !== 'undefined' && /\bFirefox\//i.test(navigator.userAgent);
 }
 
 function render(): void {
@@ -270,11 +300,16 @@ function render(): void {
     ),
   );
 
-  const manage = el('button', 'ghost manage-shortcuts', t('manageShortcuts'));
-  manage.type = 'button';
-  manage.addEventListener('click', () => {
-    void chrome.tabs?.create({ url: 'chrome://extensions/shortcuts' })?.catch(() => {});
-  });
+  const shortcutsFooter = isFirefoxBrowser()
+    ? el('div', 'row', el('p', 'row-hint manage-shortcuts-firefox', t('manageShortcutsFirefox')))
+    : (() => {
+        const manage = el('button', 'ghost manage-shortcuts', t('manageShortcuts'));
+        manage.type = 'button';
+        manage.addEventListener('click', () => {
+          void chrome.tabs?.create({ url: 'chrome://extensions/shortcuts' })?.catch(() => {});
+        });
+        return el('div', 'row', el('span', ''), manage);
+      })();
   main.append(
     section(
       'shortcuts',
@@ -290,7 +325,7 @@ function render(): void {
             ),
           )
         : [el('div', 'row', el('span', 'caption', t('shortcutNotSet')))]),
-      el('div', 'row', el('span', ''), manage),
+      shortcutsFooter,
     ),
   );
 

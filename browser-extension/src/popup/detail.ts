@@ -14,6 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { request, type EntrySecrets, type EntrySummary } from '../shared/contract';
+import { openableUrl } from '../shared/url';
 import { countdownRing, domainOf, el, formatCode, icon, tile, type PopupEnv } from './kit';
 
 /** Renders the detail view; returns a cleanup that stops its timers. */
@@ -28,7 +29,8 @@ export function renderDetail(
   let period = 30;
   let revealed = false;
 
-  const domain = domainOf(entry.url);
+  const safeHref = openableUrl(entry.url);
+  const domain = safeHref ? domainOf(safeHref) : '';
   const back = el('button', 'detail-back ghost icon-button');
   back.type = 'button';
   back.setAttribute('aria-label', env.t('back'));
@@ -37,9 +39,9 @@ export function renderDetail(
   back.addEventListener('click', () => env.closeDetail());
 
   const heading = el('div', 'detail-heading-text', el('h2', 'detail-title', entry.title || entry.username));
-  if (domain) {
+  if (domain && safeHref) {
     const link = el('a', 'detail-domain tech', domain);
-    link.href = entry.url;
+    link.href = safeHref;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     heading.append(link);
@@ -55,16 +57,19 @@ export function renderDetail(
   const fill = el('button', 'primary detail-fill', env.t(env.forThisSite(entry) ? 'fill' : 'openAndFill'));
   fill.type = 'button';
   fill.addEventListener('click', () => void env.fillEntry(entry, 'login').catch(() => env.toast(env.t('fillError'), true)));
-  const open = el('button', 'ghost detail-open', env.t('openInQafl'));
-  open.type = 'button';
-  open.addEventListener('click', async () => {
-    try {
-      await request('openInQafl', { uuid: entry.uuid });
-    } catch {
-      env.toast(env.t('error'), true);
-    }
-  });
-  const actions = el('div', 'detail-actions', fill, open);
+  const actions = el('div', 'detail-actions', fill);
+  if (env.supportsShowEntry) {
+    const open = el('button', 'ghost detail-open', env.t('openInQafl'));
+    open.type = 'button';
+    open.addEventListener('click', async () => {
+      try {
+        await request('openInQafl', { uuid: entry.uuid });
+      } catch {
+        env.toast(env.t('error'), true);
+      }
+    });
+    actions.append(open);
+  }
 
   const ring = countdownRing(34);
   ring.svg.classList.add('ring-detail');
@@ -139,9 +144,8 @@ export function renderDetail(
       copyNotes.type = 'button';
       copyNotes.setAttribute('aria-label', env.t('notes'));
       copyNotes.append(value);
-      copyNotes.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(secrets.notes ?? '');
-        env.toast(env.t('copied'));
+      copyNotes.addEventListener('click', () => {
+        void env.copyText(secrets.notes ?? '').catch(() => env.toast(env.t('error'), true));
       });
       details.append(summary, copyNotes);
       fields.append(details);

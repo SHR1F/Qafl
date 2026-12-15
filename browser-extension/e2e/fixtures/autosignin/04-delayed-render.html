@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flow 4 — Delayed 1.5s Password Render</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 32px; color: #111; }
+    .card { width: 380px; border: 1px solid #d4d4d8; border-radius: 8px; padding: 24px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { display: block; width: 320px; height: 36px; padding: 4px 10px; margin-bottom: 14px; font-size: 14px; }
+    button { height: 36px; padding: 0 18px; font-size: 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Sign in</h1>
+    <div id="mount">
+      <form id="email-form" novalidate>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username">
+        <button id="next-btn" type="submit">Next</button>
+      </form>
+    </div>
+    <pre id="state">{"signedIn":""}</pre>
+  </main>
+  <script>
+    const mount = document.getElementById('mount');
+    const stateEl = document.getElementById('state');
+    const delayMs = Number(new URLSearchParams(location.search).get('delay') || '1500');
+    let chosenEmail = '';
+    window.__step2VisibleAt = 0;
+    window.__passwordFilledAt = 0;
+
+    document.getElementById('email-form').addEventListener('submit', event => {
+      event.preventDefault();
+      chosenEmail = document.getElementById('email').value.trim();
+      if (!chosenEmail) return;
+      mount.innerHTML = '<p id="loading">Checking account...</p>';
+      setTimeout(() => {
+        const form = document.createElement('form');
+        form.id = 'password-form';
+        form.noValidate = true;
+
+        const chip = document.createElement('div');
+        chip.className = 'account-chip';
+        chip.setAttribute('data-email', chosenEmail);
+        chip.textContent = chosenEmail;
+
+        const label = document.createElement('label');
+        label.htmlFor = 'password';
+        label.textContent = 'Password';
+
+        const pw = document.createElement('input');
+        pw.id = 'password';
+        pw.name = 'password';
+        pw.type = 'password';
+        pw.autocomplete = 'current-password';
+        pw.addEventListener('input', () => {
+          if (pw.value && !window.__passwordFilledAt) {
+            window.__passwordFilledAt = performance.now();
+          }
+        });
+
+        const btn = document.createElement('button');
+        btn.id = 'signin-btn';
+        btn.type = 'submit';
+        btn.textContent = 'Sign in';
+
+        form.append(chip, label, pw, btn);
+        form.addEventListener('submit', submitEvent => {
+          submitEvent.preventDefault();
+          const fillLatencyMs = window.__step2VisibleAt && window.__passwordFilledAt
+            ? Math.round((window.__passwordFilledAt - window.__step2VisibleAt) * 10) / 10
+            : -1;
+          if (chosenEmail === 'alice@qafl.test' && pw.value === 'e2e-login-password-1') {
+            mount.innerHTML = '<h2>Welcome</h2>';
+            stateEl.textContent = JSON.stringify({ signedIn: chosenEmail, fillLatencyMs });
+          } else {
+            stateEl.textContent = JSON.stringify({ signedIn: '', fillLatencyMs });
+          }
+        });
+
+        mount.replaceChildren(form);
+        window.__step2VisibleAt = performance.now();
+      }, delayMs);
+    });
+  </script>
+</body>
+</html>

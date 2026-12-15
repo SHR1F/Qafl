@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flow 1 — Animated SPA Sign-In</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 32px; color: #111; }
+    .card { width: 380px; border: 1px solid #d4d4d8; border-radius: 8px; padding: 24px; }
+    .stage { position: relative; width: 380px; height: 210px; overflow: hidden; }
+    .step {
+      position: absolute; inset: 0;
+      opacity: 0; pointer-events: none;
+      transform: translateX(100%);
+      transition: opacity 300ms ease, transform 300ms ease;
+    }
+    .step.active { opacity: 1; pointer-events: auto; transform: translateX(0); }
+    .step.leaving { opacity: 0; pointer-events: none; transform: translateX(-100%); }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { display: block; width: 320px; height: 36px; padding: 4px 10px; margin-bottom: 14px; font-size: 14px; }
+    button { height: 36px; padding: 0 18px; font-size: 14px; cursor: pointer; }
+    .account-chip { display: inline-block; padding: 4px 10px; border-radius: 14px; background: #f3f4f6; margin-bottom: 12px; font-size: 13px; }
+    #signed-in[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Sign in</h1>
+    <div class="stage" id="stage">
+      <section class="step active" id="step-email">
+        <form id="email-form" novalidate>
+          <label for="email">Email</label>
+          <input id="email" name="identifier" type="email" autocomplete="username">
+          <button id="next-btn" type="submit">Next</button>
+        </form>
+      </section>
+      <section class="step" id="step-password">
+        <div class="account-chip" id="chip" data-email=""><span id="chip-email"></span></div>
+        <form id="password-form" novalidate>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password">
+          <button id="signin-btn" type="submit">Sign in</button>
+        </form>
+      </section>
+    </div>
+    <section id="signed-in" hidden>
+      <h2>Welcome</h2>
+      <p id="welcome-user"></p>
+    </section>
+    <pre id="state">{"signedIn":"","submits":"0"}</pre>
+  </main>
+  <script>
+    const stepEmail = document.getElementById('step-email');
+    const stepPassword = document.getElementById('step-password');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const chip = document.getElementById('chip');
+    const chipEmail = document.getElementById('chip-email');
+    const stateEl = document.getElementById('state');
+
+    let chosenEmail = '';
+    let submits = 0;
+    let earlyFill = false;
+    window.__step2VisibleAt = 0;
+    window.__passwordFilledAt = 0;
+
+    function writeState(extra) {
+      stateEl.textContent = JSON.stringify({
+        signedIn: '',
+        submits: String(submits),
+        earlyFill,
+        ...extra,
+      });
+    }
+
+    stepPassword.addEventListener('transitionend', event => {
+      if (event.target === stepPassword && stepPassword.classList.contains('active') && !window.__step2VisibleAt) {
+        window.__step2VisibleAt = performance.now();
+      }
+    });
+
+    passwordInput.addEventListener('input', () => {
+      if (!passwordInput.value) return;
+      if (!stepPassword.classList.contains('active')) earlyFill = true;
+      if (!window.__passwordFilledAt) window.__passwordFilledAt = performance.now();
+    });
+
+    document.getElementById('email-form').addEventListener('submit', event => {
+      event.preventDefault();
+      chosenEmail = emailInput.value.trim();
+      if (!chosenEmail) return;
+      chip.setAttribute('data-email', chosenEmail);
+      chipEmail.textContent = chosenEmail;
+      stepEmail.className = 'step leaving';
+      stepPassword.className = 'step active';
+    });
+
+    document.getElementById('password-form').addEventListener('submit', event => {
+      event.preventDefault();
+      submits += 1;
+      const ok = chosenEmail === 'alice@qafl.test' && passwordInput.value === 'e2e-login-password-1';
+      const latency = window.__step2VisibleAt && window.__passwordFilledAt
+        ? Math.round((window.__passwordFilledAt - window.__step2VisibleAt) * 10) / 10
+        : -1;
+      if (ok) {
+        document.getElementById('stage').hidden = true;
+        document.getElementById('signed-in').hidden = false;
+        document.getElementById('welcome-user').textContent = chosenEmail;
+        writeState({ signedIn: chosenEmail, fillLatencyMs: latency });
+      } else {
+        writeState({ signedIn: '', error: 'invalid', fillLatencyMs: latency });
+      }
+    });
+  </script>
+</body>
+</html>

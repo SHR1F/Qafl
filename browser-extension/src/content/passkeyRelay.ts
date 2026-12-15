@@ -2,7 +2,7 @@ import { base64url, isObject, randomNonce } from '../protocol/encoding';
 import type { PasskeyRequest } from '../shared/contract';
 import { bridgeName, validPublicKey } from './webauthn';
 
-export function startPasskeyRelay() {
+export function startPasskeyRelay(onPrompt?: () => void) {
   const nonce = base64url(randomNonce());
   const channel = new MessageChannel();
   const seen = new Set<string>();
@@ -18,6 +18,7 @@ export function startPasskeyRelay() {
       reply(null);
       return;
     }
+    onPrompt?.();
     seen.add(id);
     if (seen.size > 64) seen.delete(seen.values().next().value!);
     busy = true;

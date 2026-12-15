@@ -265,12 +265,6 @@ async function render(draft: SaveDraft): Promise<void> {
       moreMenu.hidden = !moreMenu.hidden;
       reportHeight();
     });
-    document.addEventListener('pointerdown', () => {
-      if (!moreMenu.hidden) {
-        moreMenu.hidden = true;
-        reportHeight();
-      }
-    });
 
     actions.append(saveButton, dismiss, moreWrap);
     const fields = [labelled(t(language, 'username'), username), password.labelEl];
@@ -305,6 +299,15 @@ window.addEventListener('message', event => {
   }
 });
 
+document.addEventListener('pointerdown', event => {
+  const menu = root.querySelector<HTMLElement>('.more-menu');
+  if (!menu || menu.hidden) return;
+  const wrap = menu.closest('.more-wrap');
+  if (wrap && event.target instanceof Node && wrap.contains(event.target)) return;
+  menu.hidden = true;
+  reportHeight();
+});
+
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     event.preventDefault();
@@ -313,6 +316,7 @@ document.addEventListener('keydown', event => {
 });
 
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.body);
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyAppearance);
 void loadSettings().catch(() => undefined).then(stored => {
   language = resolveLanguage(stored?.language);
   applyAppearance();

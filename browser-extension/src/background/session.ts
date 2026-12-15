@@ -135,6 +135,7 @@ export class Session {
   private epoch = 0;
   private protocol: 1 | 2 = 1;
   private capabilitiesTried = false;
+  private features: string[] = [];
   private desktopVersion?: string;
   private connection: Connection = { kind: 'disconnected', reason: 'noHost' };
   private state: SessionState = this.buildState();
@@ -266,6 +267,16 @@ export class Session {
 
   async popupHome(url?: string): Promise<PopupHome> {
     const site = url ? registrableDomain(url) || undefined : undefined;
+    if (this.state.connection.kind === 'unlocked' && this.protocol === 2) {
+      // Already unlocked on protocol 2: fetch site logins and vault summary in parallel.
+      const [forSite, all] = await Promise.all([
+        url ? this.siteLogins(url).catch(() => []) : Promise.resolve([]),
+        this.search('', 50).catch(() => []),
+      ]);
+      const favorites = all.filter(entry => entry.favorite).slice(0, 5);
+      const recent = all.filter(entry => !entry.favorite).slice(0, 5);
+      return { site, forSite, favorites, recent };
+    }
     const forSite = url ? await this.siteLogins(url).catch(() => []) : [];
     let favorites: EntrySummary[] = [];
     let recent: EntrySummary[] = [];
@@ -396,6 +407,7 @@ export class Session {
       compatibility: compatibility(this.desktopVersion),
     };
     if (this.desktopVersion !== undefined) state.desktopVersion = this.desktopVersion;
+    if (this.features.length) state.features = [...this.features];
     return state;
   }
 
@@ -415,6 +427,7 @@ export class Session {
     this.epoch++;
     this.protocol = 1;
     this.capabilitiesTried = false;
+    this.features = [];
     this.summaries.clear();
     this.siteUrls.clear();
     this.setConnection(connection);
@@ -476,8 +489,12 @@ export class Session {
     const epoch = capturedEpoch ?? this.epoch;
     try {
       const client = this.ensureClient();
-      this.noteVersion(await client.request('get-databasehash'));
-      if (epoch !== this.epoch) return this.getState();
+      // When already unlocked and paired, test-associate alone validates the
+      // open database, association, hash and version in one native round-trip.
+      if (this.connection.kind !== 'unlocked' || !this.pairing) {
+        this.noteVersion(await client.request('get-databasehash'));
+        if (epoch !== this.epoch) return this.getState();
+      }
       if (!this.pairing) {
         this.setConnection({ kind: 'unassociated' });
         return this.getState();
@@ -508,6 +525,9 @@ export class Session {
     try {
       const reply = await this.ensureClient().request('qafl-capabilities');
       this.noteVersion(reply);
+      if (Array.isArray(reply.features)) {
+        this.features = reply.features.filter((feature): feature is string => typeof feature === 'string');
+      }
       for (const field of CLIPBOARD_TIMEOUT_FIELDS) {
         const seconds = Number(reply[field]);
         if (reply[field] !== undefined && Number.isFinite(seconds) && seconds >= 0 && seconds <= 600) {

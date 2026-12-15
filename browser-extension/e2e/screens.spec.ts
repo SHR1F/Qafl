@@ -89,9 +89,20 @@ for (const look of LOOKS) {
     await page.locator('#tab-generator').click();
     await page.waitForTimeout(500);
     save(`popup-generator-${look}`, await page.screenshot());
-    await page.locator('#tab-settings').click();
-    await page.waitForTimeout(500);
-    save(`popup-settings-${look}`, await page.screenshot());
+    const [optionsPage] = await Promise.all([
+      page.context().waitForEvent('page'),
+      page.locator('#tab-settings').click(),
+    ]);
+    try {
+      await optionsPage.waitForLoadState('domcontentloaded');
+      expect(optionsPage.url()).toContain('/options.html');
+      await optionsPage.emulateMedia({ colorScheme: look === 'dark' ? 'dark' : 'light' });
+      await expect(optionsPage.locator('.page-title svg')).toBeVisible({ timeout: 15_000 });
+      await optionsPage.waitForTimeout(400);
+      save(`popup-settings-${look}`, await optionsPage.screenshot());
+    } finally {
+      await optionsPage.close().catch(() => {});
+    }
   });
 
   test(`screens: options (${look})`, async ({ sitePage: page }) => {

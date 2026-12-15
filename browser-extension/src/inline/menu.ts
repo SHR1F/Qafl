@@ -40,8 +40,9 @@ const url = params.get('url') ?? '';
 // person sees both sites and confirms before anything is filled there.
 const crossFrame = params.get('xframe') ?? '';
 const crossTop = params.get('xtop') ?? '';
+const paramLang = params.get('lang');
 // Settings → Language (Automatic follows the browser); never the page's language.
-let language: MenuLanguage = resolveLanguage('auto');
+let language: MenuLanguage = paramLang === 'en' || paramLang === 'ar' ? paramLang : resolveLanguage('auto');
 
 const entriesEl = document.querySelector<HTMLElement>('#entries')!;
 const statusEl = document.querySelector<HTMLElement>('#status')!;
@@ -415,8 +416,8 @@ function passwordPreview(password: string): HTMLElement {
   return preview;
 }
 
-async function renderGenerated(): Promise<void> {
-  let generated = (await request('generate', { options: generatorOptions })).password;
+async function renderGenerated(prefetched?: string): Promise<void> {
+  let generated = prefetched ?? (await request('generate', { options: generatorOptions })).password;
   const row = node('div', 'row generated-row');
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
@@ -564,14 +565,24 @@ async function load(afterUnlock?: boolean): Promise<void> {
   if (notice) entriesEl.before(notice);
   applyAppearance();
   try {
-    const session: SessionState = await request('getSession', {});
+    // Ask session, site logins, and (when needed) a generated password in parallel
+    // so opening the menu on focus takes one round-trip instead of three.
+    const sessionPromise = request('getSession', {});
+    const loginsPromise = request('menuLogins', { token }).catch(error => ({ __err: error }));
+    const genPromise = kind === 'newPassword'
+      ? request('generate', { options: generatorOptions }).catch(() => undefined)
+      : Promise.resolve(undefined);
+
+    const session: SessionState = await sessionPromise;
     if (session.connection.kind === 'locked') {
       await renderLocked();
     } else if (session.connection.kind !== 'unlocked') {
       entriesEl.append(node('p', 'empty', t(language,
         session.connection.kind === 'disconnected' ? 'connectDesktop' : 'unavailable')));
     } else if (kind === 'otp') {
-      const match = await request('menuLogins', { token });
+      const loginsResult = await loginsPromise;
+      if ('__err' in loginsResult) throw loginsResult.__err;
+      const match = loginsResult;
       if (!(await renderOtp(match.matches))) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
       else if (afterUnlock !== undefined) {
         const withCode = match.matches.filter(item => item.hasTotp);
@@ -580,8 +591,10 @@ async function load(afterUnlock?: boolean): Promise<void> {
     } else {
       // Only the account being signed in to, when one is known; the site's
       // other logins wait behind "Other accounts" and are never first.
-      const match = await request('menuLogins', { token });
-      if (kind === 'newPassword') await renderGenerated().catch(() => {});
+      const [loginsResult, genResult] = await Promise.all([loginsPromise, genPromise]);
+      if ('__err' in loginsResult) throw loginsResult.__err;
+      const match = loginsResult;
+      if (kind === 'newPassword') await renderGenerated(genResult?.password).catch(() => {});
       const header = accountHeader(match);
       if (header) entriesEl.append(header);
       const offered = match.mode === 'open' ? match.matches.slice(0, 5) : match.matches;
@@ -602,6 +615,7 @@ async function load(afterUnlock?: boolean): Promise<void> {
   }
   paintSelection();
   reportHeight();
+  try { performance.mark('qafl:menu-rows-ready'); } catch {}
 }
 
 applyAppearance();
@@ -609,14 +623,30 @@ if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(reportHeight).observe(document.body);
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyAppearance);
-void loadSettings().catch(() => undefined).then(stored => {
-  language = resolveLanguage(stored?.language);
+if (paramLang === 'en' || paramLang === 'ar') {
+  // Language arrived in the iframe URL from the content script: load right away.
   if (token) void load(); else status(t(language, 'error'));
-  watchLanguage(next => {
-    language = next;
-    if (token) void load();
-  }, language);
-});
+  void loadSettings().catch(() => undefined).then(stored => {
+    const resolved = resolveLanguage(stored?.language);
+    if (resolved !== language) {
+      language = resolved;
+      if (token) void load();
+    }
+    watchLanguage(next => {
+      language = next;
+      if (token) void load();
+    }, language);
+  });
+} else {
+  void loadSettings().catch(() => undefined).then(stored => {
+    language = resolveLanguage(stored?.language);
+    if (token) void load(); else status(t(language, 'error'));
+    watchLanguage(next => {
+      language = next;
+      if (token) void load();
+    }, language);
+  });
+}
 
 window.addEventListener('message', event => {
   const data = event.data as { type?: unknown; token?: unknown } | null;
@@ -647,10 +677,14 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     moveSelection(-1);
   } else if (event.key === 'Enter' && inSearch) {
-    // Enter in the box takes the highlighted result, else the first one.
+    // Enter in the box activates whichever row the user highlighted (including
+    // a login row above the search box), else the first search result.
     event.preventDefault();
     const start = resultsStart();
-    const pick = selected >= start ? selected : (selectables.length > start ? start : -1);
+    const boxIndex = start - 1;
+    const pick = selected >= 0 && selected !== boxIndex
+      ? selected
+      : (selectables.length > start ? start : -1);
     if (pick >= 0) selectables[pick]?.activate(event.isTrusted);
   } else if (event.key === 'Enter' && selected >= 0) {
     event.preventDefault();

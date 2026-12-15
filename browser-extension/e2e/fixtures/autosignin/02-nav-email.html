@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flow 2 — Full Navigation Email Step</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 32px; color: #111; }
+    .card { width: 380px; border: 1px solid #d4d4d8; border-radius: 8px; padding: 24px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { display: block; width: 320px; height: 36px; padding: 4px 10px; margin-bottom: 14px; font-size: 14px; }
+    button { height: 36px; padding: 0 18px; font-size: 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Sign in</h1>
+    <form id="nav-email-form" method="post" action="/fixtures/autosignin/02-nav-password.html">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+      <button id="next-btn" type="submit">Next</button>
+    </form>
+  </main>
+  <script>
+    sessionStorage.removeItem('qafl_nav_fill_ms');
+  </script>
+</body>
+</html>

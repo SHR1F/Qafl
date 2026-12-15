@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flow 6 — Same-Origin Iframe Host</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 24px; color: #111; }
+    iframe { width: 520px; height: 420px; border: 1px solid #d4d4d8; border-radius: 8px; display: block; }
+  </style>
+</head>
+<body>
+  <h1>Portal</h1>
+  <iframe id="login-frame" src="/fixtures/autosignin/06-iframe-login.html" title="Sign in"></iframe>
+  <pre id="state">{"signedIn":""}</pre>
+  <script>
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin) return;
+      if (event.data && event.data.type === 'qafl-iframe-signed-in') {
+        document.getElementById('state').textContent = JSON.stringify({
+          signedIn: event.data.account,
+          source: 'iframe',
+        });
+      }
+    });
+  </script>
+</body>
+</html>

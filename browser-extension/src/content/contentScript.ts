@@ -28,10 +28,10 @@ import type { LoginOutcomeWatch } from './detect/submitOutcome';
 import { PageScanner } from './detect/scanner';
 import type { ScanSnapshot } from './detect/scanner';
 import { GestureTracker, fillFields, liveInput, refillRedrawn, verifyFill } from './fill';
-import { planSubmit, pressOnce } from './autoSubmit';
+import { executePress, planSubmit, waitUntilReady } from './autoSubmit';
 import type { FillTarget } from './fill';
 import { startPasskeyRelay } from './passkeyRelay';
-import { attachFieldIcon, closeInlineMenu, openInlineMenu, showSavePrompt } from './ui/index';
+import { attachFieldIcon, closeInlineMenu, isInlineMenuOpen, openInlineMenu, showSavePrompt } from './ui/index';
 import { setUiLanguage } from './ui/strings';
 import { resolveLanguage } from '../shared/language';
 
@@ -82,12 +82,15 @@ function start() {
   const gestures = new GestureTracker(5000);
   const icons = new Map<HTMLInputElement, { kind: FieldKind; detach: () => void }>();
   const matchesCache = new Map<string, { at: number; count: number }>();
-  let lastEmittedIntent: string | undefined;
+  const matchesInFlight = new Map<string, Promise<number>>();
+  let lastEmittedStep: string | undefined;
   let outcomeWatch: LoginOutcomeWatch | undefined;
   let lastCapture: { scope: ParentNode; at: number } | undefined;
   let rememberedIdentifier: { value: string; until: number } | undefined;
   // The account this page shows on its sign-in step, last told to the background.
   let sentAccount: string | undefined;
+  // Set when the page triggers an active WebAuthn passkey prompt.
+  let passkeyPromptActive = false;
   // The field the user opened the inline menu from, pinned when they choose
   // an item so the fill lands there even if focus moved or the page
   // re-rendered the field in the meantime.
@@ -130,7 +133,11 @@ function start() {
     });
   }
 
-  if (window === window.top) startPasskeyRelay();
+  if (window === window.top) {
+    startPasskeyRelay(() => {
+      passkeyPromptActive = true;
+    });
+  }
 
   function siteListed(list: string[]): boolean {
     const host = location.hostname;
@@ -174,21 +181,32 @@ function start() {
     // Storage events are unavailable here; settings refresh on focus instead.
   }
 
-  function matchesFor(url: string): Promise<number> {
+  function cachedMatchesFor(url: string): number | undefined {
     const cached = matchesCache.get(url);
-    if (cached && Date.now() - cached.at < 60_000) return Promise.resolve(cached.count);
+    return cached && Date.now() - cached.at < 60_000 ? cached.count : undefined;
+  }
+
+  function matchesFor(url: string): Promise<number> {
+    const cached = cachedMatchesFor(url);
+    if (cached !== undefined) return Promise.resolve(cached);
+    const pending = matchesInFlight.get(url);
+    if (pending) return pending;
     let reply: Promise<unknown>;
     try {
       reply = chrome.runtime.sendMessage({ type: 'pageLoginCount' }) as Promise<unknown>;
     } catch {
       return Promise.resolve(0);
     }
-    return Promise.resolve(reply).then(value => {
+    const request = Promise.resolve(reply).then(value => {
       const count = (value as { ok?: boolean; value?: { count?: unknown } } | undefined)?.value?.count;
       const total = typeof count === 'number' && Number.isFinite(count) ? count : 0;
       matchesCache.set(url, { at: Date.now(), count: total });
       return total;
-    }).catch(() => 0);
+    }).catch(() => 0).finally(() => {
+      if (matchesInFlight.get(url) === request) matchesInFlight.delete(url);
+    });
+    matchesInFlight.set(url, request);
+    return request;
   }
 
   /** The account this page shows on its sign-in step ('' when it shows none). */
@@ -232,14 +250,19 @@ function start() {
   function onScan(snapshot: ScanSnapshot): void {
     syncIcons(snapshot);
     if (snapshot.intent === 'ignore') {
-      lastEmittedIntent = undefined;
+      lastEmittedStep = undefined;
       return;
     }
-    if (snapshot.intent !== lastEmittedIntent) {
-      lastEmittedIntent = snapshot.intent;
-      sendPageEvent({ type: 'fieldsDetected', intent: snapshot.intent, kinds: snapshot.kinds });
-    }
     reportAccount(snapshot);
+    const stepKey = `${snapshot.intent}:${snapshot.kinds.join(',')}`;
+    if (stepKey !== lastEmittedStep) {
+      lastEmittedStep = stepKey;
+      const account = currentAccount();
+      sendPageEvent({
+        type: 'fieldsDetected', intent: snapshot.intent, kinds: snapshot.kinds,
+        ...(account ? { account } : {}),
+      });
+    }
     // Warm the match count so opening the menu on focus is instant.
     void matchesFor(location.href);
   }
@@ -317,6 +340,11 @@ function start() {
 
   function maybeOpenMenuOnFocus(input: HTMLInputElement, kind: FieldKind): void {
     if ((settings && !settings.openMenuOnFocus) || Date.now() < menuQuietUntil) return;
+    const cached = cachedMatchesFor(location.href);
+    if (cached !== undefined) {
+      if (cached > 0 && deepActiveInput() === input && Date.now() >= menuQuietUntil) openMenu(input, kind);
+      return;
+    }
     void matchesFor(location.href).then(count => {
       if (count > 0 && deepActiveInput() === input && Date.now() >= menuQuietUntil) openMenu(input, kind);
     }).catch(() => {});
@@ -349,6 +377,9 @@ function start() {
     }
     const kind = kindOf(input);
     if (event.key === 'ArrowDown' && kind) {
+      // When the menu is already open for this field, let inlineMenu.ts move focus into it.
+      if (isInlineMenuOpen(input)) return;
+      event.preventDefault();
       openMenu(input, kind);
       return;
     }
@@ -389,28 +420,85 @@ function start() {
     if (event.isTrusted) gestures.markPageGesture();
   }, true);
 
+  function scopeMatches(scope: ParentNode, wanted: 'login' | 'otp' | 'generated', anchor?: HTMLInputElement): boolean {
+    const fields = fieldsIn(scope, anchor);
+    if (wanted === 'otp') return !!(fields.otp || fields.otpGroup?.length);
+    if (wanted === 'generated') return !!(fields.newPasswords.length || fields.password);
+    return !!(fields.password || fields.username || fields.newPasswords.length);
+  }
+
   /**
    * Where a fill goes: the field the user chose from (pinned by the menu),
-   * else the focused field, else the page's main detected form. A pinned
-   * or focused field that the page replaced is followed to its successor.
+   * else the focused field, else the page's main detected form matching the
+   * requested fill kind. A pinned or focused field that the page replaced is
+   * followed to its successor.
    */
-  function fillScope(): { scope: ParentNode; anchor?: HTMLInputElement } {
+  function fillScope(wanted: 'login' | 'otp' | 'generated'): { scope: ParentNode; anchor?: HTMLInputElement } {
     const pinned = pinnedField && pinnedField.until > Date.now() ? pinnedField.input : undefined;
     pinnedField = undefined;
-    for (const candidate of [pinned, deepActiveInput()]) {
-      const live = candidate && liveInput(candidate);
-      if (live && kindOf(live)) return { scope: scopeFor(live), anchor: live };
+    if (pinned) {
+      const live = liveInput(pinned);
+      if (live && kindOf(live)) {
+        const scope = scopeFor(live);
+        if (scopeMatches(scope, wanted, live)) return { scope, anchor: live };
+      }
     }
     let snapshot = scanner.snapshot;
     const connected = (scope: ParentNode) => !(scope instanceof Node) || scope.isConnected;
-    if (snapshot && !snapshot.scopes.every(scope => connected(scope.scope))) snapshot = scanner.scanNow();
-    const primary = snapshot?.scopes.find(scope => scope.intent !== 'ignore' && connected(scope.scope));
-    if (primary) return { scope: primary.scope };
+    if (!snapshot || !snapshot.scopes.every(scope => connected(scope.scope))) snapshot = scanner.scanNow();
+
+    const active = deepActiveInput();
+    if (active) {
+      const live = liveInput(active);
+      if (live && kindOf(live)) {
+        const scope = scopeFor(live);
+        const activeIntent = classifyScope(scope, live).intent;
+        const hasPasswordScope = wanted === 'login'
+          && snapshot.scopes.some(s => s.intent === 'login' && s.kinds.includes('password') && connected(s.scope));
+        if (scopeMatches(scope, wanted, live) && !(activeIntent === 'identifierFirst' && hasPasswordScope)) {
+          return { scope, anchor: live };
+        }
+      }
+    }
+
+    const pickScope = (list: ScanSnapshot['scopes']) => {
+      const liveScopes = list.filter(scope => scope.intent !== 'ignore' && connected(scope.scope));
+      if (wanted === 'otp') {
+        return liveScopes.find(scope => scope.intent === 'otp' || scope.kinds.includes('otp'));
+      }
+      if (wanted === 'generated') {
+        return liveScopes.find(scope => scope.kinds.includes('newPassword'))
+          ?? liveScopes.find(scope => scope.kinds.includes('password'));
+      }
+      return liveScopes.find(scope => scope.intent === 'login' && scope.kinds.includes('password'))
+        ?? liveScopes.find(scope => scope.intent === 'identifierFirst')
+        ?? liveScopes[0];
+    };
+
+    let chosen = pickScope(snapshot.scopes);
+    if (!chosen) {
+      snapshot = scanner.scanNow();
+      chosen = pickScope(snapshot.scopes);
+    }
+    if (chosen) return { scope: chosen.scope };
     return { scope: document };
   }
 
   type FillReply = boolean
     | { filled: boolean; submitted?: 'identifier' | 'password' | 'otp'; stop?: string; account?: string; change?: boolean };
+
+  interface FillExecution {
+    reply: FillReply;
+    afterReply?: () => void;
+  }
+
+  function perfMark(name: string): void {
+    try { performance.mark(name); } catch {}
+  }
+
+  function perfMeasure(name: string, start: string, end: string): void {
+    try { performance.measure(name, start, end); } catch {}
+  }
 
   /**
    * "Sign in automatically": after a pick filled this step, press its own
@@ -419,23 +507,35 @@ function start() {
    * and the outcome watch see it.
    */
   async function submitAfterFill(scope: ParentNode, anchor: HTMLInputElement | undefined, written: FillTarget[]):
-  Promise<FillReply> {
+  Promise<FillExecution> {
     const filledInputs = written.map(target => liveInput(target.input)).filter((input): input is HTMLInputElement => !!input);
     const fields = fieldsIn(scope, anchor);
-    const plan = planSubmit(scope, fields, filledInputs);
-    if (!plan.step || plan.stop) return { filled: true, stop: plan.stop ?? 'unknown' };
+    const plan = planSubmit(scope, fields, filledInputs, { passkeyActive: passkeyPromptActive });
+    if (!plan.step || plan.stop) return { reply: { filled: true, stop: plan.stop ?? 'unknown' } };
+    const ready = await waitUntilReady(plan);
+    if (!ready) return { reply: { filled: true, stop: 'disabled' } };
     captureSubmit(scope, filledInputs[filledInputs.length - 1]);
-    const pressed = await pressOnce(plan);
-    return pressed ? { filled: true, submitted: plan.step } : { filled: true, stop: 'disabled' };
+    return {
+      reply: { filled: true, submitted: plan.step },
+      // Press on the next macrotask so sendResponse flushes to the background
+      // before a full-page POST/GET navigation tears down this content script.
+      afterReply: () => {
+        setTimeout(() => { executePress(plan); }, 0);
+      },
+    };
   }
 
-  async function runFill(message: Extract<BackgroundEvent, { type: 'fill' | 'fillGenerated' }>): Promise<FillReply> {
+  async function runFill(message: Extract<BackgroundEvent, { type: 'fill' | 'fillGenerated' }>): Promise<FillExecution> {
+    perfMark('qafl:fill-start');
     // Popup, menu and keyboard-command fills arrive mediated by the
     // background; that arrival is the external user gesture.
     gestures.markExternalGesture();
     quietMenu(2000);
     closeInlineMenu();
-    const { scope, anchor } = fillScope();
+    const wanted: 'login' | 'otp' | 'generated' = message.type === 'fillGenerated'
+      ? 'generated'
+      : (message.totp && !message.password && !message.username ? 'otp' : 'login');
+    const { scope, anchor } = fillScope(wanted);
     const fields = fieldsIn(scope, anchor);
     const written: FillTarget[] = [];
     const filled = message.type === 'fill'
@@ -443,12 +543,14 @@ function start() {
         username: message.username, password: message.password, otp: message.totp,
       }, gestures, written)
       : fillFields(fields, { generated: message.password }, gestures, written);
-    if (!filled) return false;
+    if (!filled) return { reply: false };
     // A page that drew its fields again on the first input: fill the new ones.
     const data = message.type === 'fill'
       ? { username: message.username, password: message.password, otp: message.totp }
       : { generated: message.password };
     refillRedrawn(fields, () => fieldsIn(scope, anchor?.isConnected ? anchor : undefined), data, gestures, written);
+    perfMark('qafl:fill-done');
+    perfMeasure('qafl:fill-duration', 'qafl:fill-start', 'qafl:fill-done');
     // Frameworks may put the old value back on their next render; check,
     // and write once more with the editing strategy when they did.
     const stuck = await verifyFill(written);
@@ -458,9 +560,9 @@ function start() {
       const account = (fields.username?.value ?? '').trim().slice(0, 256);
       // A form with the current password too changes an existing login.
       const change = !!fields.password && fields.newPasswords.length > 0;
-      return { filled: true, ...(account ? { account } : {}), ...(change ? { change } : {}) };
+      return { reply: { filled: true, ...(account ? { account } : {}), ...(change ? { change } : {}) } };
     }
-    if (!stuck || message.type !== 'fill' || message.submit !== true) return stuck;
+    if (!stuck || message.type !== 'fill' || message.submit !== true) return { reply: stuck };
     return submitAfterFill(scope, anchor, written);
   }
 
@@ -476,7 +578,13 @@ function start() {
       return;
     }
     if (message.type === 'fill' || message.type === 'fillGenerated') {
-      runFill(message).then(sendResponse, () => sendResponse(false));
+      runFill(message).then(
+        ({ reply, afterReply }) => {
+          sendResponse(reply);
+          afterReply?.();
+        },
+        () => sendResponse(false),
+      );
       return true;
     }
     if (message.type === 'describe') {
@@ -497,11 +605,13 @@ function start() {
   });
 
   window.addEventListener('pageshow', () => {
+    passkeyPromptActive = false;
     refreshSettings();
     scanner.scanNow();
   });
 
   window.addEventListener('pagehide', () => {
+    passkeyPromptActive = false;
     scanner.stop();
     outcomeWatch?.cancel();
     outcomeWatch = undefined;

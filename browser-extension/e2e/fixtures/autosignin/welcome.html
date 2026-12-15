@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Signed in — Qafl Auto Sign-In Fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 32px; color: #111; }
+    #state { margin-top: 16px; padding: 12px; background: #f3f4f6; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1 id="heading">Signed in</h1>
+  <p id="signed-in-account"></p>
+  <pre id="state">{}</pre>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const account = params.get('account') || '';
+    const fillMs = sessionStorage.getItem('qafl_nav_fill_ms');
+    document.getElementById('signed-in-account').textContent = account;
+    const state = { signedIn: account };
+    if (fillMs !== null) state.fillLatencyMs = Number(fillMs);
+    document.getElementById('state').textContent = JSON.stringify(state);
+  </script>
+</body>
+</html>
