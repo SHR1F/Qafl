@@ -1578,7 +1578,7 @@ private slots:
         const QList<Case> cases{
             {"systrayMinimizeOnStartup", "Start minimized", 0},
             {"hideTotpCheckBox", "one-time codes", 1},
-            {"colorPasswordsCheckBox", "Colour password", 3},
+            {"colorPasswordsCheckBox", "Color password", 3},
             {"qaflFetchSiteLogos", "Fetch site logos", 1},
             {"autoReloadOnChangeCheckBox", "Reload when the file", 0},
             {"clearSearchCheckBox", "Clear the search", 6},

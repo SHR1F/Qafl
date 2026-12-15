@@ -3461,7 +3461,7 @@ private slots:
         attach->click();
         QVERIFY(!entry->attachments()->hasKey(filename));
 
-        auto* totp = fixture.fieldAction("One-time code (2FA)");
+        auto* totp = fixture.fieldAction("One-time code");
         QVERIFY(totp);
         totp->trigger();
         auto* setup = fixture.card()->findChild<TotpSetupDialog*>();

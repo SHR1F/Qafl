@@ -463,13 +463,13 @@ namespace Qafl::BrowserHub
         qrLayout->setContentsMargins(Metrics::margins(16, 14));
         qrLayout->setSpacing(Metrics::s(10));
 
-        auto* qrTitle = new QLabel(tr("2FA QR code setup"), m_qrCard);
+        auto* qrTitle = new QLabel(tr("One-time code from a QR code"), m_qrCard);
         qrTitle->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         Qafl::Type::apply(qrTitle, Qafl::Type::subtitle);
         qrLayout->addWidget(qrTitle);
 
         auto* qrDesc = new QLabel(
-            tr("Enroll a time-based 2FA authenticator code directly from any QR code on your screen, clipboard, or image file — completely offline."),
+            tr("Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device."),
             m_qrCard);
         qrDesc->setWordWrap(true);
         qrDesc->setAlignment(Qt::AlignLeading | Qt::AlignTop);

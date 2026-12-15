@@ -62,7 +62,7 @@ namespace Qafl::Edit::detail
         col->setContentsMargins(0, 0, 0, 0);
         col->setSpacing(Metrics::s(Metrics::Space1));
 
-        m_totpFieldLabel = new QLabel(tr("One-time code (2FA)"), host);
+        m_totpFieldLabel = new QLabel(tr("One-time code"), host);
         m_totpFieldLabel->setProperty("qaflEditFieldLabel", true);
         m_totpFieldLabel->setObjectName(QStringLiteral("qaflEditTotpLabel"));
         m_totpFieldLabel->setTextFormat(Qt::PlainText);
@@ -74,7 +74,7 @@ namespace Qafl::Edit::detail
         auto* pasteRow = new QHBoxLayout;
         pasteRow->setContentsMargins(0, 0, 0, 0);
         pasteRow->setSpacing(Metrics::s(Metrics::Space1));
-        m_otpPaste = line(tr("One-time code (2FA)"), "qaflEditOtpPaste", {}, true, host);
+        m_otpPaste = line(tr("One-time code"), "qaflEditOtpPaste", {}, true, host);
         m_totpFieldLabel->setBuddy(m_otpPaste);
         m_otpPaste->setPlaceholderText(tr("Paste a setup key or otpauth:// link"));
         auto* scanBtn = new GhostButton(m_otpPaste, [] {

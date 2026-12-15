@@ -105,7 +105,7 @@ namespace Qafl::EnrollTotp
             if (!parsed.account.trimmed().isEmpty()) {
                 return parsed.account.trimmed();
             }
-            return QCoreApplication::translate("QaflEnrollTotp", "New 2FA login");
+            return QCoreApplication::translate("QaflEnrollTotp", "New login with a one-time code");
         }
     } // namespace
 
@@ -650,7 +650,7 @@ namespace Qafl::EnrollTotp
                 text += QStringLiteral(" — ") + entry->username();
             }
             if (entry->hasValidTotp()) {
-                text += QStringLiteral(" ") + tr("(has 2FA)");
+                text += QStringLiteral(" ") + tr("(has a one-time code)");
             }
             auto* item = new QListWidgetItem(text, m_entryList);
             item->setData(Qt::UserRole, entry->uuid().toString());
@@ -712,7 +712,7 @@ namespace Qafl::EnrollTotp
 
         switch (state) {
         case State::InvalidUri:
-            m_stateLabel->setText(tr("Cannot save this 2FA setup code."));
+            m_stateLabel->setText(tr("Can't save this one-time code setup."));
             m_errorLabel->setText(m_validationError);
             m_confirmButton->setEnabled(false);
             m_confirmButton->setText(tr("Save one-time code"));

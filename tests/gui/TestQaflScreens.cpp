@@ -22,7 +22,8 @@
 //   QAFL_SCREENS_OUT=<dir> QAFL_SCREENS_THEME=light|dark QAFL_SCREENS_LANG=en|ar \
 //   QT_SCALE_FACTOR=1|1.25|1.5 testqaflscreens
 //
-// Optional: QAFL_SCREENS_NAME=<name> sets the Home greeting name, QAFL_SCREENS_WIDTH=<px> the window width.
+// Optional: QAFL_SCREENS_NAME=<name> sets the Home greeting name, QAFL_SCREENS_WIDTH=<px> and
+// QAFL_SCREENS_HEIGHT=<px> the window size (spec section 5 asks for 1280x800 and 900x600).
 //
 // Files are named <theme>-<lang>-<scale>-<vault>-<screen>.png.
 
@@ -73,6 +74,13 @@ namespace
 {
     constexpr auto VaultPassword = "screens-fixture";
 
+    QSize windowSize()
+    {
+        const int width = qEnvironmentVariableIntValue("QAFL_SCREENS_WIDTH");
+        const int height = qEnvironmentVariableIntValue("QAFL_SCREENS_HEIGHT");
+        return {width > 0 ? width : 1280, height > 0 ? height : 800};
+    }
+
     QString outDir()
     {
         return qEnvironmentVariable("QAFL_SCREENS_OUT");
@@ -81,10 +89,12 @@ namespace
     QString prefix()
     {
         const auto scale = qEnvironmentVariable("QT_SCALE_FACTOR", QStringLiteral("1"));
-        return QStringLiteral("%1-%2-%3x-")
+        return QStringLiteral("%1-%2-%3x-%4x%5-")
             .arg(qEnvironmentVariable("QAFL_SCREENS_THEME", QStringLiteral("light")),
                  qEnvironmentVariable("QAFL_SCREENS_LANG", QStringLiteral("en")),
-                 QString(scale).replace(QLatin1Char('.'), QLatin1Char('_')));
+                 QString(scale).replace(QLatin1Char('.'), QLatin1Char('_')),
+                 QString::number(windowSize().width()),
+                 QString::number(windowSize().height()));
     }
 
     // 640 items. Deterministic, made-up values only.
@@ -270,7 +280,20 @@ private slots:
         shot(window.get(), QStringLiteral("large-unlock"));
         // Wrong password: the error state.
         // The unlock field is a PasswordWidget named "editPassword"; its inner QLineEdit is "passwordEdit".
-        auto* edit = window->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        // Other hidden widgets also hold a "passwordEdit"; take the unlock card's visible one.
+        QLineEdit* edit = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT(
+            [&] {
+                for (auto* candidate : window->findChildren<QLineEdit*>(QStringLiteral("passwordEdit"))) {
+                    if (candidate->isVisible() && candidate->parentWidget()
+                        && candidate->parentWidget()->objectName() == QLatin1String("editPassword")) {
+                        edit = candidate;
+                        return true;
+                    }
+                }
+                return false;
+            }(),
+            5000);
         QVERIFY2(edit, "unlock password field not found");
         edit->setText(QStringLiteral("not-the-password"));
         QTest::keyClick(edit, Qt::Key_Return);
@@ -294,7 +317,7 @@ private slots:
         auto window = newWindow();
         ApplicationSettingsWidget settings;
         settings.loadSettings();
-        settings.resize(1000, 720);
+        settings.resize(windowSize());
         settings.show();
         settle(200);
         auto* list = settings.findChild<QListWidget*>(QStringLiteral("categoryList"));
@@ -317,7 +340,7 @@ private:
     {
         auto window = std::make_unique<MainWindow>();
         window->setAllowScreenCapture(true);
-        window->resize(qEnvironmentVariableIntValue("QAFL_SCREENS_WIDTH") > 0 ? qEnvironmentVariableIntValue("QAFL_SCREENS_WIDTH") : 1160, 760);
+        window->resize(windowSize());
         window->show();
         window->activateWindow();
         settle(250);

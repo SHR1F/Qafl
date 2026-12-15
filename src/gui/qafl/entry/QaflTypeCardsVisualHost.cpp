@@ -299,8 +299,8 @@ namespace Qafl::TypeCards
         m_wifiLargeType = new QToolButton(actionsWrap);
         m_wifiLargeType->setObjectName(QStringLiteral("qaflWifiLargeTypeButton"));
         polishActionChip(m_wifiLargeType);
-        m_wifiLargeType->setText(Text::tr("Large type"));
-        m_wifiLargeType->setAccessibleName(Text::tr("Large type"));
+        m_wifiLargeType->setText(Text::tr("Show in large type"));
+        m_wifiLargeType->setAccessibleName(Text::tr("Show in large type"));
         connect(m_wifiLargeType, &QToolButton::clicked, this, &VisualHost::openWifiLargeType);
         actionsLayout->addWidget(m_wifiLargeType);
         actionsLayout->addStretch(1);

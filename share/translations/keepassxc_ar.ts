@@ -12246,6 +12246,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Use password instead</source>
         <translation>استخدم كلمة المرور بدلًا من ذلك</translation>
     </message>
+    <message>
+        <source>Wrong password. Check Caps Lock and try again.</source>
+        <translation>كلمة المرور غير صحيحة. تحقق من مفتاح Caps Lock وحاول مرة أخرى.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::EmptyState</name>
@@ -14277,6 +14281,18 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Collapsed</source>
         <translation>مطوي</translation>
+    </message>
+    <message>
+        <source>Scan one-time code QR…</source>
+        <translation>مسح رمز QR لرمز لمرة واحدة…</translation>
+    </message>
+    <message>
+        <source>One-time code QR scanned</source>
+        <translation>تم مسح رمز QR</translation>
+    </message>
+    <message>
+        <source>One-time code QR read</source>
+        <translation>تمت قراءة رمز QR</translation>
     </message>
 </context>
 <context>
@@ -17063,6 +17079,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Autofill &amp; browser</source>
         <translation>التعبئة التلقائية والمتصفح</translation>
     </message>
+    <message>
+        <source>Color password characters</source>
+        <translation>تلوين أحرف كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Tray icon color</source>
+        <translation>لون أيقونة شريط المهام</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -17192,7 +17216,7 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     </message>
     <message>
         <source>In 1Password, choose File › Export and pick 1PUX.</source>
-        <translation>في ⁦1Password⁩، اختر ⁦File › Export⁩ ثم ⁦1PUX⁩.</translation>
+        <translation>في ⁦1Password⁩، اختر ⁦File ‹ Export⁩ ثم ⁦1PUX⁩.</translation>
     </message>
     <message>
         <source>Locate your 1Password .opvault folder, then enter the vault password below.</source>
@@ -17200,11 +17224,11 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     </message>
     <message>
         <source>In Bitwarden, open Tools › Export vault and choose .json (not encrypted).</source>
-        <translation>في ⁦Bitwarden⁩، افتح ⁦Tools › Export vault⁩ واختر ⁦.json⁩ (غير مشفّر).</translation>
+        <translation>في ⁦Bitwarden⁩، افتح ⁦Tools ‹ Export vault⁩ واختر ⁦.json⁩ (غير مشفّر).</translation>
     </message>
     <message>
         <source>In Proton Pass, open Settings › Export and choose JSON (unencrypted).</source>
-        <translation>في ⁦Proton Pass⁩، افتح ⁦Settings › Export⁩ واختر ⁦JSON⁩ (غير مشفّر).</translation>
+        <translation>في ⁦Proton Pass⁩، افتح ⁦Settings ‹ Export⁩ واختر ⁦JSON⁩ (غير مشفّر).</translation>
     </message>
     <message>
         <source>Open Passwords in your browser settings and choose Export passwords.</source>
@@ -17216,7 +17240,7 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     </message>
     <message>
         <source>In Safari, choose File › Export › Passwords.</source>
-        <translation>في ⁦Safari⁩، اختر ⁦File › Export › Passwords⁩.</translation>
+        <translation>في ⁦Safari⁩، اختر ⁦File ‹ Export ‹ Passwords⁩.</translation>
     </message>
     <message>
         <source>Choose your KeePass 1 (.kdb) file and enter its master password or key file. To open a .kdbx vault directly, use Open vault instead.</source>
@@ -17741,6 +17765,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>تم حفظ الرمز لمرة واحدة</translation>
     </message>
 
+    <message>
+        <source>Show more options</source>
+        <translation>عرض خيارات أكثر</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>رمز لمرة واحدة</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Home</name>
@@ -18616,6 +18648,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Expires %1</source>
         <translation>تنتهي في %1</translation>
     </message>
+    <message>
+        <source>Show in large type</source>
+        <translation>عرض بخط كبير</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Cards</name>
@@ -18661,6 +18697,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>New 2FA login</source>
         <translation>تسجيل دخول جديد بمصادقة ثنائية</translation>
+    </message>
+    <message>
+        <source>New login with a one-time code</source>
+        <translation>تسجيل دخول جديد برمز لمرة واحدة</translation>
     </message>
 </context>
 <context>
@@ -18760,6 +18800,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Warning: This page (%1) does not match the issuer inside the QR code (%2). This can happen on lookalike or phishing sites. Verify the address carefully before continuing.</source>
         <translation>تحذير: هذه الصفحة (%1) لا تطابق الجهة المُصدرة داخل رمز QR (%2). قد يحدث ذلك في المواقع المقلّدة أو التصيّد الاحتيالي. تحقق من العنوان بعناية قبل المتابعة.</translation>
+    </message>
+    <message>
+        <source>(has a one-time code)</source>
+        <translation>(له رمز لمرة واحدة)</translation>
+    </message>
+    <message>
+        <source>Can&apos;t save this one-time code setup.</source>
+        <translation>تعذّر حفظ إعداد الرمز لمرة واحدة هذا.</translation>
     </message>
 </context>
 <context>
@@ -19015,6 +19063,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Open the latest Qafl release page to download the Qafl Browser extension.</source>
         <translation>فتح صفحة أحدث إصدار لقفل لتنزيل إضافة Qafl Browser.</translation>
     </message>
+    <message>
+        <source>One-time code from a QR code</source>
+        <translation>رمز لمرة واحدة من رمز QR</translation>
+    </message>
+    <message>
+        <source>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</source>
+        <translation>أضف رمزًا لمرة واحدة من أي رمز QR على شاشتك أو في الحافظة أو في ملف صورة. لا يغادر أي شيء جهازك.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::QrScanner</name>
@@ -19085,6 +19141,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Switch window (3s)</source>
         <translation>تبديل النافذة (3 ث)</translation>
+    </message>
+    <message>
+        <source>No one-time code QR was found on screen.</source>
+        <translation>لم يُعثر على رمز QR لرمز لمرة واحدة على الشاشة.</translation>
     </message>
 </context>
 <context>

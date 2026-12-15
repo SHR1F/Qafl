@@ -503,7 +503,7 @@ private slots:
         QTest::mouseClick(unlock, Qt::LeftButton);
         auto* inlineError = card->findChild<QLabel*>("qaflUnlockErrorLabel");
         QTRY_VERIFY(inlineError && inlineError->isVisible());
-        QCOMPARE(inlineError->text(), QStringLiteral("Wrong password. Try again."));
+        QCOMPARE(inlineError->text(), QStringLiteral("Wrong password. Check Caps Lock and try again."));
         QVERIFY(vault->isLocked());
         QCOMPARE(finished.count(), 0);
         QVERIFY(!message->isVisible());
@@ -744,7 +744,7 @@ private slots:
         auto arMessage = arOpen->findChild<MessageWidget*>("messageWidget");
         auto* arError = arOpen->findChild<QLabel*>("qaflUnlockErrorLabel");
         QTRY_VERIFY(arError && arError->isVisible());
-        QCOMPARE(arError->text(), QStringLiteral("كلمة المرور غير صحيحة. حاول مرة أخرى."));
+        QCOMPARE(arError->text(), QStringLiteral("كلمة المرور غير صحيحة. تحقق من مفتاح Caps Lock وحاول مرة أخرى."));
         QVERIFY(arMessage && !arMessage->isVisible());
         QVERIFY(arTabs->closeDatabaseTab(0));
     }
