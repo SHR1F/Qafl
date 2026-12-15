@@ -222,19 +222,53 @@ private slots:
         auto* okBtn = open.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
         QVERIFY(edit && okBtn);
 
-        // Wrong password triggers lightweight QVariantAnimation shake with NO QGraphicsEffect.
+        // Spinner timer stays stopped while idle.
+        auto* spinnerTimer = open.findChild<QTimer*>(QStringLiteral("qaflUnlockSpinnerTimer"));
+        QVERIFY(spinnerTimer);
+        QVERIFY(!spinnerTimer->isActive());
+
+        // Wrong password triggers lightweight QVariantAnimation shake with NO QGraphicsEffect,
+        // keeps the typed password selected, and stops the spinner timer after failure.
         Qafl::Motion::setEnabledOverride(true);
         const auto restoreMotion = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
         auto* card = open.findChild<QWidget*>(QStringLiteral("formContainer"));
         QVERIFY(card);
 
         QSignalSpy doneSpy(&open, &DatabaseOpenWidget::openOperationFinished);
-        edit->setText(QStringLiteral("wrong-password"));
+        bool sawShake = false;
+        const auto shakeWatch = connect(&open, &DatabaseOpenWidget::openOperationFinished, this, [&] {
+            sawShake =
+                card->findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly) != nullptr;
+        });
+        const auto disconnectShakeWatch = qScopeGuard([&] { disconnect(shakeWatch); });
+        const QString wrongPassword = QStringLiteral("wrong-password");
+        edit->setText(wrongPassword);
         okBtn->click();
         QVERIFY(open.unlockingDatabase());
+        QVERIFY(spinnerTimer->isActive());
         QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 1, 10000);
         QVERIFY(!open.unlockingDatabase());
+        QVERIFY(!spinnerTimer->isActive());
         QVERIFY(!card->graphicsEffect());
+        QCOMPARE(edit->text(), wrongPassword);
+        QCOMPARE(edit->selectedText(), wrongPassword);
+        QVERIFY(sawShake);
+        QTRY_VERIFY(!card->findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly));
+
+        // Reduced motion: no shake and no spinner timer on failure, typed password still kept.
+        sawShake = false;
+        Qafl::Motion::setEnabledOverride(false);
+        edit->setText(wrongPassword);
+        okBtn->click();
+        QVERIFY(open.unlockingDatabase());
+        QVERIFY(!spinnerTimer->isActive());
+        QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 2, 10000);
+        QVERIFY(!open.unlockingDatabase());
+        QVERIFY(!spinnerTimer->isActive());
+        QVERIFY(!sawShake);
+        QVERIFY(!card->findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly));
+        QCOMPARE(edit->text(), wrongPassword);
+        Qafl::Motion::setEnabledOverride(true);
 
         // Correct password unlocks asynchronously while a 10 ms GUI timer continues ticking.
         int uiTicks = 0;
@@ -247,10 +281,14 @@ private slots:
         edit->setText(password);
         okBtn->click();
         QVERIFY(open.unlockingDatabase());
+        QVERIFY(spinnerTimer->isActive());
         QTRY_COMPARE_WITH_TIMEOUT(acceptedSpy.count(), 1, 10000);
         tickTimer.stop();
         QCOMPARE(acceptedSpy.takeFirst().at(0).toBool(), true);
+        QVERIFY(!spinnerTimer->isActive());
         QVERIFY2(uiTicks >= 2, qPrintable(QStringLiteral("GUI loop stalled during unlock (ticks=%1)").arg(uiTicks)));
+        open.hide();
+        QVERIFY(!spinnerTimer->isActive());
     }
 
     void overrideColorIconsHitCacheAndPlaceholdersFastPath()

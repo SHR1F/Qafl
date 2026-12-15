@@ -77,6 +77,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <optional>
 
 namespace Qafl
 {
@@ -373,11 +374,14 @@ namespace Qafl
                 , m_enterComponent(enterComponent)
                 , m_edit(edit)
                 , m_usePasswordLink(usePasswordLink)
+                , m_timer(this)
             {
                 setObjectName(QStringLiteral("qaflUnlockButtonController"));
                 box->installEventFilter(this);
                 if (m_page) {
                     m_page->installEventFilter(this);
+                    connect(m_page, &DatabaseOpenWidget::openOperationFinished, this, [this] { syncBusy(); });
+                    connect(m_page, &DatabaseOpenWidget::dialogFinished, this, [this](bool) { syncBusy(); });
                 }
                 if (m_centralStack) {
                     m_centralStack->installEventFilter(this);
@@ -395,8 +399,8 @@ namespace Qafl
                 // not the password path connected upstream in the constructor.
                 QObject::disconnect(m_box, SIGNAL(accepted()), m_page, SLOT(openDatabase()));
                 connect(m_box, &QDialogButtonBox::accepted, this, [this] {
-                    // Use upstream's authoritative flag, not the 50ms-poll busy cache:
-                    // an Enter pressed right after a failed attempt must not be swallowed.
+                    // Use upstream's authoritative flag: an Enter pressed right after a failed
+                    // attempt must not be swallowed.
                     if (!m_page || m_page->unlockingDatabase()) {
                         return;
                     }
@@ -405,12 +409,13 @@ namespace Qafl
                     } else {
                         QMetaObject::invokeMethod(m_page.data(), "openDatabase", Qt::DirectConnection);
                     }
+                    syncBusy();
                 });
+                m_timer.setObjectName(QStringLiteral("qaflUnlockSpinnerTimer"));
                 m_timer.setInterval(50);
-                connect(&m_timer, &QTimer::timeout, this, &UnlockButtonController::pollBusy);
-                m_timer.start();
+                connect(&m_timer, &QTimer::timeout, this, &UnlockButtonController::tickSpinner);
                 applyMode();
-                apply();
+                syncBusy();
             }
 
             void setHelloAvailable(bool available)
@@ -425,6 +430,7 @@ namespace Qafl
                 m_helloAttempted = false;
                 m_helloAvailable = false;
                 applyMode();
+                syncBusy();
             }
 
             bool inHelloMode() const
@@ -457,6 +463,7 @@ namespace Qafl
                         return true;
                     }
                     if (event->type() == QEvent::Show) {
+                        syncBusy();
                         QTimer::singleShot(0, this, [this] {
                             if (m_page && m_page->isVisible() && !m_busy) {
                                 if (inHelloMode()) {
@@ -466,10 +473,21 @@ namespace Qafl
                                 }
                             }
                         });
+                    } else if (event->type() == QEvent::Hide) {
+                        m_timer.stop();
+                        syncBusy();
                     }
-                } else if (watched == m_centralStack.data() && event->type() == QEvent::EnabledChange
-                           && !m_centralStack->isEnabled() && m_page && m_page->isQuickUnlockPromptActive()) {
-                    m_helloAttempted = true;
+                } else if (watched == m_centralStack.data() && event->type() == QEvent::EnabledChange) {
+                    if (!m_centralStack->isEnabled() && m_page && m_page->isQuickUnlockPromptActive()) {
+                        m_helloAttempted = true;
+                    }
+                    // setUserInteractionLock() toggles centralStack before updating m_unlockingDatabase,
+                    // so sync immediately from the stack's own enabled state and confirm on the next turn.
+                    const bool stackLocked = m_centralStack->parentWidget()
+                                                 ? !m_centralStack->isEnabledTo(m_centralStack->parentWidget())
+                                                 : !m_centralStack->isEnabled();
+                    syncBusy(stackLocked);
+                    QTimer::singleShot(0, this, [this] { syncBusy(); });
                 }
                 return QObject::eventFilter(watched, event);
             }
@@ -565,12 +583,13 @@ namespace Qafl
                 return pm;
             }
 
-            void pollBusy()
+            void syncBusy(std::optional<bool> busyOverride = std::nullopt)
             {
                 if (!m_page || !m_unlock) {
+                    m_timer.stop();
                     return;
                 }
-                const bool busy = m_page->unlockingDatabase();
+                const bool busy = busyOverride.has_value() ? *busyOverride : m_page->unlockingDatabase();
                 if (busy != m_busy) {
                     m_busy = busy;
                     m_unlock->setProperty("qaflUnlockBusy", busy);
@@ -584,10 +603,25 @@ namespace Qafl
                     m_iconState = -1;
                     apply();
                 }
-                if (m_busy) {
-                    m_angle = (m_angle + 30) % 360;
-                    m_unlock->setIcon(spinnerPixmap());
+                const bool shouldAnimate = m_busy && m_page->isVisible() && Motion::enabled();
+                if (shouldAnimate) {
+                    if (!m_timer.isActive()) {
+                        m_timer.start();
+                    }
+                } else if (m_timer.isActive()) {
+                    m_timer.stop();
                 }
+            }
+
+            void tickSpinner()
+            {
+                if (!m_page || !m_unlock || !m_page->isVisible() || !m_page->unlockingDatabase()
+                    || !Motion::enabled()) {
+                    syncBusy();
+                    return;
+                }
+                m_angle = (m_angle + 30) % 360;
+                m_unlock->setIcon(spinnerPixmap());
             }
 
             QDialogButtonBox* const m_box;
@@ -1480,8 +1514,6 @@ namespace Qafl
                 ui.messageWidget->showMessage(error, MessageWidget::MessageType::Error);
             }
             if (ui.centralStack->currentWidget() == ui.mainPage && edit) {
-                // The busy poll would clear this within 50ms; do it now so the field
-                // accepts the corrected password immediately after a failure.
                 edit->setReadOnly(false);
                 edit->setProperty("qaflUnlockError", true);
                 edit->update();
@@ -1490,6 +1522,7 @@ namespace Qafl
                     edit->setFocus();
                 }
             }
+            Motion::shakeUnlockCard(ui.formContainer);
         }
     } // namespace Onboarding
 } // namespace Qafl

@@ -25,6 +25,8 @@
 #include <QStringList>
 #include <Qt>
 
+class QObject;
+
 class MainWindow;
 
 namespace Qafl::Shortcuts
@@ -44,6 +46,12 @@ namespace Qafl::Shortcuts
         QRect keycapsGroupRect;
         QList<QRect> keycapRects;
     };
+
+    // Every window-level QShortcut that should appear in the Ctrl+/ sheet carries a label set here.
+    // The sheet lists curated rows first and then generates a row for every other labelled
+    // QShortcut and every QAction with a shortcut, so the sheet cannot drift from what is bound.
+    inline constexpr const char* LabelProperty = "qaflShortcutLabel";
+    void describe(QObject* shortcut, const QString& label);
 
     void install(MainWindow* window);
     QStringList keycapTokens(const QKeySequence& sequence);

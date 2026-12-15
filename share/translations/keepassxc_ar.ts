@@ -7240,6 +7240,42 @@ Are you sure you want to continue with this file?</source>
         <source>Click the Qafl tray icon to reopen, or right-click and choose Quit Qafl to exit.</source>
         <translation>انقر على أيقونة قفل في شريط النظام لإعادة الفتح، أو انقر بزر الفأرة الأيمن واختر «إنهاء قفل» للخروج.</translation>
     </message>
+    <message>
+        <source>Minimize window</source>
+        <translation>تصغير النافذة</translation>
+    </message>
+    <message>
+        <source>Hide window</source>
+        <translation>إخفاء النافذة</translation>
+    </message>
+    <message>
+        <source>Next vault</source>
+        <translation>الخزنة التالية</translation>
+    </message>
+    <message>
+        <source>Previous vault</source>
+        <translation>الخزنة السابقة</translation>
+    </message>
+    <message>
+        <source>Go to vault %1</source>
+        <translation>الانتقال إلى الخزنة %1</translation>
+    </message>
+    <message>
+        <source>Go to last vault</source>
+        <translation>الانتقال إلى آخر خزنة</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>تكبير</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>تصغير</translation>
+    </message>
+    <message>
+        <source>Reset zoom</source>
+        <translation>إعادة التكبير إلى الوضع الافتراضي</translation>
+    </message>
 </context>
 <context>
     <name>ManageDatabase</name>
@@ -12556,6 +12592,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Keep this sheet somewhere safe. It contains no passwords.</source>
         <translation>احتفظ بهذه الورقة في مكان آمن. لا تحتوي على أي كلمات مرور.</translation>
     </message>
+    <message>
+        <source>Automatic backups are off. Turn them on in Settings, under Backups &amp; sync.</source>
+        <translation>النسخ الاحتياطي التلقائي متوقف. شغّله من الإعدادات، في قسم النسخ الاحتياطي والمزامنة.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Watchtower</name>
@@ -14034,6 +14074,10 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Sync settings</source>
         <translation>إعدادات المزامنة</translation>
+    </message>
+    <message>
+        <source>Collapse or expand sidebar</source>
+        <translation>طي الشريط الجانبي أو توسيعه</translation>
     </message>
 </context>
 <context>
@@ -17785,6 +17829,26 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Password generator</source>
         <translation>مولّد كلمات المرور</translation>
     </message>
+    <message>
+        <source>Item details</source>
+        <translation>تفاصيل العنصر</translation>
+    </message>
+    <message>
+        <source>Show or hide password</source>
+        <translation>إظهار كلمة المرور أو إخفاؤها</translation>
+    </message>
+    <message>
+        <source>Show password in large type</source>
+        <translation>عرض كلمة المرور بخط كبير</translation>
+    </message>
+    <message>
+        <source>Edit item</source>
+        <translation>تعديل العنصر</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>المزيد</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::VaultSettings</name>
@@ -19953,6 +20017,17 @@ Replace it with the encrypted copy from %3?</source>
     <message>
         <source>Recently used</source>
         <translation>المستخدمة مؤخرًا</translation>
+    </message>
+</context>
+<context>
+    <name>GroupView</name>
+    <message>
+        <source>Previous folder</source>
+        <translation>المجلد السابق</translation>
+    </message>
+    <message>
+        <source>Next folder</source>
+        <translation>المجلد التالي</translation>
     </message>
 </context>
 </TS>

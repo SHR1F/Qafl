@@ -903,9 +903,9 @@ private slots:
         QCOMPARE(widget->isSearchActive(), search);
         QCOMPARE(view->model()->rowCount(), search ? 3 : 5);
         QCOMPARE(preview->x() > view->x(), direction == Qt::LeftToRight);
-        // D1: letter-group strips make title-sort rows non-uniform (and are
-        // absent during search, where rows return to the plain 58px height).
-        QVERIFY(!view->uniformRowHeights());
+        // D1: letter-group strips make title-sort rows non-uniform. During search the strips are
+        // absent, rows return to the plain height and the view uses uniform heights (no per-row sizeHint).
+        QCOMPARE(view->uniformRowHeights(), search);
         QVERIFY(view->header()->isHidden());
         const auto row = view->visualRect(view->indexFromEntry(sample));
         QCOMPARE(row.height(), search ? 58 : 58 + 28);

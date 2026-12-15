@@ -230,11 +230,12 @@ namespace Qafl::Shell
             m_railCollapse->setAccessibleName(Text::tr("Collapse sidebar"));
             railRowLayout->addWidget(m_railCollapse, 0, Qt::AlignVCenter);
 
-            new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Backslash), this, [this] {
+            auto* collapseShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Backslash), this, [this] {
                 if (m_railCollapse && m_railCollapse->isVisible()) {
                     m_railCollapse->click();
                 }
             });
+            Shortcuts::describe(collapseShortcut, Text::tr("Collapse or expand sidebar"));
 
             connect(m_railCollapse, &QToolButton::toggled, this, [this](bool collapsed) {
                 setRailCollapsed(collapsed);

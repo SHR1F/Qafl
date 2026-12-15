@@ -517,12 +517,9 @@ namespace Qafl::Layout
                 m_timer.setInterval(std::chrono::milliseconds(16));
                 connect(&m_timer, &QTimer::timeout, this, &HoverCopyRow::step);
                 connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget*) { syncCopyVisibility(); });
-                qApp->installEventFilter(this);
-            }
-
-            ~HoverCopyRow() override
-            {
-                qApp->removeEventFilter(this);
+                // Hover comes from this row's own HoverEnter/HoverLeave. Keys are watched on the row
+                // and its children only, never through an application-wide filter that every mouse
+                // move in the app would pass through.
             }
 
             void setCopyButton(QToolButton* button)
@@ -563,15 +560,6 @@ namespace Qafl::Layout
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
-                if (event->type() == QEvent::MouseMove) {
-                    const auto* mouse = static_cast<QMouseEvent*>(event);
-                    const bool inside = isVisible() && rect().contains(mapFromGlobal(mouse->globalPosition().toPoint()));
-                    if (inside != m_hovered) {
-                        m_hovered = inside;
-                        animateTo(inside ? 1.0 : 0.0);
-                        syncCopyVisibility();
-                    }
-                }
                 if (event->type() == QEvent::KeyPress) {
                     auto* key = static_cast<QKeyEvent*>(event);
                     const bool enter = key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter;
@@ -590,6 +578,17 @@ namespace Qafl::Layout
 
             bool event(QEvent* e) override
             {
+                if (e->type() == QEvent::ChildAdded) {
+                    if (auto* child = qobject_cast<QWidget*>(static_cast<QChildEvent*>(e)->child())) {
+                        child->installEventFilter(this);
+                    }
+                } else if (e->type() == QEvent::ChildRemoved) {
+                    if (auto* child = static_cast<QChildEvent*>(e)->child()) {
+                        child->removeEventFilter(this);
+                    }
+                } else if (e->type() == QEvent::KeyPress && eventFilter(this, e)) {
+                    return true;
+                }
                 if (e->type() == QEvent::HoverEnter) {
                     m_hovered = true;
                     animateTo(1.0);
@@ -2657,6 +2656,8 @@ namespace Qafl::Layout
             HairlineDivider* m_dividerBeforeAddTotp = nullptr;
             QList<QPointer<QWidget>> m_customRows;
             QList<QPointer<QWidget>> m_extraUrlRows;
+            // What the custom and extra URL rows were built from; an unchanged item reuses its rows.
+            QString m_extraRowsSignature;
             QWidget* m_usernameRow = nullptr;
             QVBoxLayout* m_usernameCol = nullptr;
             QHBoxLayout* m_usernameActions = nullptr;

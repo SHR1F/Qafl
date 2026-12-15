@@ -316,7 +316,7 @@ namespace Qafl::EmergencySheet
                                   "muted");
             }
         } else {
-            body += paragraph(Text::tr("Automatic backups are off. Turn them on in Settings → General."));
+            body += paragraph(Text::tr("Automatic backups are off. Turn them on in Settings, under Backups & sync.").toHtmlEscaped());
         }
         body += paragraph(Text::tr("Other copies I keep (USB stick, cloud folder…):"));
         // Two ruled lines to write on.

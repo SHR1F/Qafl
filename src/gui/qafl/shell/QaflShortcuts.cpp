@@ -42,7 +42,9 @@
 #include <QMetaObject>
 #include <QPainter>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QScopedValueRollback>
+#include <QSet>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QStyle>
@@ -232,6 +234,23 @@ namespace Qafl::Shortcuts
                 }
             }
             return nullptr;
+        }
+
+        // Menu text without the mnemonic ampersand or a trailing ellipsis.
+        QString plainActionText(const QAction* action)
+        {
+            if (!action) {
+                return {};
+            }
+            QString text = action->iconText().isEmpty() ? action->text() : action->text();
+            text.remove(QRegularExpression(QStringLiteral("&(?!&)")));
+            text.replace(QStringLiteral("&&"), QStringLiteral("&"));
+            text = text.trimmed();
+            while (text.endsWith(QStringLiteral("...")) || text.endsWith(QChar(0x2026))) {
+                text.chop(text.endsWith(QChar(0x2026)) ? 1 : 3);
+                text = text.trimmed();
+            }
+            return text;
         }
 
         QKeySequence liveActionShortcut(const QAction* action)
@@ -1013,6 +1032,107 @@ namespace Qafl::Shortcuts
                     appendGroup(group, std::move(groupRows));
                 }
 
+                // Group 4: single keys that work while the item details pane has focus
+                // (PreviewCard::eventFilter in QaflLayoutPreviewCardRefresh.cpp).
+                {
+                    const QString group = Text::tr("Item details");
+                    QList<Row> groupRows;
+                    const auto addKey = [&](const QString& id, const QString& label, Qt::Key key) {
+                        const QKeySequence seq(key);
+                        const QString nativeText = seq.toString(QKeySequence::NativeText);
+                        const QStringList tokens = keycapTokens(seq);
+                        if (tokens.isEmpty() || !matchesQuery(query, label, group, nativeText, tokens)) {
+                            return;
+                        }
+                        Row row;
+                        row.kind = RowKind::Shortcut;
+                        row.id = id;
+                        row.label = label;
+                        row.nativeShortcut = nativeText;
+                        row.tokens = tokens;
+                        groupRows.append(std::move(row));
+                    };
+                    addKey(QStringLiteral("qaflDetailCopyPassword"), Text::tr("Copy password"), Qt::Key_C);
+                    addKey(QStringLiteral("qaflDetailRevealPassword"), Text::tr("Show or hide password"), Qt::Key_R);
+                    addKey(QStringLiteral("qaflDetailLargeType"), Text::tr("Show password in large type"), Qt::Key_L);
+                    addKey(QStringLiteral("qaflDetailEdit"), Text::tr("Edit item"), Qt::Key_E);
+                    appendGroup(group, std::move(groupRows));
+                }
+
+                // Group 5: every other live shortcut, generated from what is bound so the sheet cannot drift.
+                {
+                    const QString group = Text::tr("More");
+                    QList<Row> groupRows;
+                    QSet<const QObject*> listed;
+                    QSet<QString> listedKeys;
+                    for (const auto& row : std::as_const(rows)) {
+                        if (row.action) {
+                            listed.insert(row.action.data());
+                        }
+                        if (!row.nativeShortcut.isEmpty() && (row.action || row.trigger)) {
+                            listedKeys.insert(row.nativeShortcut);
+                        }
+                    }
+                    const auto acceptKey = [&](const QString& label, const QKeySequence& seq) -> std::optional<Row> {
+                        if (label.isEmpty() || seq.isEmpty()) {
+                            return std::nullopt;
+                        }
+                        const QString nativeText = seq.toString(QKeySequence::NativeText);
+                        const QStringList tokens = keycapTokens(seq);
+                        if (tokens.isEmpty() || listedKeys.contains(nativeText)
+                            || !matchesQuery(query, label, group, nativeText, tokens)) {
+                            return std::nullopt;
+                        }
+                        Row row;
+                        row.kind = RowKind::Shortcut;
+                        row.label = label;
+                        row.nativeShortcut = nativeText;
+                        row.tokens = tokens;
+                        return row;
+                    };
+                    if (m_window) {
+                        for (auto* act : m_window->findChildren<QAction*>()) {
+                            if (!act || listed.contains(act) || act->isSeparator() || act->menu()) {
+                                continue;
+                            }
+                            const QString label = plainActionText(act);
+                            auto row = acceptKey(label, liveActionShortcut(act));
+                            if (!row) {
+                                continue;
+                            }
+                            watchAction(act);
+                            row->id = act->objectName().isEmpty() ? row->nativeShortcut : act->objectName();
+                            row->enabled = act->isEnabled();
+                            row->action = act;
+                            listedKeys.insert(row->nativeShortcut);
+                            groupRows.append(std::move(*row));
+                        }
+                        for (auto* shortcut : m_window->findChildren<QShortcut*>()) {
+                            if (!shortcut || listed.contains(shortcut)) {
+                                continue;
+                            }
+                            const QString label = shortcut->property(LabelProperty).toString();
+                            auto row = acceptKey(label, shortcut->key());
+                            if (!row) {
+                                continue;
+                            }
+                            row->id = shortcut->objectName().isEmpty() ? row->nativeShortcut : shortcut->objectName();
+                            row->enabled = shortcut->isEnabled();
+                            row->trigger = [guard = QPointer<QShortcut>(shortcut)] {
+                                if (guard && guard->isEnabled()) {
+                                    emit guard->activated();
+                                }
+                            };
+                            listedKeys.insert(row->nativeShortcut);
+                            groupRows.append(std::move(*row));
+                        }
+                    }
+                    std::stable_sort(groupRows.begin(), groupRows.end(), [](const Row& a, const Row& b) {
+                        return QString::localeAwareCompare(a.label, b.label) < 0;
+                    });
+                    appendGroup(group, std::move(groupRows));
+                }
+
                 m_model->replace(std::move(rows));
                 const bool empty = m_model->rowCount() == 0;
                 m_list->setVisible(!empty);
@@ -1242,6 +1362,13 @@ namespace Qafl::Shortcuts
             result.labelRect = QStyle::visualRect(direction, inner, QRect(inner.left(), rowRect.top(), inner.width(), rowRect.height()));
         }
         return result;
+    }
+
+    void describe(QObject* shortcut, const QString& label)
+    {
+        if (shortcut) {
+            shortcut->setProperty(LabelProperty, label);
+        }
     }
 
     void install(MainWindow* window)

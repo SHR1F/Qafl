@@ -424,7 +424,7 @@ namespace Qafl::Shell
                     }
 #endif
                 },
-                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), exportMenu = QPointer<QMenu>(exportMenu), helpMenu = QPointer<QMenu>(helpMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), recentMenu = QPointer<QMenu>(recentMenu), remoteSyncMenu = QPointer<QMenu>(remoteSyncMenu), sshMenu = QPointer<QMenu>(sshMenu), viewMenu = QPointer<QMenu>(viewMenu), entriesMenu = QPointer<QMenu>(entriesMenu), groupsMenu = QPointer<QMenu>(groupsMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode), restoreBackupCopy = QPointer<QAction>(restoreBackupCopy)
+                [newItemMenu = QPointer<QMenu>(newItemMenu), importMenu = QPointer<QMenu>(importMenu), exportMenu = QPointer<QMenu>(exportMenu), helpMenu = QPointer<QMenu>(helpMenu), overflowMenu = QPointer<QMenu>(overflowMenu), vaultMenu = QPointer<QMenu>(vaultMenu), recentMenu = QPointer<QMenu>(recentMenu), remoteSyncMenu = QPointer<QMenu>(remoteSyncMenu), sshMenu = QPointer<QMenu>(sshMenu), viewMenu = QPointer<QMenu>(viewMenu), entriesMenu = QPointer<QMenu>(entriesMenu), groupsMenu = QPointer<QMenu>(groupsMenu), toolsMenu = QPointer<QMenu>(toolsMenu), focusMode = QPointer<QAction>(focusMode), mainWindow = QPointer<MainWindow>(window), restoreBackupCopy = QPointer<QAction>(restoreBackupCopy)
 #ifdef KPXC_FEATURE_NETWORK
                  , getLogos = QPointer<QAction>(getLogos)
                  , openFromCloud = QPointer<QAction>(openFromCloud)
@@ -457,7 +457,8 @@ namespace Qafl::Shell
                         overflowMenu->setIcon(icons()->icon(QStringLiteral("hammer-wrench")));
                     }
                     if (focusMode) {
-                        focusMode->setIcon(icons()->icon(QStringLiteral("panel-left")));
+                        // Mirrors in Arabic like the sidebar collapse button.
+                        focusMode->setIcon(icons()->icon(panelIconName(mainWindow.data())));
                     }
                     if (vaultMenu) {
                         vaultMenu->setIcon(icons()->icon(QStringLiteral("database-settings")));

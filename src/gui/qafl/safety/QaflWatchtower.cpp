@@ -382,14 +382,8 @@ namespace Qafl::Watchtower
                 painter.drawRoundedRect(
                     QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10), Metrics::sf(10));
             }
-
-            void resizeEvent(QResizeEvent* event) override
-            {
-                QWidget::resizeEvent(event);
-                QPainterPath path;
-                path.addRoundedRect(QRectF(rect()), Metrics::sf(10), Metrics::sf(10));
-                setMask(QRegion(path.toFillPolygon().toPolygon()));
-            }
+            // No setMask(): the rounded corners are painted above, and rebuilding a polygon mask on
+            // every resize made window resizing stutter. Children keep inside the card's margins.
         };
 
         QString relativeCheckedText(const QDateTime& when)
@@ -496,7 +490,7 @@ namespace Qafl::Watchtower
         m_lastCheckedLabel->setProperty("qaflSecondary", true);
         m_lastCheckedLabel->setAlignment(Qt::AlignCenter);
         cleanLayout->addWidget(m_lastCheckedLabel);
-        m_cleanRecheck = button(m_cleanState, Text::tr("Recheck"), "qaflRadarRecheck");
+        m_cleanRecheck = button(m_cleanState, Text::tr("Recheck"), "qaflRadarCleanRecheck");
         m_cleanRecheck->setAccessibleName(m_cleanRecheck->text());
         m_cleanRecheck->setFlat(true);
         m_cleanRecheck->setFixedHeight(Metrics::s(32));

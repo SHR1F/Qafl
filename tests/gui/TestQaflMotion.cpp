@@ -26,6 +26,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPainter>
+#include <QGraphicsOpacityEffect>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QStyleOption>
@@ -183,6 +184,22 @@ private slots:
             QCOMPARE(toast->findChild<QAbstractAnimation*>("qaflWindowFade")->duration(), 120);
         }
         QTRY_VERIFY_WITH_TIMEOUT(!toast->isVisible(), 4000);
+    }
+
+    void actionToastDropsOpacityEffectAfterFade()
+    {
+        Motion::setEnabledOverride(true);
+        QWidget window;
+        window.resize(480, 320);
+        auto* owner = new QPushButton(QStringLiteral("Delete"), &window);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        auto* toast = Motion::showActionToast(owner, QStringLiteral("Item deleted"), QStringLiteral("Undo"), [] {});
+        QVERIFY(toast);
+        QVERIFY(qobject_cast<QGraphicsOpacityEffect*>(toast->graphicsEffect()));
+        // The effect renders the toast offscreen on every paint; it must go once the fade ends.
+        QTRY_VERIFY_WITH_TIMEOUT(!toast->graphicsEffect(), 2000);
+        QVERIFY(toast->isVisible());
     }
 
     void environmentDisablesMotion()

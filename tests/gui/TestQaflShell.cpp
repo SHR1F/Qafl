@@ -4096,6 +4096,41 @@ private slots:
                                         QStringLiteral("Keyboard shortcuts")}) {
             QVERIFY2(labels.contains(expected), qPrintable(expected));
         }
+
+        // The sheet is generated from what is bound: every action with a shortcut and every labelled
+        // window shortcut has a row, and every window-level QShortcut carries a label.
+        QSet<QString> sheetKeys;
+        for (int r = 0; r < list->model()->rowCount(); ++r) {
+            const auto key = list->model()->index(r, 0).data(Qafl::Shortcuts::ShortcutTextRole).toString();
+            if (!key.isEmpty()) {
+                sheetKeys.insert(key);
+            }
+        }
+        for (auto* action : window.findChildren<QAction*>()) {
+            if (action->isSeparator() || action->menu() || action->text().isEmpty() || action->shortcut().isEmpty()) {
+                continue;
+            }
+            const auto key = action->shortcut().toString(QKeySequence::NativeText);
+            QVERIFY2(sheetKeys.contains(key), qPrintable(action->objectName() + QStringLiteral(" ") + key));
+        }
+        for (auto* shortcut : window.findChildren<QShortcut*>()) {
+            // Shortcuts that belong to a hidden page (the password generator, dialogs) are not the window's.
+            if (shortcut->context() == Qt::WidgetShortcut || shortcut->context() == Qt::WidgetWithChildrenShortcut
+                || !shortcut->parentWidget() || !shortcut->parentWidget()->isVisible() || shortcut->key().isEmpty() || shortcut->objectName() == QLatin1String("qaflCommandPaletteShortcut")
+                || shortcut->key() == QKeySequence(QKeySequence::Find)) {
+                continue;
+            }
+            const auto key = shortcut->key().toString(QKeySequence::NativeText);
+            QVERIFY2(!shortcut->property(Qafl::Shortcuts::LabelProperty).toString().isEmpty(), qPrintable(key));
+            QVERIFY2(sheetKeys.contains(key), qPrintable(key));
+        }
+        for (const QString& expected : {QStringLiteral("Item details"),
+                                        QStringLiteral("Show or hide password"),
+                                        QStringLiteral("Collapse or expand sidebar"),
+                                        QStringLiteral("Zoom in"),
+                                        QStringLiteral("Reset zoom")}) {
+            QVERIFY2(labels.contains(expected), qPrintable(expected));
+        }
         QVERIFY(!labels.contains(QStringLiteral("Password generator")));
 
         // Esc closes and returns focus to entryView.
@@ -4188,10 +4223,14 @@ private slots:
         search->setText(QStringLiteral("Copy"));
         QCoreApplication::processEvents();
         const auto filtered = rowLabels();
-        QCOMPARE(filtered, (QStringList{QStringLiteral("Items"),
-                                        QStringLiteral("Copy username"),
-                                        QStringLiteral("Copy password"),
-                                        QStringLiteral("Copy one-time code")}));
+        // The curated Items group leads; generated groups (item detail keys, other copy actions) follow.
+        QCOMPARE(filtered.mid(0, 4),
+                 (QStringList{QStringLiteral("Items"),
+                              QStringLiteral("Copy username"),
+                              QStringLiteral("Copy password"),
+                              QStringLiteral("Copy one-time code")}));
+        QVERIFY(!filtered.contains(QStringLiteral("Vault")));
+        QVERIFY(!filtered.contains(QStringLiteral("App")));
         QVERIFY(!empty->isVisible());
 
         // Arrow keys move selection across filtered rows.

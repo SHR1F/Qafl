@@ -38,6 +38,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFrame>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
@@ -167,6 +168,7 @@ private slots:
         config()->set(Config::QuickAccess_Enabled, false);
         config()->set(Config::QuickAccess_Shortcut, QStringLiteral("Ctrl+Shift+Space"));
         config()->set(Config::AutoTypeHideExpiredEntry, false);
+        config()->set(Config::GUI_HideUsernames, false);
     }
 
     void keysEscapeTabAndArrows()
@@ -597,6 +599,11 @@ private slots:
         auto* brand = panel()->findChild<QWidget*>(QStringLiteral("qaflQuickBrandMark"));
         QVERIFY(brand);
         QVERIFY(brand->mapToGlobal(QPoint(0, 0)).x() > searchEdit()->mapToGlobal(QPoint(0, 0)).x());
+        for (const auto* keycap : panel()->findChildren<QLabel*>()) {
+            if (keycap->property("qaflKeycap").toBool()) {
+                QCOMPARE(keycap->layoutDirection(), Qt::LeftToRight);
+            }
+        }
     }
 
     void secretsNotExposed()
@@ -646,6 +653,156 @@ private slots:
         assertClean();
         searchEdit()->setText(entry->title());
         assertClean();
+    }
+
+    void protectedFieldsAndHideUsernames()
+    {
+        const auto database = makeDatabase(QStringLiteral("Protected"));
+        auto* group = database->rootGroup();
+
+        const QString secretUser = QStringLiteral("zz-hidden-user-4091");
+        const QString secretHost = QStringLiteral("zz-hidden-host-4092.example");
+        const QString secretPass = QStringLiteral("zz-ref-pass-4093");
+
+        auto* protectedFields = addEntry(group, QStringLiteral("Guarded Item"));
+        protectedFields->attributes()->set(EntryAttributes::UserNameKey, secretUser, true);
+        protectedFields->attributes()->set(EntryAttributes::URLKey, QStringLiteral("https://") + secretHost, true);
+        protectedFields->setPassword(secretPass);
+        addAssociation(protectedFields, QStringLiteral("GuardedApp"), QStringLiteral("{USERNAME}{TAB}{PASSWORD}{ENTER}"));
+
+        auto* refHolder = addEntry(group, QStringLiteral("Ref Holder"), QStringLiteral("plain-user-4094"));
+        refHolder->setUuid(QUuid(QStringLiteral("{cccccccc-cccc-4ccc-8ccc-cccccccccccc}")));
+        refHolder->setPassword(secretPass);
+        refHolder->setUrl(QStringLiteral("https://userinfo4095@visible-host.example/secretpath4096?apikey=secretquery4097"));
+
+        auto* refEntry = addEntry(
+            group,
+            QStringLiteral("Linked Entry"),
+            QStringLiteral("{REF:P@I:%1}").arg(refHolder->uuid().toString(QUuid::Id128)));
+        refEntry->setPassword(QStringLiteral("other-pass"));
+
+        addTab(database);
+
+        const auto allLabelTexts = [this] {
+            QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            QStringList texts;
+            for (const auto* lbl : panel()->findChildren<QLabel*>()) {
+                if (!lbl->isHidden()) {
+                    texts.append(lbl->text());
+                }
+            }
+            return texts;
+        };
+
+        // 1. Per-entry protected username & URL + placeholder reference + URL userinfo/path/query.
+        panel()->showForWindowTitle(QStringLiteral("GuardedApp - Sign in"));
+        QCoreApplication::processEvents();
+        QVERIFY(panel()->isVisible());
+        for (const auto& text : allLabelTexts()) {
+            QVERIFY2(!text.contains(secretUser), qPrintable(text));
+            QVERIFY2(!text.contains(secretHost), qPrintable(text));
+            QVERIFY2(!text.contains(secretPass), qPrintable(text));
+        }
+        for (const auto& forbidden : {secretUser,
+                                      secretHost,
+                                      secretPass,
+                                      QStringLiteral("userinfo4095"),
+                                      QStringLiteral("secretpath4096"),
+                                      QStringLiteral("secretquery4097")}) {
+            searchEdit()->setText(forbidden);
+            QVERIFY2(panel()->resultTitles().isEmpty(), qPrintable(forbidden));
+        }
+        // Unprotected host is still searchable.
+        searchEdit()->setText(QStringLiteral("visible-host"));
+        QCOMPARE(panel()->resultTitles(), QStringList{QStringLiteral("Ref Holder")});
+        panel()->hidePanel();
+
+        // 2. Vault-level protectUsername and protectUrl.
+        database->metadata()->setProtectUsername(true);
+        database->metadata()->setProtectUrl(true);
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        searchEdit()->setText(QStringLiteral("plain-user-4094"));
+        QVERIFY(panel()->resultTitles().isEmpty());
+        searchEdit()->setText(QStringLiteral("visible-host"));
+        QVERIFY(panel()->resultTitles().isEmpty());
+        searchEdit()->setText(QStringLiteral("Ref Holder"));
+        QCOMPARE(panel()->resultTitles(), QStringList{QStringLiteral("Ref Holder")});
+        for (const auto& text : allLabelTexts()) {
+            QVERIFY2(!text.contains(QStringLiteral("plain-user-4094")), qPrintable(text));
+            QVERIFY2(!text.contains(QStringLiteral("visible-host")), qPrintable(text));
+        }
+        panel()->hidePanel();
+        database->metadata()->setProtectUsername(false);
+        database->metadata()->setProtectUrl(false);
+
+        // 3. Global GUI_HideUsernames hides usernames from both search and display.
+        config()->set(Config::GUI_HideUsernames, true);
+        const auto restoreHide = qScopeGuard([] { config()->set(Config::GUI_HideUsernames, false); });
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        searchEdit()->setText(QStringLiteral("plain-user-4094"));
+        QVERIFY(panel()->resultTitles().isEmpty());
+        searchEdit()->setText(QStringLiteral("Ref Holder"));
+        QCOMPARE(panel()->resultTitles(), QStringList{QStringLiteral("Ref Holder")});
+        for (const auto& text : allLabelTexts()) {
+            QVERIFY2(!text.contains(QStringLiteral("plain-user-4094")), qPrintable(text));
+        }
+    }
+
+    void bestCardSelectionAndEmptyUsername()
+    {
+        const auto database = makeDatabase(QStringLiteral("Personal"));
+        auto* best = addEntry(database->rootGroup(), QStringLiteral("GitHub"), QStringLiteral("dev"));
+        best->setPassword(QStringLiteral("pass-1"));
+        best->setUrl(QStringLiteral("https://github.com/login"));
+        addAssociation(best, QStringLiteral("GitHub"), QStringLiteral("{USERNAME}{TAB}{PASSWORD}{ENTER}"));
+
+        auto* second = addEntry(database->rootGroup(), QStringLiteral("No Username Entry"), QString());
+        second->setPassword(QStringLiteral("pass-2"));
+        // Best-match mode lists only items that match the window, so the second item matches too.
+        addAssociation(second, QStringLiteral("GitHub*"), QStringLiteral("{PASSWORD}{ENTER}"));
+        addTab(database);
+
+        panel()->showForWindowTitle(QStringLiteral("GitHub - Sign in"));
+        QCoreApplication::processEvents();
+        QVERIFY(panel()->isVisible());
+
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        auto* bestCard = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickBestCard"));
+        QVERIFY(bestCard);
+        QCOMPARE(bestCard->property("qaflQuickSelected").toBool(), true);
+        QVERIFY(label(QStringLiteral("qaflQuickFillKeycap")));
+
+        // Empty username row omits qaflQuickResultUsername so the title stays vertically centered.
+        auto* secondRow = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickRow"));
+        QVERIFY(secondRow);
+        QVERIFY(!secondRow->findChild<QLabel*>(QStringLiteral("qaflQuickResultUsername")));
+        auto* rowTitle = secondRow->findChild<QLabel*>(QStringLiteral("qaflQuickResultTitle"));
+        QVERIFY(rowTitle);
+        QVERIFY(qAbs(rowTitle->geometry().center().y() - secondRow->rect().center().y()) <= 2);
+
+        // Arrowing down clears the highlight and Fill [Enter] hint on the best-match card.
+        QTest::keyClick(searchEdit(), Qt::Key_Down);
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCOMPARE(panel()->selectedEntry(), second);
+        bestCard = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickBestCard"));
+        secondRow = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickRow"));
+        QVERIFY(bestCard && secondRow);
+        QCOMPARE(bestCard->property("qaflQuickSelected").toBool(), false);
+        QVERIFY(bestCard->styleSheet().contains(QStringLiteral("transparent")));
+        QVERIFY(!label(QStringLiteral("qaflQuickFillKeycap")));
+        QVERIFY(!label(QStringLiteral("qaflQuickFillText")));
+        QCOMPARE(secondRow->property("qaflQuickSelected").toBool(), true);
+
+        // Arrowing back up restores selection on the best-match card.
+        QTest::keyClick(searchEdit(), Qt::Key_Up);
+        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCOMPARE(panel()->selectedEntry(), best);
+        bestCard = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickBestCard"));
+        QVERIFY(bestCard);
+        QCOMPARE(bestCard->property("qaflQuickSelected").toBool(), true);
+        QVERIFY(label(QStringLiteral("qaflQuickFillKeycap")));
     }
 
     void settingsRegistration()

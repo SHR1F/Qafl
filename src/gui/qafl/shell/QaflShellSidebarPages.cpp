@@ -492,16 +492,23 @@ namespace Qafl::Shell
             if (!model) {
                 return;
             }
+            // Count shown rows straight from the model and the expanded state. indexBelow() forced
+            // the tree to finish a delayed layout on every call, once per row.
             int visibleRows = 0;
-            QModelIndex index = m_groups->rootIndex().isValid()
-                                     ? model->index(0, 0, m_groups->rootIndex())
-                                     : model->index(0, 0);
-            while (index.isValid()) {
-                if (!m_groups->isRowHidden(index.row(), index.parent())) {
+            const auto countRows = [&](auto&& self, const QModelIndex& parent) -> void {
+                const int rows = model->rowCount(parent);
+                for (int row = 0; row < rows; ++row) {
+                    if (m_groups->isRowHidden(row, parent)) {
+                        continue;
+                    }
                     ++visibleRows;
+                    const QModelIndex child = model->index(row, 0, parent);
+                    if (model->hasChildren(child) && m_groups->isExpanded(child)) {
+                        self(self, child);
+                    }
                 }
-                index = m_groups->indexBelow(index);
-            }
+            };
+            countRows(countRows, m_groups->rootIndex());
             const int rowHeight = Metrics::s(32);
             const int height = visibleRows * rowHeight;
             if (m_groups->height() != height) {
@@ -772,18 +779,20 @@ namespace Qafl::Shell
             sequence.insert(pos++, m_codes);
             sequence.insert(pos++, m_passkeysBtn);
             sequence.insert(pos++, m_safety);
-            if (m_railCollapse && !m_railCollapse->isHidden()) {
-                sequence.insert(pos++, m_railCollapse);
-            }
             for (auto* btn : m_pinnedButtons) {
                 if (btn && !btn->isHidden()) {
                     sequence.insert(pos++, btn);
                 }
             }
-            if (!m_categoriesHeader->isHidden() && !m_categoriesContainer->isHidden()) {
-                for (auto* btn : m_categoryButtons) {
-                    if (!btn->isHidden()) {
-                        sequence.insert(pos++, btn);
+            if (!m_categoriesHeader->isHidden()) {
+                if ((m_categoriesHeader->focusPolicy() & Qt::TabFocus) != 0) {
+                    sequence.insert(pos++, m_categoriesHeader);
+                }
+                if (!m_categoriesContainer->isHidden()) {
+                    for (auto* btn : m_categoryButtons) {
+                        if (!btn->isHidden()) {
+                            sequence.insert(pos++, btn);
+                        }
                     }
                 }
             }
@@ -802,6 +811,9 @@ namespace Qafl::Shell
             }
             if (m_settingsBtn && !m_settingsBtn->isHidden()) {
                 sequence.insert(footerPos++, m_settingsBtn);
+            }
+            if (m_railCollapse && !m_railCollapse->isHidden()) {
+                sequence.insert(footerPos++, m_railCollapse);
             }
             if (m_returnBar && m_returnBar->isVisible()) {
                 const auto entryIndex = sequence.indexOf(m_database->entryView());

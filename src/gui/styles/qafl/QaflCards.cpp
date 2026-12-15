@@ -836,6 +836,7 @@ namespace Qafl::Cards
             {
                 m_metaCache.clear();
                 m_fontCacheValid = false;
+                m_headerRowsValid = false;
             }
 
             QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex& index) const override
@@ -858,16 +859,30 @@ namespace Qafl::Cards
                 if (!letterHeadersEnabled() || !index.isValid() || isSectionHeader(index)) {
                     return false;
                 }
-                if (index.row() <= 0) {
-                    return index.row() == 0;
-                }
                 const auto* model = index.model();
                 if (!model) {
                     return false;
                 }
-                const QString current = index.data(Qt::DisplayRole).toString();
-                const QString previous = model->index(index.row() - 1, index.column()).data(Qt::DisplayRole).toString();
-                return letterKeyForTitle(current) != letterKeyForTitle(previous);
+                // sizeHint() runs for many rows on every layout. Work out which rows start a letter
+                // group in one pass and answer from that, instead of reading two titles per call.
+                watchModel(model);
+                if (!m_headerRowsValid || m_headerRows.size() != model->rowCount()) {
+                    rebuildHeaderRows(model, index.column());
+                }
+                const int row = index.row();
+                return row >= 0 && row < m_headerRows.size() && m_headerRows.at(row);
+            }
+
+            void invalidateHeaderRows()
+            {
+                m_headerRowsValid = false;
+            }
+
+            // Drop the cached row facts for one entry only. A whole-cache flush on every
+            // dataChanged made each edit or TOTP tick recompute every visible row.
+            void forgetEntry(const QUuid& uuid)
+            {
+                m_metaCache.remove(uuid);
             }
 
             void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
@@ -1179,6 +1194,57 @@ namespace Qafl::Cards
             EntryView* const m_view;
             RowHoverAnimator* const m_hover;
             mutable QHash<QUuid, RowMeta> m_metaCache;
+            mutable QVector<bool> m_headerRows;
+            mutable bool m_headerRowsValid = false;
+            mutable QPointer<const QAbstractItemModel> m_watchedModel;
+
+            void watchModel(const QAbstractItemModel* model) const
+            {
+                if (m_watchedModel == model) {
+                    return;
+                }
+                if (m_watchedModel) {
+                    QObject::disconnect(m_watchedModel, nullptr, this, nullptr);
+                }
+                m_watchedModel = model;
+                m_headerRowsValid = false;
+                auto* self = const_cast<CardDelegate*>(this);
+                const auto drop = [self] { self->m_headerRowsValid = false; };
+                connect(model, &QAbstractItemModel::modelReset, self, drop);
+                connect(model, &QAbstractItemModel::layoutChanged, self, drop);
+                connect(model, &QAbstractItemModel::rowsInserted, self, drop);
+                connect(model, &QAbstractItemModel::rowsRemoved, self, drop);
+                connect(model, &QAbstractItemModel::rowsMoved, self, drop);
+                connect(model,
+                        &QAbstractItemModel::dataChanged,
+                        self,
+                        [self](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+                            if (roles.isEmpty() || roles.contains(Qt::DisplayRole)) {
+                                self->m_headerRowsValid = false;
+                            }
+                        });
+            }
+
+            void rebuildHeaderRows(const QAbstractItemModel* model, int column) const
+            {
+                const int rows = model->rowCount();
+                m_headerRows.resize(rows);
+                QString previousKey;
+                bool havePrevious = false;
+                for (int row = 0; row < rows; ++row) {
+                    const auto idx = model->index(row, column);
+                    if (isSectionHeader(idx)) {
+                        m_headerRows[row] = false;
+                        havePrevious = false;
+                        continue;
+                    }
+                    const QString key = letterKeyForTitle(idx.data(Qt::DisplayRole).toString());
+                    m_headerRows[row] = !havePrevious || key != previousKey;
+                    previousKey = key;
+                    havePrevious = true;
+                }
+                m_headerRowsValid = true;
+            }
             mutable const void* m_lastSafetyReport = nullptr;
             mutable QFont m_cachedAppFont;
             mutable int m_cachedZoom = 0;
@@ -1242,7 +1308,18 @@ namespace Qafl::Cards
                     m_delegate->invalidateCache();
                     m_typeFilterDirty = true;
                 };
-                connect(m_entries, &QAbstractItemModel::dataChanged, this, clearMeta);
+                connect(m_entries,
+                        &QAbstractItemModel::dataChanged,
+                        this,
+                        [this](const QModelIndex& topLeft, const QModelIndex& bottomRight) {
+                            for (int row = qMax(0, topLeft.row()); row <= bottomRight.row(); ++row) {
+                                if (const auto* entry = m_entries->entryFromIndex(m_entries->index(row, 0))) {
+                                    m_delegate->forgetEntry(entry->uuid());
+                                }
+                            }
+                            m_delegate->invalidateHeaderRows();
+                            m_typeFilterDirty = true;
+                        });
                 connect(m_entries, &QAbstractItemModel::modelReset, this, clearMeta);
                 connect(m_entries, &QAbstractItemModel::rowsInserted, this, clearMeta);
                 connect(m_entries, &QAbstractItemModel::rowsRemoved, this, clearMeta);
@@ -1632,7 +1709,9 @@ namespace Qafl::Cards
                     m_view->setProperty("qaflLetterHeaders", enabled);
                 }
                 if (m_active) {
-                    m_view->setUniformRowHeights(false);
+                    // Rows are all one height unless letter strips or date headings are shown.
+                    // Uniform heights let the view skip a sizeHint call per row on every layout.
+                    m_view->setUniformRowHeights(!enabled && !datesActive());
                 }
                 m_view->doItemsLayout();
             }
