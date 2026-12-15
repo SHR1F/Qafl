@@ -43,7 +43,8 @@ class UnlockScreenTest {
 
     private fun typedLength(): Int {
         val node = compose.onNodeWithTag(UNLOCK_FIELD_TAG).fetchSemanticsNode()
-        return node.config.getOrElse(SemanticsProperties.EditableText) { null }?.text?.length ?: 0
+        val config = node.config
+        return if (config.contains(SemanticsProperties.EditableText)) config[SemanticsProperties.EditableText].text.length else 0
     }
 
     @Test
