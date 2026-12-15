@@ -744,7 +744,7 @@ private slots:
         auto arMessage = arOpen->findChild<MessageWidget*>("messageWidget");
         auto* arError = arOpen->findChild<QLabel*>("qaflUnlockErrorLabel");
         QTRY_VERIFY(arError && arError->isVisible());
-        QCOMPARE(arError->text(), QStringLiteral("كلمة المرور غير صحيحة. حاول مرة أخرى."));
+        QCOMPARE(arError->text(), QStringLiteral("كلمة المرور غير صحيحة. تحقق من مفتاح Caps Lock وحاول مرة أخرى."));
         QVERIFY(arMessage && !arMessage->isVisible());
         QVERIFY(arTabs->closeDatabaseTab(0));
     }
