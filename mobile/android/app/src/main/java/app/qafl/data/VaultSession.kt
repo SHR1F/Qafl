@@ -19,13 +19,14 @@ package app.qafl.data
 
 import android.app.ActivityManager
 import android.content.Context
+import android.util.Log
+import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.core.QaflException
 import app.qafl.core.QaflVault
 import app.qafl.core.SafetyView
 import app.qafl.core.VaultInfo
 import java.io.IOException
-import android.util.Log
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,20 @@ sealed interface UnlockResult {
     data object FileUnavailable : UnlockResult
 }
 
+/** Localized user-facing error message for a failed [UnlockResult], or null on [UnlockResult.Success]. */
+fun UnlockResult.errorMessage(context: Context, usesKeyFile: Boolean): String? = when (this) {
+    UnlockResult.Success -> null
+    UnlockResult.WrongKey -> context.getString(
+        if (usesKeyFile) R.string.error_wrong_key else R.string.error_wrong_password,
+    )
+    is UnlockResult.NeedsTooMuchMemory ->
+        context.getString(R.string.error_kdf_memory, requiredMib.toInt(), allowedMib.toInt())
+    UnlockResult.UnsupportedFormat -> context.getString(R.string.error_unsupported)
+    UnlockResult.Damaged -> context.getString(R.string.error_damaged)
+    UnlockResult.InvalidKeyFile -> context.getString(R.string.error_key_file_invalid)
+    UnlockResult.FileUnavailable -> context.getString(R.string.error_file_unavailable)
+}
+
 /**
  * The one vault that is open. Locking wipes the Rust vault (its keys and every
  * decrypted value) and drops every screen that showed it.
@@ -72,20 +87,43 @@ class VaultSession(
     private val clipboard: SecureClipboard,
     /** Where Safety runs after the list is on screen (tests pass a controlled one). */
     private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /** Where vault list disk reads/writes run off the main thread. */
+    private val io: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     val saver = VaultSaver(context, files)
     private val _open = MutableStateFlow<OpenVault?>(null)
     val open: StateFlow<OpenVault?> = _open.asStateFlow()
 
+    /** Known vaults, loaded once off the main thread and kept in sync with changes. */
+    private val _known = MutableStateFlow<List<VaultRef>>(emptyList())
+    val known: StateFlow<List<VaultRef>> = _known.asStateFlow()
+
+    private val _knownLoaded = MutableStateFlow(false)
+    val knownLoaded: StateFlow<Boolean> = _knownLoaded.asStateFlow()
+
     /** The vault the unlock screen shows (the last one opened). */
-    private val _selected = MutableStateFlow(files.known().firstOrNull())
+    private val _selected = MutableStateFlow<VaultRef?>(null)
     val selected: StateFlow<VaultRef?> = _selected.asStateFlow()
+
+    init {
+        io.launch {
+            val list = files.known()
+            if (!_knownLoaded.value) {
+                _known.value = list
+                if (_selected.value == null) _selected.value = list.firstOrNull()
+                _knownLoaded.value = true
+            }
+        }
+    }
 
     fun select(ref: VaultRef?) {
         _selected.value = ref
     }
 
-    fun knownVaults(): List<VaultRef> = files.known()
+    fun knownVaults(): List<VaultRef> = if (_knownLoaded.value) _known.value else files.known()
+
+    private fun upsertKnown(list: List<VaultRef>, ref: VaultRef): List<VaultRef> =
+        (list.filterNot { it.uri == ref.uri } + ref).sortedByDescending { it.lastOpenedMillis }
 
     /** Argon2 memory Qafl lets a vault ask for on this phone, in MiB (MOBILE.md §7, heavy KDF). */
     fun allowedKdfMemoryMib(): Long {
@@ -146,6 +184,8 @@ class VaultSession(
                 lastOpenedMillis = System.currentTimeMillis(),
             )
             files.remember(updated)
+            _known.value = files.known()
+            _knownLoaded.value = true
             _selected.value = updated
             _open.value = OpenVault(
                 updated, vault, info, items, null, files.info(ref.uri).lastModifiedMillis,
@@ -153,14 +193,16 @@ class VaultSession(
                 banner = if (fromFile == null) VaultBanner.OfflineCopy else null,
             )
             // Edits saved only on this phone last time: merge them in and sync now.
+            // save() already launches Safety, so skip the trailing launchSafety() when synced.
+            var safetyLaunched = false
             if (fromFile != null && saver.hasPendingEdits(ref.uri)) {
                 val offline = saver.readOfflineCopy(ref.uri)
                 if (offline != null && runCatching { vault.mergeFile(offline, allowedKdfMemoryMib().toULong()) }.isSuccess) {
-                    save()
+                    safetyLaunched = save() != null
                 }
             }
             // The list shows now; Safety follows in the background (it hashes every password).
-            launchSafety()
+            if (!safetyLaunched) launchSafety()
             val t = vault.unlockTimings()
             // Times only, never anything from the vault.
             Log.i(
@@ -179,6 +221,8 @@ class VaultSession(
         val info = vault.info()
         val updated = ref.copy(name = info.name.ifBlank { ref.name }, lastOpenedMillis = System.currentTimeMillis())
         files.remember(updated)
+        _known.value = files.known()
+        _knownLoaded.value = true
         _selected.value = updated
         val fingerprint = runCatching { VaultSaver.sha256(files.read(ref.uri)) }.getOrNull()
         _open.value = OpenVault(updated, vault, info, vault.items(), null, files.info(ref.uri).lastModifiedMillis, fingerprint)
@@ -246,6 +290,9 @@ class VaultSession(
 
     private val safetyRuns = java.util.concurrent.atomic.AtomicLong()
 
+    /** Number of background Safety runs scheduled in this session (for tests). */
+    internal val safetyLaunchCount: Long get() = safetyRuns.get()
+
     /** Safety runs after the list is on screen; it hashes every password once. */
     private fun launchSafety() {
         val run = safetyRuns.incrementAndGet()
@@ -276,20 +323,33 @@ class VaultSession(
     fun rememberKeyFileUse(ref: VaultRef, usesKeyFile: Boolean) {
         if (ref.usesKeyFile != usesKeyFile) {
             val updated = ref.copy(usesKeyFile = usesKeyFile)
-            files.remember(updated)
+            _known.value = upsertKnown(_known.value, updated)
+            _knownLoaded.value = true
             if (_selected.value?.uri == ref.uri) _selected.value = updated
+            io.launch {
+                files.remember(updated)
+                _known.value = files.known()
+            }
         }
     }
 
     fun forget(ref: VaultRef) {
         if (_open.value?.ref?.uri == ref.uri) lock()
         files.forget(ref.uri)
-        _selected.value = files.known().firstOrNull()
+        val remaining = files.known()
+        _known.value = remaining
+        _knownLoaded.value = true
+        _selected.value = remaining.firstOrNull()
     }
 
     fun adopt(ref: VaultRef) {
-        files.remember(ref)
+        _known.value = upsertKnown(_known.value, ref)
+        _knownLoaded.value = true
         _selected.value = ref
+        io.launch {
+            files.remember(ref)
+            _known.value = files.known()
+        }
     }
 }
 

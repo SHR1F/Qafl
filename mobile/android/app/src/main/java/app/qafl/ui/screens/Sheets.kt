@@ -378,6 +378,8 @@ fun SafetyListScreen(
     groups: List<List<ItemSummary>>,
     onBack: () -> Unit,
     onOpen: (ItemSummary) -> Unit,
+    onCopy: (ItemSummary) -> Unit = {},
+    onLongPress: (ItemSummary) -> Unit = {},
 ) {
     val c = Qafl.colors
     val m = Qafl.metrics
@@ -406,8 +408,8 @@ fun SafetyListScreen(
                 app.qafl.ui.components.ItemRow(
                     item = item,
                     onOpen = { onOpen(item) },
-                    onLongPress = { onOpen(item) },
-                    onCopy = { onOpen(item) },
+                    onLongPress = { onLongPress(item) },
+                    onCopy = { onCopy(item) },
                     modifier = Modifier
                         .groupedRow(i == 0, i == group.lastIndex, c.card, c.hairline)
                         .testTag(safetyRowTag(g, i)),

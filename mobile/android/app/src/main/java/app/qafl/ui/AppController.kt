@@ -20,6 +20,7 @@ package app.qafl.ui
 import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
+import android.view.autofill.AutofillManager
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -36,6 +37,7 @@ import app.qafl.data.OpenVault
 import app.qafl.data.UnlockResult
 import app.qafl.data.VaultFiles
 import app.qafl.data.VaultRef
+import app.qafl.data.errorMessage
 import app.qafl.ui.components.Tab
 import app.qafl.ui.components.ToastState
 import app.qafl.ui.screens.Attention
@@ -50,6 +52,8 @@ import app.qafl.ui.screens.SafetyTabState
 import app.qafl.ui.screens.UnlockUiState
 import app.qafl.ui.screens.VaultTabState
 import java.io.IOException
+import java.text.CollationKey
+import java.text.Collator
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -124,6 +128,15 @@ class AppController(private val context: Context, val graph: AppGraph) {
     var keyFileName by mutableStateOf<String?>(null)
         private set
     private var autoPromptedFor: String? = null
+    private val vaultMetaCache = mutableStateMapOf<String, String>()
+    private val biometricReadyCache = mutableStateMapOf<String, Boolean>()
+    private var unlockInfoJob: Job? = null
+
+    // Settings checks loaded off the main thread.
+    var biometricAvailable by mutableStateOf(false)
+        private set
+    var autofillServiceEnabled by mutableStateOf(false)
+        private set
 
     // Vault tab.
     var query by mutableStateOf("")
@@ -133,6 +146,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     var results by mutableStateOf<List<ItemSummary>?>(null)
         private set
     private var searchJob: Job? = null
+    private var cachedIndex: VaultIndex? = null
 
     // Codes tab.
     var codesQuery by mutableStateOf("")
@@ -223,6 +237,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         routes = routes.filter { it is Route.HowTo || it is Route.Create }
         query = ""
         results = null
+        cachedIndex = null
         filter = FILTER_ALL
         tab = Tab.Vault
         autoPromptedFor = null
@@ -231,11 +246,13 @@ class AppController(private val context: Context, val graph: AppGraph) {
     // ---------------------------------------------------------------- files
 
     fun onVaultFilePicked(uri: Uri) {
-        val ref = graph.files.adopt(uri)
-        session.lock()
-        session.adopt(ref)
-        routes = emptyList()
-        clearUnlock()
+        scope.launch {
+            val ref = withContext(Dispatchers.IO) { graph.files.adopt(uri) }
+            session.lock()
+            session.adopt(ref)
+            routes = emptyList()
+            clearUnlock()
+        }
     }
 
     fun onKeyFilePicked(uri: Uri) {
@@ -270,15 +287,47 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     // ---------------------------------------------------------------- unlock
 
-    fun unlockState(ref: VaultRef): UnlockUiState {
+    /** Loads vault file metadata and biometric readiness off the main thread. */
+    fun loadUnlockInfo(ref: VaultRef) {
         val settings = graph.settings.value
-        val bio = graph.biometric
-        val ready = settings.biometric && bio.available() && bio.hasKey(ref.uri) &&
-            !bio.passwordDue(ref.uri, settings.passwordEveryDays)
+        unlockInfoJob?.cancel()
+        unlockInfoJob = scope.launch {
+            val (meta, ready) = withContext(Dispatchers.IO) {
+                val modified = graph.files.info(ref.uri).lastModifiedMillis
+                val formatted = formatVaultMeta(ref, modified)
+                val bio = graph.biometric
+                val bioReady = settings.biometric && bio.available() && bio.hasKey(ref.uri) &&
+                    !bio.passwordDue(ref.uri, settings.passwordEveryDays)
+                formatted to bioReady
+            }
+            vaultMetaCache[ref.uri] = meta
+            biometricReadyCache[ref.uri] = ready
+            if (ready && session.open.value == null && session.selected.value?.uri == ref.uri) {
+                maybeAutoPrompt(ref)
+            }
+        }
+    }
+
+    /** Refreshes biometric availability and autofill service status off the main thread. */
+    fun refreshSettingsChecks() {
+        scope.launch {
+            val (bioOk, afOk) = withContext(Dispatchers.IO) {
+                val bio = graph.biometric.available()
+                val af = runCatching {
+                    context.getSystemService(AutofillManager::class.java)?.hasEnabledAutofillServices() == true
+                }.getOrDefault(false)
+                bio to af
+            }
+            biometricAvailable = bioOk
+            autofillServiceEnabled = afOk
+        }
+    }
+
+    fun unlockState(ref: VaultRef): UnlockUiState {
         return UnlockUiState(
             vaultName = ref.name,
             meta = vaultMeta(ref),
-            biometricReady = ready,
+            biometricReady = biometricReadyCache[ref.uri] == true,
             usesKeyFile = ref.usesKeyFile || keyFile != null,
             keyFileName = keyFileName,
             working = unlockWorking,
@@ -287,9 +336,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
         )
     }
 
-    fun vaultMeta(ref: VaultRef): String {
+    fun vaultMeta(ref: VaultRef): String = vaultMetaCache[ref.uri] ?: placeName(ref.place)
+
+    private fun formatVaultMeta(ref: VaultRef, modified: Long?): String {
         val place = placeName(ref.place)
-        val modified = graph.files.info(ref.uri).lastModifiedMillis
         return if (modified != null) {
             val ago = DateUtils.getRelativeTimeSpanString(modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
             context.getString(R.string.unlock_meta, ago.toString().lowercase(Locale.getDefault()), place)
@@ -304,13 +354,15 @@ class AppController(private val context: Context, val graph: AppGraph) {
     /** Opens the biometric prompt once when Unlock appears (MOBILE.md §5.1). */
     fun maybeAutoPrompt(ref: VaultRef) {
         if (autoPromptedFor == ref.uri) return
+        if (biometricReadyCache[ref.uri] != true) return
         autoPromptedFor = ref.uri
-        if (unlockState(ref).biometricReady) unlockWithBiometric(ref)
+        unlockWithBiometric(ref)
     }
 
     fun unlockWithBiometric(ref: VaultRef) {
         val cipher = graph.biometric.decryptCipher(ref.uri)
         if (cipher == null) {
+            biometricReadyCache[ref.uri] = false
             unlockError = context.getString(R.string.error_biometric_changed)
             unlockErrorCount++
             return
@@ -324,6 +376,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             } catch (e: Exception) {
                 unlockWorking = false
                 graph.biometric.delete(ref.uri)
+                biometricReadyCache[ref.uri] = false
                 unlockError = context.getString(R.string.error_biometric_changed)
                 unlockErrorCount++
                 return@promptBiometric
@@ -349,18 +402,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     private fun handle(result: UnlockResult, ref: VaultRef, viaPassword: Boolean) {
-        val message = when (result) {
-            UnlockResult.Success -> null
-            UnlockResult.WrongKey -> context.getString(
-                if (keyFile != null || ref.usesKeyFile) R.string.error_wrong_key else R.string.error_wrong_password,
-            )
-            is UnlockResult.NeedsTooMuchMemory ->
-                context.getString(R.string.error_kdf_memory, result.requiredMib.toInt(), result.allowedMib.toInt())
-            UnlockResult.UnsupportedFormat -> context.getString(R.string.error_unsupported)
-            UnlockResult.Damaged -> context.getString(R.string.error_damaged)
-            UnlockResult.InvalidKeyFile -> context.getString(R.string.error_key_file_invalid)
-            UnlockResult.FileUnavailable -> context.getString(R.string.error_file_unavailable)
-        }
+        val message = result.errorMessage(context, keyFile != null || ref.usesKeyFile)
         if (message != null) {
             unlockError = message
             unlockErrorCount++
@@ -396,6 +438,13 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     // ---------------------------------------------------------------- vault tab
 
+    fun vaultIndex(items: List<ItemSummary>, locale: Locale = Locale.getDefault()): VaultIndex {
+        val tag = locale.toLanguageTag()
+        val current = cachedIndex
+        if (current != null && current.source === items && current.localeTag == tag) return current
+        return buildVaultIndex(items, locale).also { cachedIndex = it }
+    }
+
     fun changeQuery(text: String) {
         focusSearchOnce = false
         query = text
@@ -405,10 +454,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
             results = null
             return
         }
+        val byId = vaultIndex(open.items).byId
         searchJob = scope.launch {
             val found = withContext(Dispatchers.Default) {
                 val ids = runCatching { open.vault.search(text, 200u) }.getOrDefault(emptyList())
-                val byId = open.items.associateBy { it.id }
                 ids.mapNotNull { byId[it] }
             }
             if (query == text) results = found
@@ -419,17 +468,12 @@ class AppController(private val context: Context, val graph: AppGraph) {
         filter = value
     }
 
-    fun vaultTabState(open: OpenVault): VaultTabState {
-        val items = open.items
-        val types = items.map { it.typeId }.toSet()
-        val chips = buildList {
-            for (id in listOf("login", "card")) if (id in types) add(id)
-            if (items.any { it.hasPasskey }) add(FILTER_PASSKEYS)
-            for (id in listOf("secure-note", "wifi")) if (id in types) add(id)
-            for (id in listOf("identity", "api-key", "bank-account", "passport", "server", "software-licence")) {
-                if (id in types) add(id)
-            }
-        }
+    fun vaultTabState(
+        open: OpenVault,
+        index: VaultIndex = vaultIndex(open.items),
+        filtered: List<ItemSummary>? = filterItems(index.all, filter),
+        openKeyboardSetting: Boolean = graph.settings.value.keyboardOnVault,
+    ): VaultTabState {
         val safety = open.safety
         val attention = safety?.let {
             val reused = it.reused.sumOf { group -> group.size }
@@ -439,11 +483,11 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
         return VaultTabState(
             vaultName = open.ref.name,
-            itemCount = items.size,
-            recent = items.filter { it.usedUnix > 0 }.sortedByDescending { it.usedUnix }.take(5),
-            favorites = items.filter { it.favorite }.sortedBy { it.title.lowercase() },
-            all = items.sortedBy { it.title.lowercase() },
-            chips = chips,
+            itemCount = open.items.size,
+            recent = index.recent,
+            favorites = index.favorites,
+            all = index.all,
+            chips = index.chips,
             filter = filter,
             query = query,
             results = results,
@@ -454,8 +498,9 @@ class AppController(private val context: Context, val graph: AppGraph) {
                 app.qafl.data.VaultBanner.Merged -> context.getString(R.string.banner_merged)
                 null -> null
             },
-            openKeyboard = graph.settings.value.keyboardOnVault || focusSearchOnce,
+            openKeyboard = openKeyboardSetting || focusSearchOnce,
             canCreate = true,
+            filtered = filtered,
         )
     }
 
@@ -481,15 +526,22 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val open = session.open.value ?: return
         val view = runCatching { open.vault.code(id, nowSeconds().toULong()) }.getOrNull() ?: return
         val bytes = if (view.remaining.toInt() <= 5) view.nextCode else view.code
-        view.code.fill(0)
         graph.clipboard.copy(bytes, true, graph.settings.value.clipboardSeconds)
+        view.code.fill(0)
         view.nextCode.fill(0)
         toast.show(context.getString(R.string.toast_code_copied), clearsIn())
     }
 
     fun code(id: String): CodeUi? {
         val open = session.open.value ?: return null
-        val v = runCatching { open.vault.code(id, nowSeconds().toULong()) }.getOrNull() ?: return null
+        return codeFrom(open, id, nowSeconds())
+    }
+
+    suspend fun loadCode(open: OpenVault, id: String, unixSec: Long = nowSeconds()): CodeUi? =
+        withContext(Dispatchers.Default) { codeFrom(open, id, unixSec) }
+
+    private fun codeFrom(open: OpenVault, id: String, unixSec: Long): CodeUi? {
+        val v = runCatching { open.vault.code(id, unixSec.toULong()) }.getOrNull() ?: return null
         val code = app.qafl.core.formatCode(v.code.decodeToString())
         val next = app.qafl.core.formatCode(v.nextCode.decodeToString())
         v.code.fill(0)
@@ -497,16 +549,28 @@ class AppController(private val context: Context, val graph: AppGraph) {
         return CodeUi(code, next, v.remaining.toInt(), v.period.toInt(), v.steam)
     }
 
-    fun codeRows(open: OpenVault): List<CodeRowUi> {
+    suspend fun loadCodeRows(
+        open: OpenVault,
+        query: String = codesQuery,
+        locale: Locale = Locale.getDefault(),
+        unixSec: Long = nowSeconds(),
+    ): List<CodeRowUi> = withContext(Dispatchers.Default) {
+        computeCodeRows(open, query, locale, unixSec)
+    }
+
+    fun codeRows(open: OpenVault): List<CodeRowUi> =
+        computeCodeRows(open, codesQuery, Locale.getDefault(), nowSeconds())
+
+    private fun computeCodeRows(open: OpenVault, query: String, locale: Locale, unixSec: Long): List<CodeRowUi> {
         val items = open.items.filter { it.hasCode }
-        val filtered = if (codesQuery.isBlank()) {
+        val filtered = if (query.isBlank()) {
             items
         } else {
-            val ids = runCatching { open.vault.search(codesQuery, 500u) }.getOrDefault(emptyList()).toSet()
+            val ids = runCatching { open.vault.search(query, 500u) }.getOrDefault(emptyList()).toSet()
             items.filter { it.id in ids }
         }
-        return filtered.sortedBy { it.title.lowercase() }.mapNotNull { item ->
-            val code = code(item.id) ?: return@mapNotNull null
+        return sortItemsByTitle(filtered, locale).mapNotNull { item ->
+            val code = codeFrom(open, item.id, unixSec) ?: return@mapNotNull null
             val name = if (item.subtitle.isNotEmpty() && item.subtitleIsLtr) {
                 item.title + " · " + item.subtitle.substringBefore('@')
             } else {
@@ -531,8 +595,9 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun health(id: String): HealthUi? {
         val open = session.open.value ?: return null
+        val safety = open.safety ?: return null
         val h = runCatching { open.vault.itemHealth(id, nowSeconds()) }.getOrNull() ?: return null
-        return HealthUi(h.quality, h.reusedWith.toInt(), expired = open.safety?.expired?.contains(id) == true)
+        return HealthUi(h.quality, h.reusedWith.toInt(), expired = safety.expired.contains(id))
     }
 
     fun lastUsed(item: ItemSummary): String {
@@ -1029,7 +1094,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val after = change(before)
         scope.launch { graph.settingsStore.update(change) }
         // Turning biometrics off deletes every wrapped key (MOBILE.md §7).
-        if (before.biometric && !after.biometric) graph.biometric.deleteAll()
+        if (before.biometric && !after.biometric) {
+            graph.biometric.deleteAll()
+            biometricReadyCache.clear()
+        }
     }
 
     private fun nowSeconds(): Long = System.currentTimeMillis() / 1000
@@ -1059,4 +1127,92 @@ fun safetyGroups(items: List<ItemSummary>, safety: app.qafl.core.SafetyView?, ch
         SafetyCheck.NoCode -> listOf(map(s.noCode))
         SafetyCheck.Expiring -> listOf(map(s.expired + s.expiring))
     }.filter { it.isNotEmpty() }
+}
+
+/**
+ * Pre-sorted and indexed view of a vault's items, recomputed only when [source] or
+ * [localeTag] changes so composition never sorts or indexes the full vault repeatedly.
+ */
+class VaultIndex(
+    val source: List<ItemSummary>,
+    val localeTag: String,
+    val all: List<ItemSummary>,
+    val favorites: List<ItemSummary>,
+    val recent: List<ItemSummary>,
+    val chips: List<String>,
+    val byId: Map<String, ItemSummary>,
+)
+
+private class SortEntry(val item: ItemSummary, val key: CollationKey) : Comparable<SortEntry> {
+    override fun compareTo(other: SortEntry): Int {
+        val cmp = key.compareTo(other.key)
+        return if (cmp != 0) cmp else item.id.compareTo(other.item.id)
+    }
+}
+
+/**
+ * Sorts [items] by title with [Collator] for [locale] (locale-correct Arabic and Latin order).
+ * Precomputes [CollationKey] once per item so comparisons are fast byte-array comparisons.
+ */
+fun sortItemsByTitle(items: List<ItemSummary>, locale: Locale = Locale.getDefault()): List<ItemSummary> {
+    if (items.size <= 1) return items
+    val collator = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
+    val entries = Array(items.size) { i -> SortEntry(items[i], collator.getCollationKey(items[i].title)) }
+    entries.sort()
+    return List(entries.size) { entries[it].item }
+}
+
+/** Top [limit] recently used items (`usedUnix > 0`) in O(n) without sorting the full list. */
+fun topRecentItems(items: List<ItemSummary>, limit: Int = 5): List<ItemSummary> {
+    if (limit <= 0 || items.isEmpty()) return emptyList()
+    val top = ArrayList<ItemSummary>(limit + 1)
+    for (item in items) {
+        if (item.usedUnix <= 0) continue
+        if (top.size < limit || item.usedUnix > top.last().usedUnix) {
+            var pos = top.size
+            while (pos > 0 && item.usedUnix > top[pos - 1].usedUnix) pos--
+            top.add(pos, item)
+            if (top.size > limit) top.removeAt(limit)
+        }
+    }
+    return top
+}
+
+/** Builds a [VaultIndex] in a single scan plus one locale-collated sort. */
+fun buildVaultIndex(items: List<ItemSummary>, locale: Locale = Locale.getDefault()): VaultIndex {
+    val types = HashSet<String>(16)
+    var hasPasskey = false
+    val byId = HashMap<String, ItemSummary>((items.size * 4) / 3 + 1)
+    for (item in items) {
+        types.add(item.typeId)
+        if (item.hasPasskey) hasPasskey = true
+        byId[item.id] = item
+    }
+    val chips = buildList {
+        for (id in listOf("login", "card")) if (id in types) add(id)
+        if (hasPasskey) add(FILTER_PASSKEYS)
+        for (id in listOf("secure-note", "wifi")) if (id in types) add(id)
+        for (id in listOf("identity", "api-key", "bank-account", "passport", "server", "software-licence")) {
+            if (id in types) add(id)
+        }
+    }
+    val all = sortItemsByTitle(items, locale)
+    val favorites = all.filter { it.favorite }
+    val recent = topRecentItems(items, 5)
+    return VaultIndex(
+        source = items,
+        localeTag = locale.toLanguageTag(),
+        all = all,
+        favorites = favorites,
+        recent = recent,
+        chips = chips,
+        byId = byId,
+    )
+}
+
+/** Filters an already-sorted item list by category chip. */
+fun filterItems(all: List<ItemSummary>, filter: String): List<ItemSummary> = when (filter) {
+    FILTER_ALL -> all
+    FILTER_PASSKEYS -> all.filter { it.hasPasskey }
+    else -> all.filter { it.typeId == filter }
 }

@@ -70,6 +70,7 @@ class PasskeyActivity : FragmentActivity() {
     private var caller: Caller? = null
     private var itemId: String? = null
     private var verifying = false
+    private var autoPrompted = false
 
     /** Who asked: a website (via a privileged browser) or an app. */
     private data class Caller(val origin: String, val webHost: String?, val packageName: String)
@@ -106,9 +107,12 @@ class PasskeyActivity : FragmentActivity() {
             val open by graph.session.open.collectAsState()
             val selected by graph.session.selected.collectAsState()
             LaunchedEffect(open) { onVaultState(open != null) }
-            LaunchedEffect(Unit) {
+            LaunchedEffect(selected?.uri) {
                 val ref = selected
-                if (open == null && ref != null) unlocker.biometric(ref, getString(R.string.biometric_unlock_title))
+                if (open == null && ref != null && !autoPrompted) {
+                    autoPrompted = true
+                    unlocker.biometric(ref, getString(R.string.biometric_unlock_title), auto = true)
+                }
             }
             QaflTheme(mode = settings.theme, accent = settings.accent) {
                 PasskeySheet(

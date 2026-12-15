@@ -35,6 +35,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -67,7 +70,47 @@ data class CodeRowUi(
     val code: CodeUi,
 )
 
-data class CodesTabState(val rows: List<CodeRowUi>, val query: String = "", val canScan: Boolean = false)
+data class CodesTabState(
+    val rows: List<CodeRowUi>,
+    val query: String = "",
+    val canScan: Boolean = false,
+    /**
+     * Live wall-clock time provider (ms) for cheap per-frame progress updates without
+     * recomputing FFI codes. Null in static previews/screenshots (uses [CodeUi.remaining]).
+     */
+    val nowMillis: (() -> Long)? = null,
+    /** Unix second when [rows] were computed, for seamless rollover to [CodeUi.next]. */
+    val generatedAtSec: Long? = null,
+)
+
+/** Remaining whole seconds in the current TOTP period at [nowMillis], in `1..periodSec`. */
+fun remainingSeconds(nowMillis: Long, periodSec: Int): Int {
+    val period = periodSec.coerceAtLeast(1).toLong()
+    val nowSec = Math.floorDiv(nowMillis, 1000L)
+    return (period - Math.floorMod(nowSec, period)).toInt()
+}
+
+/** Smooth remaining fraction in `(0f, 1f]` of the current TOTP period at [nowMillis]. */
+fun codeProgress(nowMillis: Long, periodSec: Int): Float {
+    val periodMs = periodSec.coerceAtLeast(1).toLong() * 1000L
+    val elapsedMs = Math.floorMod(nowMillis, periodMs)
+    return (periodMs - elapsedMs).toFloat() / periodMs.toFloat()
+}
+
+/**
+ * Earliest Unix second at which any row in [rows] enters its next TOTP period after
+ * [generatedAtSec] (normally once every 30 s). Returns 0 when [rows] is empty.
+ */
+fun nextCodeBoundarySec(rows: List<CodeRowUi>, generatedAtSec: Long): Long {
+    if (rows.isEmpty()) return 0L
+    var soonest = Long.MAX_VALUE
+    for (row in rows) {
+        val period = row.code.period.coerceAtLeast(1).toLong()
+        val boundary = (Math.floorDiv(generatedAtSec, period) + 1L) * period
+        if (boundary < soonest) soonest = boundary
+    }
+    return soonest
+}
 
 /** The Codes tab (MOBILE.md §5.4): every one-time code, a replacement for an authenticator app. */
 @Composable
@@ -112,32 +155,82 @@ fun CodesTab(
             }
         }
         itemsIndexed(state.rows, key = { _, row -> row.id }) { index, row ->
-            val ending = row.code.remaining <= 5
-            val shown = row.code.code
-            Column(Modifier.groupedRow(index == 0, index == state.rows.lastIndex, c.card, c.hairline)) {
-                if (index > 0) RowDivider()
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .tapRow(onClick = { onCopy(row) }, label = stringResource(R.string.copy_code))
-                        .heightIn(min = 76.dp)
-                        .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    LetterTile(row.tileLetter, row.tileHue)
-                    Column(Modifier.weight(1f)) {
-                        Text(row.name, style = t.caption.copy(fontSize = 14.sp), color = c.textSecondary, maxLines = 1)
-                        LtrText(shown, t.codeList.copy(fontWeight = FontWeight.Medium), if (ending) c.attentionText else c.text)
-                    }
-                    CountdownRing(
-                        row.code.remaining.toFloat() / row.code.period.coerceAtLeast(1),
-                        if (ending) c.attentionText else c.accent,
-                        label = row.code.remaining.toString(),
-                    )
-                }
-            }
+            CodeRowItem(
+                row = row,
+                nowMillis = state.nowMillis,
+                generatedAtSec = state.generatedAtSec,
+                first = index == 0,
+                last = index == state.rows.lastIndex,
+                showDivider = index > 0,
+                onCopy = { onCopy(row) },
+            )
         }
         item(key = "end") { Box(Modifier.width(1.dp)) }
     }
+}
+
+@Composable
+private fun CodeRowItem(
+    row: CodeRowUi,
+    nowMillis: (() -> Long)?,
+    generatedAtSec: Long?,
+    first: Boolean,
+    last: Boolean,
+    showDivider: Boolean,
+    onCopy: () -> Unit,
+) {
+    val c = Qafl.colors
+    val t = Qafl.type
+    val period = row.code.period.coerceAtLeast(1)
+    val ending by remember(row, nowMillis) {
+        derivedStateOf {
+            val rem = if (nowMillis != null) remainingSeconds(nowMillis(), period) else row.code.remaining
+            rem <= 5
+        }
+    }
+    val shown by remember(row, nowMillis, generatedAtSec) {
+        derivedStateOf {
+            if (nowMillis != null && generatedAtSec != null) {
+                val p = period.toLong()
+                val stepNow = Math.floorDiv(Math.floorDiv(nowMillis(), 1000L), p)
+                val stepGen = Math.floorDiv(generatedAtSec, p)
+                if (stepNow == stepGen + 1L) row.code.next else row.code.code
+            } else {
+                row.code.code
+            }
+        }
+    }
+    Column(Modifier.groupedRow(first, last, c.card, c.hairline)) {
+        if (showDivider) RowDivider()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .tapRow(onClick = onCopy, label = stringResource(R.string.copy_code))
+                .heightIn(min = 76.dp)
+                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LetterTile(row.tileLetter, row.tileHue)
+            Column(Modifier.weight(1f)) {
+                Text(row.name, style = t.caption.copy(fontSize = 14.sp), color = c.textSecondary, maxLines = 1)
+                LtrText(shown, t.codeList.copy(fontWeight = FontWeight.Medium), if (ending) c.attentionText else c.text)
+            }
+            LiveCountdownRing(row.code, nowMillis)
+        }
+    }
+}
+
+@Composable
+private fun LiveCountdownRing(code: CodeUi, nowMillis: (() -> Long)?) {
+    val c = Qafl.colors
+    val period = code.period.coerceAtLeast(1)
+    val now = nowMillis?.invoke()
+    val progress = if (now != null) codeProgress(now, period) else code.remaining.toFloat() / period
+    val remaining = if (now != null) remainingSeconds(now, period) else code.remaining
+    CountdownRing(
+        progress,
+        if (remaining <= 5) c.attentionText else c.accent,
+        label = remaining.toString(),
+    )
 }

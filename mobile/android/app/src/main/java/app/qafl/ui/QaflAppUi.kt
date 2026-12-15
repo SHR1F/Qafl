@@ -24,23 +24,36 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.qafl.BuildConfig
 import app.qafl.R
 import app.qafl.data.OpenVault
+import app.qafl.data.VaultRef
 import app.qafl.ui.components.QaflNavBar
 import app.qafl.ui.components.QaflToast
 import app.qafl.ui.components.Tab
 import app.qafl.ui.components.fieldLabel
+import app.qafl.ui.screens.CodeRowUi
+import app.qafl.ui.screens.CodeUi
 import app.qafl.ui.screens.CodesTab
 import app.qafl.ui.screens.CodesTabState
 import app.qafl.ui.screens.CreateVaultScreen
@@ -65,7 +78,10 @@ import app.qafl.ui.screens.VaultSwitcherContent
 import app.qafl.ui.screens.VaultTab
 import app.qafl.ui.screens.VaultTabActions
 import app.qafl.ui.screens.WifiQrContent
+import app.qafl.ui.screens.nextCodeBoundarySec
+import app.qafl.ui.screens.remainingSeconds
 import app.qafl.ui.theme.Qafl
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 /** The whole app: the base screen (first run, unlock or the tabs), pages on top, sheets. */
@@ -74,6 +90,9 @@ fun QaflAppUi(controller: AppController) {
     val graph = controller.graph
     val open by graph.session.open.collectAsState()
     val selected by graph.session.selected.collectAsState()
+    val known by graph.session.known.collectAsState()
+    val knownLoaded by graph.session.knownLoaded.collectAsState()
+    val settings by graph.settings.collectAsState()
     val c = Qafl.colors
 
     BackHandler(enabled = controller.routes.isNotEmpty() || controller.sheet != null) {
@@ -143,24 +162,32 @@ fun QaflAppUi(controller: AppController) {
                 LargeTypeScreen(fieldLabel(top.key), controller.revealed[top.key].orEmpty()) { controller.back() }
             }
             current != null && top is Route.SafetyList -> {
+                val context = LocalContext.current
                 val (title, body) = when (top.check) {
                     SafetyCheck.Reused -> R.string.check_reused to R.string.check_reused_explain
                     SafetyCheck.Weak -> R.string.check_weak to R.string.check_weak_explain
                     SafetyCheck.NoCode -> R.string.check_no_code to R.string.check_no_code_explain
                     SafetyCheck.Expiring -> R.string.check_expiring to R.string.check_expiring_explain
                 }
+                val groups = remember(current.items, current.safety, top.check) {
+                    controller.safetyGroups(current, top.check)
+                }
                 SafetyListScreen(
                     androidx.compose.ui.res.stringResource(title),
                     androidx.compose.ui.res.stringResource(body),
-                    controller.safetyGroups(current, top.check),
+                    groups,
                     onBack = { controller.back() },
                     onOpen = { controller.push(Route.Item(it.id)) },
+                    onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
+                    onLongPress = { controller.sheet = Sheet.Quick(it) },
                 )
             }
-            current != null -> MainTabs(controller, current)
+            current != null -> MainTabs(controller, current, known)
             selected != null -> {
                 val ref = selected!!
-                LaunchedEffect(ref.uri) { controller.maybeAutoPrompt(ref) }
+                LaunchedEffect(ref.uri, settings.biometric, settings.passwordEveryDays) {
+                    controller.loadUnlockInfo(ref)
+                }
                 UnlockScreen(
                     state = controller.unlockState(ref),
                     onPassword = { controller.unlockWithPassword(ref, it) },
@@ -169,6 +196,7 @@ fun QaflAppUi(controller: AppController) {
                     onSwitchVault = { controller.sheet = app.qafl.ui.Sheet.Switcher },
                 )
             }
+            !knownLoaded -> Box(Modifier.fillMaxSize().background(c.screen))
             else -> FirstRunScreen(
                 onOpen = { controller.host?.pickVaultFile() },
                 onCreate = { controller.push(Route.Create) },
@@ -185,10 +213,10 @@ fun QaflAppUi(controller: AppController) {
     when (val sheet = controller.sheet) {
         null -> Unit
         is Sheet.Switcher -> QaflSheet(onDismiss = { controller.sheet = null }) {
-            val vaults = graph.session.knownVaults()
+            val places = remember(known) { known.associate { it.uri to controller.placeName(it.place) } }
             VaultSwitcherContent(
-                vaults = vaults,
-                places = vaults.associate { it.uri to controller.placeName(it.place) },
+                vaults = known,
+                places = places,
                 currentUri = open?.ref?.uri ?: selected?.uri,
                 onPick = controller::switchTo,
                 onOpenAnother = {
@@ -272,10 +300,23 @@ fun QaflAppUi(controller: AppController) {
 }
 
 @Composable
-private fun MainTabs(controller: AppController, open: OpenVault) {
+private fun MainTabs(controller: AppController, open: OpenVault, known: List<VaultRef>) {
     val graph = controller.graph
     val settings by graph.settings.collectAsState()
     val context = LocalContext.current
+    val locales = LocalConfiguration.current.locales
+    val locale = if (locales.isEmpty) Locale.getDefault() else locales[0]
+    val vaultIndex = remember(open.items, locale.toLanguageTag()) {
+        controller.vaultIndex(open.items, locale)
+    }
+    val filteredItems by remember(vaultIndex) {
+        derivedStateOf { filterItems(vaultIndex.all, controller.filter) }
+    }
+    val vaultTabState by remember(open, vaultIndex, settings.keyboardOnVault) {
+        derivedStateOf {
+            controller.vaultTabState(open, vaultIndex, filteredItems, settings.keyboardOnVault)
+        }
+    }
     LaunchedEffect(open.vault) { controller.runShortcut() }
     LaunchedEffect(open.vault) {
         withFrameNanos { }
@@ -293,7 +334,7 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
         Box(Modifier.weight(1f)) {
             when (controller.tab) {
                 Tab.Vault -> VaultTab(
-                    state = controller.vaultTabState(open),
+                    state = vaultTabState,
                     actions = VaultTabActions(
                         onQuery = controller::changeQuery,
                         onFilter = controller::changeFilter,
@@ -307,40 +348,36 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
                     ),
                     bottomPadding = 0.dp,
                 )
-                Tab.Codes -> {
-                    val tick = remember { mutableIntStateOf(0) }
-                    LaunchedEffect(Unit) {
-                        while (true) {
-                            delay(1000 - System.currentTimeMillis() % 1000)
-                            tick.intValue++
-                        }
-                    }
-                    val rows = remember(tick.intValue, controller.codesQuery, open) { controller.codeRows(open) }
-                    CodesTab(
-                        state = CodesTabState(rows, controller.codesQuery, canScan = true),
-                        onQuery = { controller.codesQuery = it },
-                        onCopy = { controller.copyCode(it.id) },
-                        onScan = { controller.startScan() },
+                Tab.Codes -> CodesTabHost(controller, open, locale)
+                Tab.Safety -> {
+                    val safetyState = remember(open.safety) { controller.safetyState(open) }
+                    SafetyTab(
+                        state = safetyState,
+                        onOpen = { controller.push(Route.SafetyList(it)) },
                         bottomPadding = 0.dp,
                     )
                 }
-                Tab.Safety -> SafetyTab(
-                    state = controller.safetyState(open),
-                    onOpen = { controller.push(Route.SafetyList(it)) },
-                    bottomPadding = 0.dp,
-                )
                 Tab.Settings -> {
-                    val vaults = graph.session.knownVaults()
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    LaunchedEffect(Unit) { controller.refreshSettingsChecks() }
+                    DisposableEffect(lifecycleOwner) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) controller.refreshSettingsChecks()
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
+                    val places = remember(known) { known.associate { it.uri to controller.placeName(it.place) } }
                     SettingsTab(
                         state = SettingsTabState(
                             settings = settings,
-                            biometricAvailable = graph.biometric.available(),
-                            vaults = vaults,
-                            places = vaults.associate { it.uri to controller.placeName(it.place) },
+                            biometricAvailable = controller.biometricAvailable,
+                            vaults = known,
+                            places = places,
                             currentVaultUri = open.ref.uri,
                             version = BuildConfig.VERSION_NAME,
                             showAutofill = true,
-                            autofillEnabled = autofillEnabled(context),
+                            autofillEnabled = controller.autofillServiceEnabled,
                             showPasskeys = android.os.Build.VERSION.SDK_INT >= 34,
                         ),
                         actions = SettingsActions(
@@ -363,31 +400,92 @@ private fun MainTabs(controller: AppController, open: OpenVault) {
     }
 }
 
-private fun autofillEnabled(context: android.content.Context): Boolean =
-    runCatching {
-        context.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true
-    }.getOrDefault(false)
+private class CodeSnapshot(
+    val rows: List<CodeRowUi>,
+    val generatedAtSec: Long,
+    val nextBoundarySec: Long,
+) {
+    companion object {
+        val Empty = CodeSnapshot(emptyList(), 0L, 0L)
+    }
+}
+
+@Composable
+private fun CodesTabHost(controller: AppController, open: OpenVault, locale: Locale) {
+    var snapshot by remember(open.vault) { mutableStateOf(CodeSnapshot.Empty) }
+    var refreshGeneration by remember(open.vault) { mutableIntStateOf(0) }
+    var pendingRefreshFor by remember(open.vault) { mutableStateOf<CodeSnapshot?>(null) }
+    val nowMillis = remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(open.items, controller.codesQuery, locale.toLanguageTag(), refreshGeneration) {
+        val nowSec = Math.floorDiv(System.currentTimeMillis(), 1000L)
+        val rows = controller.loadCodeRows(open, controller.codesQuery, locale, nowSec)
+        val nextBoundary = nextCodeBoundarySec(rows, nowSec)
+        snapshot = CodeSnapshot(rows, nowSec, nextBoundary)
+    }
+    LaunchedEffect(open.vault) {
+        while (true) {
+            withFrameMillis {
+                val now = System.currentTimeMillis()
+                nowMillis.longValue = now
+                val snap = snapshot
+                if (snap.rows.isNotEmpty() && pendingRefreshFor !== snap) {
+                    val nowSec = Math.floorDiv(now, 1000L)
+                    if (nowSec >= snap.nextBoundarySec || nowSec < snap.generatedAtSec) {
+                        pendingRefreshFor = snap
+                        refreshGeneration++
+                    }
+                }
+            }
+        }
+    }
+    CodesTab(
+        state = CodesTabState(
+            rows = snapshot.rows,
+            query = controller.codesQuery,
+            canScan = true,
+            nowMillis = { nowMillis.longValue },
+            generatedAtSec = snapshot.generatedAtSec,
+        ),
+        onQuery = { controller.codesQuery = it },
+        onCopy = { controller.copyCode(it.id) },
+        onScan = { controller.startScan() },
+        bottomPadding = 0.dp,
+    )
+}
 
 private fun copyName(context: android.content.Context, key: String): String = fieldLabel(context, key)
 
 @Composable
 private fun ItemPage(controller: AppController, open: OpenVault, id: String) {
-    val detail = remember(id, open) { runCatching { open.vault.item(id) }.getOrNull() }
+    val detail = remember(id, open.items) { runCatching { open.vault.item(id) }.getOrNull() }
     if (detail == null) {
         LaunchedEffect(id) { controller.back() }
         return
     }
     val context = LocalContext.current
-    val tick = remember { mutableIntStateOf(0) }
+    var code by remember(id, open.items) { mutableStateOf<CodeUi?>(null) }
     if (detail.summary.hasCode) {
-        LaunchedEffect(id) {
+        LaunchedEffect(id, open.items) {
             while (true) {
-                delay(1000 - System.currentTimeMillis() % 1000)
-                tick.intValue++
+                val nowSec = Math.floorDiv(System.currentTimeMillis(), 1000L)
+                val fresh = controller.loadCode(open, id, nowSec)
+                code = fresh
+                if (fresh == null) break
+                val period = fresh.period.coerceAtLeast(1)
+                val boundarySec = (Math.floorDiv(nowSec, period.toLong()) + 1L) * period.toLong()
+                while (true) {
+                    val nowMs = System.currentTimeMillis()
+                    val waitMs = (1000L - Math.floorMod(nowMs, 1000L)).coerceAtLeast(16L)
+                    delay(waitMs)
+                    val afterMs = System.currentTimeMillis()
+                    val afterSec = Math.floorDiv(afterMs, 1000L)
+                    if (afterSec >= boundarySec || afterSec < nowSec) break
+                    code = fresh.copy(remaining = remainingSeconds(afterMs, period))
+                }
             }
         }
     }
-    val code = remember(tick.intValue, id, open) { if (detail.summary.hasCode) controller.code(id) else null }
     val health = remember(id, open.safety) { controller.health(id) }
     ItemScreen(
         state = ItemScreenState(

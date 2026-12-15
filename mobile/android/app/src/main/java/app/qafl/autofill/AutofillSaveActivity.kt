@@ -42,6 +42,7 @@ class AutofillSaveActivity : FragmentActivity() {
     private var pending: PendingSave? = null
     private var state by mutableStateOf(SaveUiState())
     private lateinit var unlocker: SheetUnlocker
+    private var autoPrompted = false
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(app.qafl.ui.theme.LatinDigitsContext(newBase))
@@ -66,9 +67,12 @@ class AutofillSaveActivity : FragmentActivity() {
             val open by graph.session.open.collectAsState()
             val selected by graph.session.selected.collectAsState()
             LaunchedEffect(open) { if (open != null) loadChoices() }
-            LaunchedEffect(Unit) {
+            LaunchedEffect(selected?.uri) {
                 val ref = selected
-                if (open == null && ref != null) unlocker.biometric(ref, getString(R.string.save_title))
+                if (open == null && ref != null && !autoPrompted) {
+                    autoPrompted = true
+                    unlocker.biometric(ref, getString(R.string.save_title), auto = true)
+                }
             }
             QaflTheme(mode = settings.theme, accent = settings.accent) {
                 SaveSheet(

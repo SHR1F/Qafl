@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,9 +32,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,7 +105,7 @@ fun AutofillSheet(
             .clickable(onClick = onDismiss, indication = null, interactionSource = null),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Column(
+        LazyColumn(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
@@ -111,69 +113,95 @@ fun AutofillSheet(
                 .clickable(enabled = false) {}
                 .navigationBarsPadding()
                 .imePadding()
-                .heightIn(max = 640.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .heightIn(max = 640.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SheetHandle() }
-            Row(
-                Modifier.padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Crest(42.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.autofill_sign_in_to, state.title),
-                        style = t.sheetTitle,
-                        color = c.text,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        val linked = state.matches.isNotEmpty()
-                        QIcon(if (state.web || linked) QaflIcons.ShieldOk else QaflIcons.Info, if (state.web || linked) c.accent else c.textSecondary, size = 14.dp)
-                        val line = when {
-                            state.web -> stringResource(R.string.autofill_website, state.title)
-                            linked -> stringResource(R.string.autofill_linked_app, state.packageName)
-                            else -> stringResource(R.string.autofill_unlinked_app, state.packageName)
+            item(key = "handle") {
+                Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) { SheetHandle() }
+            }
+            item(key = "header") {
+                Row(
+                    Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Crest(42.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.autofill_sign_in_to, state.title),
+                            style = t.sheetTitle,
+                            color = c.text,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            val linked = state.matches.isNotEmpty()
+                            QIcon(if (state.web || linked) QaflIcons.ShieldOk else QaflIcons.Info, if (state.web || linked) c.accent else c.textSecondary, size = 14.dp)
+                            val line = when {
+                                state.web -> stringResource(R.string.autofill_website, state.title)
+                                linked -> stringResource(R.string.autofill_linked_app, state.packageName)
+                                else -> stringResource(R.string.autofill_unlinked_app, state.packageName)
+                            }
+                            LtrText(line, t.caption, c.textSecondary)
                         }
-                        LtrText(line, t.caption, c.textSecondary)
                     }
                 }
             }
 
             val confirm = state.confirmLink
             when {
-                confirm != null -> LinkQuestion(state, confirm, onConfirmLink)
-                state.locked -> LockedPart(state, onPassword, onBiometric)
-                state.searching -> SearchPart(state, onQuery, onFill)
-                else -> MatchesPart(state, onFill)
+                confirm != null -> item(key = "confirm") { LinkQuestion(state, confirm, onConfirmLink) }
+                state.locked -> item(key = "locked") {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LockedPart(state, onPassword, onBiometric)
+                    }
+                }
+                state.searching -> {
+                    item(key = "search_field") {
+                        Box(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                            SearchField(state.query, onQuery, stringResource(R.string.autofill_search_all), height = 48.dp)
+                        }
+                    }
+                    items(state.results, key = { it.id }) { item ->
+                        OptionRow(item, best = false, onFill = onFill)
+                    }
+                }
+                else -> {
+                    itemsIndexed(state.matches, key = { _, item -> item.id }) { i, item ->
+                        OptionRow(item, best = i == 0, onFill = onFill)
+                    }
+                }
             }
 
-            if (state.message != null) Text(state.message, style = t.caption, color = c.danger)
+            if (state.message != null) {
+                item(key = "message") {
+                    Text(state.message, style = t.caption, color = c.danger, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
 
             if (!state.locked && !state.searching && confirm == null) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                item(key = "footer") {
                     Row(
-                        Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button, onClick = onSearchMode)
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 4.dp),
+                        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        QIcon(QaflIcons.Search, c.tintText, size = 18.dp)
-                        Text(stringResource(R.string.autofill_search_all), style = t.bodyStrong.copy(fontSize = 15.sp), color = c.tintText)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (state.biometricReady) {
-                        QIcon(QaflIcons.FingerprintSmall, c.textSecondary, size = 16.dp)
-                        Text(stringResource(R.string.autofill_fingerprint_confirms), style = t.caption, color = c.textSecondary, modifier = Modifier.padding(start = 6.dp))
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(role = Role.Button, onClick = onSearchMode)
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            QIcon(QaflIcons.Search, c.tintText, size = 18.dp)
+                            Text(stringResource(R.string.autofill_search_all), style = t.bodyStrong.copy(fontSize = 15.sp), color = c.tintText)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (state.biometricReady) {
+                            QIcon(QaflIcons.FingerprintSmall, c.textSecondary, size = 16.dp)
+                            Text(stringResource(R.string.autofill_fingerprint_confirms), style = t.caption, color = c.textSecondary, modifier = Modifier.padding(start = 6.dp))
+                        }
                     }
                 }
             }
@@ -223,21 +251,6 @@ private fun OptionRow(item: ItemSummary, best: Boolean, onFill: (ItemSummary) ->
 }
 
 @Composable
-private fun MatchesPart(state: SheetUiState, onFill: (ItemSummary) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        state.matches.forEachIndexed { i, item -> OptionRow(item, best = i == 0, onFill = onFill) }
-    }
-}
-
-@Composable
-private fun SearchPart(state: SheetUiState, onQuery: (String) -> Unit, onFill: (ItemSummary) -> Unit) {
-    SearchField(state.query, onQuery, stringResource(R.string.autofill_search_all), height = 48.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (item in state.results) OptionRow(item, best = false, onFill = onFill)
-    }
-}
-
-@Composable
 private fun LockedPart(state: SheetUiState, onPassword: (ByteArray) -> Unit, onBiometric: () -> Unit) {
     SheetUnlock(state.vaultName, state.biometricReady, state.working, state.error, onPassword, onBiometric)
 }
@@ -264,9 +277,7 @@ fun SheetUnlock(
         stringResource(R.string.unlock_go),
         {
             if (password.isNotEmpty() && !working) {
-                val bytes = password.encodeToByteArray()
-                password = ""
-                onPassword(bytes)
+                onPassword(password.encodeToByteArray())
             }
         },
         Modifier.fillMaxWidth(),

@@ -30,7 +30,7 @@
 //!   byte arrays to Kotlin.
 //! - Errors carry no titles, values or paths.
 
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
 use qafl_core::domain::{self, DomainIndex};
 use qafl_core::health::{self, Quality};
@@ -38,12 +38,12 @@ use qafl_core::item_type::{self, TYPE_ATTRIBUTE};
 use qafl_core::model::{Entry, Group};
 use qafl_core::passgen::{self, PassphraseOptions, PasswordOptions};
 use qafl_core::passkey;
-use qafl_core::safety::{self, SafetyReport};
+use qafl_core::safety::{self, SafetyAnalysis, SafetyReport, SafetySnapshot};
 use qafl_core::scan;
 use qafl_core::search::{split_tags, SearchIndex};
 use qafl_core::{
     tile, totp, Argon2Settings, Cipher, CompositeKey, Compression, Error, KdbxTime, KdfSettings,
-    MergeMode, OpenTimings, Vault,
+    MergeMode, OpenTimings, SecretString, Vault,
 };
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
@@ -443,7 +443,8 @@ struct State {
     key: CompositeKey,
     search: SearchIndex,
     domains: DomainIndex,
-    safety: Option<SafetyReport>,
+    revision: u64,
+    safety: Option<Arc<SafetyAnalysis>>,
 }
 
 impl State {
@@ -451,6 +452,7 @@ impl State {
     fn rebuild(&mut self) {
         self.search = SearchIndex::build(&self.vault);
         self.domains = DomainIndex::build(&self.vault);
+        self.revision = self.revision.wrapping_add(1);
         self.safety = None;
     }
 }
@@ -664,7 +666,10 @@ fn folder_paths(group: &Group, prefix: &str, bin: Option<Uuid>, out: &mut Vec<Fo
 /// [`QaflVault::lock`].
 #[derive(uniffi::Object)]
 pub struct QaflVault {
-    state: Mutex<Option<State>>,
+    state: RwLock<Option<State>>,
+    /// Serializes concurrent `safety()` runs without blocking reads or writes on `state`.
+    /// Lock ordering: always acquire `safety_lock` before `state`.
+    safety_lock: Mutex<()>,
     timings: UnlockTimings,
 }
 
@@ -924,6 +929,43 @@ fn wifi_escape(value: &str) -> String {
     out
 }
 
+fn safety_view(report: &SafetyReport) -> SafetyView {
+    SafetyView {
+        score: report.score,
+        eligible: report.eligible as u32,
+        attention: report.attention as u32,
+        reused: report.reused.iter().map(|group| ids(group)).collect(),
+        weak: report.weak.iter().map(|(id, _)| id.to_string()).collect(),
+        expired: ids(&report.expired),
+        expiring: ids(&report.expiring),
+        old: ids(&report.old),
+        no_code: ids(&report.no_code),
+        no_passkey: ids(&report.no_passkey),
+    }
+}
+
+enum SafetyPlan {
+    Cached(Arc<SafetyAnalysis>),
+    Run {
+        revision: u64,
+        snapshot: SafetySnapshot,
+    },
+}
+
+struct SingleEntryHealthInput {
+    password: SecretString,
+    url: String,
+    has_code: bool,
+    has_passkey: bool,
+    is_login: bool,
+    exclude_from_reports: bool,
+}
+
+enum HealthLookup {
+    Cached(ItemHealth),
+    Single(SingleEntryHealthInput),
+}
+
 impl QaflVault {
     fn new(vault: Vault, key: CompositeKey) -> Arc<Self> {
         Self::new_timed(vault, key, OpenTimings::default())
@@ -941,25 +983,39 @@ impl QaflVault {
             index_ms: millis(started.elapsed()),
         };
         Arc::new(Self {
-            state: Mutex::new(Some(State {
+            state: RwLock::new(Some(State {
                 vault,
                 key,
                 search,
                 domains,
+                revision: 0,
                 safety: None,
             })),
+            safety_lock: Mutex::new(()),
             timings,
         })
     }
 
-    fn lock_state(&self) -> MutexGuard<'_, Option<State>> {
+    fn read_state(&self) -> RwLockReadGuard<'_, Option<State>> {
         self.state
-            .lock()
+            .read()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn with<T>(&self, f: impl FnOnce(&mut State) -> Result<T>) -> Result<T> {
-        let mut guard = self.lock_state();
+    fn write_state(&self) -> RwLockWriteGuard<'_, Option<State>> {
+        self.state
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn with_read<T>(&self, f: impl FnOnce(&State) -> Result<T>) -> Result<T> {
+        let guard = self.read_state();
+        let state = guard.as_ref().ok_or(QaflError::Locked)?;
+        f(state)
+    }
+
+    fn with_write<T>(&self, f: impl FnOnce(&mut State) -> Result<T>) -> Result<T> {
+        let mut guard = self.write_state();
         let state = guard.as_mut().ok_or(QaflError::Locked)?;
         f(state)
     }
@@ -1045,29 +1101,29 @@ impl QaflVault {
     /// Wipe the decrypted vault and the key. Every later call fails with
     /// [`QaflError::Locked`].
     pub fn lock(&self) {
-        let mut guard = self.lock_state();
+        let mut guard = self.write_state();
         *guard = None;
     }
 
     /// Whether [`QaflVault::lock`] was called.
     pub fn is_locked(&self) -> bool {
-        self.lock_state().is_none()
+        self.read_state().is_none()
     }
 
     /// The raw composite key (32 bytes, secret: the app wraps it with a
     /// Keystore key that needs a biometric, then wipes it).
     pub fn raw_key(&self) -> Result<Vec<u8>> {
-        self.with(|state| Ok(state.key.raw_bytes().to_vec()))
+        self.with_read(|state| Ok(state.key.raw_bytes().to_vec()))
     }
 
     /// The encrypted file bytes to write (fresh seeds and IVs).
     pub fn save(&self) -> Result<Vec<u8>> {
-        self.with(|state| Ok(state.vault.save(&state.key)?))
+        self.with_read(|state| Ok(state.vault.save(&state.key)?))
     }
 
     /// Name and size.
     pub fn info(&self) -> Result<VaultInfo> {
-        self.with(|state| {
+        self.with_read(|state| {
             Ok(VaultInfo {
                 name: state.vault.metadata.name.clone(),
                 item_count: state.search.len() as u32,
@@ -1078,7 +1134,7 @@ impl QaflVault {
 
     /// Every item outside the recycle bin.
     pub fn items(&self) -> Result<Vec<ItemSummary>> {
-        self.with(|state| {
+        self.with_read(|state| {
             let mut out = Vec::with_capacity(state.search.len());
             for_each_entry(&state.vault, |entry, group| {
                 out.push(summary(&state.vault, entry, group))
@@ -1094,13 +1150,13 @@ impl QaflVault {
 
     /// Item ids matching `query`, best first.
     pub fn search(&self, query: String, limit: u32) -> Result<Vec<String>> {
-        self.with(|state| Ok(ids(&state.search.search(&query, limit as usize))))
+        self.with_read(|state| Ok(ids(&state.search.search(&query, limit as usize))))
     }
 
     /// The item page's data (no secrets).
     pub fn item(&self, id: String) -> Result<ItemDetail> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_read(|state| {
             let (entry, group) = find_with_group(&state.vault, &uuid).ok_or(QaflError::NotFound)?;
             Ok(detail(&state.vault, entry, group))
         })
@@ -1110,7 +1166,7 @@ impl QaflVault {
     /// the app wipes the bytes after use.
     pub fn field_value(&self, id: String, key: String) -> Result<Vec<u8>> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_read(|state| {
             let entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
@@ -1123,7 +1179,7 @@ impl QaflVault {
     /// The values the editor starts from (secrets included, for editing).
     pub fn edit_values(&self, id: String) -> Result<ItemEdit> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_read(|state| {
             let entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
@@ -1171,7 +1227,7 @@ impl QaflVault {
     /// Returns whether anything changed.
     pub fn update_item(&self, id: String, edit: ItemEdit) -> Result<bool> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_write(|state| {
             let mut entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
@@ -1198,7 +1254,7 @@ impl QaflVault {
         folder_id: Option<String>,
         edit: ItemEdit,
     ) -> Result<String> {
-        self.with(|state| {
+        self.with_write(|state| {
             let item_type = item_type::by_id(&type_id).unwrap_or(&item_type::ITEM_TYPES[0]);
             let mut entry = Entry::new();
             if item_type.id != "login" {
@@ -1219,7 +1275,7 @@ impl QaflVault {
     /// Copy an item as a new one ("Copy of …" naming is left to the app's title).
     pub fn duplicate_item(&self, id: String, title: String) -> Result<String> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_write(|state| {
             let (entry, group) = find_with_group(&state.vault, &uuid).ok_or(QaflError::NotFound)?;
             let group = group.uuid;
             let mut copy = entry.clone();
@@ -1238,7 +1294,7 @@ impl QaflVault {
     /// otherwise for good. Returns whether it went to the recycle bin.
     pub fn delete_item(&self, id: String) -> Result<bool> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_write(|state| {
             let vault = &mut state.vault;
             let in_bin = recycle_bin(vault).is_some_and(|bin| {
                 vault
@@ -1287,7 +1343,7 @@ impl QaflVault {
     pub fn move_item(&self, id: String, folder_id: String) -> Result<()> {
         let uuid = parse_id(&id)?;
         let target = parse_id(&folder_id)?;
-        self.with(|state| {
+        self.with_write(|state| {
             let vault = &mut state.vault;
             if vault.root_group.find_group_by_uuid(&target).is_none() {
                 return Err(QaflError::NotFound);
@@ -1308,7 +1364,7 @@ impl QaflVault {
     /// Mark or unmark a favorite (the "Favorite" tag; history is kept).
     pub fn set_favorite(&self, id: String, favorite: bool) -> Result<bool> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_write(|state| {
             let changed = state
                 .vault
                 .edit_entry(&uuid, |e| set_favorite_tag(e, favorite))?;
@@ -1321,7 +1377,7 @@ impl QaflVault {
 
     /// Every folder outside the recycle bin, root first.
     pub fn folders(&self) -> Result<Vec<FolderView>> {
-        self.with(|state| {
+        self.with_read(|state| {
             let mut out = Vec::new();
             folder_paths(
                 &state.vault.root_group,
@@ -1336,7 +1392,7 @@ impl QaflVault {
     /// Earlier versions of an item, newest first.
     pub fn history(&self, id: String) -> Result<Vec<HistoryView>> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_read(|state| {
             let entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
@@ -1357,7 +1413,7 @@ impl QaflVault {
     /// The password of history version `index` (0 is the newest). Secret.
     pub fn history_password(&self, id: String, index: u32) -> Result<Vec<u8>> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_read(|state| {
             let entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
@@ -1378,7 +1434,7 @@ impl QaflVault {
     /// whether the item changed (false when it was already linked).
     pub fn link_app(&self, id: String, package: String) -> Result<bool> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_write(|state| {
             let mut linked = false;
             state
                 .vault
@@ -1395,7 +1451,7 @@ impl QaflVault {
     /// The old version goes to history. Returns whether the item changed.
     pub fn link_web(&self, id: String, host: String) -> Result<bool> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_write(|state| {
             let mut linked = false;
             state
                 .vault
@@ -1412,12 +1468,14 @@ impl QaflVault {
     /// newer change wins per item, both histories are kept and deletions
     /// are honoured. The other copy must open with this vault's key.
     pub fn merge_file(&self, other: Vec<u8>, max_kdf_memory_mib: u64) -> Result<MergeView> {
-        self.with(|state| {
-            let theirs = Vault::open_with_memory_limit(
-                &other,
-                &state.key,
-                max_kdf_memory_mib.saturating_mul(1024 * 1024),
-            )?;
+        let key = self.with_read(|state| Ok(state.key.clone()))?;
+        let theirs = Vault::open_with_memory_limit(
+            &other,
+            &key,
+            max_kdf_memory_mib.saturating_mul(1024 * 1024),
+        )?;
+        drop(key);
+        self.with_write(|state| {
             let summary = state.vault.merge_from(&theirs, MergeMode::Synchronize);
             let changed = summary.changed();
             if changed {
@@ -1436,7 +1494,7 @@ impl QaflVault {
     /// The item's one-time code at `unix_time`, if it has one.
     pub fn code(&self, id: String, unix_time: u64) -> Result<Option<CodeView>> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_read(|state| {
             let entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
@@ -1472,7 +1530,7 @@ impl QaflVault {
                 })
             }
         };
-        self.with(|state| {
+        self.with_read(|state| {
             let mut views = Vec::with_capacity(codes.len());
             for code in &codes {
                 let wanted = code.title().trim().to_lowercase();
@@ -1522,7 +1580,7 @@ impl QaflVault {
         let codes = scanned(text).map_err(|_| QaflError::Invalid {
             reason: "not a one-time code QR code".to_owned(),
         })?;
-        self.with(|state| {
+        self.with_write(|state| {
             let mut changed = Vec::new();
             for target in targets {
                 let code = codes.get(target.index as usize).ok_or(QaflError::Invalid {
@@ -1576,7 +1634,7 @@ impl QaflVault {
                 reason: "no password to save".to_owned(),
             });
         }
-        self.with(|state| {
+        self.with_write(|state| {
             let id = match item_id {
                 Some(id) => {
                     let uuid = parse_id(&id)?;
@@ -1616,7 +1674,7 @@ impl QaflVault {
     /// Passkeys for a relying party, in vault order.
     pub fn passkeys_for(&self, rp_id: String) -> Result<Vec<PasskeyMatch>> {
         let rp_id = rp_id.trim().trim_end_matches('.').to_ascii_lowercase();
-        self.with(|state| {
+        self.with_read(|state| {
             let mut out = Vec::new();
             for_each_entry(&state.vault, |entry, _| {
                 if let Some(pk) = passkey::from_entry(entry) {
@@ -1646,7 +1704,7 @@ impl QaflVault {
     ) -> Result<String> {
         let uuid = parse_id(&item_id)?;
         let client = client_data(client_data_json, client_data_hash)?;
-        self.with(|state| {
+        self.with_read(|state| {
             let entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
@@ -1672,7 +1730,7 @@ impl QaflVault {
             algorithms: request.algorithms,
         };
         let registration = passkey::register(&create, &client).map_err(passkey_error)?;
-        self.with(|state| {
+        self.with_write(|state| {
             let id = match item_id {
                 Some(id) => {
                     let uuid = parse_id(&id)?;
@@ -1728,7 +1786,7 @@ impl QaflVault {
     /// password). Made on the phone, shown as a QR code for guests.
     pub fn wifi_qr_payload(&self, id: String) -> Result<Vec<u8>> {
         let uuid = parse_id(&id)?;
-        self.with(|state| {
+        self.with_read(|state| {
             let entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
@@ -1757,57 +1815,103 @@ impl QaflVault {
     }
 
     /// The Safety check at `unix_now` (cached until the vault changes).
+    ///
+    /// Snapshots only the fields needed under a short read lock and runs the
+    /// analysis without holding the vault lock, so UI and autofill calls never
+    /// wait for Safety.
     pub fn safety(&self, unix_now: i64) -> Result<SafetyView> {
-        self.with(|state| {
-            if state.safety.is_none() {
-                state.safety = Some(safety::analyze(&state.vault, KdbxTime::from_unix(unix_now)));
+        if let Some(analysis) = self.with_read(|state| Ok(state.safety.clone()))? {
+            return Ok(safety_view(&analysis.report));
+        }
+        let _run_guard = self
+            .safety_lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let plan = self.with_read(|state| {
+            if let Some(analysis) = &state.safety {
+                Ok(SafetyPlan::Cached(Arc::clone(analysis)))
+            } else {
+                Ok(SafetyPlan::Run {
+                    revision: state.revision,
+                    snapshot: SafetySnapshot::from_vault(&state.vault),
+                })
             }
-            let report = state.safety.as_ref().expect("computed above");
-            Ok(SafetyView {
-                score: report.score,
-                eligible: report.eligible as u32,
-                attention: report.attention as u32,
-                reused: report.reused.iter().map(|group| ids(group)).collect(),
-                weak: report.weak.iter().map(|(id, _)| id.to_string()).collect(),
-                expired: ids(&report.expired),
-                expiring: ids(&report.expiring),
-                old: ids(&report.old),
-                no_code: ids(&report.no_code),
-                no_passkey: ids(&report.no_passkey),
-            })
-        })
+        })?;
+        let (revision, snapshot) = match plan {
+            SafetyPlan::Cached(analysis) => return Ok(safety_view(&analysis.report)),
+            SafetyPlan::Run { revision, snapshot } => (revision, snapshot),
+        };
+        let analysis = Arc::new(snapshot.analyze(KdbxTime::from_unix(unix_now)));
+        drop(snapshot);
+        let view = safety_view(&analysis.report);
+        self.with_write(|state| {
+            if state.revision == revision {
+                state.safety = Some(analysis);
+            }
+            Ok(())
+        })?;
+        Ok(view)
     }
 
     /// The item's password health, for its page.
+    ///
+    /// Uses the per-item results cached by the last Safety analysis and never
+    /// triggers a full vault analysis synchronously. When Safety has not yet
+    /// finished for the current vault state, evaluates only this single item
+    /// outside the vault lock.
     pub fn item_health(&self, id: String, unix_now: i64) -> Result<ItemHealth> {
+        let _ = unix_now;
         let uuid = parse_id(&id)?;
-        self.with(|state| {
-            if state.safety.is_none() {
-                state.safety = Some(safety::analyze(&state.vault, KdbxTime::from_unix(unix_now)));
+        let lookup = self.with_read(|state| {
+            if let Some(cached) = state.safety.as_ref().and_then(|a| a.items.get(&uuid)) {
+                return Ok(HealthLookup::Cached(ItemHealth {
+                    quality: cached.quality.map(Into::into),
+                    reused_with: cached.reused_with as u32,
+                    missing_code: cached.missing_code,
+                }));
             }
             let entry = state
                 .vault
                 .find_entry_by_uuid(&uuid)
                 .ok_or(QaflError::NotFound)?;
-            let password = entry.password();
-            let report = state.safety.as_ref().expect("computed above");
-            Ok(ItemHealth {
-                quality: (!password.is_empty()).then(|| health::quality(password).into()),
-                reused_with: report.reused_with(&uuid) as u32,
-                missing_code: report.no_code.contains(&uuid),
-            })
-        })
+            Ok(HealthLookup::Single(SingleEntryHealthInput {
+                password: SecretString::new(entry.password()),
+                url: entry.url().to_owned(),
+                has_code: totp::has_totp(entry),
+                has_passkey: item_type::passkey_info(entry).is_some(),
+                is_login: item_type::detect(entry).id == "login",
+                exclude_from_reports: entry.exclude_from_reports,
+            }))
+        })?;
+        match lookup {
+            HealthLookup::Cached(health) => Ok(health),
+            HealthLookup::Single(entry) => {
+                let password = entry.password.as_str();
+                let quality = (!password.is_empty()).then(|| health::quality(password).into());
+                let has_cred = !password.is_empty() || entry.has_code || entry.has_passkey;
+                let missing_code = !entry.exclude_from_reports
+                    && entry.is_login
+                    && has_cred
+                    && !entry.has_code
+                    && safety::site_support(&entry.url).totp;
+                Ok(ItemHealth {
+                    quality,
+                    reused_with: 0,
+                    missing_code,
+                })
+            }
+        }
     }
 
     /// Items for a web page on `host`, best first (exact host, then the
     /// same registrable domain).
     pub fn matches_for_host(&self, host: String) -> Result<Vec<String>> {
-        self.with(|state| Ok(ids(&state.domains.lookup_web(&host).all())))
+        self.with_read(|state| Ok(ids(&state.domains.lookup_web(&host).all())))
     }
 
     /// Items linked to an Android app package.
     pub fn matches_for_app(&self, package: String) -> Result<Vec<String>> {
-        self.with(|state| Ok(ids(&state.domains.lookup_app(&package).all())))
+        self.with_read(|state| Ok(ids(&state.domains.lookup_app(&package).all())))
     }
 }
 
@@ -2295,5 +2399,120 @@ mod tests {
     #[test]
     fn wifi_payload_escapes() {
         assert_eq!(wifi_escape(r#"my;net:"x""#), r#"my\;net\:\"x\""#);
+    }
+
+    fn login_edit(title: &str, user: &str, password: &str, url: &str) -> ItemEdit {
+        ItemEdit {
+            title: title.to_owned(),
+            fields: vec![
+                EditField {
+                    key: "UserName".to_owned(),
+                    value: user.as_bytes().to_vec(),
+                    protected: false,
+                },
+                EditField {
+                    key: "Password".to_owned(),
+                    value: password.as_bytes().to_vec(),
+                    protected: true,
+                },
+            ],
+            url: url.to_owned(),
+            notes: Vec::new(),
+            otp: Vec::new(),
+            favorite: false,
+        }
+    }
+
+    #[test]
+    fn item_health_uses_cache_without_running_full_safety() {
+        let vault = QaflVault::create("Health".into(), b"pw".to_vec(), 8, 1).unwrap();
+        let a = vault
+            .create_item(
+                "login".into(),
+                None,
+                login_edit("GitHub", "sara", "123456", "https://github.com"),
+            )
+            .unwrap();
+        let _b = vault
+            .create_item(
+                "login".into(),
+                None,
+                login_edit("Other", "sara", "123456", "https://other.example"),
+            )
+            .unwrap();
+        let now = 1_800_000_000;
+
+        // Before safety() runs, item_health() must NOT populate the full safety cache.
+        let before = vault.item_health(a.clone(), now).unwrap();
+        assert_eq!(before.quality, Some(PasswordQuality::Poor));
+        assert_eq!(before.reused_with, 0);
+        assert!(before.missing_code);
+        assert!(vault.read_state().as_ref().unwrap().safety.is_none());
+
+        // After safety() runs, per-item health comes straight from the cache.
+        let report = vault.safety(now).unwrap();
+        assert_eq!(report.reused.len(), 1);
+        assert!(vault.read_state().as_ref().unwrap().safety.is_some());
+
+        let after = vault.item_health(a.clone(), now).unwrap();
+        assert_eq!(after.quality, Some(PasswordQuality::Poor));
+        assert_eq!(after.reused_with, 1);
+        assert!(after.missing_code);
+
+        // Editing invalidates the safety cache; item_health() still does not trigger full safety.
+        let strong = "k9#Vq2!xLm7@Rt4$Wp8^Zs3&Hd6*Fb-Qy5%Nc2+Jg7";
+        vault
+            .update_item(
+                a.clone(),
+                login_edit("GitHub", "sara", strong, "https://github.com"),
+            )
+            .unwrap();
+        assert!(vault.read_state().as_ref().unwrap().safety.is_none());
+        let updated = vault.item_health(a, now).unwrap();
+        assert_eq!(updated.quality, Some(PasswordQuality::Excellent));
+        assert_eq!(updated.reused_with, 0);
+        assert!(vault.read_state().as_ref().unwrap().safety.is_none());
+    }
+
+    #[test]
+    fn safety_snapshot_does_not_block_reads_or_autofill() {
+        let vault = QaflVault::create("Concurrent".into(), b"pw".to_vec(), 8, 1).unwrap();
+        let mut first_id = String::new();
+        for i in 0..120 {
+            let pw = format!("pattern-{i:04}-xQ9!mZ{i}");
+            let url = format!("https://login.site{i}.example");
+            let id = vault
+                .create_item(
+                    "login".into(),
+                    None,
+                    login_edit(&format!("Site {i}"), "sara", &pw, &url),
+                )
+                .unwrap();
+            if first_id.is_empty() {
+                first_id = id;
+            }
+        }
+        let now = 1_800_000_000;
+        let bg_vault = Arc::clone(&vault);
+        let handle = std::thread::spawn(move || bg_vault.safety(now));
+
+        // Concurrently exercise list, search, detail, secret copy, autofill and item health.
+        let host = "login.site0.example".to_owned();
+        for _ in 0..10 {
+            let id = first_id.clone();
+            assert_eq!(vault.items().unwrap().len(), 120);
+            assert!(!vault.search("Site 10".into(), 20).unwrap().is_empty());
+            assert_eq!(vault.item(id.clone()).unwrap().summary.id, id);
+            let mut pw = vault.field_value(id.clone(), "Password".into()).unwrap();
+            assert!(!pw.is_empty());
+            pw.zeroize();
+            assert_eq!(vault.matches_for_host(host.clone()).unwrap(), vec![id]);
+            let _ = vault.item_health(first_id.clone(), now).unwrap();
+        }
+        let report = handle.join().unwrap().unwrap();
+        assert_eq!(report.eligible, 120);
+        vault.lock();
+        assert!(matches!(vault.safety(now), Err(QaflError::Locked)));
+        assert!(matches!(vault.item_health(first_id, now), Err(QaflError::Locked)));
     }
 }
