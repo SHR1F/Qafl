@@ -96,6 +96,7 @@
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QSet>
+#include <QStatusBar>
 #include <QSettings>
 #include <QShortcut>
 #include <QSignalSpy>
@@ -1479,7 +1480,7 @@ private slots:
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
         auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");
         auto* settings = dbWidget->findChild<QToolButton*>("qaflRailSettings");
-        auto* categoriesHeader = dbWidget->findChild<QLabel*>("qaflCategoriesHeader");
+        auto* categoriesHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
         auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
         QVERIFY(switcher && add && more && searchEdit && searchHint && safety && tagsHeader
                 && settings && categoriesHeader && foldersHeader);
@@ -3151,7 +3152,7 @@ private slots:
         QCoreApplication::processEvents();
 
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
-        auto* catHeader = dbWidget->findChild<QLabel*>("qaflCategoriesHeader");
+        auto* catHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
         auto* catList = dbWidget->findChild<QWidget*>("qaflCategoriesList");
         auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
         auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
@@ -3355,7 +3356,7 @@ private slots:
         auto emptyDb = makeVault("EmptyTypedVault", true, false);
         auto* emptyWidget = addOpenVault(window, emptyDb);
         QCoreApplication::processEvents();
-        auto* emptyCatHeader = emptyWidget->findChild<QLabel*>("qaflCategoriesHeader");
+        auto* emptyCatHeader = emptyWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
         auto* emptyCatList = emptyWidget->findChild<QWidget*>("qaflCategoriesList");
         QVERIFY(emptyCatHeader && emptyCatList);
         QVERIFY(emptyCatHeader->isHidden());
@@ -3428,7 +3429,7 @@ private slots:
             QCoreApplication::processEvents();
 
             auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
-            auto* catHeader = dbWidget->findChild<QLabel*>("qaflCategoriesHeader");
+            auto* catHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
             auto* loginCat = dbWidget->findChild<QToolButton*>("qaflCategory_login");
             auto* noteCat = dbWidget->findChild<QToolButton*>("qaflCategory_secure-note");
             auto* cardCat = dbWidget->findChild<QToolButton*>("qaflCategory_card");
@@ -3538,7 +3539,7 @@ private slots:
             arWindow.show();
             QCoreApplication::processEvents();
 
-            auto* arCatHeader = arWidget->findChild<QLabel*>("qaflCategoriesHeader");
+            auto* arCatHeader = arWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
             auto* arLoginCat = arWidget->findChild<QToolButton*>("qaflCategory_login");
             auto* arAllBtn = arWidget->findChild<QToolButton*>("qaflAllItems");
             auto* arSortBtn = arWidget->findChild<QToolButton*>("qaflCardSort");
@@ -5081,6 +5082,105 @@ private slots:
         QVERIFY(groupSplitter->isVisible());
     }
 
+    void testResponsiveShellFooterAndSort()
+    {
+        auto& window = createWindow();
+        // Spec 2.1: the window never gets smaller than 900 x 600.
+        QCOMPARE(window.minimumSize(), QSize(900, 600));
+        window.resize(1280, 800);
+        window.show();
+        Entry* entry = nullptr;
+        Group* work = nullptr;
+        Group* finance = nullptr;
+        auto* dbWidget = addOpenVault(window, makeTypedVault("Responsive", entry, work, finance));
+        QCoreApplication::processEvents();
+        auto* collapseBtn = dbWidget->findChild<QToolButton*>("qaflRailCollapse");
+        auto* catHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
+        auto* catList = dbWidget->findChild<QWidget*>("qaflCategoriesList");
+        QVERIFY(collapseBtn && catHeader && catList);
+        QTRY_VERIFY(!collapseBtn->isChecked());
+
+        // Below 1100 px the sidebar collapses to icons on its own and comes back when wider.
+        window.resize(1000, 700);
+        QTRY_VERIFY(collapseBtn->isChecked());
+        window.resize(1280, 800);
+        QTRY_VERIFY(!collapseBtn->isChecked());
+        // A manual expand while narrow wins until the window crosses the breakpoint again.
+        window.resize(1000, 700);
+        QTRY_VERIFY(collapseBtn->isChecked());
+        collapseBtn->click();
+        QVERIFY(!collapseBtn->isChecked());
+        window.resize(1050, 700);
+        QCoreApplication::processEvents();
+        QVERIFY(!collapseBtn->isChecked());
+        window.resize(1280, 800);
+        QCoreApplication::processEvents();
+        QVERIFY(!collapseBtn->isChecked());
+
+        // Categories collapses from its heading and remembers it.
+        QVERIFY(catHeader->isChecked());
+        QVERIFY(catList->isVisible());
+        catHeader->click();
+        QVERIFY(!catHeader->isChecked());
+        QVERIFY(!catList->isVisible());
+        QVERIFY(!Qafl::Settings::categoriesExpanded());
+        catHeader->click();
+        QVERIFY(catList->isVisible());
+        QVERIFY(Qafl::Settings::categoriesExpanded());
+
+        // The trash is called Recently deleted.
+        auto* recycle = dbWidget->findChild<QToolButton*>("qaflRecycleBin");
+        QVERIFY(recycle);
+        QCOMPARE(recycle->text(), QStringLiteral("Recently deleted"));
+
+        // "/" focuses search from the list, but types "/" inside a text field.
+        dbWidget->findChild<QToolButton*>("qaflAllItems")->click();
+        QCoreApplication::processEvents();
+        dbWidget->entryView()->setFocus();
+        auto* search = window.findChild<SearchWidget*>();
+        QVERIFY(search);
+        auto* searchEdit = search->findChild<QLineEdit*>("searchEdit");
+        QVERIFY(searchEdit);
+        QTest::keyClick(dbWidget->entryView(), Qt::Key_Slash);
+        QTRY_VERIFY(searchEdit->hasFocus());
+        QTest::keyClick(searchEdit, Qt::Key_Slash);
+        QCOMPARE(searchEdit->text(), QStringLiteral("/"));
+        searchEdit->clear();
+
+        // Quiet footer: item count and save state, plus "?" that opens the shortcuts sheet.
+        auto* status = window.statusBar();
+        QVERIFY(status && status->isVisible());
+        QCOMPARE(status->height(), Qafl::Metrics::s(28));
+        auto* statusLabel = status->findChild<QLabel*>("statusBarLabel");
+        QVERIFY(statusLabel);
+        QTRY_VERIFY(statusLabel->text().contains(QStringLiteral("item")));
+        auto* help = status->findChild<QToolButton*>("qaflFooterHelp");
+        QVERIFY(help && help->isVisible());
+        auto* overlay = window.findChild<QWidget*>("qaflShortcutsOverlay");
+        QVERIFY(overlay && !overlay->isVisible());
+        help->click();
+        QCoreApplication::processEvents();
+        QVERIFY(overlay->isVisible());
+        QTest::keyClick(overlay->findChild<QLineEdit*>("qaflShortcutsSearch"), Qt::Key_Escape);
+        QCoreApplication::processEvents();
+
+        // Sort offers Recently used, grouped by last use.
+        auto* sort = dbWidget->findChild<QToolButton*>("qaflCardSort");
+        QVERIFY(sort);
+        auto* sortMenu = sort->findChild<QMenu*>();
+        QVERIFY(sortMenu);
+        QStringList choices;
+        for (auto* action : sortMenu->actions()) {
+            choices.append(action->text());
+        }
+        QVERIFY2(choices.contains(QStringLiteral("Recently used")), qPrintable(choices.join(QLatin1Char(','))));
+        const auto restoreSort = qScopeGuard([] { Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Title); });
+        Qafl::Settings::setCardSort(Qafl::Settings::CardSort::Used);
+        QCOMPARE(Qafl::Settings::cardSort(), Qafl::Settings::CardSort::Used);
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::Cards::hasDateSections(dbWidget->entryView()));
+    }
+
     void testLockAndNewItemHiddenWhenLocked()
     {
         auto& window = createWindow();
@@ -5156,7 +5256,7 @@ private slots:
         auto* codes = dbWidget->findChild<QToolButton*>("qaflOneTimeCodes");
         auto* passkeys = dbWidget->findChild<QToolButton*>("qaflPasskeys");
         auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
-        auto* catHeader = dbWidget->findChild<QLabel*>("qaflCategoriesHeader");
+        auto* catHeader = dbWidget->findChild<QAbstractButton*>("qaflCategoriesHeader");
         auto* catList = dbWidget->findChild<QWidget*>("qaflCategoriesList");
         auto* foldersHeader = dbWidget->findChild<QLabel*>("qaflFoldersHeader");
         auto* tagsHeader = dbWidget->findChild<QAbstractButton*>("qaflTagsHeader");

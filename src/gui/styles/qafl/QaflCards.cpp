@@ -566,6 +566,9 @@ namespace Qafl::Cards
             QDateTime timestamp(int row) const
             {
                 const auto& times = m_entries->entryFromIndex(m_entries->index(row, 0))->timeInfo();
+                if (m_dateColumn == EntryModel::Accessed) {
+                    return times.lastAccessTime();
+                }
                 return m_dateColumn == EntryModel::Created ? times.creationTime() : times.lastModificationTime();
             }
 
@@ -1443,6 +1446,8 @@ namespace Qafl::Cards
                           CardSort::Modified);
                 addChoice(EntryView::tr("Date created"),
                           CardSort::Created);
+                addChoice(EntryView::tr("Recently used"),
+                          CardSort::Used);
                 const auto refreshIcons = [button, this] {
                     button->setIcon(icons()->icon(QStringLiteral("list"), true, QColor(current().accent)));
                     rebuildFilterChips();
@@ -1890,8 +1895,9 @@ namespace Qafl::Cards
                 }
                 auto palette = m_view->palette();
                 const auto colors = current();
-                palette.setColor(QPalette::All, QPalette::Base, QColor(m_active ? colors.bgSurfaceAlt : colors.bgSurface));
-                palette.setColor(QPalette::All, QPalette::Window, QColor(m_active ? colors.bgSurfaceAlt : colors.bgWindow));
+                // Polish guide D: the list and the item pane are one surface panel on the window canvas.
+                palette.setColor(QPalette::All, QPalette::Base, QColor(colors.bgSurface));
+                palette.setColor(QPalette::All, QPalette::Window, QColor(m_active ? colors.bgSurface : colors.bgWindow));
                 m_view->setPalette(palette);
                 if (auto* vp = m_view->viewport()) {
                     vp->setPalette(palette);
@@ -1917,7 +1923,9 @@ namespace Qafl::Cards
                     target->sort(EntryModel::Title, Qt::AscendingOrder);
                 } else {
                     m_dates->setFilters(m_filters);
-                    m_dates->setDateColumn(sort == CardSort::Created ? EntryModel::Created : EntryModel::Modified);
+                    m_dates->setDateColumn(sort == CardSort::Created ? EntryModel::Created
+                                           : sort == CardSort::Used  ? EntryModel::Accessed
+                                                                     : EntryModel::Modified);
                     if (!datesActive()) {
                         switchModel(m_dates);
                         m_columns->sort(-1);

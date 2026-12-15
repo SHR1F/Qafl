@@ -38,7 +38,7 @@ namespace Qafl::Metrics
     constexpr int SidebarRowBalanced = 32;
     constexpr int SidebarRowCompact = 28;
     constexpr int ListRowComfortable = 58;
-    constexpr int ListRowBalanced = 52;
+    constexpr int ListRowBalanced = 56; // spec 2.1 and polish guide D: 56 px rows with a 32 px tile
     constexpr int ListRowCompact = 42;
     constexpr int ListIconTileComfortable = 34;
     constexpr int ListIconTileBalanced = 32;

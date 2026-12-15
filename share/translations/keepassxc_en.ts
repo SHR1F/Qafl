@@ -6567,6 +6567,13 @@ This version is not meant for production use.</source>
             <numerusform>Permanently delete the selected entry(s)</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>ManageDatabase</name>

@@ -142,6 +142,11 @@ MainWindow::MainWindow()
     m_searchWidgetAction->setEnabled(false);
 
     new QShortcut(QKeySequence::Find, this, SLOT(focusSearchWidget()));
+    // QAFL-HOOK: "/" also focuses search (spec 2.1). Text fields keep the key: they accept the
+    // shortcut override for printable characters, so typing "/" in a field still types it.
+    auto* slashSearch = new QShortcut(QKeySequence(Qt::Key_Slash), this, SLOT(focusSearchWidget()));
+    slashSearch->setObjectName(QStringLiteral("qaflSlashSearchShortcut"));
+    Qafl::Shortcuts::describe(slashSearch, tr("Search"));
 
     connect(m_searchWidget, &SearchWidget::searchCanceled, this, [this] {
         m_ui->toolBar->setExpanded(false);
@@ -1825,6 +1830,11 @@ void MainWindow::updateEntryCountLabel()
             const auto db = dbWidget->database();
             const bool unsaved = db->isModified() || db->filePath().isEmpty();
             state = dbWidget->isLocked() ? tr("Vault locked") : (unsaved ? tr("Unsaved changes") : tr("Saved"));
+            // The quiet footer (polish guide D) leads with the item count of the list in view.
+            if (!dbWidget->isLocked() && dbWidget->currentMode() == DatabaseWidget::Mode::ViewMode) {
+                const int numEntries = Qafl::Cards::entryCount(dbWidget->entryView());
+                state = tr("%n item(s)", "", numEntries) + QStringLiteral(" \u00b7 ") + state;
+            }
         }
         m_statusBarLabel->setText(state);
         return;

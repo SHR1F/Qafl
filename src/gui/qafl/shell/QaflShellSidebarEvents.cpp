@@ -124,6 +124,10 @@ namespace Qafl::Shell
     {
         bool Sidebar::eventFilter(QObject* watched, QEvent* event)
         {
+            if (watched == m_responsiveWindow.data() && event->type() == QEvent::Resize) {
+                applyResponsiveCollapse();
+                return false;
+            }
             if (auto* watchedWidget = qobject_cast<QWidget*>(watched);
                 watchedWidget && (watchedWidget == this || isAncestorOf(watchedWidget))) {
                 if (event->type() == QEvent::Enter || event->type() == QEvent::MouseMove) {

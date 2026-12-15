@@ -566,8 +566,54 @@ namespace Qafl::Shell
         }
 
         if (auto* sb = window->statusBar()) {
-            sb->setVisible(!isActive());
-            installThemeRefresh(sb, [sb] { sb->setVisible(!isActive()); });
+            // A quiet 28 px footer (polish guide D): item count and save state on the leading side,
+            // a round "?" that opens the keyboard shortcuts sheet on the trailing side.
+            auto* help = new QToolButton(sb);
+            help->setObjectName(QStringLiteral("qaflFooterHelp"));
+            help->setText(QStringLiteral("?"));
+            help->setAccessibleName(Text::tr("Keyboard shortcuts"));
+            help->setFocusPolicy(Qt::TabFocus);
+            help->setCursor(Qt::PointingHandCursor);
+            if (auto* shortcuts = command(window, "actionKeyboardShortcuts")) {
+                help->setToolTip(detail::tooltip(Text::tr("Keyboard shortcuts"), shortcuts->shortcut()));
+                QObject::connect(help, &QToolButton::clicked, shortcuts, &QAction::trigger);
+            }
+            sb->addPermanentWidget(help);
+            const auto applyFooter = [sb, help] {
+                const bool active = isActive();
+                sb->setVisible(active);
+                help->setVisible(active);
+                if (!active) {
+                    sb->setStyleSheet({});
+                    help->setStyleSheet({});
+                    sb->setFixedHeight(24);
+                    return;
+                }
+                const auto t = current();
+                const int side = Metrics::s(20);
+                sb->setFixedHeight(Metrics::s(28));
+                sb->setSizeGripEnabled(false);
+                sb->setStyleSheet(QStringLiteral("QStatusBar { background: %1; border: none; padding: 0 %2px; }"
+                                                 "QStatusBar::item { border: none; }"
+                                                 "QStatusBar QLabel { color: %3; }")
+                                      .arg(QColor(t.bgWindow).name(), QString::number(Metrics::s(Metrics::Space2)),
+                                           QColor(t.textSecondary).name()));
+                help->setFixedSize(side, side);
+                Type::apply(help, Type::captionStrong);
+                help->setStyleSheet(QStringLiteral("QToolButton { color: %1; background: transparent; border: 1px solid %2;"
+                                                   " border-radius: %3px; }"
+                                                   "QToolButton:hover { background: %4; color: %5; }"
+                                                   "QToolButton:focus { border: %6px solid %7; }")
+                                        .arg(QColor(t.textSecondary).name(), QColor(t.borderStrong).name(),
+                                             QString::number(side / 2), QColor(t.bgControlHover).name(),
+                                             QColor(t.textPrimary).name(), QString::number(focusRingWidth()),
+                                             QColor(t.accent).name()));
+                if (auto* label = sb->findChild<QLabel*>(QStringLiteral("statusBarLabel"))) {
+                    Type::apply(label, Type::caption);
+                }
+            };
+            applyFooter();
+            installThemeRefresh(sb, applyFooter);
         }
 
 #ifndef Q_OS_MACOS

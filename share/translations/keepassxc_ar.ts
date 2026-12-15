@@ -5225,6 +5225,10 @@ Would you like to overwrite the existing attachment?</source>
         <source>New item</source>
         <translation>عنصر جديد</translation>
     </message>
+    <message>
+        <source>Recently used</source>
+        <translation>المستخدمة مؤخرًا</translation>
+    </message>
 </context>
 <context>
     <name>ExportDialog</name>
@@ -7275,6 +7279,21 @@ Are you sure you want to continue with this file?</source>
     <message>
         <source>Reset zoom</source>
         <translation>إعادة التكبير إلى الوضع الافتراضي</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>بحث</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>لا عناصر</numerusform>
+            <numerusform>عنصر واحد</numerusform>
+            <numerusform>عنصران</numerusform>
+            <numerusform>%n عناصر</numerusform>
+            <numerusform>%n عنصرًا</numerusform>
+            <numerusform>%n عنصر</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -14078,6 +14097,22 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Collapse or expand sidebar</source>
         <translation>طي الشريط الجانبي أو توسيعه</translation>
+    </message>
+    <message>
+        <source>Keyboard shortcuts</source>
+        <translation>اختصارات لوحة المفاتيح</translation>
+    </message>
+    <message>
+        <source>Recently deleted</source>
+        <translation>المحذوفة مؤخرًا</translation>
+    </message>
+    <message>
+        <source>Expanded</source>
+        <translation>موسّع</translation>
+    </message>
+    <message>
+        <source>Collapsed</source>
+        <translation>مطوي</translation>
     </message>
 </context>
 <context>
