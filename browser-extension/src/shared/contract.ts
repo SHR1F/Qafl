@@ -139,6 +139,7 @@ export interface Requests {
   getSession: { req: {}; res: SessionState };
   connect: { req: {}; res: SessionState }; // runs associate; the desktop shows its own confirmation
   unlock: { req: {}; res: SessionState }; // asks the desktop to show its unlock screen
+  lock: { req: {}; res: SessionState }; // locks the vault in Qafl for desktop
   popupHome: { req: { tabId: number }; res: PopupHome };
   search: { req: { query: string; limit: number }; res: EntrySummary[] };
   siteLogins: { req: { url: string }; res: EntrySummary[] };

@@ -132,9 +132,8 @@ describe('popup detail view', () => {
 
   it('fills with the primary button and closes', async () => {
     close.mockClear();
-    const fill = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
-      b => b.textContent === 'Fill',
-    )!;
+    const fill = document.querySelector<HTMLButtonElement>('.detail-fill')!;
+    expect(fill.textContent).toBe('Fill');
     fill.click();
     await vi.waitFor(() =>
       expect(fake.calls('fillTab')).toContainEqual({ type: 'fillTab', tabId: 7, uuid: 'uuid-alice', kind: 'login' }),

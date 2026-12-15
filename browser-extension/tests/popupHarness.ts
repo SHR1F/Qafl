@@ -112,6 +112,8 @@ export function fakeBackground(handlers: {
         return reply({ opened: true });
       case 'connect':
         return reply(handlers.onConnect ? handlers.onConnect() : handlers.session());
+      case 'lock':
+        return reply({ ...handlers.session(), connection: { kind: 'locked' } });
       case 'unlock':
         return reply(handlers.onUnlock ? handlers.onUnlock() : handlers.session());
       case 'generate': {
@@ -190,14 +192,18 @@ export function installChrome(fake: FakeBackground, options: { language?: string
 
 export function mountPopupDom(): void {
   document.body.innerHTML =
-    '<header id="popup-header"><input id="popup-search" type="search">'
-    + '<span id="popup-status" role="img"></span></header>'
+    '<header id="popup-header"><div class="header-bar"><span id="vault-name"></span>'
+    + '<span id="popup-status" role="img"></span>'
+    + '<div class="view-switch" role="tablist">'
+    + '<button id="tab-vault" type="button" role="tab"></button>'
+    + '<button id="tab-generator" type="button" role="tab"></button></div>'
+    + '<button id="lock-vault" type="button" hidden></button></div>'
+    + '<div class="search-row"><input id="popup-search" type="search"></div></header>'
     + '<main id="popup-body"><div id="popup-list"></div><section id="popup-detail" hidden></section></main>'
     + '<div id="popup-hints" hidden></div>'
-    + '<footer id="popup-footer" role="tablist">'
-    + '<button id="tab-vault" type="button" role="tab"></button>'
-    + '<button id="tab-generator" type="button" role="tab"></button>'
-    + '<button id="tab-settings" type="button" role="tab"></button></footer>'
+    + '<footer id="popup-footer">'
+    + '<button id="new-item" type="button"></button>'
+    + '<button id="tab-settings" type="button"></button></footer>'
     + '<div id="popup-toast" role="status" hidden></div>';
 }
 

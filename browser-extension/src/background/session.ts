@@ -227,6 +227,23 @@ export class Session {
     });
   }
 
+  /**
+   * Lock the vault in Qafl for desktop (the browser protocol's lock-database).
+   * The desktop also sends database-locked; the state turns locked either way.
+   */
+  lock(): Promise<SessionState> {
+    return this.enqueue(async () => {
+      if (this.connection.kind !== 'unlocked') return this.getState();
+      try {
+        await this.ensureClient().request('lock-database');
+        this.invalidate({ kind: 'locked' });
+      } catch (error) {
+        this.handleError(error);
+      }
+      return this.getState();
+    });
+  }
+
   async search(query: string, limit: number): Promise<EntrySummary[]> {
     await this.ensureUnlocked();
     if (this.protocol !== 2) return []; // protocol-1 fallback: site logins only
