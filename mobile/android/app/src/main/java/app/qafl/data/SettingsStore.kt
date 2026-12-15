@@ -47,6 +47,12 @@ data class AppSettings(
     val offerToSave: Boolean = true,
     /** Copy an item's one-time code when it is filled, for the next screen of the sign-in. */
     val copyCodeAfterFill: Boolean = true,
+    /** The Vault tab's top sections, in order; a leading minus hides one (see VaultLayout). */
+    val vaultSections: String = "",
+    /** The Vault tab's folded top sections. */
+    val vaultCollapsed: String = "",
+    /** The Vault tab's list order: a VaultSort name. */
+    val vaultSort: String = "Name",
 ) {
     companion object {
         val PASSWORD_EVERY_DAYS = listOf(7, 14, 30)
@@ -73,6 +79,9 @@ class SettingsStore(private val context: Context) {
         val autofillInBrowsers = booleanPreferencesKey("autofill_in_browsers")
         val offerToSave = booleanPreferencesKey("offer_to_save")
         val copyCodeAfterFill = booleanPreferencesKey("copy_code_after_fill")
+        val vaultSections = stringPreferencesKey("vault_sections")
+        val vaultCollapsed = stringPreferencesKey("vault_collapsed")
+        val vaultSort = stringPreferencesKey("vault_sort")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map(::read)
@@ -93,6 +102,9 @@ class SettingsStore(private val context: Context) {
             autofillInBrowsers = p[Keys.autofillInBrowsers] ?: d.autofillInBrowsers,
             offerToSave = p[Keys.offerToSave] ?: d.offerToSave,
             copyCodeAfterFill = p[Keys.copyCodeAfterFill] ?: d.copyCodeAfterFill,
+            vaultSections = p[Keys.vaultSections] ?: d.vaultSections,
+            vaultCollapsed = p[Keys.vaultCollapsed] ?: d.vaultCollapsed,
+            vaultSort = p[Keys.vaultSort] ?: d.vaultSort,
         )
     }
 
@@ -113,6 +125,9 @@ class SettingsStore(private val context: Context) {
             p[Keys.autofillInBrowsers] = next.autofillInBrowsers
             p[Keys.offerToSave] = next.offerToSave
             p[Keys.copyCodeAfterFill] = next.copyCodeAfterFill
+            p[Keys.vaultSections] = next.vaultSections
+            p[Keys.vaultCollapsed] = next.vaultCollapsed
+            p[Keys.vaultSort] = next.vaultSort
         }
     }
 }

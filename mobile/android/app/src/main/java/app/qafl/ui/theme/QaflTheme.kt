@@ -46,6 +46,10 @@ data class QaflColors(
     val card: Color,
     /** Bottom sheets. */
     val sheet: Color,
+    /** The bottom bar: a step off the screen background, no line above it. */
+    val container: Color,
+    /** Search pills and segmented tracks (a filled field on the screen background). */
+    val field: Color,
     /** Card borders and dividers. */
     val hairline: Color,
     /** The sheet grabber and stronger lines. */
@@ -130,6 +134,8 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             screen = Color(0xFFF7F4EE),
             card = Color(0xFFFFFDF9),
             sheet = Color(0xFFFFFDF9),
+            container = Color(0xFFF0EBE2),
+            field = Color(0xFFECE6DB),
             hairline = Color(0xFFE8E1D5),
             strong = Color(0xFFD3C8B6),
             inputBorder = Color(0xFF857B6C),
@@ -165,6 +171,8 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             screen = Color(0xFF0D1919),
             card = Color(0xFF122121),
             sheet = Color(0xFF182A2A),
+            container = Color(0xFF102020),
+            field = Color(0xFF182A2A),
             hairline = Color(0xFF203434),
             strong = Color(0xFF2E4545),
             inputBorder = Color(0xFF6F837F),
@@ -251,9 +259,9 @@ private fun materialScheme(c: QaflColors): ColorScheme {
         onSurface = c.text,
         surfaceVariant = c.card,
         onSurfaceVariant = c.textSecondary,
-        surfaceContainer = c.card,
+        surfaceContainer = c.container,
         surfaceContainerLow = c.card,
-        surfaceContainerHigh = c.sheet,
+        surfaceContainerHigh = c.field,
         surfaceContainerHighest = c.sheet,
         outline = c.inputBorder,
         outlineVariant = c.hairline,

@@ -83,8 +83,8 @@ fun QaflNavBar(selected: Tab, onSelect: (Tab) -> Unit) {
         Triple(Tab.Safety, QaflIcons.ShieldOk, R.string.tab_safety),
         Triple(Tab.Settings, QaflIcons.Gear, R.string.tab_settings),
     )
-    Column(Modifier.fillMaxWidth().background(c.card)) {
-        Box(Modifier.fillMaxWidth().height(m.borderThin).background(c.hairline))
+    // The bar sits a step off the screen colour, with no line above it (polish guide C).
+    Column(Modifier.fillMaxWidth().background(c.container)) {
         Row(
             Modifier
                 .fillMaxWidth()

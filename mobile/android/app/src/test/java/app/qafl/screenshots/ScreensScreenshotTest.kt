@@ -17,6 +17,9 @@
 
 package app.qafl.screenshots
 
+import app.qafl.ui.screens.SafetySummary
+import app.qafl.ui.vault.VaultSort
+import app.qafl.ui.vault.sectionedList
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -147,6 +150,13 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
         results = if (results) SampleData.all(ar).filter { it.hasCode }.take(3) else null,
         attention = Attention(total = 3, reused = 2, weak = 1, other = 0),
         canCreate = true,
+        safety = SafetySummary(score = 82, attention = 3, checking = false),
+        sections = sectionedList(
+            SampleData.all(ar),
+            VaultSort.Name,
+            if (ar) java.util.Locale.forLanguageTag("ar") else java.util.Locale.ENGLISH,
+            neverUsedLabel = "",
+        ),
     )
 
     @Test
