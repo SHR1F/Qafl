@@ -61,6 +61,9 @@ class MainActivity : FragmentActivity(), Host {
     private val createVault = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         controller.onCreateFilePicked(uri)
     }
+    private val exportVault = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        controller.onExportPicked(uri)
+    }
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(app.qafl.ui.theme.LatinDigitsContext(newBase))
@@ -119,6 +122,18 @@ class MainActivity : FragmentActivity(), Host {
     override fun pickKeyFile() = openKeyFile.launch(arrayOf("*/*"))
 
     override fun createVaultFile(suggestedName: String) = createVault.launch(suggestedName)
+
+    override fun exportVaultCopy(suggestedName: String) = exportVault.launch(suggestedName)
+
+    override fun openAppLanguageSettings() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            try {
+                startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null)))
+            } catch (e: ActivityNotFoundException) {
+                // No per-app language page on this device: nothing to open.
+            }
+        }
+    }
 
     override fun promptBiometric(cipher: Cipher, purpose: BiometricPurpose, onResult: (Cipher?) -> Unit) {
         val info = BiometricPrompt.PromptInfo.Builder()

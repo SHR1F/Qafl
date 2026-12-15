@@ -17,12 +17,14 @@
 
 package app.qafl.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -37,15 +39,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,12 +67,9 @@ import app.qafl.R
 import app.qafl.data.AppSettings
 import app.qafl.data.VaultRef
 import app.qafl.ui.components.DirectionalIcon
-import app.qafl.ui.components.GroupCard
-import app.qafl.ui.components.QaflChip
+import app.qafl.ui.components.GhostIconButton
+import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflIcons
-import app.qafl.ui.components.RowDivider
-import app.qafl.ui.components.SectionLabel
-import app.qafl.ui.components.SoftIcon
 import app.qafl.ui.components.focusRing
 import app.qafl.ui.theme.Qafl
 import app.qafl.ui.theme.QaflAccent
@@ -83,6 +88,10 @@ data class SettingsTabState(
     val autofillEnabled: Boolean = false,
     /** Android 14+: Qafl can be the passkey provider. */
     val showPasskeys: Boolean = false,
+    /** Android 13+: the per-app language page exists. */
+    val showLanguage: Boolean = false,
+    /** The app's language as the user sees it ("English", "العربية"), or null for the system's. */
+    val language: String? = null,
 )
 
 class SettingsActions(
@@ -95,180 +104,380 @@ class SettingsActions(
     val onLicences: () -> Unit,
     val onVerifyRelease: () -> Unit,
     val onPasskeySetup: () -> Unit = {},
+    val onExport: () -> Unit = {},
+    val onHowTo: () -> Unit = {},
+    val onLanguage: () -> Unit = {},
 )
 
-/** The Settings tab (MOBILE.md §5.7): short, in the design's order. */
+/** The pages under the Settings root (spec §1.7). */
+enum class SettingsPage { Security, Autofill, Appearance, Vaults, Backup, About }
+
+/** A value picked from a short list, shown in a sheet with radios. */
+private class Choice(val title: String, val labels: List<String>, val selected: Int, val onPick: (Int) -> Unit)
+
+/** A [Choice] over typed values. */
+private fun <T> choiceOf(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) =
+    Choice(title, options.map { it.second }, options.indexOfFirst { it.first == selected }) { i -> onPick(options[i].first) }
+
+/**
+ * Settings (spec §1.7, polish guide C): a root of grouped cards with round tinted icons and the
+ * current value at the end of each row, then a short page per group. Pages open inside the tab,
+ * and Back returns to the root.
+ */
 @Composable
 fun SettingsTab(state: SettingsTabState, actions: SettingsActions, bottomPadding: Dp) {
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var choice by androidx.compose.runtime.remember { mutableStateOf<Choice?>(null) }
+    BackHandler(enabled = page != null) { page = null }
+    val current = page
+    if (current == null) {
+        SettingsRoot(state, bottomPadding) { page = it }
+    } else {
+        SettingsPageScreen(current, state, actions, bottomPadding, onBack = { page = null }) { choice = it }
+    }
+    val open = choice
+    if (open != null) {
+        QaflSheet(onDismiss = { choice = null }) { ChoiceContent(open) { choice = null } }
+    }
+}
+
+@Composable
+private fun ChoiceContent(choice: Choice, onDone: () -> Unit) {
     val c = Qafl.colors
-    val t = Qafl.type
-    val s = state.settings
+    val m = Qafl.metrics
+    Text(
+        choice.title,
+        style = Qafl.type.screenTitle,
+        color = c.text,
+        modifier = Modifier.padding(start = m.space4, end = m.space4, bottom = m.space12).semantics { heading() },
+    )
+    SettingsCard {
+        choice.labels.forEachIndexed { index, label ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .focusRing(m.radiusInput)
+                    .selectable(selected = index == choice.selected, role = Role.RadioButton) {
+                        choice.onPick(index)
+                        onDone()
+                    }
+                    .heightIn(min = m.sheetActionHeight)
+                    .padding(horizontal = m.space16),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, style = Qafl.type.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
+                Radio(index == choice.selected)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScaffold(title: String, bottomPadding: Dp, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
     Column(
         Modifier
             .fillMaxSize()
             .background(c.screen)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomPadding + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(start = m.space16, end = m.space16, top = m.space8, bottom = bottomPadding + m.space24),
     ) {
-        Text(stringResource(R.string.tab_settings), style = t.largeTitle, color = c.text, modifier = Modifier.semantics { heading() })
-
-        Section(stringResource(R.string.settings_unlock)) {
-            ToggleRow(
-                QaflIcons.FingerprintSmall,
-                stringResource(R.string.settings_biometric),
-                if (state.biometricAvailable) stringResource(R.string.settings_biometric_sub) else stringResource(R.string.settings_biometric_unavailable),
-                s.biometric && state.biometricAvailable,
-                enabled = state.biometricAvailable,
-            ) { on -> actions.onChange { it.copy(biometric = on) } }
-            RowDivider()
-            ChoiceRow(
-                QaflIcons.Key,
-                stringResource(R.string.settings_password_every),
-                AppSettings.PASSWORD_EVERY_DAYS.map { it to pluralStringResource(R.plurals.days_short, it, it) },
-                s.passwordEveryDays,
-            ) { v -> actions.onChange { it.copy(passwordEveryDays = v) } }
-            RowDivider()
-            ToggleRow(
-                QaflIcons.Lock,
-                stringResource(R.string.settings_lock_screen_off),
-                null,
-                s.lockOnScreenOff,
-            ) { on -> actions.onChange { it.copy(lockOnScreenOff = on) } }
-            RowDivider()
-            ChoiceRow(
-                QaflIcons.Timer,
-                stringResource(R.string.settings_lock_after),
-                AppSettings.AUTO_LOCK_MINUTES.map { it to stringResource(R.string.minutes_short, it) },
-                s.autoLockMinutes,
-            ) { v -> actions.onChange { it.copy(autoLockMinutes = v) } }
+        if (onBack != null) {
+            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true)
         }
+        Text(
+            title,
+            style = Qafl.type.largeTitle,
+            color = c.text,
+            modifier = Modifier.padding(start = m.space4, top = m.space8, bottom = m.space8).semantics { heading() },
+        )
+        content()
+    }
+}
 
-        if (state.showAutofill) {
-            Section(stringResource(R.string.settings_autofill)) {
-                ActionRow(
-                    QaflIcons.Layers,
-                    stringResource(R.string.settings_autofill_turn_on),
-                    stringResource(if (state.autofillEnabled) R.string.settings_autofill_on else R.string.settings_autofill_off),
-                    actions.onAutofillSetup,
-                )
-                RowDivider()
-                ToggleRow(QaflIcons.Layers, stringResource(R.string.settings_inline), null, s.inlineSuggestions) { on ->
-                    actions.onChange { it.copy(inlineSuggestions = on) }
-                }
-                RowDivider()
-                ToggleRow(QaflIcons.Globe, stringResource(R.string.settings_browsers), null, s.autofillInBrowsers) { on ->
-                    actions.onChange { it.copy(autofillInBrowsers = on) }
-                }
-                RowDivider()
-                ToggleRow(QaflIcons.Plus, stringResource(R.string.settings_offer_save), stringResource(R.string.settings_offer_save_sub), s.offerToSave) { on ->
-                    actions.onChange { it.copy(offerToSave = on) }
-                }
-                RowDivider()
-                ToggleRow(QaflIcons.Timer, stringResource(R.string.settings_copy_code), stringResource(R.string.settings_copy_code_sub), s.copyCodeAfterFill) { on ->
-                    actions.onChange { it.copy(copyCodeAfterFill = on) }
-                }
-                if (state.showPasskeys) {
-                    RowDivider()
-                    ActionRow(
-                        QaflIcons.Passkey,
-                        stringResource(R.string.settings_passkeys),
-                        stringResource(R.string.settings_passkeys_sub),
-                        actions.onPasskeySetup,
-                    )
-                }
-            }
-        }
-
-        Section(stringResource(R.string.settings_clipboard)) {
-            ChoiceRow(
-                QaflIcons.Clipboard,
-                stringResource(R.string.settings_clear_after),
-                AppSettings.CLIPBOARD_SECONDS.map { it to stringResource(R.string.seconds_short, it) },
-                s.clipboardSeconds,
-            ) { v -> actions.onChange { it.copy(clipboardSeconds = v) } }
-        }
-
-        Section(stringResource(R.string.settings_appearance)) {
-            ChoiceRow(
-                QaflIcons.Palette,
-                stringResource(R.string.settings_theme),
-                listOf(
-                    ThemeMode.System to stringResource(R.string.theme_system),
-                    ThemeMode.Light to stringResource(R.string.theme_light),
-                    ThemeMode.Dark to stringResource(R.string.theme_dark),
-                ),
-                s.theme,
-            ) { v -> actions.onChange { it.copy(theme = v) } }
-            RowDivider()
-            AccentRow(s.accent) { a -> actions.onChange { it.copy(accent = a) } }
-        }
-
-        Section(stringResource(R.string.settings_security)) {
-            ToggleRow(
+@Composable
+private fun SettingsRoot(state: SettingsTabState, bottomPadding: Dp, onOpen: (SettingsPage) -> Unit) {
+    val s = state.settings
+    SettingsScaffold(stringResource(R.string.tab_settings), bottomPadding, onBack = null) {
+        Group(stringResource(R.string.settings_section_general)) {
+            NavRow(
                 QaflIcons.ShieldOk,
-                stringResource(R.string.settings_screenshots),
-                stringResource(R.string.settings_screenshots_sub),
-                s.allowScreenshots,
-            ) { on -> actions.onChange { it.copy(allowScreenshots = on) } }
-            RowDivider()
-            ToggleRow(QaflIcons.Search, stringResource(R.string.settings_keyboard), null, s.keyboardOnVault) { on ->
-                actions.onChange { it.copy(keyboardOnVault = on) }
-            }
-            RowDivider()
-            ActionRow(QaflIcons.Lock, stringResource(R.string.settings_lock_all), null, actions.onLockAll)
-        }
-
-        Section(stringResource(R.string.settings_vaults)) {
-            state.vaults.forEachIndexed { i, v ->
-                if (i > 0) RowDivider()
-                val current = v.uri == state.currentVaultUri
-                ActionRow(
-                    QaflIcons.Vault,
-                    v.name,
-                    state.places[v.uri].orEmpty() + if (current) " · " + stringResource(R.string.vault_open_now) else "",
-                    { actions.onOpenVault(v) },
+                stringResource(R.string.settings_security),
+                stringResource(if (s.biometric && state.biometricAvailable) R.string.unlock_method_fingerprint else R.string.unlock_method_password),
+                SettingsPage.Security,
+                onOpen,
+            )
+            if (state.showAutofill) {
+                NavRow(
+                    QaflIcons.Layers,
+                    stringResource(R.string.settings_autofill_keyboard),
+                    stringResource(if (state.autofillEnabled) R.string.settings_autofill_on else R.string.settings_autofill_off),
+                    SettingsPage.Autofill,
+                    onOpen,
                 )
             }
-            if (state.vaults.isNotEmpty()) RowDivider()
-            ActionRow(QaflIcons.File, stringResource(R.string.open_another_vault), null, actions.onOpenAnother)
-            RowDivider()
-            ActionRow(QaflIcons.Plus, stringResource(R.string.create_vault), null, actions.onCreateVault)
+            NavRow(QaflIcons.Palette, stringResource(R.string.settings_appearance), themeName(s.theme), SettingsPage.Appearance, onOpen)
         }
-
-        Section(stringResource(R.string.settings_about)) {
-            ActionRow(QaflIcons.Info, stringResource(R.string.settings_version), state.version, null)
-            RowDivider()
-            ActionRow(QaflIcons.Note, stringResource(R.string.settings_licences), null, actions.onLicences)
-            RowDivider()
-            ActionRow(QaflIcons.ShieldOk, stringResource(R.string.settings_verify), stringResource(R.string.settings_verify_sub), actions.onVerifyRelease)
+        Group(stringResource(R.string.settings_section_data)) {
+            val currentName = state.vaults.firstOrNull { it.uri == state.currentVaultUri }?.name
+            NavRow(QaflIcons.Vault, stringResource(R.string.settings_vaults_sync), currentName, SettingsPage.Vaults, onOpen)
+            NavRow(QaflIcons.File, stringResource(R.string.settings_backup), null, SettingsPage.Backup, onOpen)
+        }
+        Group(stringResource(R.string.settings_section_more)) {
+            NavRow(QaflIcons.Info, stringResource(R.string.settings_about_help), state.version, SettingsPage.About, onOpen)
         }
     }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    SectionLabel(title, Modifier.padding(top = 14.dp, bottom = 2.dp))
-    GroupCard { content() }
+private fun themeName(theme: ThemeMode): String = stringResource(
+    when (theme) {
+        ThemeMode.System -> R.string.theme_system
+        ThemeMode.Light -> R.string.theme_light
+        ThemeMode.Dark -> R.string.theme_dark
+    },
+)
+
+@Composable
+private fun SettingsPageScreen(
+    page: SettingsPage,
+    state: SettingsTabState,
+    actions: SettingsActions,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onChoose: (Choice) -> Unit,
+) {
+    val s = state.settings
+    val title = stringResource(
+        when (page) {
+            SettingsPage.Security -> R.string.settings_security
+            SettingsPage.Autofill -> R.string.settings_autofill_keyboard
+            SettingsPage.Appearance -> R.string.settings_appearance
+            SettingsPage.Vaults -> R.string.settings_vaults_sync
+            SettingsPage.Backup -> R.string.settings_backup
+            SettingsPage.About -> R.string.settings_about_help
+        },
+    )
+    SettingsScaffold(title, bottomPadding, onBack) {
+        when (page) {
+            SettingsPage.Security -> {
+                Label(stringResource(R.string.settings_unlock_with))
+                UnlockTiles(s.biometric && state.biometricAvailable, state.biometricAvailable) { bio -> actions.onChange { it.copy(biometric = bio) } }
+                if (!state.biometricAvailable) Hint(stringResource(R.string.settings_biometric_unavailable))
+                Group(null) {
+                    val every = pluralStringResource(R.plurals.days_short, s.passwordEveryDays, s.passwordEveryDays)
+                    val everyOptions = AppSettings.PASSWORD_EVERY_DAYS.map { it to pluralStringResource(R.plurals.days_short, it, it) }
+                    val everyTitle = stringResource(R.string.settings_password_every)
+                    ValueRow(QaflIcons.Key, everyTitle, every) {
+                        onChoose(choiceOf(everyTitle, everyOptions, s.passwordEveryDays) { v -> actions.onChange { it.copy(passwordEveryDays = v) } })
+                    }
+                    val lockTitle = stringResource(R.string.settings_lock_after)
+                    val lockOptions = AppSettings.AUTO_LOCK_MINUTES.map { it to stringResource(R.string.minutes_short, it) }
+                    ValueRow(QaflIcons.Timer, lockTitle, stringResource(R.string.minutes_short, s.autoLockMinutes)) {
+                        onChoose(choiceOf(lockTitle, lockOptions, s.autoLockMinutes) { v -> actions.onChange { it.copy(autoLockMinutes = v) } })
+                    }
+                    val clipTitle = stringResource(R.string.settings_clear_after)
+                    val clipOptions = AppSettings.CLIPBOARD_SECONDS.map { it to stringResource(R.string.seconds_short, it) }
+                    ValueRow(QaflIcons.Clipboard, clipTitle, stringResource(R.string.seconds_short, s.clipboardSeconds)) {
+                        onChoose(choiceOf(clipTitle, clipOptions, s.clipboardSeconds) { v -> actions.onChange { it.copy(clipboardSeconds = v) } })
+                    }
+                }
+                Group(null) {
+                    ToggleRow(QaflIcons.Lock, stringResource(R.string.settings_lock_screen_off), null, s.lockOnScreenOff) { on ->
+                        actions.onChange { it.copy(lockOnScreenOff = on) }
+                    }
+                    ToggleRow(QaflIcons.ShieldOk, stringResource(R.string.settings_screenshots), stringResource(R.string.settings_screenshots_sub), s.allowScreenshots) { on ->
+                        actions.onChange { it.copy(allowScreenshots = on) }
+                    }
+                    ActionRow(QaflIcons.Lock, stringResource(R.string.settings_lock_all), null, actions.onLockAll)
+                }
+            }
+            SettingsPage.Autofill -> {
+                Group(null) {
+                    ActionRow(
+                        QaflIcons.Layers,
+                        stringResource(R.string.settings_autofill_turn_on),
+                        stringResource(if (state.autofillEnabled) R.string.settings_autofill_on else R.string.settings_autofill_off),
+                        actions.onAutofillSetup,
+                    )
+                    if (state.showPasskeys) {
+                        ActionRow(QaflIcons.Passkey, stringResource(R.string.settings_passkeys), stringResource(R.string.settings_passkeys_sub), actions.onPasskeySetup)
+                    }
+                }
+                Group(null) {
+                    ToggleRow(QaflIcons.Layers, stringResource(R.string.settings_inline), null, s.inlineSuggestions) { on -> actions.onChange { it.copy(inlineSuggestions = on) } }
+                    ToggleRow(QaflIcons.Globe, stringResource(R.string.settings_browsers), null, s.autofillInBrowsers) { on -> actions.onChange { it.copy(autofillInBrowsers = on) } }
+                    ToggleRow(QaflIcons.Plus, stringResource(R.string.settings_offer_save), stringResource(R.string.settings_offer_save_sub), s.offerToSave) { on ->
+                        actions.onChange { it.copy(offerToSave = on) }
+                    }
+                    ToggleRow(QaflIcons.Timer, stringResource(R.string.settings_copy_code), stringResource(R.string.settings_copy_code_sub), s.copyCodeAfterFill) { on ->
+                        actions.onChange { it.copy(copyCodeAfterFill = on) }
+                    }
+                    ToggleRow(QaflIcons.Search, stringResource(R.string.settings_keyboard), null, s.keyboardOnVault) { on -> actions.onChange { it.copy(keyboardOnVault = on) } }
+                }
+            }
+            SettingsPage.Appearance -> {
+                Group(null) {
+                    val themeTitle = stringResource(R.string.settings_theme)
+                    val themes = listOf(
+                        ThemeMode.System to stringResource(R.string.theme_system),
+                        ThemeMode.Light to stringResource(R.string.theme_light),
+                        ThemeMode.Dark to stringResource(R.string.theme_dark),
+                    )
+                    ValueRow(QaflIcons.Palette, themeTitle, themeName(s.theme)) {
+                        onChoose(choiceOf(themeTitle, themes, s.theme) { v -> actions.onChange { it.copy(theme = v) } })
+                    }
+                    if (state.showLanguage) {
+                        ValueRow(QaflIcons.Globe, stringResource(R.string.settings_language), state.language ?: stringResource(R.string.language_system), onClick = actions.onLanguage)
+                    }
+                }
+                Group(null) { AccentRow(s.accent) { a -> actions.onChange { it.copy(accent = a) } } }
+            }
+            SettingsPage.Vaults -> {
+                Group(null) {
+                    for (v in state.vaults) {
+                        val current = v.uri == state.currentVaultUri
+                        ActionRow(
+                            QaflIcons.Vault,
+                            v.name,
+                            state.places[v.uri].orEmpty() + if (current) " · " + stringResource(R.string.vault_open_now) else "",
+                            { actions.onOpenVault(v) },
+                        )
+                    }
+                }
+                Group(null) {
+                    ActionRow(QaflIcons.File, stringResource(R.string.open_another_vault), null, actions.onOpenAnother)
+                    ActionRow(QaflIcons.Plus, stringResource(R.string.create_vault), null, actions.onCreateVault)
+                }
+            }
+            SettingsPage.Backup -> {
+                Group(null) {
+                    ActionRow(QaflIcons.File, stringResource(R.string.export_copy), stringResource(R.string.export_copy_sub), actions.onExport)
+                }
+            }
+            SettingsPage.About -> {
+                Group(null) {
+                    ActionRow(QaflIcons.Info, stringResource(R.string.settings_version), state.version, null)
+                    ActionRow(QaflIcons.Note, stringResource(R.string.settings_licences), null, actions.onLicences)
+                    ActionRow(QaflIcons.ShieldOk, stringResource(R.string.settings_verify), stringResource(R.string.verify_later), null)
+                }
+                Group(null) {
+                    ActionRow(QaflIcons.Info, stringResource(R.string.first_run_howto), null, actions.onHowTo)
+                }
+            }
+        }
+    }
+}
+
+/** Password and Fingerprint as two tiles with a radio under each (spec §1.7, R9 pattern). */
+@Composable
+private fun UnlockTiles(fingerprint: Boolean, fingerprintAvailable: Boolean, onPick: (Boolean) -> Unit) {
+    val m = Qafl.metrics
+    Row(Modifier.fillMaxWidth().padding(bottom = m.space8), horizontalArrangement = Arrangement.spacedBy(m.space10)) {
+        UnlockTile(QaflIcons.Key, stringResource(R.string.unlock_method_password), !fingerprint, true, Modifier.weight(1f)) { onPick(false) }
+        UnlockTile(QaflIcons.FingerprintSmall, stringResource(R.string.unlock_method_fingerprint), fingerprint, fingerprintAvailable, Modifier.weight(1f)) { onPick(true) }
+    }
+}
+
+@Composable
+private fun UnlockTile(icon: ImageVector, label: String, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    val shape = RoundedCornerShape(m.radiusCard)
+    Column(
+        modifier
+            .focusRing(m.radiusCard)
+            .clip(shape)
+            .background(c.card)
+            .border(if (selected) m.focusRingWidth else m.borderThin, if (selected) c.accent else c.hairline, shape)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = m.space16, horizontal = m.space12),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(m.space10),
+    ) {
+        Box(Modifier.size(m.softIcon).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
+            QIcon(icon, if (enabled) c.tintText else c.disabledContent)
+        }
+        Text(label, style = Qafl.type.bodySmallStrong, color = if (enabled) c.text else c.disabledContent)
+        Radio(selected)
+    }
+}
+
+@Composable
+private fun Label(text: String) {
+    val m = Qafl.metrics
+    Text(
+        text,
+        style = Qafl.type.label,
+        color = Qafl.colors.textSecondary,
+        modifier = Modifier.padding(start = m.space4, top = m.space16, bottom = m.space8).semantics { heading() },
+    )
+}
+
+@Composable
+private fun Hint(text: String) {
+    val m = Qafl.metrics
+    Text(text, style = Qafl.type.caption, color = Qafl.colors.textSecondary, modifier = Modifier.padding(horizontal = m.space4))
+}
+
+/** A section header above its card, then the card (polish guide C: headers sit outside). */
+@Composable
+private fun Group(title: String?, content: @Composable ColumnScope.() -> Unit) {
+    if (title != null) Label(title) else androidx.compose.foundation.layout.Spacer(Modifier.padding(top = Qafl.metrics.space8))
+    SettingsCard(content)
+}
+
+/** A grouped card whose rows are separated by inset hairlines, never above the first or below the last. */
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    val shape = RoundedCornerShape(m.radiusCard)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(c.card).border(m.borderThin, c.hairline, shape).padding(vertical = m.space4),
+        content = content,
+    )
 }
 
 @Composable
 private fun RowShell(icon: ImageVector, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            .heightIn(min = m.sheetActionHeight)
+            .padding(start = m.space14, end = m.space12, top = m.space10, bottom = m.space10),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(m.space12),
     ) {
-        SoftIcon(icon, c.tint, c.tintText)
+        Box(Modifier.size(m.softIconCircle).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
+            QIcon(icon, c.tintText, size = m.icon)
+        }
         content()
     }
 }
 
+@Composable
+private fun NavRow(icon: ImageVector, title: String, value: String?, page: SettingsPage, onOpen: (SettingsPage) -> Unit) {
+    ValueRow(icon, title, value, Modifier.testTag(settingsPageTag(page))) { onOpen(page) }
+}
+
+/** Title on the start side, the current value and a chevron at the end. */
+@Composable
+private fun ValueRow(icon: ImageVector, title: String, value: String?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    RowShell(icon, modifier.focusRing(m.radiusIconButton).clickable(role = Role.Button, onClick = onClick)) {
+        Text(title, style = Qafl.type.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
+        if (!value.isNullOrEmpty()) Text(value, style = Qafl.type.caption, color = c.textSecondary, maxLines = 1)
+        DirectionalIcon(QaflIcons.Chevron, c.textSecondary, size = m.iconSmall)
+    }
+}
+
+/** A switch with one line under its title (spec §1.7). */
 @Composable
 private fun ToggleRow(
     icon: ImageVector,
@@ -306,21 +515,6 @@ private fun ToggleRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T> ChoiceRow(icon: ImageVector, title: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    val c = Qafl.colors
-    val t = Qafl.type
-    RowShell(icon) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = t.bodyStrong, color = c.text)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((value, label) in options) QaflChip(label, value == selected, role = Role.RadioButton) { onSelect(value) }
-            }
-        }
-    }
-}
-
 @Composable
 private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)?) {
     val c = Qafl.colors
@@ -334,7 +528,7 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onCli
             Text(title, style = t.bodyStrong, color = c.text)
             if (!subtitle.isNullOrEmpty()) Text(subtitle, style = t.caption, color = c.textSecondary)
         }
-        if (onClick != null) DirectionalIcon(QaflIcons.Chevron, c.textSecondary, size = 18.dp)
+        if (onClick != null) DirectionalIcon(QaflIcons.Chevron, c.textSecondary, size = m.iconSmall)
     }
 }
 
@@ -343,6 +537,7 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onCli
 private fun AccentRow(selected: QaflAccent, onSelect: (QaflAccent) -> Unit) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
     val names = mapOf(
         QaflAccent.Teal to R.string.accent_teal,
         QaflAccent.Blue to R.string.accent_blue,
@@ -352,17 +547,17 @@ private fun AccentRow(selected: QaflAccent, onSelect: (QaflAccent) -> Unit) {
         QaflAccent.Graphite to R.string.accent_graphite,
     )
     RowShell(QaflIcons.Palette) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(m.space8)) {
             Text(stringResource(R.string.settings_accent), style = t.bodyStrong, color = c.text)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(m.space4)) {
                 for (accent in QaflAccent.entries) {
                     val on = accent == selected
                     val name = stringResource(names.getValue(accent))
                     val swatch = qaflColors(c.isDark, accent).accent
                     Box(
                         Modifier
-                            .size(48.dp)
-                            .focusRing(Qafl.metrics.radiusToast)
+                            .size(m.minTouchTarget)
+                            .focusRing(m.radiusToast)
                             .clip(CircleShape)
                             .selectable(selected = on, role = Role.RadioButton) { onSelect(accent) }
                             .semantics {
@@ -373,9 +568,9 @@ private fun AccentRow(selected: QaflAccent, onSelect: (QaflAccent) -> Unit) {
                     ) {
                         Box(
                             Modifier
-                                .size(34.dp)
-                                .then(if (on) Modifier.border(2.dp, c.text, CircleShape) else Modifier)
-                                .padding(if (on) 4.dp else 0.dp)
+                                .size(m.countdownRing)
+                                .then(if (on) Modifier.border(m.borderStrong, c.text, CircleShape) else Modifier)
+                                .padding(if (on) m.space4 else 0.dp)
                                 .clip(CircleShape)
                                 .background(swatch),
                         )
@@ -385,3 +580,5 @@ private fun AccentRow(selected: QaflAccent, onSelect: (QaflAccent) -> Unit) {
         }
     }
 }
+
+fun settingsPageTag(page: SettingsPage) = "settings-page-${page.name}"
