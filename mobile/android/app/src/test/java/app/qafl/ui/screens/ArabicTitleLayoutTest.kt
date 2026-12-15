@@ -72,7 +72,7 @@ class ArabicTitleLayoutTest {
 
     @Test
     fun aLongVaultNameEndsInAnEllipsis() {
-        unlock("خزنة العمل المشتركة لفريق التصميم والتطوير والدعم 2026")
+        unlock("خزنة العمل المشتركة لفريق التصميم والتطوير والدعم والمبيعات والتسويق والموارد البشرية والمالية 2026")
         val layout = layoutOf(UNLOCK_VAULT_NAME_TAG)
         assertEquals(1, layout.lineCount)
         assertTrue(layout.isLineEllipsized(0))

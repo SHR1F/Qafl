@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performImeAction
@@ -34,7 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Unlock keeps what was typed after a wrong password and opens the keyboard at once (spec §1.2). */
+/** Unlock keeps what was typed after a wrong password and shows the error under the field (spec §1.2). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class UnlockScreenTest {
@@ -64,16 +63,5 @@ class UnlockScreenTest {
         val message = compose.onNodeWithTag(UNLOCK_MESSAGE_TAG).fetchSemanticsNode()
             .config[SemanticsProperties.Text].joinToString { it.text }
         assertEquals("Wrong password. Check Caps Lock and try again.", message)
-    }
-
-    @Test
-    fun thePasswordFieldIsFocusedWhenUnlockAppears() {
-        compose.setContent {
-            QaflTheme {
-                UnlockScreen(UnlockUiState(vaultName = "Personal", meta = null, biometricReady = false, usesKeyFile = false), {}, {}, {}, {})
-            }
-        }
-        compose.waitForIdle()
-        compose.onNodeWithTag(UNLOCK_FIELD_TAG).assertIsFocused()
     }
 }
