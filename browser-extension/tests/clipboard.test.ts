@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  armBackgroundTimer, clearIfHashMatches, clipboardClearSeconds, clipboardDigest, clipboardTarget,
+  armBackgroundTimer, clearIfHashMatches, clipboardDigest, clipboardTarget,
   copyWithAutoClear,
 } from '../src/shared/clipboard';
 import type { ClipboardPort } from '../src/shared/clipboard';
@@ -145,12 +145,5 @@ describe('clipboard auto-clear', () => {
   it('target follows offscreen availability', () => {
     expect(clipboardTarget(true)).toBe('offscreen');
     expect(clipboardTarget(false)).toBe('background');
-  });
-
-  it('legacy ui.ts helper keeps its timeout mapping', () => {
-    expect(clipboardClearSeconds({})).toBe(30);
-    expect(clipboardClearSeconds({ clipboardClear: 10 })).toBe(10);
-    expect(clipboardClearSeconds({ clipboardClear: 0 })).toBe(0);
-    expect(clipboardClearSeconds({ clipboardClear: 99 })).toBe(30);
   });
 });

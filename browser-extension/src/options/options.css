@@ -2,13 +2,13 @@
 
 body {
   margin: 0; min-height: 100vh; color: var(--text-primary); background: var(--bg-window);
-  font: 14px/1.5 var(--font-sans);
+  font-family: var(--font-sans); font-size: var(--text-heading); line-height: 1.5;
 }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 main { width: min(680px, calc(100% - 40px)); margin-inline: auto; padding: 30px 0 42px; }
 .page-title { margin-bottom: 21px; display: flex; align-items: center; gap: 12px; }
 .page-title > svg { flex: none; border-radius: var(--radius); }
-.page-title h1 { font-size: 25px; line-height: 1.2; margin: 0; font-weight: 600; }
+.page-title h1 { font-size: var(--text-display); line-height: 1.2; margin: 0; font-weight: 600; }
 .page-title p { margin: 3px 0 0; color: var(--text-secondary); font-size: var(--text-sm); }
 .card {
   margin-bottom: 11px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
@@ -49,11 +49,11 @@ main { width: min(680px, calc(100% - 40px)); margin-inline: auto; padding: 30px 
 .row-hint { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); line-height: 1.5; max-width: 52ch; }
 .add-site-controls { display: flex; gap: 8px; align-items: center; }
 .site-input {
-  width: 200px; min-height: var(--control-h); padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  width: 200px; min-height: var(--control-h); padding: 0 10px; border: 1px solid var(--border-input); border-radius: var(--radius);
   background: var(--bg-surface); color: var(--text-primary); font: inherit;
 }
 .site-input[aria-invalid="true"] { border-color: var(--danger); }
 .language-select {
-  min-height: var(--control-h); padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  min-height: var(--control-h); padding: 0 10px; border: 1px solid var(--border-input); border-radius: var(--radius);
   background: var(--bg-surface); color: var(--text-primary); font: inherit;
 }

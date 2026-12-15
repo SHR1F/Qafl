@@ -14,10 +14,10 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { EntrySummary, GeneratorOptions } from '../shared/contract';
-import { crest } from '../shared/ui';
+import { crest, hashTint, icon, node, tileLetter, type IconName } from '../shared/ui';
 import type { Translator } from './strings';
 
-export type { Translator };
+export { hashTint, icon, type IconName, type Translator };
 
 export type CopyField = 'username' | 'password' | 'totp';
 
@@ -47,69 +47,21 @@ export function applySystemTheme(root: HTMLElement): void {
   root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-export function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className = '',
-  ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.append(...children);
-  return element;
-}
+export const el = node;
 
 const svgNS = 'http://www.w3.org/2000/svg';
-const iconPaths = {
-  copy: 'M8 8h12v13H8zM16 8V3H3v13h5',
-  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
-  eyeOff: 'M3 3l18 18M10 5.2a10.5 10.5 0 0 1 2-.2c6 0 10 7 10 7a17 17 0 0 1-3 3.7M6 7a17 17 0 0 0-4 5s4 7 10 7a9 9 0 0 0 4-.9',
-  lock: 'M6 11V7a6 6 0 0 1 12 0v4M4 11h16v10H4z',
-  back: 'M19 11H5m6-6-6 6 6 6',
-  refresh: 'M20 7v5h-5m5 0a8 8 0 1 0-2 6',
-  check: 'm4 13 5 5L20 6',
-  key: 'M20 8.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM12.3 11.7 3.5 20.5m2.5-2.5 2.5 2.5m0-5 2 2',
-  user: 'M20 21a8 8 0 0 0-16 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
-  link: 'm10 13 4-4m-6 6-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4 2 2-2a4 4 0 0 1-6 0',
-  external: 'M14 4h6v6M20 4 10 14M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',
-} as const;
-
-export type IconName = keyof typeof iconPaths;
-
-export function icon(name: IconName, size = 16): SVGSVGElement {
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', String(size));
-  svg.setAttribute('height', String(size));
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.75');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  const path = document.createElementNS(svgNS, 'path');
-  path.setAttribute('d', iconPaths[name]);
-  svg.append(path);
-  return svg;
-}
 
 /** The Qafl mark shown in the popup header: the approved app icon. */
 export function mark(size = 24): SVGSVGElement {
   return crest(size);
 }
 
-export function hashTint(title: string): number {
-  let hash = 0x811c9dc5;
-  for (const byte of new TextEncoder().encode(title)) hash = Math.imul(hash ^ byte, 0x01000193);
-  return (hash >>> 0) % 8;
-}
-
 /**
- * Site tile. The extension bundle carries no per-site logos locally, so and
+ * Site tile. The extension bundle carries no per-site logos locally, and
  * no network fetching is done: initials on a tint hashed from the title.
  */
 export function tile(title: string, large = false): HTMLSpanElement {
-  const initial = Array.from(title.trim())[0]?.toLocaleUpperCase() ?? 'Q';
-  const element = el('span', `tile tile-${hashTint(title)}${large ? ' tile-large' : ''}`, initial);
+  const element = el('span', `tile tile-${hashTint(title)}${large ? ' tile-large' : ''}`, tileLetter(title));
   element.setAttribute('aria-hidden', 'true');
   return element;
 }

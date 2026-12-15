@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -95,7 +95,7 @@ async function main() {
     ['src/options/options.html', 'options.html'], ['src/options/options.css', 'options.css'],
     ['src/inline/menu.html', 'menu.html'], ['src/inline/menu.css', 'menu.css'],
     ['src/shared/tokens.css', 'tokens.css'], ['src/shared/ui.css', 'ui.css'],
-    ['public/icons', 'icons'], ['public/fonts', 'fonts'],
+    ['public/icons', 'icons'],
   ];
   if (existsSync(resolve(root, 'src/prompt/prompt.html'))) {
     copies.push(['src/prompt/prompt.html', 'prompt.html']);
@@ -120,7 +120,7 @@ async function main() {
 
   const builtFiles = new Set([
     ...entries.map(([, output]) => output),
-    ...copies.map(([, output]) => output).filter(output => !['icons', 'fonts'].includes(output)),
+    ...copies.map(([, output]) => output).filter(output => output !== 'icons'),
   ]);
   const outputManifest = chromiumManifest(firefox ? firefoxManifest(manifest) : manifest, builtFiles);
   if (firefox) {
@@ -134,9 +134,8 @@ async function main() {
 
   const iconFiles = ['qafl', 'qafl-locked', 'qafl-disconnected'].flatMap(name =>
     [16, 32, 48, 128].map(size => 'icons/' + name + '-' + size + '.png'));
-  const fonts = (await readdir(resolve(root, 'public/fonts'))).map(name => 'fonts/' + name);
   const files = ['manifest.json', ...entries.map(([, output]) => output), ...copies.map(([, output]) => output)
-    .filter(output => !['icons', 'fonts'].includes(output)), ...iconFiles, ...fonts];
+    .filter(output => output !== 'icons'), ...iconFiles];
   for (const file of files) {
     const result = await stat(resolve(dist, file));
     if (!result.isFile() || !result.size) throw new Error('Missing build file ' + file);

@@ -46,21 +46,23 @@ function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-const SURFACES = ['bg-window', 'bg-shell', 'bg-surface', 'bg-surface-alt', 'bg-elevated', 'bg-control'];
+const SURFACES = ['bg-window', 'bg-shell', 'bg-surface', 'bg-surface-alt', 'bg-elevated', 'bg-control', 'bg-sunken'];
 const TEXT = ['text-primary', 'text-secondary', 'text-placeholder', 'danger', 'warning',
   'accent-subtle-text', 'pw-letter', 'pw-digit', 'pw-symbol'];
 const GRAPHICS = ['border-input', 'accent', 'success', 'warning-icon'];
 
 const IDENTITY_C: Record<string, Record<string, string>> = {
   light: {
-    'bg-window': '#F7F4EE', 'bg-surface': '#FFFDF9', 'bg-control': '#F1ECE3', 'border-subtle': '#E8E1D5',
-    'border-strong': '#D3C8B6', 'border-input': '#857B6C', 'text-primary': '#1F1B16', 'text-secondary': '#5E574D',
+    'bg-window': '#F7F4EE', 'bg-surface': '#FFFDF9', 'bg-control': '#F1ECE3', 'bg-sunken': '#F1ECE3',
+    'border-subtle': '#E8E1D5', 'border-strong': '#D3C8B6', 'border-input': '#857B6C',
+    'text-primary': '#1F1B16', 'text-secondary': '#5E574D', 'text-selected-secondary': '#5E574D',
     'accent': '#007866', 'accent-on': '#FFFFFF', 'accent-subtle': '#DDF1E9', 'accent-subtle-text': '#0A5C4E',
     'warning-icon': '#A86C00', 'brass': '#8A6A28', 'danger': '#C23434',
   },
   dark: {
-    'bg-window': '#0D1919', 'bg-surface': '#122121', 'bg-control': '#1B2E2E', 'border-subtle': '#203434',
-    'border-strong': '#2E4545', 'border-input': '#6F837F', 'text-primary': '#E6EEEC', 'text-secondary': '#9DB1AD',
+    'bg-window': '#0D1919', 'bg-surface': '#122121', 'bg-control': '#1B2E2E', 'bg-sunken': '#1B2E2E',
+    'border-subtle': '#203434', 'border-strong': '#2E4545', 'border-input': '#6F837F',
+    'text-primary': '#E6EEEC', 'text-secondary': '#9DB1AD', 'text-selected-secondary': '#B4C7C3',
     'accent': '#2CC9A0', 'accent-on': '#04261C', 'accent-subtle': '#16382F', 'accent-subtle-text': '#A7F0D6',
     'warning-icon': '#F2C14E', 'brass': '#CDB27A', 'danger': '#F47C7C', 'bg-elevated': '#182A2A',
   },
@@ -82,9 +84,11 @@ for (const name of ['light', 'dark']) {
           expect(contrast(tokens[text], tokens[surface]), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
         }
       }
+      for (const text of ['text-primary', 'text-secondary', 'text-selected-secondary']) {
+        expect(contrast(tokens[text], tokens['accent-subtle']), `${text} on selection`).toBeGreaterThanOrEqual(4.5);
+      }
       for (const text of ['text-primary', 'text-secondary']) {
         expect(contrast(tokens[text], tokens['bg-control-hover']), `${text} on hover`).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(tokens[text], tokens['accent-subtle']), `${text} on selection`).toBeGreaterThanOrEqual(4.5);
       }
       expect(contrast(tokens['accent-on'], tokens['accent'])).toBeGreaterThanOrEqual(4.5);
       expect(contrast(tokens['accent-on'], tokens['accent-hover'])).toBeGreaterThanOrEqual(4.5);
@@ -107,3 +111,12 @@ for (const name of ['light', 'dark']) {
     });
   });
 }
+
+describe('system UI font', () => {
+  it('uses the system font stack without bundled font files', () => {
+    expect(css).not.toMatch(/@font-face/);
+    expect(css).not.toMatch(/IBM Plex/);
+    expect(css).toMatch(/--font-sans:[^;]*system-ui/);
+    expect(css).toMatch(/--font-mono:[^;]*ui-monospace/);
+  });
+});

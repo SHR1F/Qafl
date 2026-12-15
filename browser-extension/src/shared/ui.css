@@ -30,7 +30,7 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
 .status-dot[data-status="disconnected"] { background: var(--danger); }
 .avatar {
   display: grid; place-items: center; flex: none; width: 30px; height: 30px;
-  clip-path: var(--tile-shape); font-weight: 600; font-size: 15px;
+  clip-path: var(--tile-shape); font-weight: 600; font-size: var(--text-heading);
   color: var(--tile-fg); background: var(--tile-bg);
 }
 .tile-0 { --tile-fg: var(--tile-0-fg); --tile-bg: var(--tile-0-bg); }

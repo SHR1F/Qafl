@@ -172,27 +172,3 @@ export function armBackgroundTimer(
     void clearIfHashMatches(hash, port, digest);
   }, delayMs);
 }
-
-// ---------------------------------------------------------------------------
-// Legacy helpers still used by shared/ui.ts copyText (current popup/inline
-// surfaces). The rebuilt surfaces copy through the background `copy`
-// request instead; remove these when they land.
-// ---------------------------------------------------------------------------
-
-export type ClipboardClearSeconds = 0 | 10 | 30 | 60;
-
-export function clipboardClearSeconds(settings: { clipboardClear?: unknown }): ClipboardClearSeconds {
-  const value = settings.clipboardClear;
-  return value === 0 || value === 10 || value === 60 ? value : 30;
-}
-
-/** Hash a just-copied value and ask the background to arm the offscreen clear. */
-export async function scheduleClipboardClear(value: string, seconds: ClipboardClearSeconds): Promise<void> {
-  if (seconds <= 0) return;
-  try {
-    const hash = await clipboardDigest(value);
-    await chrome.runtime.sendMessage({ type: 'armClipboardClear', hash });
-  } catch {
-    // Clearing is best effort; copying already succeeded.
-  }
-}
