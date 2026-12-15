@@ -28,6 +28,7 @@
     <string name="unlock_master_password">كلمة المرور الرئيسية</string>
     <string name="unlock_go">فتح القفل</string>
     <string name="unlock_switch_vault">تبديل الخزنة</string>
+    <string name="unlock_find_again">ابحث عن %1$s مجددًا</string>
     <string name="unlock_use_key_file">استخدام ملف مفتاح</string>
     <string name="unlock_choose_key_file">اختر ملف المفتاح</string>
     <string name="unlock_meta">حُدِّثت %1$s · %2$s</string>
@@ -41,6 +42,7 @@
     <string name="error_key_file_invalid">هذا الملف ليس ملف مفتاح صالحًا. اختر ملف المفتاح الخاص بهذه الخزنة.</string>
     <string name="error_key_file_unreadable">تعذّر فتح ملف المفتاح. تأكّد من وجوده على هذا الهاتف واختره من جديد.</string>
     <string name="error_file_unavailable">لا يستطيع قفل الوصول إلى هذا الملف الآن. تأكّد من تسجيل الدخول في تطبيقه، أو افتحه من جديد.</string>
+    <string name="error_permission_lost">ألغى أندرويد صلاحية الوصول إلى هذا الملف. اختره من جديد لإعادة الربط.</string>
     <string name="error_biometric_changed">تغيّرت بصماتك أو وجهك، فأدخل كلمة المرور الرئيسية مرة واحدة.</string>
     <string name="error_create_failed">تعذّر حفظ الخزنة هناك. جرّب مكانًا آخر.</string>
     <string name="biometric_unlock_title">فتح قفل</string>
@@ -210,6 +212,9 @@
     <string name="settings_licences">التراخيص</string>
     <string name="settings_verify">تحقق من هذا الإصدار</string>
     <string name="settings_verify_sub">طابق التنزيل مع ملف SHA256SUMS الموقّع</string>
+    <string name="settings_updates">الحصول على التحديثات</string>
+    <string name="settings_updates_sub">عبر Obtainium أو من صفحة الإصدارات</string>
+    <string name="settings_releases">صفحة الإصدارات</string>
     <string name="verify_later">قارن بصمة SHA-256 لهذا الإصدار مع ملف SHA256SUMS الموقّع في صفحة إصدارات قفل.</string>
     <string name="licence_intro">قفل برنامج حر بموجب رخصة جنو العمومية، الإصدار 2 أو 3، ومبني على KeePassXC. يُستخدم خط IBM Plex بموجب رخصة SIL للخطوط المفتوحة أدناه.</string>
     <string name="type_login">تسجيل دخول</string>

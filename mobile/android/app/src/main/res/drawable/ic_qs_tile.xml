@@ -28,7 +28,7 @@
         android:scaleX="1.2"
         android:scaleY="1.2">
         <path
-            android:pathData="M138,104 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0"
+            android:pathData="M138,104 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0 Z"
             android:strokeColor="#FFFFFF"
             android:strokeWidth="26" />
         <path

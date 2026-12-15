@@ -39,6 +39,7 @@ class SheetUnlocker(
 ) {
     private val graph get() = (activity.application as QaflApplication).graph
     private var errors = 0
+    private var working = false
 
     fun biometricReady(ref: VaultRef): Boolean {
         val s = graph.settings.value
@@ -47,22 +48,31 @@ class SheetUnlocker(
     }
 
     fun password(ref: VaultRef, password: ByteArray) {
+        if (working) {
+            password.fill(0)
+            return
+        }
+        working = true
         onState(true, null)
         activity.lifecycleScope.launch {
-            val result = graph.session.unlockWithPassword(ref, password, null)
-            val error = result.errorMessage(activity, ref.usesKeyFile)
-            if (error == null) {
-                graph.biometric.notePasswordUnlock(ref.uri)
-                onState(false, null)
-            } else {
-                errors++
-                onState(false, error)
+            try {
+                val result = graph.session.unlockWithPassword(ref, password, null)
+                val error = result.errorMessage(activity, ref.usesKeyFile)
+                if (error == null) {
+                    graph.biometric.notePasswordUnlock(ref.uri)
+                    onState(false, null)
+                } else {
+                    errors++
+                    onState(false, error)
+                }
+            } finally {
+                working = false
             }
         }
     }
 
     fun biometric(ref: VaultRef, title: String, auto: Boolean = false) {
-        if (!biometricReady(ref)) return
+        if (working || !biometricReady(ref)) return
         val cipher = graph.biometric.decryptCipher(ref.uri)
         if (cipher == null) {
             if (!auto) {
@@ -83,21 +93,28 @@ class SheetUnlocker(
             ContextCompat.getMainExecutor(activity),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    if (working) return
                     val approved = result.cryptoObject?.cipher ?: return
+                    working = true
                     val raw = try {
                         graph.biometric.load(ref.uri, approved)
                     } catch (e: Exception) {
+                        working = false
                         graph.biometric.delete(ref.uri)
                         errors++
                         onState(false, activity.getString(R.string.error_biometric_changed))
                         return
                     }
                     activity.lifecycleScope.launch {
-                        onState(true, null)
-                        val unlockResult = graph.session.unlockWithRawKey(ref, raw)
-                        val error = unlockResult.errorMessage(activity, ref.usesKeyFile)
-                        if (error != null) errors++
-                        onState(false, error)
+                        try {
+                            onState(true, null)
+                            val unlockResult = graph.session.unlockWithRawKey(ref, raw)
+                            val error = unlockResult.errorMessage(activity, ref.usesKeyFile)
+                            if (error != null) errors++
+                            onState(false, error)
+                        } finally {
+                            working = false
+                        }
                     }
                 }
             },

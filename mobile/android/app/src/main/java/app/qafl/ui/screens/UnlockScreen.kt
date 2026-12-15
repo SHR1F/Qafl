@@ -51,7 +51,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +82,7 @@ import app.qafl.R
 import app.qafl.ui.components.Crest
 import app.qafl.ui.components.DirectionalIcon
 import app.qafl.ui.components.QIcon
+import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflHaptic
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.focusRing
@@ -102,6 +102,10 @@ data class UnlockUiState(
     val error: String? = null,
     /** Changes on every failed attempt, so the field shakes each time. */
     val errorCount: Int = 0,
+    /** True when Android no longer holds a persisted read permission for this file. */
+    val permissionLost: Boolean = false,
+    /** File name shown in the one-tap relink action when [permissionLost] is true. */
+    val fileName: String = "",
 )
 
 /**
@@ -117,19 +121,21 @@ fun UnlockScreen(
     onBiometric: () -> Unit,
     onChooseKeyFile: () -> Unit,
     onSwitchVault: () -> Unit,
+    onFindAgain: () -> Unit = {},
 ) {
     val c = Qafl.colors
     val t = Qafl.type
     val m = Qafl.metrics
     val reducedMotion = Qafl.reducedMotion
     val haptic = rememberQaflHaptics()
-    var password by rememberSaveable { mutableStateOf("") }
+    // Keep the master password in memory only; never persist it into savedInstanceState.
+    var password by remember { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val shake = remember { Animatable(0f) }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     LaunchedEffect(state.errorCount) {
-        if (state.errorCount > 0) {
+        if (state.errorCount > 0 && state.error != null) {
             haptic(QaflHaptic.Reject)
             if (!reducedMotion) {
                 for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, tween(m.motionShakeStepMs))
@@ -255,6 +261,7 @@ fun UnlockScreen(
                 val (line, lineColor, mode) = when {
                     state.error != null -> Triple(state.error, c.danger, LiveRegionMode.Assertive)
                     state.working -> Triple(stringResource(R.string.unlock_opening), c.textSecondary, LiveRegionMode.Polite)
+                    state.permissionLost -> Triple(stringResource(R.string.error_permission_lost), c.danger, LiveRegionMode.Polite)
                     else -> Triple(stringResource(R.string.skeleton_line), c.textSecondary, LiveRegionMode.Polite)
                 }
                 Text(
@@ -268,6 +275,20 @@ fun UnlockScreen(
                         .testTag(UNLOCK_MESSAGE_TAG)
                         .semantics { liveRegion = mode },
                 )
+
+                if (state.permissionLost) {
+                    val targetName = state.fileName.ifBlank { state.vaultName }
+                    QaflButton(
+                        text = stringResource(R.string.unlock_find_again, targetName),
+                        onClick = onFindAgain,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = m.space8, bottom = m.space8)
+                            .testTag(UNLOCK_FIND_AGAIN_TAG),
+                        icon = QaflIcons.File,
+                        enabled = !state.working,
+                    )
+                }
 
                 if (state.usesKeyFile) {
                     Row(
@@ -345,3 +366,4 @@ internal fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Mo
 const val UNLOCK_VAULT_NAME_TAG = "unlock-vault-name"
 const val UNLOCK_FIELD_TAG = "unlock-field"
 const val UNLOCK_MESSAGE_TAG = "unlock-message"
+const val UNLOCK_FIND_AGAIN_TAG = "unlock-find-again"

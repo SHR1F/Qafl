@@ -18,6 +18,11 @@
 package app.qafl.ui
 
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.math.hypot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,5 +82,94 @@ class LogoGuardTest {
         for (part in listOf("A66,66 0 0,1 62,146 V128", "a28,28 0 1,0 56,0", "strokeWidth=\"32\"", "strokeWidth=\"34\"", "M120,44", "M166,44")) {
             assertTrue("small mark part $part", drawable.contains(part))
         }
+    }
+
+    @Test
+    fun inAppLogoCornerRatioMatchesMasterAndNeverClippedToCircle() {
+        val master = File(repo, "docs/design/qafl-logo/qafl-app.svg").readText()
+        val masterSize = Regex("viewBox=\"0 0 (\\d+) (\\d+)\"").find(master)!!.groupValues[1].toDouble()
+        val masterRx = Regex("rx=\"(\\d+)\"").find(master)!!.groupValues[1].toDouble()
+        val expectedRatio = masterRx / masterSize // 58 / 256 = 22.65625%
+
+        val logoFile = File(app, "res/drawable/qafl_logo.xml")
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(logoFile)
+        val vector = doc.documentElement
+        val vpW = vector.getAttribute("android:viewportWidth").toDouble()
+        val vpH = vector.getAttribute("android:viewportHeight").toDouble()
+        val widthDp = vector.getAttribute("android:width").removeSuffix("dp").toDouble()
+        val heightDp = vector.getAttribute("android:height").removeSuffix("dp").toDouble()
+        assertEquals("square viewport", vpW, vpH, 1e-6)
+        assertEquals("master viewport size", masterSize, vpW, 1e-6)
+        assertTrue("intrinsic size >= 78dp so hero crests never upscale: ${widthDp}dp", widthDp >= 78.0 && heightDp >= 78.0)
+
+        val tilePath = doc.getElementsByTagName("path").item(0).attributes
+            .getNamedItem("android:pathData").nodeValue
+        val cornerMatch = Regex("""M(\d+(?:\.\d+)?),0\s+H(\d+(?:\.\d+)?)\s+A(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)""").find(tilePath)
+        assertNotNull("rounded-square tile path expected in qafl_logo.xml", cornerMatch)
+        val rx = cornerMatch!!.groupValues[1].toDouble()
+        val topEnd = cornerMatch.groupValues[2].toDouble()
+        val arcRx = cornerMatch.groupValues[3].toDouble()
+        val arcRy = cornerMatch.groupValues[4].toDouble()
+        assertEquals("symmetric corner", vpW - rx, topEnd, 1e-4)
+        assertEquals("circular arc rx", rx, arcRx, 1e-4)
+        assertEquals("circular arc ry", rx, arcRy, 1e-4)
+        assertEquals("corner ratio 58/256", expectedRatio, rx / vpW, 1e-4)
+
+        // No composable may wrap Crest(...) inside a CircleShape clip.
+        val circleCrest = Regex("""\.clip\(\s*CircleShape\s*\)[^{}]{0,260}\{\s*Crest\(""", setOf(RegexOption.DOT_MATCHES_ALL))
+        val clippedOffenders = File(app, "java").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { circleCrest.containsMatchIn(it.readText()) }
+            .map { it.relativeTo(repo).path }
+            .toList()
+        assertTrue("Crest must never be clipped to CircleShape: $clippedOffenders", clippedOffenders.isEmpty())
+    }
+
+    @Test
+    fun launcherAdaptiveIconHasNoBackgroundShapeInForeground() {
+        val master = File(repo, "docs/design/qafl-logo/qafl-app.svg").readText()
+        val brandFill = Regex("fill=\"(#[0-9A-Fa-f]{6})\"").find(master)!!.groupValues[1]
+
+        val adaptiveXml = File(app, "res/mipmap-anydpi-v26/ic_launcher.xml").readText()
+        assertTrue("adaptive background layer", adaptiveXml.contains("@color/qafl_launcher_background"))
+        assertTrue("adaptive foreground layer", adaptiveXml.contains("@drawable/ic_launcher_foreground"))
+        assertTrue("adaptive monochrome layer", adaptiveXml.contains("<monochrome"))
+
+        val manifestXml = File(app, "AndroidManifest.xml").readText()
+        assertTrue("manifest icon", manifestXml.contains("android:icon=\"@mipmap/ic_launcher\""))
+        assertTrue("manifest roundIcon matches", manifestXml.contains("android:roundIcon=\"@mipmap/ic_launcher\""))
+
+        val fgFile = File(app, "res/drawable/ic_launcher_foreground.xml")
+        val fgText = fgFile.readText()
+        assertFalse("foreground must not draw brand teal tile", fgText.contains(brandFill, ignoreCase = true))
+
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(fgFile)
+        val vector = doc.documentElement
+        assertEquals("108", vector.getAttribute("android:viewportWidth"))
+        assertEquals("108", vector.getAttribute("android:viewportHeight"))
+
+        val paths = doc.getElementsByTagName("path")
+        assertEquals("foreground must contain only the 4 white mark paths (no background tile)", 4, paths.length)
+        for (i in 0 until paths.length) {
+            val attrs = paths.item(i).attributes
+            val data = attrs.getNamedItem("android:pathData")?.nodeValue.orEmpty()
+            val fill = attrs.getNamedItem("android:fillColor")?.nodeValue
+            val stroke = attrs.getNamedItem("android:strokeColor")?.nodeValue
+            assertFalse("no tile background path in foreground: $data", data.startsWith("M58,0") || data.startsWith("M56,0") || data.startsWith("M0,0"))
+            assertTrue("foreground path $i must be white", fill.equals("#FFFFFF", ignoreCase = true) || stroke.equals("#FFFFFF", ignoreCase = true))
+            if (fill != null) assertTrue("foreground fill must be white, was $fill", fill.equals("#FFFFFF", ignoreCase = true))
+        }
+
+        // Verify the foreground outer group keeps the mark inside the 66 dp safe zone (radius 33 around 54,54).
+        val outerGroup = doc.getElementsByTagName("group").item(0).attributes
+        val scale = outerGroup.getNamedItem("android:scaleX").nodeValue.toDouble()
+        val tx = outerGroup.getNamedItem("android:translateX").nodeValue.toDouble()
+        val ty = outerGroup.getNamedItem("android:translateY").nodeValue.toDouble()
+        // Farthest point of the 0.86-scaled mark in 256 space: top-right dot center (176.16, 56.60) + r=13.76.
+        val dotX = tx + scale * (128.0 + 0.86 * (184.0 - 128.0))
+        val dotY = ty + scale * (134.0 + 0.86 * (44.0 - 134.0))
+        val dotR = scale * 0.86 * 16.0
+        val maxRadius = hypot(dotX - 54.0, dotY - 54.0) + dotR
+        assertTrue("foreground mark exceeds 66dp safe zone (radius $maxRadius > 33)", maxRadius <= 33.0)
     }
 }

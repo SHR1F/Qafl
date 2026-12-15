@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -364,6 +365,17 @@ private fun SettingsPageScreen(
                     ActionRow(QaflIcons.ShieldOk, stringResource(R.string.settings_verify), stringResource(R.string.verify_later), null)
                 }
                 Group(null) {
+                    val context = LocalContext.current
+                    // Qafl has no internet permission, so updates come through Obtainium or the
+                    // releases page; both open in another app.
+                    ActionRow(QaflIcons.Arrow, stringResource(R.string.settings_updates), stringResource(R.string.settings_updates_sub)) {
+                        if (!openLink(context, OBTAINIUM_ADD)) openLink(context, RELEASES_URL)
+                    }
+                    ActionRow(QaflIcons.Globe, stringResource(R.string.settings_releases), null) {
+                        openLink(context, RELEASES_URL)
+                    }
+                }
+                Group(null) {
                     ActionRow(QaflIcons.Info, stringResource(R.string.first_run_howto), null, actions.onHowTo)
                 }
             }
@@ -582,3 +594,17 @@ private fun AccentRow(selected: QaflAccent, onSelect: (QaflAccent) -> Unit) {
 }
 
 fun settingsPageTag(page: SettingsPage) = "settings-page-${page.name}"
+
+private const val RELEASES_URL = "https://github.com/SHR1F/Qafl/releases"
+private const val OBTAINIUM_ADD = "obtainium://add/https://github.com/SHR1F/Qafl"
+
+/** Opens [url] in whichever app handles it; false when none does. */
+private fun openLink(context: android.content.Context, url: String): Boolean = try {
+    context.startActivity(
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+    true
+} catch (e: android.content.ActivityNotFoundException) {
+    false
+}

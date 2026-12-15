@@ -208,8 +208,9 @@ fun CreateVaultScreen(
     val t = Qafl.type
     val m = Qafl.metrics
     var name by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var confirm by rememberSaveable { mutableStateOf("") }
+    // Keep master passwords in memory only, never in savedInstanceState.
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
     var show by rememberSaveable { mutableStateOf(false) }
     val mismatch = confirm.isNotEmpty() && confirm != password
     val ready = name.isNotBlank() && password.isNotEmpty() && confirm == password && !state.working

@@ -26,14 +26,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 /** The app's long-lived objects, made once by [app.qafl.QaflApplication]. */
-class AppGraph(context: Context) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+class AppGraph(
+    context: Context,
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    val files: VaultFiles = VaultFiles(context),
+    val clipboard: SecureClipboard = SecureClipboard(context),
+    val biometric: BiometricKeys = BiometricKeys(context),
+    val session: VaultSession = VaultSession(context, files, clipboard),
+) {
     val settingsStore = SettingsStore(context)
     val settings: StateFlow<AppSettings> =
         settingsStore.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
-    val files = VaultFiles(context)
-    val clipboard = SecureClipboard(context)
-    val biometric = BiometricKeys(context)
-    val session = VaultSession(context, files, clipboard)
     val autoLock = AutoLock(context, session) { settings.value }
 }

@@ -28,6 +28,7 @@
     <string name="unlock_master_password">Master password</string>
     <string name="unlock_go">Unlock</string>
     <string name="unlock_switch_vault">Switch vault</string>
+    <string name="unlock_find_again">Find %1$s again</string>
     <string name="unlock_use_key_file">Use a key file</string>
     <string name="unlock_choose_key_file">Choose the key file</string>
     <string name="unlock_meta">Updated %1$s · %2$s</string>
@@ -41,6 +42,7 @@
     <string name="error_key_file_invalid">This file isn\'t a valid key file. Choose the key file created for this vault.</string>
     <string name="error_key_file_unreadable">Qafl can\'t open that key file. Check that it\'s still on this phone and pick it again.</string>
     <string name="error_file_unavailable">Qafl can\'t reach this file right now. Check that its app is signed in, or open it again.</string>
+    <string name="error_permission_lost">Android cleared access to this file. Pick it again to reconnect.</string>
     <string name="error_biometric_changed">Your fingerprints or face changed, so enter the master password once.</string>
     <string name="error_create_failed">The vault couldn\'t be saved there. Try another place.</string>
     <string name="biometric_unlock_title">Unlock Qafl</string>
@@ -210,6 +212,9 @@
     <string name="settings_licences">Licences</string>
     <string name="settings_verify">Verify this release</string>
     <string name="settings_verify_sub">Check the download against the signed SHA256SUMS</string>
+    <string name="settings_updates">Get updates</string>
+    <string name="settings_updates_sub">With Obtainium, or from the releases page</string>
+    <string name="settings_releases">Releases page</string>
     <string name="verify_later">Compare this build\'s SHA-256 with the signed SHA256SUMS file from Qafl\'s releases page.</string>
     <string name="licence_intro">Qafl is free software under the GNU General Public License, version 2 or 3. It is based on KeePassXC. IBM Plex is used under the SIL Open Font License, below.</string>
     <string name="type_login">Login</string>

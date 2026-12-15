@@ -44,6 +44,20 @@ object PendingSaves {
         return entries.remove(token)?.second
     }
 
+    /** Reads a pending save without consuming it, so activity rotation does not drop it. */
+    @Synchronized
+    fun peek(token: String, now: Long = System.currentTimeMillis()): PendingSave? {
+        prune(now)
+        return entries[token]?.second
+    }
+
+    /** Removes and wipes a pending save once the sheet finishes saving or is dismissed. */
+    @Synchronized
+    fun discard(token: String, now: Long = System.currentTimeMillis()) {
+        prune(now)
+        entries.remove(token)?.second?.password?.fill(0)
+    }
+
     private fun prune(now: Long) {
         val it = entries.entries.iterator()
         while (it.hasNext()) {

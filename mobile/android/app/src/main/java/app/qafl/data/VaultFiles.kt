@@ -21,10 +21,12 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -48,7 +50,7 @@ data class VaultFileInfo(val lastModifiedMillis: Long?, val sizeBytes: Long?)
  * The vaults this phone knows, and reading them through the Storage Access Framework.
  * The list is a small JSON file in app-private storage (no secrets in it).
  */
-class VaultFiles(private val context: Context) {
+open class VaultFiles(private val context: Context) {
     private val resolver: ContentResolver get() = context.contentResolver
     private val listFile = File(context.filesDir, "vaults.json")
 
@@ -74,8 +76,11 @@ class VaultFiles(private val context: Context) {
     }
 
     @Synchronized
-    fun remember(ref: VaultRef) {
-        val list = known().filterNot { it.uri == ref.uri } + ref
+    private fun writeKnown(list: List<VaultRef>) {
+        if (list.isEmpty()) {
+            listFile.delete()
+            return
+        }
         val array = JSONArray()
         for (r in list) {
             array.put(
@@ -96,27 +101,65 @@ class VaultFiles(private val context: Context) {
         }
     }
 
+    @Synchronized
+    fun remember(ref: VaultRef) {
+        writeKnown(known().filterNot { it.uri == ref.uri } + ref)
+    }
+
+    @Synchronized
     fun forget(uri: String) {
-        val list = known().filterNot { it.uri == uri }
-        listFile.delete()
-        list.forEach(::remember)
+        writeKnown(known().filterNot { it.uri == uri })
         runCatching {
-            resolver.releasePersistableUriPermission(
-                Uri.parse(uri),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
+            resolver.releasePersistableUriPermission(Uri.parse(uri), DEFAULT_PERSIST_FLAGS)
+        }
+    }
+
+    /** Takes a persistable SAF grant for [uri], falling back to read-only if write is refused. */
+    fun persistPermission(uri: Uri, grantedFlags: Int = DEFAULT_PERSIST_FLAGS) {
+        val requested = (grantedFlags and DEFAULT_PERSIST_FLAGS).takeIf { it != 0 } ?: DEFAULT_PERSIST_FLAGS
+        try {
+            resolver.takePersistableUriPermission(uri, requested)
+        } catch (e: SecurityException) {
+            // Some providers grant read only; the vault can still be opened.
+            if (requested != Intent.FLAG_GRANT_READ_URI_PERMISSION) {
+                runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+        }
+    }
+
+    /**
+     * True when Android still lists a persisted read grant for [uri]. Non-content URIs
+     * (such as local test files) do not use SAF persisted grants and return true.
+     */
+    open fun hasPersistedPermission(uri: String): Boolean {
+        val parsed = Uri.parse(uri)
+        if (parsed.scheme != ContentResolver.SCHEME_CONTENT) return true
+        return runCatching {
+            resolver.persistedUriPermissions.any { it.uri == parsed && it.isReadPermission }
+        }.getOrDefault(false)
+    }
+
+    /** Quick single probe to see whether [uri] can currently be opened for reading. */
+    open fun canOpenRead(uri: String): Boolean {
+        val parsed = Uri.parse(uri)
+        return try {
+            val stream = resolver.openInputStream(parsed)
+            if (stream != null) {
+                stream.use { }
+                true
+            } else {
+                resolver.openFileDescriptor(parsed, "r")?.use { true } ?: false
+            }
+        } catch (e: IOException) {
+            false
+        } catch (e: SecurityException) {
+            false
         }
     }
 
     /** Keeps access to a file picked with ACTION_OPEN_DOCUMENT across restarts. */
-    fun adopt(uri: Uri): VaultRef {
-        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        try {
-            resolver.takePersistableUriPermission(uri, flags)
-        } catch (e: SecurityException) {
-            // Some providers grant read only; the vault can still be opened.
-            runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        }
+    fun adopt(uri: Uri, grantedFlags: Int = DEFAULT_PERSIST_FLAGS): VaultRef {
+        persistPermission(uri, grantedFlags)
         val fileName = displayName(uri) ?: "Vault.kdbx"
         val existing = known().firstOrNull { it.uri == uri.toString() }
         return existing ?: VaultRef(
@@ -127,25 +170,91 @@ class VaultFiles(private val context: Context) {
         )
     }
 
+    /**
+     * Replaces [oldUri] with [newUri] in the known vault list after the user re-picks a
+     * vault whose SAF permission was lost, keeping its display name, key-file setting and
+     * last-opened timestamp.
+     */
+    @Synchronized
+    fun replaceUri(oldUri: String, newUri: Uri, grantedFlags: Int = DEFAULT_PERSIST_FLAGS): VaultRef {
+        persistPermission(newUri, grantedFlags)
+        val newUriStr = newUri.toString()
+        val current = known()
+        val old = current.firstOrNull { it.uri == oldUri }
+        val fileName = displayName(newUri) ?: old?.fileName ?: "Vault.kdbx"
+        val place = placeOf(newUri)
+        val updated = if (old != null) {
+            old.copy(uri = newUriStr, fileName = fileName, place = place)
+        } else {
+            VaultRef(
+                uri = newUriStr,
+                fileName = fileName,
+                name = fileName.removeSuffix(".kdbx").removeSuffix(".KDBX"),
+                place = place,
+            )
+        }
+        writeKnown(current.filterNot { it.uri == oldUri || it.uri == newUriStr } + updated)
+        if (oldUri != newUriStr) {
+            runCatching { resolver.releasePersistableUriPermission(Uri.parse(oldUri), DEFAULT_PERSIST_FLAGS) }
+        }
+        return updated
+    }
+
     @Throws(IOException::class)
-    fun read(uri: String): ByteArray =
-        resolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
-            ?: throw IOException("The file can't be opened")
+    open fun read(uri: String): ByteArray {
+        val parsed = Uri.parse(uri)
+        resolver.openInputStream(parsed)?.use { return it.readBytes() }
+        resolver.openFileDescriptor(parsed, "r")?.let { pfd ->
+            ParcelFileDescriptor.AutoCloseInputStream(pfd).use { return it.readBytes() }
+        }
+        throw IOException("The file can't be opened")
+    }
+
+    /**
+     * Reads [uri] with short backoff so a cloud document provider (such as Google Drive
+     * right after an app update) has a moment to wake up. Stops immediately on
+     * [SecurityException] when the persisted grant is already gone.
+     */
+    @Throws(IOException::class, SecurityException::class)
+    suspend fun readWithRetry(
+        uri: String,
+        backoffsMs: LongArray = READ_BACKOFFS_MS,
+        wait: suspend (Long) -> Unit = { delay(it) },
+    ): ByteArray {
+        var lastError: Exception? = null
+        val attempts = backoffsMs.size.coerceAtLeast(1)
+        for (attempt in 0 until attempts) {
+            val waitMs = backoffsMs.getOrElse(attempt) { 0L }
+            if (waitMs > 0L) wait(waitMs)
+            try {
+                return read(uri)
+            } catch (e: SecurityException) {
+                lastError = e
+                if (!hasPersistedPermission(uri)) throw e
+            } catch (e: IOException) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IOException("The file can't be opened")
+    }
 
     /**
      * Writes [bytes] to the file and reads them back to check them, because some cloud
      * document providers fail without saying so (MOBILE.md §8, step 3).
      */
     @Throws(IOException::class)
-    fun writeChecked(uri: String, bytes: ByteArray) {
+    open fun writeChecked(uri: String, bytes: ByteArray) {
         val u = Uri.parse(uri)
-        (resolver.openOutputStream(u, "wt") ?: throw IOException("The file can't be written")).use { it.write(bytes) }
+        (resolver.openOutputStream(u, "wt") ?: throw IOException("The file can't be written")).use {
+            it.write(bytes)
+            it.flush()
+        }
         val back = read(uri)
         if (!back.contentEquals(bytes)) throw IOException("The file did not keep what was written")
     }
 
     @Throws(IOException::class)
-    fun readKeyFile(uri: Uri): ByteArray =
+    open fun readKeyFile(uri: Uri): ByteArray =
         resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("The key file can't be opened")
 
     fun info(uri: String): VaultFileInfo {
@@ -169,13 +278,19 @@ class VaultFiles(private val context: Context) {
         }.getOrNull() ?: VaultFileInfo(null, null)
     }
 
-    private fun displayName(uri: Uri): String? = runCatching {
+    open fun displayName(uri: Uri): String? = runCatching {
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }
     }.getOrNull()
 
     companion object {
+        const val DEFAULT_PERSIST_FLAGS =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+
+        /** Backoff schedule (ms) when retrying reads from a waking cloud document provider. */
+        val READ_BACKOFFS_MS = longArrayOf(0L, 300L, 900L)
+
         /** A readable name for the document provider that holds the file. */
         fun placeOf(uri: Uri): String = providerName(uri.authority.orEmpty())
 

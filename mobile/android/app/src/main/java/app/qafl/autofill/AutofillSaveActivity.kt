@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 /** The "Save to Qafl" sheet Android's save prompt opens (MOBILE.md §6.2). */
 class AutofillSaveActivity : FragmentActivity() {
     private val graph get() = (application as QaflApplication).graph
+    private var token: String? = null
     private var pending: PendingSave? = null
     private var state by mutableStateOf(SaveUiState())
     private lateinit var unlocker: SheetUnlocker
@@ -53,11 +54,13 @@ class AutofillSaveActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         unlocker = SheetUnlocker(this) { working, error -> state = state.copy(working = working, error = error) }
-        val save = intent.getStringExtra(EXTRA_TOKEN)?.let { PendingSaves.take(it) }
-        if (save == null) {
+        val t = intent.getStringExtra(EXTRA_TOKEN)
+        val save = t?.let { PendingSaves.peek(it) }
+        if (t == null || save == null) {
             finish()
             return
         }
+        token = t
         pending = save
         val label = save.target.webHost ?: appLabel(save.target.packageName)
         state = state.copy(title = label, username = save.username, itemTitle = label)
@@ -82,7 +85,7 @@ class AutofillSaveActivity : FragmentActivity() {
                         biometricReady = selected?.let { unlocker.biometricReady(it) } == true,
                     ),
                     onDismiss = { finish() },
-                    onPassword = { bytes -> selected?.let { unlocker.password(it, bytes) } },
+                    onPassword = { bytes -> selected?.let { unlocker.password(it, bytes) } ?: bytes.fill(0) },
                     onBiometric = { selected?.let { unlocker.biometric(it, getString(R.string.save_title)) } },
                     onChoose = { id -> state = state.copy(chosen = id, updating = id != null) },
                     onItemTitle = { title -> state = state.copy(itemTitle = title) },
@@ -93,7 +96,10 @@ class AutofillSaveActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        pending?.password?.fill(0)
+        if (!isChangingConfigurations) {
+            token?.let { PendingSaves.discard(it) }
+            pending?.password?.fill(0)
+        }
         super.onDestroy()
     }
 
@@ -154,6 +160,9 @@ class AutofillSaveActivity : FragmentActivity() {
                 state = state.copy(working = false, error = getString(R.string.error_save_failed))
                 return@launch
             }
+            token?.let { PendingSaves.discard(it) }
+            token = null
+            pending = null
             Toast.makeText(this@AutofillSaveActivity, R.string.save_done, Toast.LENGTH_SHORT).show()
             finish()
         }

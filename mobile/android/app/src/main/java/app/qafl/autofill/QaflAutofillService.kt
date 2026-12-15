@@ -22,6 +22,7 @@ import android.content.Intent
 import android.graphics.BlendMode
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.service.autofill.AutofillService
 import android.service.autofill.Dataset
@@ -43,6 +44,7 @@ import app.qafl.QaflApplication
 import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.data.OpenVault
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Qafl's autofill service (MOBILE.md §6). With the vault open and one clear match, the
@@ -52,6 +54,8 @@ import app.qafl.data.OpenVault
  */
 class QaflAutofillService : AutofillService() {
     private val graph get() = (application as QaflApplication).graph
+    private val selectionTracker = SelectionTracker()
+    private val nextResponseId = AtomicLong(0L)
 
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
         val response = runCatching { respond(request) }.getOrNull()
@@ -67,9 +71,9 @@ class QaflAutofillService : AutofillService() {
         val settings = graph.settings.value
         val target = FillTarget.of(packageName, form.webDomain, settings.autofillInBrowsers) ?: return null
         val inline = if (Build.VERSION.SDK_INT >= 30 && settings.inlineSuggestions) InlineRequest(request) else null
-        noteSignInStep(structure, form, target)
-
         val open = graph.session.open.value
+        noteSignInStep(structure, form, target, open)
+
         val response = FillResponse.Builder()
         val label = target.webHost ?: appLabel(packageName)
         val fillIds = listOfNotNull(form.username, form.password, form.otp)
@@ -80,8 +84,11 @@ class QaflAutofillService : AutofillService() {
         if (open == null) {
             // Locked: one suggestion that opens the sheet; after the fingerprint it fills
             // the clear match by itself.
-            if (fillIds.isNotEmpty()) {
-                response.addDataset(sheetDataset(fillIds, form, target, getString(R.string.autofill_unlock), label, inline, index++, autoFill = true))
+            val ids = lockedFillIds(form)
+            if (ids.isNotEmpty()) {
+                response.addDataset(
+                    sheetDataset(ids, form, target, getString(R.string.autofill_unlock), label, inline, index++, autoFill = !form.signUp),
+                )
             }
         } else {
             val matches = matches(open, target)
@@ -133,6 +140,12 @@ class QaflAutofillService : AutofillService() {
             }
         }
         if (index == 0) return null
+        response.setClientState(
+            Bundle().apply {
+                putString(STATE_SESSION_KEY, target.sessionKey)
+                putLong(STATE_RESPONSE_ID, nextResponseId.incrementAndGet())
+            },
+        )
         saveInfo(form)?.let { response.setSaveInfo(it) }
         return response.build()
     }
@@ -142,18 +155,29 @@ class QaflAutofillService : AutofillService() {
      * step offers that account: the item chosen on the strip last time, and the user name
      * typed now. Nothing secret is kept.
      */
-    private fun noteSignInStep(structure: android.app.assist.AssistStructure, form: ParsedForm<AutofillId>, target: FillTarget) {
+    private fun noteSignInStep(
+        structure: android.app.assist.AssistStructure,
+        form: ParsedForm<AutofillId>,
+        target: FillTarget,
+        open: OpenVault?,
+    ) {
         val key = target.sessionKey
-        runCatching {
-            fillEventHistory?.events
-                ?.lastOrNull { it.type == android.service.autofill.FillEventHistory.Event.TYPE_DATASET_SELECTED }
-                ?.datasetId
-                ?.takeIf { it.startsWith(ITEM_PREFIX) }
-                ?.let { id ->
-                    val itemId = id.removePrefix(ITEM_PREFIX)
-                    val known = SignInSessions.get(key)
-                    if (known?.itemId != itemId) SignInSessions.picked(key, itemId, null)
+        if (open != null) {
+            runCatching {
+                val selected = fillEventHistory?.events
+                    ?.lastOrNull { it.type == android.service.autofill.FillEventHistory.Event.TYPE_DATASET_SELECTED }
+                if (selected != null) {
+                    val state = selected.clientState
+                    val responseId = if (state != null && state.containsKey(STATE_RESPONSE_ID)) state.getLong(STATE_RESPONSE_ID) else null
+                    selectionTracker.record(
+                        sessionKey = key,
+                        eventSessionKey = state?.getString(STATE_SESSION_KEY),
+                        eventResponseId = responseId,
+                        datasetId = selected.datasetId,
+                        items = open.items,
+                    )
                 }
+            }
         }
         val usernameId = form.username ?: return
         val typed = runCatching { AssistReader.values(structure, setOf(usernameId))[usernameId] }.getOrNull()
@@ -383,5 +407,45 @@ class QaflAutofillService : AutofillService() {
         const val ITEM_PREFIX = "item:"
         const val CODE_PREFIX = "code:"
         const val GENERATED_ID = "generated"
+        const val STATE_SESSION_KEY = "app.qafl.autofill.SESSION_KEY"
+        const val STATE_RESPONSE_ID = "app.qafl.autofill.RESPONSE_ID"
+    }
+}
+
+/** Fields the locked "Unlock Qafl" chip attaches to, including sign-up-only forms so SaveInfo still fires. */
+internal fun <Id> lockedFillIds(form: ParsedForm<Id>): List<Id> =
+    listOfNotNull(form.username, form.password, form.otp).ifEmpty { form.newPasswords }
+
+/**
+ * Applies a dataset selection from Android's FillEventHistory only when it belongs to the
+ * current site/app and has not already been handled, carrying the item's username so a
+ * subsequent manual username edit overrides the previous pick.
+ */
+internal class SelectionTracker {
+    private var lastApplied: Pair<Long, String>? = null
+
+    @Synchronized
+    fun record(
+        sessionKey: String,
+        eventSessionKey: String?,
+        eventResponseId: Long?,
+        datasetId: String?,
+        items: List<ItemSummary>,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (eventSessionKey != sessionKey || eventResponseId == null || datasetId == null) return false
+        if (!datasetId.startsWith(QaflAutofillService.ITEM_PREFIX)) return false
+        val marker = eventResponseId to datasetId
+        if (lastApplied == marker) return false
+        lastApplied = marker
+        val itemId = datasetId.removePrefix(QaflAutofillService.ITEM_PREFIX)
+        val identifier = items.firstOrNull { it.id == itemId }?.subtitle?.takeIf { it.isNotBlank() }
+        SignInSessions.picked(sessionKey, itemId, identifier, now)
+        return true
+    }
+
+    @Synchronized
+    fun clear() {
+        lastApplied = null
     }
 }

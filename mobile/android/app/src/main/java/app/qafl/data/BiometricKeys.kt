@@ -27,8 +27,10 @@ import android.security.keystore.StrongBoxUnavailableException
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import java.io.File
+import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -48,12 +50,36 @@ class BiometricKeys(private val context: Context) {
         runCatching { KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) } }.getOrNull()
     }
     private val times = context.getSharedPreferences("password_unlocks", Context.MODE_PRIVATE)
+    private val aliases = context.getSharedPreferences("biometric_aliases", Context.MODE_PRIVATE)
 
     fun available(): Boolean =
         BiometricManager.from(context).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
     fun hasKey(vaultUri: String): Boolean =
         file(vaultUri).exists() && keyStore?.containsAlias(alias(vaultUri)) == true
+
+    /**
+     * Keeps an existing vault's Keystore key, wrapped key file and password-unlock
+     * schedule when its SAF document URI changes (for example after relinking from Drive).
+     */
+    fun rebind(oldUri: String, newUri: String) {
+        if (oldUri == newUri) return
+        val oldAlias = alias(oldUri)
+        val newAlias = alias(newUri)
+        val oldHasStored = file(oldUri).exists() || keyStore?.containsAlias(oldAlias) == true
+        val oldHasTime = times.contains(oldAlias)
+        if (!oldHasStored && !oldHasTime) return
+        if (oldHasStored && newAlias != oldAlias) {
+            File(dir, newAlias).delete()
+            runCatching { keyStore?.deleteEntry(newAlias) }
+        }
+        aliases.edit()
+            .putString(newUri, oldAlias)
+            .remove(oldUri)
+            .apply()
+    }
+
+    internal fun resolvedAlias(vaultUri: String): String = alias(vaultUri)
 
     /** Records an unlock with the master password (the "every N days" rule). */
     fun notePasswordUnlock(vaultUri: String, nowMillis: Long = System.currentTimeMillis()) {
@@ -74,6 +100,12 @@ class BiometricKeys(private val context: Context) {
     } catch (e: KeyPermanentlyInvalidatedException) {
         delete(vaultUri)
         null
+    } catch (e: GeneralSecurityException) {
+        delete(vaultUri)
+        null
+    } catch (e: ProviderException) {
+        delete(vaultUri)
+        null
     }
 
     /** A cipher to unwrap the stored key; null when there is none or enrolment changed. */
@@ -91,6 +123,12 @@ class BiometricKeys(private val context: Context) {
             // A new fingerprint or face was enrolled: the master password is needed again.
             delete(vaultUri)
             null
+        } catch (e: GeneralSecurityException) {
+            delete(vaultUri)
+            null
+        } catch (e: ProviderException) {
+            delete(vaultUri)
+            null
         }
     }
 
@@ -99,9 +137,13 @@ class BiometricKeys(private val context: Context) {
         try {
             val sealed = approved.doFinal(rawKey)
             val out = approved.iv + sealed
-            val tmp = File(dir, file(vaultUri).name + ".tmp")
+            val target = file(vaultUri)
+            val tmp = File(dir, target.name + ".tmp")
             tmp.writeBytes(out)
-            tmp.renameTo(file(vaultUri))
+            if (!tmp.renameTo(target)) {
+                target.delete()
+                tmp.renameTo(target)
+            }
         } finally {
             rawKey.fill(0)
         }
@@ -114,12 +156,15 @@ class BiometricKeys(private val context: Context) {
     }
 
     fun delete(vaultUri: String) {
-        file(vaultUri).delete()
-        runCatching { keyStore?.deleteEntry(alias(vaultUri)) }
+        val a = alias(vaultUri)
+        File(dir, a).delete()
+        runCatching { keyStore?.deleteEntry(a) }
+        aliases.edit().remove(vaultUri).apply()
     }
 
     fun deleteAll() {
         dir.listFiles()?.forEach { it.delete() }
+        aliases.edit().clear().apply()
         val store = keyStore ?: return
         for (alias in store.aliases().toList()) {
             if (alias.startsWith(ALIAS_PREFIX)) runCatching { store.deleteEntry(alias) }
@@ -133,6 +178,8 @@ class BiometricKeys(private val context: Context) {
             generate(alias, strongBox)
         } catch (e: StrongBoxUnavailableException) {
             generate(alias, false)
+        } catch (e: ProviderException) {
+            if (strongBox) generate(alias, false) else throw e
         }
     }
 
@@ -163,6 +210,7 @@ class BiometricKeys(private val context: Context) {
     private fun file(vaultUri: String) = File(dir, alias(vaultUri))
 
     private fun alias(vaultUri: String): String {
+        aliases.getString(vaultUri, null)?.let { return it }
         val digest = MessageDigest.getInstance("SHA-256").digest(vaultUri.toByteArray())
         return ALIAS_PREFIX + digest.take(16).joinToString("") { "%02x".format(it) }
     }

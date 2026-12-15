@@ -19,6 +19,7 @@ package app.qafl.data
 
 import android.app.ActivityManager
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import app.qafl.R
 import app.qafl.core.ItemSummary
@@ -31,10 +32,15 @@ import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** An unlocked vault and what the screens show from it. Never holds a secret value. */
@@ -61,6 +67,7 @@ sealed interface UnlockResult {
     data object Damaged : UnlockResult
     data object InvalidKeyFile : UnlockResult
     data object FileUnavailable : UnlockResult
+    data object PermissionLost : UnlockResult
 }
 
 /** Localized user-facing error message for a failed [UnlockResult], or null on [UnlockResult.Success]. */
@@ -75,6 +82,7 @@ fun UnlockResult.errorMessage(context: Context, usesKeyFile: Boolean): String? =
     UnlockResult.Damaged -> context.getString(R.string.error_damaged)
     UnlockResult.InvalidKeyFile -> context.getString(R.string.error_key_file_invalid)
     UnlockResult.FileUnavailable -> context.getString(R.string.error_file_unavailable)
+    UnlockResult.PermissionLost -> context.getString(R.string.error_permission_lost)
 }
 
 /**
@@ -89,8 +97,12 @@ class VaultSession(
     private val background: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     /** Where vault list disk reads/writes run off the main thread. */
     private val io: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /** Retry delays when reading a cloud document on unlock (tests pass instant waits). */
+    private val readBackoffsMs: LongArray = VaultFiles.READ_BACKOFFS_MS,
+    private val readWait: suspend (Long) -> Unit = { delay(it) },
 ) {
     val saver = VaultSaver(context, files)
+    private val saveMutex = Mutex()
     private val _open = MutableStateFlow<OpenVault?>(null)
     val open: StateFlow<OpenVault?> = _open.asStateFlow()
 
@@ -152,15 +164,24 @@ class VaultSession(
         withContext(Dispatchers.Default) {
             val started = System.nanoTime()
             unlockStartedNanos = started
-            // Prefer the file; fall back to the offline copy when it can't be reached (§8).
+            // Prefer the file (retrying briefly for waking cloud providers); fall back to
+            // the encrypted offline copy when the file can't be reached (§8).
+            var readDenied = false
             val fromFile = try {
-                files.read(ref.uri)
+                files.readWithRetry(ref.uri, readBackoffsMs, readWait)
             } catch (e: IOException) {
                 null
             } catch (e: SecurityException) {
+                readDenied = true
                 null
             }
-            val bytes = fromFile ?: saver.readOfflineCopy(ref.uri) ?: return@withContext UnlockResult.FileUnavailable
+            val bytes = fromFile ?: saver.readOfflineCopy(ref.uri) ?: return@withContext (
+                if (readDenied || !files.hasPersistedPermission(ref.uri)) {
+                    UnlockResult.PermissionLost
+                } else {
+                    UnlockResult.FileUnavailable
+                }
+            )
             val readDone = System.nanoTime()
             val vault = try {
                 open(bytes, allowedKdfMemoryMib())
@@ -175,6 +196,9 @@ class VaultSession(
             } catch (e: QaflException) {
                 return@withContext UnlockResult.Damaged
             }
+            // Cache the authenticated encrypted bytes for offline fallback without
+            // overwriting an offline copy that still holds unsynced local edits.
+            if (fromFile != null) saver.cacheReadCopy(ref.uri, fromFile)
             val opened = System.nanoTime()
             val info = vault.info()
             val items = vault.items()
@@ -187,11 +211,17 @@ class VaultSession(
             _known.value = files.known()
             _knownLoaded.value = true
             _selected.value = updated
-            _open.value = OpenVault(
-                updated, vault, info, items, null, files.info(ref.uri).lastModifiedMillis,
-                fingerprint = fromFile?.let(VaultSaver::sha256),
-                banner = if (fromFile == null) VaultBanner.OfflineCopy else null,
-            )
+            val previous = _open.getAndUpdate {
+                OpenVault(
+                    updated, vault, info, items, null, files.info(ref.uri).lastModifiedMillis,
+                    fingerprint = fromFile?.let(VaultSaver::sha256),
+                    banner = if (fromFile == null) VaultBanner.OfflineCopy else null,
+                )
+            }
+            if (previous != null && previous.vault !== vault) {
+                previous.vault.lock()
+                previous.vault.destroy()
+            }
             // Edits saved only on this phone last time: merge them in and sync now.
             // save() already launches Safety, so skip the trailing launchSafety() when synced.
             var safetyLaunched = false
@@ -199,6 +229,10 @@ class VaultSession(
                 val offline = saver.readOfflineCopy(ref.uri)
                 if (offline != null && runCatching { vault.mergeFile(offline, allowedKdfMemoryMib().toULong()) }.isSuccess) {
                     safetyLaunched = save() != null
+                } else {
+                    _open.update { latest ->
+                        if (latest != null && latest.vault === vault) latest.copy(banner = VaultBanner.SavedOnPhone) else latest
+                    }
                 }
             }
             // The list shows now; Safety follows in the background (it hashes every password).
@@ -224,7 +258,9 @@ class VaultSession(
         _known.value = files.known()
         _knownLoaded.value = true
         _selected.value = updated
-        val fingerprint = runCatching { VaultSaver.sha256(files.read(ref.uri)) }.getOrNull()
+        val bytes = runCatching { files.read(ref.uri) }.getOrNull()
+        if (bytes != null) saver.cacheReadCopy(ref.uri, bytes)
+        val fingerprint = bytes?.let(VaultSaver::sha256)
         _open.value = OpenVault(updated, vault, info, vault.items(), null, files.info(ref.uri).lastModifiedMillis, fingerprint)
         launchSafety()
     }
@@ -234,20 +270,25 @@ class VaultSession(
      * Returns how it ended. Runs off the main thread.
      */
     suspend fun save(): SaveOutcome? = withContext(Dispatchers.IO) {
-        val current = _open.value ?: return@withContext null
-        val outcome = saver.save(current.ref.uri, current.vault, current.fingerprint, allowedKdfMemoryMib())
-        val latest = _open.value ?: return@withContext outcome
-        if (latest.vault !== current.vault) return@withContext outcome
-        val items = runCatching { latest.vault.items() }.getOrDefault(latest.items)
-        val info = runCatching { latest.vault.info() }.getOrDefault(latest.info)
-        _open.value = when (outcome) {
-            is SaveOutcome.Saved -> latest.copy(items = items, info = info, fingerprint = outcome.fingerprint, banner = null)
-            is SaveOutcome.Merged -> latest.copy(items = items, info = info, fingerprint = outcome.fingerprint, banner = VaultBanner.Merged)
-            SaveOutcome.OfflineOnly -> latest.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
-            SaveOutcome.Conflict -> latest.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
+        saveMutex.withLock {
+            val current = _open.value ?: return@withLock null
+            val outcome = saver.save(current.ref.uri, current.vault, current.fingerprint, allowedKdfMemoryMib())
+            val latest = _open.value ?: return@withLock outcome
+            if (latest.vault !== current.vault) return@withLock outcome
+            val items = runCatching { latest.vault.items() }.getOrDefault(latest.items)
+            val info = runCatching { latest.vault.info() }.getOrDefault(latest.info)
+            _open.update { cur ->
+                if (cur == null || cur.vault !== current.vault) return@update cur
+                when (outcome) {
+                    is SaveOutcome.Saved -> cur.copy(items = items, info = info, fingerprint = outcome.fingerprint, banner = null)
+                    is SaveOutcome.Merged -> cur.copy(items = items, info = info, fingerprint = outcome.fingerprint, banner = VaultBanner.Merged)
+                    SaveOutcome.OfflineOnly -> cur.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
+                    SaveOutcome.Conflict -> cur.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
+                }
+            }
+            launchSafety()
+            outcome
         }
-        launchSafety()
-        outcome
     }
 
     /**
@@ -260,8 +301,9 @@ class VaultSession(
         // Show the change at once; the save refreshes again when it ends.
         withContext(Dispatchers.Default) {
             val items = runCatching { current.vault.items() }.getOrDefault(current.items)
-            val latest = _open.value
-            if (latest != null && latest.vault === current.vault) _open.value = latest.copy(items = items)
+            _open.update { latest ->
+                if (latest != null && latest.vault === current.vault) latest.copy(items = items) else latest
+            }
         }
         return result to save()
     }
@@ -304,20 +346,46 @@ class VaultSession(
         val started = System.nanoTime()
         val report = runCatching { current.vault.safety(System.currentTimeMillis() / 1000) }.getOrNull()
         Log.i(TIMING_TAG, "safety: %.1f ms".format(Locale.ROOT, ms(System.nanoTime() - started)))
-        val latest = _open.value ?: return
         // Only the newest run may write; an edit may have replaced the item list
         // meanwhile, so keep that list and add the report.
-        if (run == safetyRuns.get() && latest.vault === current.vault) _open.value = latest.copy(safety = report)
+        _open.update { latest ->
+            if (latest != null && run == safetyRuns.get() && latest.vault === current.vault) {
+                latest.copy(safety = report)
+            } else {
+                latest
+            }
+        }
     }
 
     fun lock() {
         // Sign-in sessions (two-step autofill) end with the vault.
         app.qafl.autofill.SignInSessions.clear()
-        val current = _open.value ?: return
-        _open.value = null
+        val current = _open.getAndUpdate { null } ?: return
         clipboard.clearNow()
         current.vault.lock()
         current.vault.destroy()
+    }
+
+    /**
+     * Replaces a vault's SAF URI after the user re-picks it, keeping its display name,
+     * key-file setting, biometric key, password-due schedule and offline copy.
+     */
+    fun relink(
+        oldUri: String,
+        newUri: Uri,
+        grantedFlags: Int = VaultFiles.DEFAULT_PERSIST_FLAGS,
+        biometric: BiometricKeys,
+    ): VaultRef {
+        val updated = files.replaceUri(oldUri, newUri, grantedFlags)
+        biometric.rebind(oldUri, updated.uri)
+        saver.migrate(oldUri, updated.uri)
+        val list = files.known()
+        _known.value = list
+        _knownLoaded.value = true
+        if (_selected.value == null || _selected.value?.uri == oldUri || _selected.value?.uri == updated.uri) {
+            _selected.value = updated
+        }
+        return updated
     }
 
     fun rememberKeyFileUse(ref: VaultRef, usesKeyFile: Boolean) {

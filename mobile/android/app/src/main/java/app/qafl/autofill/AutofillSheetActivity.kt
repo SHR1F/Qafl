@@ -118,7 +118,7 @@ class AutofillSheetActivity : FragmentActivity() {
                         state = state.copy(searching = true)
                         search(state.query)
                     },
-                    onPassword = { bytes -> selected?.let { unlockWithPassword(it, bytes) } },
+                    onPassword = { bytes -> selected?.let { unlockWithPassword(it, bytes) } ?: bytes.fill(0) },
                     onBiometric = { selected?.let { promptBiometric(it, auto = false) } },
                     onConfirmLink = ::confirmLink,
                 )
@@ -246,6 +246,10 @@ class AutofillSheetActivity : FragmentActivity() {
     }
 
     private fun unlockWithPassword(ref: VaultRef, password: ByteArray) {
+        if (state.working) {
+            password.fill(0)
+            return
+        }
         state = state.copy(working = true, error = null)
         lifecycleScope.launch {
             val result = graph.session.unlockWithPassword(ref, password, null)
@@ -260,7 +264,7 @@ class AutofillSheetActivity : FragmentActivity() {
     }
 
     private fun promptBiometric(ref: VaultRef, auto: Boolean) {
-        if (!biometricReady(ref)) return
+        if (state.working || !biometricReady(ref)) return
         val cipher = graph.biometric.decryptCipher(ref.uri)
         if (cipher == null) {
             if (!auto) state = state.copy(error = getString(R.string.error_biometric_changed), errorCount = state.errorCount + 1)
@@ -278,6 +282,7 @@ class AutofillSheetActivity : FragmentActivity() {
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    if (state.working) return
                     val approved = result.cryptoObject?.cipher ?: return
                     val raw = try {
                         graph.biometric.load(ref.uri, approved)
@@ -290,8 +295,8 @@ class AutofillSheetActivity : FragmentActivity() {
                         )
                         return
                     }
+                    state = state.copy(working = true, error = null)
                     lifecycleScope.launch {
-                        state = state.copy(working = true, error = null)
                         val unlockResult = graph.session.unlockWithRawKey(ref, raw)
                         val error = unlockResult.errorMessage(this@AutofillSheetActivity, ref.usesKeyFile)
                         state = state.copy(

@@ -198,13 +198,16 @@ fun QaflAppUi(controller: AppController) {
                 LaunchedEffect(ref.uri, settings.biometric, settings.passwordEveryDays) {
                     controller.loadUnlockInfo(ref)
                 }
-                UnlockScreen(
-                    state = controller.unlockState(ref),
-                    onPassword = { controller.unlockWithPassword(ref, it) },
-                    onBiometric = { controller.unlockWithBiometric(ref) },
-                    onChooseKeyFile = { controller.host?.pickKeyFile() },
-                    onSwitchVault = { controller.sheet = app.qafl.ui.Sheet.Switcher },
-                )
+                androidx.compose.runtime.key(ref.uri) {
+                    UnlockScreen(
+                        state = controller.unlockState(ref),
+                        onPassword = { controller.unlockWithPassword(ref, it) },
+                        onBiometric = { controller.unlockWithBiometric(ref) },
+                        onChooseKeyFile = { controller.host?.pickKeyFile() },
+                        onSwitchVault = { controller.sheet = app.qafl.ui.Sheet.Switcher },
+                        onFindAgain = { controller.findVaultAgain(ref) },
+                    )
+                }
             }
             !knownLoaded -> Box(Modifier.fillMaxSize().background(c.screen))
             else -> FirstRunScreen(
@@ -293,8 +296,9 @@ fun QaflAppUi(controller: AppController) {
         }
         is Sheet.Folders -> {
             val folders = remember(sheet) { controller.folderChoices() }
+            val currentId = remember(sheet) { controller.currentFolderId(sheet.itemId) }
             QaflListSheet(onDismiss = { controller.sheet = null }) {
-                folderPickerItems(folders, null) { id -> controller.pickFolder(sheet.itemId, id) }
+                folderPickerItems(folders, currentId) { id -> controller.pickFolder(sheet.itemId, id) }
             }
         }
         is Sheet.ScanResult -> QaflSheet(onDismiss = controller::cancelScan) {

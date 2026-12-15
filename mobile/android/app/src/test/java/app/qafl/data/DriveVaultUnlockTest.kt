@@ -1,0 +1,330 @@
+/*
+ *  Copyright (C) 2026 Qafl contributors
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 or (at your option)
+ *  version 3 of the License.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package app.qafl.data
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.core.content.IntentCompat
+import androidx.test.core.app.ApplicationProvider
+import app.qafl.CreatePersistableDocument
+import app.qafl.OpenPersistableDocument
+import app.qafl.R
+import app.qafl.core.ItemEdit
+import app.qafl.core.QaflVault
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class DriveVaultUnlockTest {
+    private class FakeVaultFiles(context: Context) : VaultFiles(context) {
+        val store = mutableMapOf<String, ByteArray>()
+        val persisted = mutableSetOf<String>()
+        val readErrors = mutableMapOf<String, ArrayDeque<Exception>>()
+        var readAttempts = 0
+        var writeDelayMs = 0L
+
+        override fun hasPersistedPermission(uri: String): Boolean = uri in persisted
+
+        override fun canOpenRead(uri: String): Boolean = uri in store && readErrors[uri].isNullOrEmpty()
+
+        override fun read(uri: String): ByteArray {
+            readAttempts++
+            val err = readErrors[uri]?.removeFirstOrNull()
+            if (err != null) throw err
+            return store[uri]?.copyOf() ?: throw IOException("not reachable: $uri")
+        }
+
+        override fun writeChecked(uri: String, bytes: ByteArray) {
+            if (writeDelayMs > 0L) Thread.sleep(writeDelayMs)
+            store[uri] = bytes.copyOf()
+        }
+
+        override fun displayName(uri: Uri): String? = uri.lastPathSegment
+    }
+
+    private fun sampleVaultBytes(name: String = "Personal", password: String = "secret"): ByteArray {
+        val vault = QaflVault.create(name, password.encodeToByteArray(), 8u, 1u)
+        return try {
+            vault.save()
+        } finally {
+            vault.lock()
+            vault.destroy()
+        }
+    }
+
+    @Test
+    fun unlockRetriesTransientCloudReadFailuresWithBackoff() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = FakeVaultFiles(context)
+        val uri = "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D100"
+        files.store[uri] = sampleVaultBytes()
+        files.persisted += uri
+        files.readErrors[uri] = ArrayDeque(
+            listOf(IOException("Drive waking up 1"), IOException("Drive waking up 2")),
+        )
+        val waits = mutableListOf<Long>()
+        val bg = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val session = VaultSession(
+            context = context,
+            files = files,
+            clipboard = SecureClipboard(context),
+            background = bg,
+            io = io,
+            readBackoffsMs = VaultFiles.READ_BACKOFFS_MS,
+            readWait = { waits += it },
+        )
+        try {
+            val ref = VaultRef(uri, "Personal.kdbx", "Personal", "Google Drive")
+            val result = session.unlockWithPassword(ref, "secret".encodeToByteArray(), null)
+            assertEquals(UnlockResult.Success, result)
+            assertEquals(3, files.readAttempts)
+            assertEquals(listOf(300L, 900L), waits)
+            assertNull(session.open.value?.banner)
+            assertTrue(session.saver.hasOfflineCopy(uri))
+            assertFalse(session.saver.hasPendingEdits(uri))
+        } finally {
+            session.lock()
+            bg.cancel()
+            io.cancel()
+        }
+    }
+
+    @Test
+    fun unlockFallsBackToLastReadOfflineCopyAndPreservesPendingEdits() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = FakeVaultFiles(context)
+        val uri = "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D200"
+        val originalBytes = sampleVaultBytes()
+        files.store[uri] = originalBytes
+        files.persisted += uri
+        val bg = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val session = VaultSession(
+            context = context,
+            files = files,
+            clipboard = SecureClipboard(context),
+            background = bg,
+            io = io,
+            readBackoffsMs = VaultFiles.READ_BACKOFFS_MS,
+            readWait = {},
+        )
+        try {
+            val ref = VaultRef(uri, "Personal.kdbx", "Personal", "Google Drive")
+            assertEquals(UnlockResult.Success, session.unlockWithPassword(ref, "secret".encodeToByteArray(), null))
+            assertTrue("Read-only unlock should cache an encrypted offline copy", session.saver.hasOfflineCopy(uri))
+            session.lock()
+
+            // Simulate Drive becoming unreachable after an update.
+            files.store.remove(uri)
+            assertEquals(UnlockResult.Success, session.unlockWithPassword(ref, "secret".encodeToByteArray(), null))
+            assertEquals(VaultBanner.OfflineCopy, session.open.value?.banner)
+
+            // Make an edit while offline: goes to offline copy + pending marker.
+            val editResult = session.change { vault ->
+                vault.createItem(
+                    "login",
+                    null,
+                    ItemEdit("Offline Item", emptyList(), "https://example.com", ByteArray(0), ByteArray(0), false),
+                )
+            }
+            assertNotNull(editResult)
+            assertEquals(SaveOutcome.OfflineOnly, editResult!!.second)
+            assertTrue(session.saver.hasPendingEdits(uri))
+
+            // cacheReadCopy must never clobber an offline copy with unsynced edits.
+            session.saver.cacheReadCopy(uri, originalBytes)
+            assertFalse(session.saver.readOfflineCopy(uri)!!.contentEquals(originalBytes))
+            session.lock()
+
+            // When Drive is reachable again, unlock merges and syncs the offline edit.
+            files.store[uri] = originalBytes
+            assertEquals(UnlockResult.Success, session.unlockWithPassword(ref, "secret".encodeToByteArray(), null))
+            assertTrue(session.open.value!!.items.any { it.title == "Offline Item" })
+            assertFalse(session.saver.hasPendingEdits(uri))
+        } finally {
+            session.lock()
+            bg.cancel()
+            io.cancel()
+        }
+    }
+
+    @Test
+    fun unlockReturnsPermissionLostImmediatelyWhenPersistedGrantIsGone() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = FakeVaultFiles(context)
+        val uri = "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3Drevoked"
+        files.readErrors[uri] = ArrayDeque(listOf(SecurityException("Permission Denial")))
+        val waits = mutableListOf<Long>()
+        val bg = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val session = VaultSession(
+            context = context,
+            files = files,
+            clipboard = SecureClipboard(context),
+            background = bg,
+            io = io,
+            readBackoffsMs = VaultFiles.READ_BACKOFFS_MS,
+            readWait = { waits += it },
+        )
+        try {
+            val ref = VaultRef(uri, "Personal.kdbx", "Personal", "Google Drive")
+            val result = session.unlockWithPassword(ref, "secret".encodeToByteArray(), null)
+            assertEquals(UnlockResult.PermissionLost, result)
+            assertEquals(1, files.readAttempts)
+            assertTrue("Should not sleep/retry when persisted permission is already gone", waits.isEmpty())
+            assertEquals(
+                context.getString(R.string.error_permission_lost),
+                result.errorMessage(context, usesKeyFile = false),
+            )
+        } finally {
+            session.lock()
+            bg.cancel()
+            io.cancel()
+        }
+    }
+
+    @Test
+    fun relinkReplacesUriKeepingNameSettingsBiometricAliasAndOfflineCopy() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = FakeVaultFiles(context)
+        val oldUri = "content://com.google.android.apps.docs.storage/document/old-doc"
+        val newUri = "content://com.google.android.apps.docs.storage/document/new-doc"
+        val oldRef = VaultRef(
+            uri = oldUri,
+            fileName = "Personal.kdbx",
+            name = "Family Vault",
+            place = "Google Drive",
+            usesKeyFile = true,
+            lastOpenedMillis = 123_456L,
+        )
+        files.remember(oldRef)
+
+        val biometric = BiometricKeys(context)
+        val oldAlias = biometric.resolvedAlias(oldUri)
+        biometric.notePasswordUnlock(oldUri, nowMillis = 1_000_000L)
+        File(File(context.noBackupFilesDir, "biometric").apply { mkdirs() }, oldAlias)
+            .writeBytes(byteArrayOf(1, 2, 3, 4))
+
+        val bg = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val session = VaultSession(context, files, SecureClipboard(context), background = bg, io = io)
+        try {
+            val offlineBytes = sampleVaultBytes("Family Vault")
+            session.saver.cacheReadCopy(oldUri, offlineBytes)
+
+            val updated = session.relink(oldUri, Uri.parse(newUri), VaultFiles.DEFAULT_PERSIST_FLAGS, biometric)
+            assertEquals(newUri, updated.uri)
+            assertEquals("Family Vault", updated.name)
+            assertTrue(updated.usesKeyFile)
+            assertEquals(123_456L, updated.lastOpenedMillis)
+            assertEquals(listOf(newUri), files.known().map { it.uri })
+            assertEquals(newUri, session.selected.value?.uri)
+
+            // Biometric alias and password-due schedule survive the URI change.
+            assertEquals(oldAlias, biometric.resolvedAlias(newUri))
+            assertFalse(biometric.passwordDue(newUri, days = 14, nowMillis = 1_000_000L + 1_000L))
+            assertTrue(File(File(context.noBackupFilesDir, "biometric"), biometric.resolvedAlias(newUri)).exists())
+
+            // Offline copy migrates from oldUri to newUri.
+            assertFalse(session.saver.hasOfflineCopy(oldUri))
+            assertTrue(session.saver.hasOfflineCopy(newUri))
+            assertTrue(session.saver.readOfflineCopy(newUri)!!.contentEquals(offlineBytes))
+        } finally {
+            session.lock()
+            bg.cancel()
+            io.cancel()
+        }
+    }
+
+    @Test
+    fun documentPickerContractsRequestPersistableGrantAndInitialUri() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val initial = Uri.parse("content://com.google.android.apps.docs.storage/document/abc")
+        val openContract = OpenPersistableDocument()
+        val openIntent = openContract.createIntent(context, initial)
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, openIntent.action)
+        assertTrue(openIntent.categories.contains(Intent.CATEGORY_OPENABLE))
+        assertTrue((openIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0)
+        assertTrue((openIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+        assertTrue((openIntent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0)
+        assertEquals(
+            initial,
+            IntentCompat.getParcelableExtra(openIntent, DocumentsContract.EXTRA_INITIAL_URI, Uri::class.java),
+        )
+
+        val resultIntent = Intent().setData(initial).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        assertEquals(initial to Intent.FLAG_GRANT_READ_URI_PERMISSION, openContract.parseResult(Activity.RESULT_OK, resultIntent))
+        assertNull(openContract.parseResult(Activity.RESULT_CANCELED, resultIntent))
+
+        val createContract = CreatePersistableDocument()
+        val createIntent = createContract.createIntent(context, "Personal.kdbx")
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, createIntent.action)
+        assertTrue(createIntent.categories.contains(Intent.CATEGORY_OPENABLE))
+        assertTrue((createIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0)
+        assertEquals("Personal.kdbx", createIntent.getStringExtra(Intent.EXTRA_TITLE))
+    }
+
+    @Test
+    fun concurrentSavesSerializeWithoutCorruptingOfflineCopy() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = FakeVaultFiles(context)
+        val uri = "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D300"
+        files.store[uri] = sampleVaultBytes()
+        files.persisted += uri
+        files.writeDelayMs = 10L
+        val bg = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val session = VaultSession(context, files, SecureClipboard(context), background = bg, io = io, readWait = {})
+        try {
+            val ref = VaultRef(uri, "Personal.kdbx", "Personal", "Google Drive")
+            assertEquals(UnlockResult.Success, session.unlockWithPassword(ref, "secret".encodeToByteArray(), null))
+            val outcomes = (1..4).map { async { session.save() } }.awaitAll()
+            assertTrue(outcomes.all { it is SaveOutcome.Saved })
+            val offline = session.saver.readOfflineCopy(uri)
+            assertNotNull(offline)
+            val reopened = QaflVault.unlock(offline!!, "secret".encodeToByteArray(), null, 64u)
+            reopened.lock()
+            reopened.destroy()
+        } finally {
+            session.lock()
+            bg.cancel()
+            io.cancel()
+        }
+    }
+}

@@ -40,7 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -265,7 +265,7 @@ fun SheetUnlock(
     onBiometric: () -> Unit,
 ) {
     val c = Qafl.colors
-    var password by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     Text(stringResource(R.string.autofill_locked, vaultName), style = Qafl.type.subtitle, color = c.textSecondary)
     if (biometricReady) {
         QaflButton(stringResource(R.string.unlock_touch), onBiometric, Modifier.fillMaxWidth(), icon = QaflIcons.FingerprintSmall)
