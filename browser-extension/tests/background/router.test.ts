@@ -221,6 +221,26 @@ describe('router requests', () => {
     expect(deps.writeDirect).not.toHaveBeenCalled();
   });
 
+  it('copy follows Settings → Clear clipboard after: 10 s, or never', async () => {
+    const { deps } = setup('background');
+    deps.getSettings = async () => ({ ...DEFAULT_SETTINGS, clipboardClearSeconds: 10 });
+    expect(await handleMessage({ type: 'copy', uuid: 'u1', field: 'password' }, extensionSender, deps))
+      .toEqual({ ok: true, value: { clearsInSeconds: 10 } });
+    expect(deps.armBackgroundClear).toHaveBeenLastCalledWith(await clipboardDigest('fixture-secret'), 10_000);
+    deps.getSettings = async () => ({ ...DEFAULT_SETTINGS, clipboardClearSeconds: 0 });
+    vi.mocked(deps.armBackgroundClear).mockClear();
+    expect(await handleMessage({ type: 'copy', uuid: 'u1', field: 'password' }, extensionSender, deps))
+      .toEqual({ ok: true, value: { clearsInSeconds: 0 } });
+    expect(deps.armBackgroundClear).not.toHaveBeenCalled();
+  });
+
+  it('only 10, 30, 60 or 0 seconds are accepted for Clear clipboard after', async () => {
+    const { deps } = setup();
+    const reply = await handleMessage({ type: 'setSettings', patch: { clipboardClearSeconds: 45 } }, extensionSender, deps) as
+      { ok: boolean };
+    expect(reply.ok).toBe(false);
+  });
+
   it('fillTab fills through the filler and reports the outcome', async () => {
     const { deps, sendToFrame } = setup();
     const reply = await handleMessage(

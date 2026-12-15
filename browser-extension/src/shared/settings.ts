@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { GeneratorOptions, Settings } from './contract';
+import type { ClipboardClearSeconds, GeneratorOptions, Settings } from './contract';
 import { defaultGeneratorOptions } from './generator';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,8 +25,13 @@ export const DEFAULT_SETTINGS: Settings = {
   fieldIconOffSites: [],
   neverSaveSites: [],
   autoSignInOffSites: [],
+  clipboardClearSeconds: 30,
   generator: { ...defaultGeneratorOptions },
 };
+
+export function clipboardSecondsOr(value: unknown): ClipboardClearSeconds {
+  return value === 0 || value === 10 || value === 30 || value === 60 ? value : DEFAULT_SETTINGS.clipboardClearSeconds;
+}
 
 const STORAGE_KEY = 'settings';
 
@@ -78,6 +83,7 @@ export function normalizeSettings(value: unknown): Settings {
     fieldIconOffSites: siteList(input.fieldIconOffSites),
     neverSaveSites: siteList(input.neverSaveSites),
     autoSignInOffSites: siteList(input.autoSignInOffSites),
+    clipboardClearSeconds: clipboardSecondsOr(input.clipboardClearSeconds),
     generator: generatorOr(input.generator),
   };
 }

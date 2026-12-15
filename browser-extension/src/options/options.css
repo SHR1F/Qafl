@@ -5,30 +5,61 @@ body {
   font-family: var(--font-sans); font-size: var(--text-heading); line-height: 1.5;
 }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-main { width: min(680px, calc(100% - 40px)); margin-inline: auto; padding: 30px 0 42px; }
-.page-title { margin-bottom: 21px; display: flex; align-items: center; gap: 12px; }
+main { width: min(640px, calc(100% - 40px)); margin-inline: auto; padding: 36px 0 48px; }
+.page-title { margin-bottom: 32px; display: flex; align-items: center; gap: 14px; }
 .page-title > svg { flex: none; border-radius: var(--radius); }
 .page-title h1 { font-size: var(--text-display); line-height: 1.2; margin: 0; font-weight: 600; }
 .page-title p { margin: 3px 0 0; color: var(--text-secondary); font-size: var(--text-sm); }
+/* Linear-style sections (polish guide §D): heading and one line on the canvas, then one card. */
+.settings-section { margin-bottom: 28px; }
+.section-head { margin: 0 2px 10px; }
+.card-title { font-size: var(--text-heading); font-weight: 600; margin: 0; }
+.section-description { margin: 2px 0 0; color: var(--text-secondary); font-size: var(--text-sm); }
 .card {
-  margin-bottom: 11px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
   background: var(--bg-surface); overflow: hidden;
 }
-.card-title {
-  font-size: var(--text-heading); font-weight: 600; margin: 0; padding: 10px 14px;
-  background: var(--bg-surface-alt); border-bottom: 1px solid var(--border-subtle);
+.row {
+  position: relative; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  min-height: var(--row-h); padding: 10px 16px;
 }
-.row { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: var(--row-h); padding: 8px 14px; }
-.row + .row { border-top: 1px solid var(--border-subtle); }
+/* Hairlines between rows, inset from the leading edge; none above the first or below the last. */
+.row + .row::before {
+  content: ""; position: absolute; top: 0; inset-inline: 16px 0; height: 1px; background: var(--border-subtle);
+}
 .list-heading-row { min-height: 0; padding-bottom: 2px; }
 .list-title { margin: 6px 0 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
 .row-label { color: var(--text-primary); }
 .row-value { color: var(--text-secondary); text-align: end; }
-.clipboard-value { max-width: 340px; }
 .caption, .empty { color: var(--text-secondary); }
 .empty { margin: 0; }
-.setting-toggle { width: 19px; height: 19px; flex: none; accent-color: var(--accent); cursor: pointer; }
+/* Switches: 38×22 px, the accent colour when on (polish guide §E). */
+.setting-toggle {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; margin: 0;
+  width: 38px; height: 22px; border-radius: var(--radius-pill); background: var(--border-strong);
+  cursor: pointer; transition: background-color 120ms linear;
+}
+.setting-toggle::after {
+  content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--bg-surface); box-shadow: var(--shadow-control);
+  transition: inset-inline-start 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.setting-toggle:checked { background: var(--accent); }
+.setting-toggle:checked::after { inset-inline-start: 19px; }
 .setting-toggle:disabled { opacity: .5; cursor: default; }
+
+/* Segmented controls: the chosen option is a raised pill on a grey track. */
+.segmented { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--bg-control); }
+.segment {
+  min-height: 28px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent;
+  color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer;
+  transition: background-color 90ms linear, color 90ms linear;
+}
+.segment[aria-checked="true"] { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-control); }
+.segment:disabled { cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .setting-toggle, .setting-toggle::after, .segment { transition: none; }
+}
 .site { overflow-wrap: anywhere; }
 .shortcut-key {
   font-family: var(--font-mono); font-size: var(--text-md); background: var(--bg-control);
@@ -39,9 +70,9 @@ main { width: min(680px, calc(100% - 40px)); margin-inline: auto; padding: 30px 
   position: fixed; bottom: 16px; inset-inline-end: 16px; padding: 8px 12px; border-radius: var(--radius);
   color: var(--danger); background: var(--bg-elevated); border: 1px solid var(--border-strong);
 }
-@media (max-width: 460px) {
+@media (max-width: 520px) {
   main { width: calc(100% - 20px); padding-top: 18px; }
-  .row { gap: 9px; }
+  .row { gap: 10px; flex-wrap: wrap; }
 }
 
 .row-with-hint { align-items: flex-start; }

@@ -17,6 +17,7 @@ export const SETTINGS: Settings = {
   autoSignInOffSites: [],
   fieldIconOffSites: [],
   neverSaveSites: [],
+  clipboardClearSeconds: 30,
   generator: {
     mode: 'password',
     length: 20,

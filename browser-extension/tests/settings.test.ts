@@ -14,7 +14,7 @@ function fakeStorage(initial: Record<string, unknown> = {}): SettingsStorage & {
 }
 
 describe('settings', () => {
-  it('defaults: icons and menu on, offer to save, sign in automatically, generator length 20', async () => {
+  it('defaults: icons and menu on, offer to save, sign in automatically, clear clipboard after 30 s, generator length 20', async () => {
     const settings = await loadSettings(fakeStorage());
     expect(settings).toEqual({
       language: 'auto',
@@ -25,6 +25,7 @@ describe('settings', () => {
       fieldIconOffSites: [],
       neverSaveSites: [],
       autoSignInOffSites: [],
+      clipboardClearSeconds: 30,
       generator: {
         mode: 'password', length: 20, letters: true, digits: true, symbols: true,
         avoidLookAlikes: true, words: 4, separator: '-', capitalize: false,
@@ -66,4 +67,12 @@ describe('settings', () => {
     expect(loaded.generator.mode).toBe('password');
     expect(storage.data.get('settings')).toEqual(loaded);
   });
+
+  it('clear clipboard after: 10, 30 or 60 seconds, or never; anything else falls back to 30', async () => {
+    expect((await loadSettings(fakeStorage({ settings: { clipboardClearSeconds: 10 } }))).clipboardClearSeconds).toBe(10);
+    expect((await loadSettings(fakeStorage({ settings: { clipboardClearSeconds: 0 } }))).clipboardClearSeconds).toBe(0);
+    expect((await loadSettings(fakeStorage({ settings: { clipboardClearSeconds: 45 } }))).clipboardClearSeconds).toBe(30);
+    expect((await loadSettings(fakeStorage({ settings: { clipboardClearSeconds: '60' } }))).clipboardClearSeconds).toBe(30);
+  });
 });
+
