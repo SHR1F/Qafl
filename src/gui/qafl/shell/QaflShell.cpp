@@ -593,11 +593,19 @@ namespace Qafl::Shell
                 const int side = Metrics::s(20);
                 sb->setFixedHeight(Metrics::s(28));
                 sb->setSizeGripEnabled(false);
-                sb->setStyleSheet(QStringLiteral("QStatusBar { background: %1; border: none; padding: 0 %2px; }"
-                                                 "QStatusBar::item { border: none; }"
-                                                 "QStatusBar QLabel { color: %3; }")
-                                      .arg(QColor(t.bgWindow).name(), QString::number(Metrics::s(Metrics::Space2)),
-                                           QColor(t.textSecondary).name()));
+                // Colours go through the palette: restyling the status bar with a style sheet on every
+                // theme switch re-polished the whole bar and cost about 9 ms per switch.
+                const QString sheet = QStringLiteral("QStatusBar { border: none; padding: 0 %1px; }"
+                                                     "QStatusBar::item { border: none; }")
+                                          .arg(Metrics::s(Metrics::Space2));
+                if (sb->styleSheet() != sheet) {
+                    sb->setStyleSheet(sheet);
+                }
+                auto palette = sb->palette();
+                palette.setColor(QPalette::Window, QColor(t.bgWindow));
+                palette.setColor(QPalette::WindowText, QColor(t.textSecondary));
+                sb->setPalette(palette);
+                sb->setAutoFillBackground(true);
                 help->setFixedSize(side, side);
                 Type::apply(help, Type::captionStrong);
                 help->setStyleSheet(QStringLiteral("QToolButton { color: %1; background: transparent; border: 1px solid %2;"
@@ -610,6 +618,9 @@ namespace Qafl::Shell
                                              QColor(t.accent).name()));
                 if (auto* label = sb->findChild<QLabel*>(QStringLiteral("statusBarLabel"))) {
                     Type::apply(label, Type::caption);
+                    auto labelPalette = label->palette();
+                    labelPalette.setColor(QPalette::WindowText, QColor(t.textSecondary));
+                    label->setPalette(labelPalette);
                 }
             };
             applyFooter();
