@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { Language } from '../shared/messages';
+import type { UiLanguage } from '../shared/language';
 
 export const en = {
   searchPlaceholder: 'Search Qafl',
@@ -190,13 +190,9 @@ export const ar: Record<keyof typeof en, string> = {
 export type PopupKey = keyof typeof en;
 export type Translator = (key: PopupKey, values?: Record<string, string | number>) => string;
 
-/**
- * Interpolates {placeholder} values, the same syntax as shared/i18n.ts.
- * The shared translate() only accepts its own key union, so each area
- * translates over its own table here; src/shared/i18n.ts stays untouched.
- */
+/** Interpolates {placeholder} values over the popup string table. */
 export function translate(
-  language: Language,
+  language: UiLanguage,
   key: PopupKey,
   values: Record<string, string | number> = {},
 ): string {
@@ -204,6 +200,6 @@ export function translate(
     Object.hasOwn(values, name) ? String(values[name]) : match);
 }
 
-export function makeTranslator(language: Language): Translator {
+export function makeTranslator(language: UiLanguage): Translator {
   return (key, values) => translate(language, key, values);
 }

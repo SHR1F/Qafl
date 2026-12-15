@@ -1,7 +1,7 @@
 html { background: transparent; }
 body {
   margin: 0; background: var(--bg-surface); color: var(--text-primary);
-  font: 13px/1.45 var(--font-sans);
+  font-family: var(--font-sans); font-size: var(--text-md); line-height: 1.45;
 }
 #prompt {
   padding: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
@@ -31,7 +31,7 @@ body {
 .more-menu {
   position: absolute; inset-inline-end: 0; bottom: calc(100% + 6px); z-index: 1;
   min-width: 190px; padding: 4px; border: 1px solid var(--border-strong); border-radius: var(--radius);
-  background: var(--bg-elevated); box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  background: var(--bg-elevated); box-shadow: var(--shadow-popover);
 }
 .more-item { width: 100%; justify-content: start; text-align: start; }
 .prompt-status { margin: 8px 0 0; font-size: var(--text-sm); color: var(--danger); }

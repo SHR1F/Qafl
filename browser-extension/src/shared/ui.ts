@@ -1,7 +1,17 @@
-import { tokenizePassword } from './generator';
-import { translate } from './i18n';
-import type { MessageKey } from './i18n';
-import type { Settings } from './messages';
+// Copyright (C) 2026 Qafl contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 const svgNS = 'http://www.w3.org/2000/svg';
 const iconPaths = {
@@ -16,22 +26,29 @@ const iconPaths = {
   clock: 'M12 6v6l4 2m6-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
   refresh: 'M20 7v5h-5m5 0a8 8 0 1 0-2 6',
   arrow: 'M4 12h15m-6-6 6 6-6 6',
-  check: 'm4 12 5 5L20 6',
-  key: 'M14 10a5 5 0 1 0-4 4l-7 7h5l2-2v-2h2l2-2Z',
+  back: 'M19 11H5m6-6-6 6 6 6',
+  check: 'm4 13 5 5L20 6',
+  key: 'M20 8.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM12.3 11.7 3.5 20.5m2.5-2.5 2.5 2.5m0-5 2 2',
+  user: 'M20 21a8 8 0 0 0-16 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   link: 'm10 13 4-4m-6 6-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4 2 2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0',
+  external: 'M14 4h6v6M20 4 10 14M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   eyeOff: 'M3 3l18 18M10 5.2a10.5 10.5 0 0 1 2-.2c6 0 10 7 10 7a17 17 0 0 1-3 3.7M6 7a17 17 0 0 0-4 5s4 7 10 7a9 9 0 0 0 4-.9',
   x: 'm6 6 12 12M18 6 6 18',
-};
+} as const;
+
+export type IconName = keyof typeof iconPaths;
 
 /**
  * The approved Qafl app icon (DESIGN.md section 13): the letter ق in white
- * on the brand teal tile, drawn from docs/design/qafl-logo/qafl-app.svg.
+ * on the brand teal tile. Uses qafl-app-small.svg at 24 px or less (heavier
+ * strokes and dots for small sizes) and qafl-app.svg above 24 px.
  * It keeps the brand colours in both themes, like the toolbar icon.
  */
 export function crest(size = 16): SVGSVGElement {
-  // Element for element, the master artwork: docs/design/qafl-logo/qafl-app.svg
-  // (tests/logo.test.ts fails if the two ever differ).
+  // Element for element, docs/design/qafl-logo/qafl-app-small.svg (<= 24 px)
+  // or docs/design/qafl-logo/qafl-app.svg (> 24 px); tests/logo.test.ts fails if they diverge.
+  const small = size <= 24;
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 256 256');
   svg.setAttribute('width', String(size));
@@ -42,21 +59,28 @@ export function crest(size = 16): SVGSVGElement {
     for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
     return element;
   };
-  const letter = shape('g', { transform: 'translate(128 134) scale(0.86) translate(-128 -134)' });
+  const letter = shape('g', {
+    transform: small
+      ? 'translate(128 134) scale(0.92) translate(-128 -134)'
+      : 'translate(128 134) scale(0.86) translate(-128 -134)',
+  });
   letter.append(
-    shape('circle', { cx: '166', cy: '104', r: '28', fill: 'none', stroke: '#FFFFFF', 'stroke-width': '26' }),
+    shape('circle', {
+      cx: '166', cy: '104', r: '28', fill: 'none', stroke: '#FFFFFF',
+      'stroke-width': small ? '32' : '26',
+    }),
     shape('path', {
       d: 'M194 104 V146 A66 66 0 0 1 62 146 V128', fill: 'none', stroke: '#FFFFFF',
-      'stroke-width': '28', 'stroke-linecap': 'round',
+      'stroke-width': small ? '34' : '28', 'stroke-linecap': 'round',
     }),
-    shape('circle', { cx: '140', cy: '44', r: '16', fill: '#FFFFFF' }),
-    shape('circle', { cx: '184', cy: '44', r: '16', fill: '#FFFFFF' }),
+    shape('circle', { cx: small ? '139' : '140', cy: '44', r: small ? '19' : '16', fill: '#FFFFFF' }),
+    shape('circle', { cx: small ? '185' : '184', cy: '44', r: small ? '19' : '16', fill: '#FFFFFF' }),
   );
-  svg.append(shape('rect', { width: '256', height: '256', rx: '58', fill: '#0B7F63' }), letter);
+  svg.append(shape('rect', { width: '256', height: '256', rx: small ? '56' : '58', fill: '#0B7F63' }), letter);
   return svg;
 }
 
-export function icon(name: keyof typeof iconPaths | 'crest', size = 16): SVGSVGElement {
+export function icon(name: IconName | 'crest', size = 16): SVGSVGElement {
   if (name === 'crest') return crest(size);
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -83,62 +107,18 @@ export function node<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-export function button(label: string, name?: keyof typeof iconPaths, className = '', iconOnly = false) {
-  const element = node('button', className);
-  element.type = 'button';
-  if (name) element.append(icon(name));
-  if (iconOnly) {
-    element.setAttribute('aria-label', label);
-    element.title = label;
-  } else element.append(label);
-  return element;
-}
-
-export function avatar(title: string) {
+export function hashTint(title: string): number {
   let hash = 0x811c9dc5;
   for (const byte of new TextEncoder().encode(title)) hash = Math.imul(hash ^ byte, 0x01000193);
-  const letter = Array.from(title.trim())[0]?.toLocaleUpperCase() ?? 'Q';
-  const tile = node('span', 'avatar tile-' + (hash >>> 0) % 8, letter);
+  return (hash >>> 0) % 8;
+}
+
+export function tileLetter(title: string): string {
+  return Array.from(title.trim())[0]?.toLocaleUpperCase() ?? 'Q';
+}
+
+export function avatar(title: string): HTMLSpanElement {
+  const tile = node('span', 'avatar tile-' + hashTint(title), tileLetter(title));
   tile.setAttribute('aria-hidden', 'true');
   return tile;
-}
-
-export function passwordPreview(password: string) {
-  const display = node('span', 'password-preview tech');
-  for (const { value, kind } of tokenizePassword(password)) display.append(node('span', kind, value));
-  return display;
-}
-
-export const darkScheme = () => matchMedia('(prefers-color-scheme: dark)');
-
-export function appearance(element: HTMLElement, settings: Settings) {
-  element.dataset.theme = settings.theme === 'system' ? (darkScheme().matches ? 'dark' : 'light') : settings.theme;
-  element.lang = settings.language;
-  element.dir = settings.language === 'ar' ? 'rtl' : 'ltr';
-}
-
-export function localizer(settings: Settings) {
-  return (key: MessageKey, values?: Record<string, string | number>) => translate(settings.language, key, values);
-}
-
-export function statusDot(status: string) {
-  const dot = node('span', 'status-dot');
-  dot.dataset.status = status;
-  return dot;
-}
-
-export async function copyText(value: string, settings?: Settings) {
-  // Clipboard writes from an inactive or unfocused document are subject to Chromium's policy.
-  await navigator.clipboard.writeText(value);
-  if (settings) {
-    const { scheduleClipboardClear, clipboardClearSeconds } = await import('./clipboard');
-    const seconds = clipboardClearSeconds(settings);
-    if (seconds > 0) await scheduleClipboardClear(value, seconds).catch(() => {});
-  }
-}
-
-export { clipboardClearSeconds } from './clipboard';
-
-export function otpSeconds(now = Date.now()) {
-  return 30 - Math.floor(now / 1000) % 30;
 }

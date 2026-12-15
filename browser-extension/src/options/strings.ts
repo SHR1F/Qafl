@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { Language } from '../shared/messages';
+import type { UiLanguage } from '../shared/language';
 
 export const en = {
   brand: 'Qafl Browser',
@@ -118,9 +118,9 @@ export const ar: Record<keyof typeof en, string> = {
 export type OptionsKey = keyof typeof en;
 export type Translator = (key: OptionsKey, values?: Record<string, string | number>) => string;
 
-/** Same placeholder syntax as shared/i18n.ts, over this area's own table. */
+/** Interpolates {placeholder} values over the options string table. */
 export function translate(
-  language: Language,
+  language: UiLanguage,
   key: OptionsKey,
   values: Record<string, string | number> = {},
 ): string {
@@ -128,6 +128,6 @@ export function translate(
     Object.hasOwn(values, name) ? String(values[name]) : match);
 }
 
-export function makeTranslator(language: Language): Translator {
+export function makeTranslator(language: UiLanguage): Translator {
   return (key, values) => translate(language, key, values);
 }

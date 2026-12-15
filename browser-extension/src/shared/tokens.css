@@ -1,36 +1,6 @@
-@font-face {
-  font-family: "IBM Plex Sans";
-  src: url("fonts/IBMPlexSans-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  src: url("fonts/IBMPlexSans-SemiBold.ttf") format("truetype");
-  font-weight: 600 800;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Sans Arabic";
-  src: url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Sans Arabic";
-  src: url("fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");
-  font-weight: 600 800;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  src: url("fonts/IBMPlexMono-Regular.ttf") format("truetype");
-  font-display: swap;
-}
-
 :root, :host {
-  --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
-  --font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  --font-sans: "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, monospace;
   --motion: 120ms cubic-bezier(0.22, 1, 0.36, 1);
   /* Letter tiles have softly cut, octagon-like corners (24% cut). */
   --tile-shape: polygon(24% 0, 76% 0, 100% 24%, 100% 76%, 76% 100%, 24% 100%, 0 76%, 0 24%);
@@ -41,11 +11,15 @@
   --radius: 8px;      /* controls, rows, inner panels */
   --radius-lg: 12px;  /* outer surfaces: menu, card, popup panels, settings sections */
   --radius-pill: 999px;
-  --text-xs: 11px;    /* captions, hints, badges */
+  --text-xs: 11px;    /* captions, hints, badges, keycaps */
   --text-sm: 12px;    /* secondary lines */
   --text-md: 13px;    /* body */
   --text-heading: 14px; /* card and section headings */
-  --text-lg: 16px;    /* page titles */
+  --text-lg: 16px;    /* detail and state titles */
+  --text-xl: 20px;    /* large letter tiles */
+  --text-code: 22px;  /* detail one-time code */
+  --text-display: 24px; /* page display titles */
+  --text-code-lg: 28px; /* inline menu one-time code */
   --control-h: 32px;  /* buttons and fields */
   --control-h-lg: 36px; /* the main action of a card or bar */
   --row-h: 44px;      /* a login row: the touch target */
@@ -62,11 +36,13 @@
   --bg-elevated: #FFFDF9;
   --bg-control: #F1ECE3;
   --bg-control-hover: #E8E1D5;
+  --bg-sunken: #F1ECE3;
   --border-subtle: #E8E1D5;
   --border-strong: #D3C8B6;
   --border-input: #857B6C;
   --text-primary: #1F1B16;
   --text-secondary: #5E574D;
+  --text-selected-secondary: #5E574D;
   --text-placeholder: #6B6357;
   --accent: #007866;
   --accent-hover: #005F51;
@@ -81,6 +57,8 @@
   --pw-letter: #1F1B16;
   --pw-digit: #007866;
   --pw-symbol: #A34F00;
+  --shadow-control: 0 1px 2px rgba(16, 40, 32, 0.08);
+  --shadow-popover: 0 8px 24px rgba(14, 40, 32, 0.16);
   --lattice: color-mix(in srgb, var(--accent) 14%, transparent);
   /* Letter tiles: lagoon, blue, indigo, violet, pink, red, orange, green. */
   --tile-0-bg: #CBE6EE; --tile-0-fg: #0F5566;
@@ -102,11 +80,13 @@
   --bg-elevated: #182A2A;
   --bg-control: #1B2E2E;
   --bg-control-hover: #233A3A;
+  --bg-sunken: #1B2E2E;
   --border-subtle: #203434;
   --border-strong: #2E4545;
   --border-input: #6F837F;
   --text-primary: #E6EEEC;
   --text-secondary: #9DB1AD;
+  --text-selected-secondary: #B4C7C3;
   --text-placeholder: #8FA39F;
   --accent: #2CC9A0;
   --accent-hover: #4DD8B3;
@@ -121,6 +101,8 @@
   --pw-letter: #E6EEEC;
   --pw-digit: #4BD9B3;
   --pw-symbol: #F2C14E;
+  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.42);
   --lattice: color-mix(in srgb, var(--accent) 20%, transparent);
   --tile-0-bg: #1D4A5A; --tile-0-fg: #B9E6F5;
   --tile-1-bg: #1F3B55; --tile-1-fg: #B2D9FD;
