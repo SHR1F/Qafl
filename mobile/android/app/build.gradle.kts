@@ -238,6 +238,9 @@ android {
                 it.systemProperty("qafl.repoRoot", repoRoot.absolutePath)
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 it.maxHeapSize = "3g"
+                // UniFFI's generated bindings pick android.system.SystemCleaner on SDK 33+, and
+                // Robolectric's copy of it reaches into the JDK's internal cleaner factory.
+                it.jvmArgs("--add-exports=java.base/jdk.internal.ref=ALL-UNNAMED")
                 // The whole stack trace in the CI log, where the reports can't always be read.
                 it.testLogging {
                     events("failed")
