@@ -28,7 +28,7 @@ class QGridLayout;
 namespace Qafl::Settings
 {
     enum class ListStyle { Cards, Columns };
-    enum class CardSort { Title, Modified, Created };
+    enum class CardSort { Title, Modified, Created, Used };
     enum class IconStyle { Outline, Classic };
     enum class LetterTiles { Default, Always, Never };
     enum class Neutrals { Warm, Cool };

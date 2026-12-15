@@ -725,7 +725,8 @@ private slots:
         QCOMPARE(splitter->orientation(), Qt::Horizontal);
         QCOMPARE(preview->minimumWidth(), 300);
         const auto available = [splitter] { return splitter->contentsRect().width() - splitter->handleWidth(); };
-        QTRY_COMPARE(preview->width(), qBound(300, qRound(available() * 0.48), 620));
+        // Spec 2.1: the list column defaults to 320-400 px; the item pane takes the rest.
+        QTRY_COMPARE(preview->width(), qMax(300, available() - qBound(320, qRound(available() * 0.34), 400)));
 
         auto title = preview->findChild<ElidedLabel*>("entryTitleLabel");
         QCOMPARE(title->rawText(), sample->title());
@@ -880,7 +881,7 @@ private slots:
             tabs->removeTab(tabs->indexOf(widget.get()));
             m_mainWindow->hide();
         });
-        m_mainWindow->resize(1000, 700);
+        m_mainWindow->resize(1200, 760); // wider than the 1100 px auto-collapse breakpoint
         m_mainWindow->show();
         QCoreApplication::processEvents();
 
@@ -895,10 +896,9 @@ private slots:
         QCOMPARE(widget->currentSelectedEntry(), sample);
         auto* entrySplitter = preview ? qobject_cast<QSplitter*>(preview->parentWidget()) : nullptr;
         QVERIFY(entrySplitter);
-        const int expectedWidth = qBound(
-            Qafl::Settings::MinimumCardWidth,
-            qRound((entrySplitter->contentsRect().width() - entrySplitter->handleWidth()) * 0.48),
-            620);
+        const int available = entrySplitter->contentsRect().width() - entrySplitter->handleWidth();
+        const int expectedWidth =
+            qMax(Qafl::Settings::MinimumCardWidth, available - qBound(320, qRound(available * 0.34), 400));
         QTRY_VERIFY(preview && preview->isVisible() && preview->width() == expectedWidth);
         QCOMPARE(widget->isSearchActive(), search);
         QCOMPARE(view->model()->rowCount(), search ? 3 : 5);
@@ -1211,7 +1211,7 @@ private slots:
             return image.pixelColor(rtl ? image.width() - 1 - x : x, qFloor((y + 0.5) * scale));
         };
         if (cards) {
-            const QColor listBg(Qafl::current().bgSurfaceAlt);
+            const QColor listBg(Qafl::current().bgSurface);
             const QColor selectedPill(Qafl::current().accentSelected);
             QCOMPARE(pixel(2, row.center().y()), listBg);
             QCOMPARE(pixel(9, row.center().y()), accent);
@@ -1455,7 +1455,7 @@ private slots:
         QTest::keyClick(sort, Qt::Key_Space);
         auto* menu = sort->findChild<QMenu*>();
         QTRY_VERIFY(menu && menu->isVisible());
-        QCOMPARE(menu->actions().size(), 3);
+        QCOMPARE(menu->actions().size(), 4); // Title, Last modified, Date created, Recently used
         QTest::keyClick(menu, Qt::Key_Escape);
         QTRY_VERIFY(!menu->isVisible());
         sort->setFocus(Qt::TabFocusReason);
@@ -1751,7 +1751,7 @@ private slots:
         auto menu = sort->findChild<QMenu*>();
         QVERIFY(menu);
         QVERIFY(!sort->menu()); // opened by hand, so Qt never draws its menu indicator under the text
-        QCOMPARE(menu->actions().size(), 3);
+        QCOMPARE(menu->actions().size(), 4); // Title, Last modified, Date created, Recently used
         menu->actions().at(1)->trigger();
         QCOMPARE(Qafl::Settings::cardSort(), CardSort::Modified);
         // D1: the icon-only sort button shows the current sort in its tooltip
@@ -1765,7 +1765,10 @@ private slots:
         auto model = view->model();
         const auto status = m_mainWindow->findChild<QLabel*>("statusBarLabel");
         QVERIFY(status);
-        QCOMPARE(status->text(), MainWindow::tr("Unsaved changes"));
+        // The footer leads with the item count, then the save state.
+        QVERIFY2(status->text().endsWith(MainWindow::tr("Unsaved changes")), qPrintable(status->text()));
+        QVERIFY2(status->text().startsWith(MainWindow::tr("%n item(s)", "", int(entries.size()))),
+                 qPrintable(status->text()));
         QCOMPARE(Qafl::Cards::entryCount(view), entries.size());
         QCOMPARE(model->rowCount(), entries.size() + 6);
         const auto year = locale.language() == QLocale::Arabic ? QStringLiteral("٢٠٢٥") : QStringLiteral("2025");
@@ -1832,7 +1835,7 @@ private slots:
         QCOMPARE(Qafl::Cards::entryCount(view), 7);
         QCOMPARE(view->model()->index(0, EntryModel::Title).data().toString(), labels.constFirst());
         QCOMPARE(view->currentEntry(), entries.constFirst());
-        menu->actions().constLast()->trigger();
+        menu->actions().at(2)->trigger();
         QCOMPARE(Qafl::Settings::cardSort(), CardSort::Created);
         QCOMPARE(view->entryFromIndex(view->model()->index(1, EntryModel::Title)), entries.constLast());
         QCOMPARE(view->currentEntry(), entries.constFirst());

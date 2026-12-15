@@ -349,6 +349,28 @@ namespace Qafl::Shell
             applyRailState();
         }
 
+        void Sidebar::applyResponsiveCollapse()
+        {
+            if (!m_railCollapse || !m_responsiveWindow || !m_railCollapse->isCheckable()) {
+                return;
+            }
+            const bool narrow = m_responsiveWindow->width() < AutoCollapseWidth;
+            if (!narrow) {
+                m_userOverrodeAuto = false;
+            }
+            if (m_userOverrodeAuto) {
+                return;
+            }
+            const QScopedValueRollback guard(m_applyingAutoCollapse, true);
+            if (narrow && !m_collapsed) {
+                m_autoCollapsed = true;
+                m_railCollapse->setChecked(true);
+            } else if (!narrow && m_collapsed && m_autoCollapsed) {
+                m_autoCollapsed = false;
+                m_railCollapse->setChecked(false);
+            }
+        }
+
         void Sidebar::applySplitterBounds()
         {
             const int minW = m_collapsed ? Metrics::s(SidebarCollapsedWidth) : Metrics::sidebarMinWidth();
@@ -386,7 +408,7 @@ namespace Qafl::Shell
 
             const bool showCategories = !m_collapsed && m_hasAnyCategory;
             m_categoriesHeader->setVisible(showCategories);
-            m_categoriesContainer->setVisible(showCategories);
+            m_categoriesContainer->setVisible(showCategories && m_categoriesHeader->isChecked());
             if (m_foldersHeaderRow) {
                 m_foldersHeaderRow->setVisible(!m_collapsed);
             }

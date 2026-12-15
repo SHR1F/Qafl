@@ -140,11 +140,11 @@ namespace Qafl::Shell
             , m_codes(new SidebarButton("qaflOneTimeCodes", Text::tr("One-time codes"), icons()->icon("totp"), this))
             , m_passkeysBtn(new SidebarButton("qaflPasskeys", Text::tr("Passkeys"), icons()->icon("passkey"), this))
             , m_safety(new SidebarButton("qaflSafetyCheck", Text::tr("Safety Check"), icons()->icon("security-high"), this))
-            , m_categoriesHeader(new SectionHeading("qaflCategoriesHeader", Text::tr("Categories"), this, Metrics::Space3))
+            , m_categoriesHeader(new CollapsibleHeading("qaflCategoriesHeader", Text::tr("Categories"), this, Metrics::Space3))
             , m_categoriesContainer(new QWidget(this))
             , m_foldersHeader(new QLabel(Text::tr("Folders"), this))
             , m_footerDivider(new RailDivider(this))
-            , m_recycle(new SidebarButton("qaflRecycleBin", Text::tr("Recycle bin"), icons()->icon("trash"), this))
+            , m_recycle(new SidebarButton("qaflRecycleBin", Text::tr("Recently deleted"), icons()->icon("trash"), this))
             , m_browserBtn(new BrowserStatusButton(this))
             , m_settingsBtn(new SidebarButton("qaflRailSettings", Text::tr("Settings"), icons()->icon("configure"), this))
         {
@@ -238,7 +238,19 @@ namespace Qafl::Shell
             Shortcuts::describe(collapseShortcut, Text::tr("Collapse or expand sidebar"));
 
             connect(m_railCollapse, &QToolButton::toggled, this, [this](bool collapsed) {
+                if (!m_applyingAutoCollapse && m_responsiveWindow) {
+                    // A manual toggle wins until the window crosses the breakpoint again.
+                    m_userOverrodeAuto = m_responsiveWindow->width() < AutoCollapseWidth;
+                    m_autoCollapsed = false;
+                }
                 setRailCollapsed(collapsed);
+            });
+            QTimer::singleShot(0, this, [this] {
+                if (auto* topLevel = window(); topLevel && topLevel != this) {
+                    m_responsiveWindow = topLevel;
+                    topLevel->installEventFilter(this);
+                    applyResponsiveCollapse();
+                }
             });
 
             if (mainSplitter && mainSplitter->count() >= 2) {
@@ -340,6 +352,11 @@ namespace Qafl::Shell
             }
 
             m_categoriesContainer->setObjectName(QStringLiteral("qaflCategoriesList"));
+            m_categoriesHeader->setChecked(Settings::categoriesExpanded());
+            connect(m_categoriesHeader, &QToolButton::toggled, this, [this](bool expanded) {
+                Settings::setCategoriesExpanded(expanded);
+                applyRailState();
+            });
             auto* categoriesLayout = new QVBoxLayout(m_categoriesContainer);
             categoriesLayout->setContentsMargins(0, 0, 0, 0);
             categoriesLayout->setSpacing(0);

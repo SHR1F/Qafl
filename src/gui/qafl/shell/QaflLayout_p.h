@@ -1026,9 +1026,10 @@ namespace Qafl::Layout
             const bool horizontal = orientation == Qt::Horizontal;
             const int rememberedHeight = splitter->property(PreviewHeightProperty).toInt();
             const int available = (horizontal ? rect.width() : rect.height()) - splitter->handleWidth();
-            // In a wide vault, give readable titles and credentials room instead of
-            // filling the window with a wide entry list. Keep manually dragged widths.
-            const int defaultWidth = qBound(Settings::MinimumCardWidth, qRound(available * 0.48), 620);
+            // Spec 2.1: the list column defaults to 320-400 px and the item pane takes the rest
+            // (its content is centred and capped, polish guide D). Keep manually dragged widths.
+            const int defaultListWidth = qBound(Metrics::s(320), qRound(available * 0.34), Metrics::s(400));
+            const int defaultWidth = qMax(Settings::MinimumCardWidth, available - defaultListWidth);
             constexpr int MinimumReadableListWidth = 240;
             const int maxCardWidth = qMax(Settings::MinimumCardWidth, available - MinimumReadableListWidth);
             const int extent = horizontal ? qMin(Settings::cardWidth(defaultWidth), maxCardWidth)

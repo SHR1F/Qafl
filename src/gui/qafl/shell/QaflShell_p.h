@@ -560,7 +560,7 @@ namespace Qafl::Shell
             void updateMetrics()
             {
                 setFixedSize(Metrics::sidebarWidth(), Metrics::vaultSwitcherHeight());
-                const int crest = Metrics::s(28);
+                const int crest = Metrics::s(24); // spec 2.1: the real logo at 24 px
                 setIconSize({crest, crest});
                 update();
             }
@@ -618,7 +618,7 @@ namespace Qafl::Shell
                 painter.setPen(showFocus ? QPen(QColor(colors.accent), focusRingWidth(1.5)) : QPen(Qt::NoPen));
                 painter.drawRoundedRect(frame, Metrics::sf(9), Metrics::sf(9));
 
-                const int crestSide = Metrics::s(28);
+                const int crestSide = Metrics::s(24);
                 const QRect crestRect = visual(QRect(Metrics::s(6), (height() - crestSide) / 2, crestSide, crestSide));
                 icon().paint(&painter, crestRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
 
@@ -1068,6 +1068,94 @@ namespace Qafl::Shell
             }
         };
 
+        // A sidebar section label that collapses its section (polish guide D: "Categories ⌄").
+        // 12 px secondary semibold text, a chevron, a 6 px hover fill and the shared keyboard focus ring.
+        class CollapsibleHeading final : public QToolButton
+        {
+        public:
+            CollapsibleHeading(const char* name, const QString& title, QWidget* parent, int topMargin = 0)
+                : QToolButton(parent)
+                , m_topMargin(topMargin)
+            {
+                setObjectName(QLatin1String(name));
+                setText(title);
+                setAccessibleName(title);
+                setCheckable(true);
+                setChecked(true);
+                setFocusPolicy(Qt::StrongFocus);
+                setAttribute(Qt::WA_Hover, true);
+                setCursor(Qt::PointingHandCursor);
+                setFixedHeight(Metrics::s(28) + Metrics::s(topMargin));
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                Type::apply(this, Type::captionStrong);
+                connect(this, &QToolButton::toggled, this, [this](bool expanded) {
+                    setAccessibleDescription(expanded ? Text::tr("Expanded") : Text::tr("Collapsed"));
+                    update();
+                });
+                setAccessibleDescription(Text::tr("Expanded"));
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QToolButton::keyPressEvent(event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                const auto colors = current();
+                const QRect body = rect().adjusted(0, Metrics::s(m_topMargin), 0, 0);
+                const QRectF pill = QRectF(body).adjusted(Metrics::sf(4), 1, Metrics::sf(-4), -1);
+                if (isEnabled() && underMouse()) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(colors.bgControlHover));
+                    painter.drawRoundedRect(pill, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
+                }
+                if (Painter::shouldDrawFocusRing(this)) {
+                    Painter::drawFocusRing(painter, pill, Metrics::sf(Metrics::RadiusControl));
+                }
+                const int side = Metrics::s(Metrics::Space3);
+                const int chevron = Metrics::s(12);
+                const QRect labelRect = QStyle::visualRect(
+                    layoutDirection(), body, body.adjusted(side, 0, -(side + chevron + Metrics::s(4)), 0));
+                painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
+                painter.setFont(font());
+                painter.drawText(labelRect,
+                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
+                                 painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width()));
+                // Chevron after the label: down when open, toward the reading direction when closed.
+                const int textWidth = qMin(labelRect.width(), painter.fontMetrics().horizontalAdvance(text()));
+                const QPointF center = QStyle::visualRect(layoutDirection(),
+                                                          body,
+                                                          QRect(side + textWidth + Metrics::s(4),
+                                                                body.top() + (body.height() - chevron) / 2,
+                                                                chevron,
+                                                                chevron))
+                                           .center();
+                const qreal a = Metrics::sf(3.0);
+                const qreal dir = isRightToLeft() ? -1.0 : 1.0;
+                const QPolygonF arrow = isChecked()
+                                            ? QPolygonF{center + QPointF(-a, -a / 2), center + QPointF(0, a / 2),
+                                                        center + QPointF(a, -a / 2)}
+                                            : QPolygonF{center + QPointF(-a / 2 * dir, -a), center + QPointF(a / 2 * dir, 0),
+                                                        center + QPointF(-a / 2 * dir, a)};
+                painter.setPen(QPen(QColor(colors.textSecondary), Metrics::sf(1.4), Qt::SolidLine, Qt::RoundCap,
+                                    Qt::RoundJoin));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawPolyline(arrow);
+            }
+
+        private:
+            const int m_topMargin;
+        };
+
         class FolderHoverAnimator final : public QObject
         {
         public:
@@ -1484,6 +1572,7 @@ namespace Qafl::Shell
             void showBrowserHub();
 
             void setRailCollapsed(bool collapsed);
+            void applyResponsiveCollapse();
 
             void applySplitterBounds();
 
@@ -1565,7 +1654,7 @@ namespace Qafl::Shell
             SidebarButton* const m_codes;
             SidebarButton* const m_passkeysBtn;
             SidebarButton* const m_safety;
-            SectionHeading* const m_categoriesHeader;
+            CollapsibleHeading* const m_categoriesHeader;
             QWidget* const m_categoriesContainer;
             QLabel* const m_foldersHeader;
             RailDivider* const m_footerDivider;
@@ -1591,6 +1680,13 @@ namespace Qafl::Shell
             QToolButton* m_railCollapse = nullptr;
             bool m_collapsed = false;
             int m_expandedWidth = SidebarWidth;
+            // Responsive rail (spec 2.1): below AutoCollapseWidth the sidebar collapses to icons on
+            // its own and expands again when the window grows, unless the user chose otherwise.
+            static constexpr int AutoCollapseWidth = 1100;
+            QPointer<QWidget> m_responsiveWindow;
+            bool m_autoCollapsed = false;
+            bool m_userOverrodeAuto = false;
+            bool m_applyingAutoCollapse = false;
             std::array<SidebarButton*, NewItem::TypeCount> m_categoryButtons{};
             NewItem::TypeCounts m_categoryCounts{};
             QTimer m_categoriesTimer;

@@ -173,13 +173,19 @@ namespace Qafl::Settings
         if (value == QLatin1String("created")) {
             return CardSort::Created;
         }
+        if (value == QLatin1String("used")) {
+            return CardSort::Used;
+        }
         return CardSort::Title;
     }
 
     void setCardSort(CardSort sort)
     {
         const auto previous = cardSort();
-        const auto value = sort == CardSort::Modified ? "modified" : sort == CardSort::Created ? "created" : "title";
+        const auto value = sort == CardSort::Modified  ? "modified"
+                           : sort == CardSort::Created ? "created"
+                           : sort == CardSort::Used    ? "used"
+                                                       : "title";
         store().setValue(QLatin1String(CardSortKey), QLatin1String(value));
         if (previous != sort) {
             emit changes().cardSortChanged();
