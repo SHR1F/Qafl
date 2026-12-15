@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Extension</title>
+<style>
+body{margin:0;background:#E7ECEA}
+*{box-sizing:border-box}
+.board{width:1440px;padding:56px 64px 64px;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#17201D}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.lbl{font-size:13px;font-weight:600;color:#4D5A55;letter-spacing:.4px;margin-bottom:14px}
+.ico{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0}
+.t{font-size:14.5px;font-weight:600;line-height:19px}
+.s{font-size:13px;color:#5E6B66;line-height:17px}
+.pop{background:#fff;border-radius:14px;box-shadow:0 0 0 1px rgba(16,40,32,.1),0 24px 48px -20px rgba(14,40,32,.35);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.sw{width:38px;height:22px;border-radius:11px;background:#0B7F63;position:relative;flex-shrink:0}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:8px;background:#fff}
+.logo{display:block}
+</style></head><body><div class="board">
+<div style="display:flex;align-items:baseline;gap:18px;margin-bottom:36px"><h1 style="margin:0;font-size:40px;font-weight:700;letter-spacing:-.6px">Qafl in the browser</h1><span style="font-size:18px;color:#4D5A55">The right account, every step, one click</span></div>
+<div style="display:flex;gap:48px;align-items:flex-start">
+
+<!-- browser with sign-in step 2 -->
+<div style="width:760px">
+<div class="lbl">STEP 2 OF A TWO-STEP SIGN-IN</div>
+<div style="border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 0 0 1px rgba(16,40,32,.12),0 40px 80px -40px rgba(14,40,32,.5)">
+<div style="height:44px;background:#EEF2F1;display:flex;align-items:center;gap:10px;padding:0 14px">
+<span style="display:flex;gap:7px"><i style="width:11px;height:11px;border-radius:6px;background:#D3DCD8"></i><i style="width:11px;height:11px;border-radius:6px;background:#D3DCD8"></i><i style="width:11px;height:11px;border-radius:6px;background:#D3DCD8"></i></span>
+<div style="flex:1;margin-left:10px;height:30px;border-radius:15px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:13px;color:#4D5A55"><svg class="i" viewBox="0 0 24 24" style="width:14px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>accounts.example.com/signin/password</div>
+<svg class="logo" width="22" height="22" viewBox="0 0 256 256" role="img" aria-label="Qafl"><rect width="256" height="256" rx="58" fill="#0B7F63"/><g transform="translate(128 134) scale(0.86) translate(-128 -134)"><circle cx="166" cy="104" r="28" fill="none" stroke="#fff" stroke-width="26"/><path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round"/><circle cx="140" cy="44" r="16" fill="#fff"/><circle cx="184" cy="44" r="16" fill="#fff"/></g></svg>
+</div>
+<div style="height:540px;display:flex;justify-content:center;padding-top:64px;background:#FAFBFB">
+<div style="width:420px">
+<div style="font-size:28px;font-weight:600">Welcome back</div>
+<div style="display:inline-flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;border:1px solid #D3DCD8;border-radius:18px;padding:5px 14px 5px 6px;background:#fff"><span style="width:24px;height:24px;border-radius:12px;background:#FDE7E4;color:#C0392B;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">S</span>sara@example.com</div>
+<div style="margin-top:36px;font-size:13.5px;color:#4D5A55">Enter your password</div>
+<div style="margin-top:8px;height:50px;border-radius:10px;background:#fff;box-shadow:0 0 0 2px #0B7F63;display:flex;align-items:center;padding:0 10px 0 14px">
+<span style="flex:1;width:2px;height:22px;"><i style="display:block;width:2px;height:22px;background:#17201D"></i></span>
+<svg width="26" height="26" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="58" fill="#0B7F63"/><g transform="translate(128 134) scale(0.86) translate(-128 -134)"><circle cx="166" cy="104" r="28" fill="none" stroke="#fff" stroke-width="26"/><path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round"/><circle cx="140" cy="44" r="16" fill="#fff"/><circle cx="184" cy="44" r="16" fill="#fff"/></g></svg>
+</div>
+<!-- inline menu -->
+<div class="pop" style="margin-top:8px">
+<div style="padding:12px 14px 6px;font-size:12px;font-weight:600;color:#5E6B66;letter-spacing:.3px">YOU PICKED THIS ACCOUNT IN STEP 1</div>
+<div class="row" style="background:#DDF1EA;margin:0 6px;border-radius:10px;box-shadow:inset 3px 0 0 #0B7F63">
+<span class="ico" style="background:#FDE7E4;color:#C0392B">S</span>
+<div style="flex:1"><div class="t">Example account</div><div class="s" style="color:#33403B">sara@example.com</div></div>
+<span style="font-size:12.5px;font-weight:600;color:#0B5E4A;display:flex;align-items:center;gap:6px">Fill and sign in <span style="border:1px solid #8FCBB6;border-radius:5px;padding:0 5px;font-size:12px">↵</span></span>
+</div>
+<div style="display:flex;border-top:1px solid #EDF1EF;margin-top:8px">
+<div style="flex:1;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13.5px;color:#0B7F63;font-weight:600"><svg class="i" viewBox="0 0 24 24" style="width:16px"><path d="M15 3h6v6M10 14 21 3M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>Open Qafl</div>
+<div style="width:1px;background:#EDF1EF"></div>
+<div style="flex:1;height:42px;display:flex;align-items:center;justify-content:center;font-size:13.5px;color:#4D5A55">Use another account</div>
+</div>
+</div>
+<div style="margin-top:22px;display:flex;gap:10px;font-size:13px;color:#4D5A55;line-height:19px"><svg class="i" viewBox="0 0 24 24" style="color:#0B7F63;margin-top:1px"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>Qafl remembers the account from step 1 in this tab, so the password step never offers a different one first.</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- popup + options -->
+<div style="width:380px">
+<div class="lbl">TOOLBAR POPUP</div>
+<div class="pop">
+<div style="height:54px;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;border-bottom:1px solid #EDF1EF">
+<svg width="24" height="24" viewBox="0 0 256 256" role="img" aria-label="Qafl"><rect width="256" height="256" rx="58" fill="#0B7F63"/><g transform="translate(128 134) scale(0.86) translate(-128 -134)"><circle cx="166" cy="104" r="28" fill="none" stroke="#fff" stroke-width="26"/><path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round"/><circle cx="140" cy="44" r="16" fill="#fff"/><circle cx="184" cy="44" r="16" fill="#fff"/></g></svg>
+<span style="font-size:14px;font-weight:600">Personal</span>
+<span style="margin-left:auto;width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4D5A55"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+</div>
+<div style="margin:12px 12px 6px;height:40px;border-radius:10px;box-shadow:0 0 0 2px #0B7F63;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:14px;color:#5E6B66"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search all items</div>
+<div style="padding:10px 16px 4px;font-size:12px;font-weight:600;color:#5E6B66;letter-spacing:.3px">FOR EXAMPLE.COM</div>
+<div class="row" style="margin:0 6px;border-radius:10px;background:#F1F6F4"><span class="ico" style="background:#FDE7E4;color:#C0392B">S</span><div style="flex:1"><div class="t">Example account</div><div class="s">sara@example.com</div></div><span style="height:30px;border-radius:8px;background:#0B7F63;color:#fff;font-size:13px;font-weight:600;padding:0 12px;display:flex;align-items:center">Fill</span></div>
+<div class="row" style="margin:0 6px"><span class="ico" style="background:#E2E9F4;color:#2F5597">W</span><div style="flex:1"><div class="t">Example (work)</div><div class="s">sara@work.example</div></div></div>
+<div style="padding:10px 16px 4px;font-size:12px;font-weight:600;color:#5E6B66;letter-spacing:.3px">RECENT</div>
+<div class="row" style="margin:0 6px"><span class="ico" style="background:#E2E9F4;color:#2F5597">G</span><div><div class="t">GitHub</div><div class="s">sara.ahmed</div></div></div>
+<div class="row" style="margin:0 6px 6px"><span class="ico" style="background:#FBEBDD;color:#A0520F">A</span><div><div class="t">Amazon</div><div class="s">sara@example.com</div></div></div>
+<div style="border-top:1px solid #EDF1EF;height:48px;display:flex;align-items:center;padding:0 16px;font-size:14px"><span style="color:#0B7F63;font-weight:600;display:flex;align-items:center;gap:6px"><svg class="i" viewBox="0 0 24 24" style="width:16px;stroke-width:2.2"><path d="M12 5v14M5 12h14"/></svg>New item</span><span style="margin-left:auto;color:#4D5A55;display:flex;align-items:center;gap:6px">Settings</span></div>
+</div>
+<div class="lbl" style="margin-top:28px">OPTIONS</div>
+<div class="pop" style="padding:6px 0">
+<div class="row" style="padding:12px 16px"><div style="flex:1"><div class="t" style="font-weight:500">Language</div><div class="s">Follows your browser, never the website</div></div><span style="font-size:13.5px;border:1px solid #D3DCD8;border-radius:8px;padding:5px 10px">Automatic ▾</span></div>
+<div class="row" style="padding:12px 16px;border-top:1px solid #EDF1EF"><div style="flex:1"><div class="t" style="font-weight:500">Sign in automatically</div><div class="s">After you pick a login, Qafl presses Sign in</div></div><span class="sw"></span></div>
+<div class="row" style="padding:12px 16px;border-top:1px solid #EDF1EF"><div style="flex:1"><div class="t" style="font-weight:500">Clear copied passwords</div><div class="s">After 30 seconds</div></div><span class="sw"></span></div>
+</div>
+</div>
+
+</div></div></body></html>

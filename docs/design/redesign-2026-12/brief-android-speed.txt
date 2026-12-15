@@ -1,0 +1,31 @@
+You work in a git worktree of Qafl (KeePassXC fork). This task: make the Android app (mobile/) fast and fix its functional bugs. Owner's words: everything must be fast, no delay or slowness when unlocking, searching, opening, editing, copying or autofilling.
+
+<background>Read docs/design/redesign-2026-12/audits/audit-android.md sections "Bugs & Design Inconsistencies" (Functional & Security-UX Bugs; Jank, Main-Thread I/O & Lock-Contention Risks) and "Task 2". The owner decided the tabs stay Vault · Codes · Safety · Settings (docs/design/redesign-2026-12/android-override.md).</background>
+
+<task>
+1. Lock contention: the single QaflVault Mutex in mobile/qafl-ffi/src/lib.rs is held for the whole safety::analyze(); UI and autofill calls wait. Make Safety analysis run on a snapshot (clone the data needed under a short lock, analyse without the lock) so unlock, list, copy and autofill never wait for Safety. item_health() must not run a full analyze synchronously (cache per-item results from the last analysis). Keep the FFI API backward compatible or update all Kotlin callers.
+2. VaultSession.kt: remove the double Safety launch after offline-edit sync (save() already launches it).
+3. AppController.kt / QaflAppUi.kt: move full-vault filter + sort out of composition into a remembered/derived state recomputed only when items, query, sort or category change (use Collator for locale-correct Arabic order). Move knownVaults()/files.info() disk reads out of composition into state loaded once off the main thread. Codes tab: compute code rows off the main thread, once per 30 s period plus a cheap per-frame progress value, not an FFI call every second on the main thread.
+4. Functional bugs: Safety list copy icon must copy (Sheets.kt onCopy/onLongPress currently open the item); autofill sheet "Search all items" must show results immediately (call search("") on open); autofill sheet must honour copyCodeAfterFill; autofill/passkey/save sheets must report the real unlock error and must not clear the typed password on error (AutofillSheet.kt, AutofillSheetActivity.kt, SheetUnlocker.kt).
+5. Replace non-lazy Column+verticalScroll lists for unbounded data in AutofillSheet.kt, SaveSheet.kt, passkey/PasskeySheet.kt with LazyColumn (keys = item uuid).
+6. Measure with the existing SpeedBudgetTest/UnlockSpeedTest style: unlock-to-first-list-frame, search keystroke to results, open item, and Safety running while scrolling. Report numbers before/after (unit-level timing with the test vault is fine if no emulator).
+</task>
+<must_not_touch>mobile/android/app/src/main/java/app/qafl/ui/theme/**, ui/components/Common.kt, ui/components/Chrome.kt, ui/screens/UnlockScreen.kt, FirstRunScreen.kt, ScanScreen.kt, EditItemScreen.kt, res/values*/strings.xml (except adding new strings), mobile/qafl-core/src/format.rs, kdf.rs, merge.rs, xml_read.rs, xml_write.rs, AndroidManifest.xml</must_not_touch>
+<verify>
+cd mobile/qafl-ffi && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+cd mobile/qafl-core && cargo test --locked
+cd mobile/android && ./gradlew.bat --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+(If a toolchain is missing here, say so exactly; never fake results.)
+</verify>
+<hard_rules>
+- Never change vault encryption, key derivation, the KDBX format, sync integrity, or backward compatibility with existing vaults.
+- No new network calls anywhere. Android must not gain INTERNET or any network permission.
+- Do not edit locked core dirs: src/core, src/crypto, src/format, src/keys, src/streams, src/browser, src/quickunlock, src/cloud.
+- Never log secrets. Keep GPL headers. Keep every existing setting key working.
+- Another engineer is changing design tokens, fonts, colours and stylesheets in parallel on another branch. Do NOT touch the files listed under must_not_touch; fix behaviour and speed, not looks.
+- Every bug you fix gets a regression test where the test harness allows it. Every speed change gets a measurement before and after, reported with numbers.
+- Do NOT commit, push or create branches. Verify each audit claim in the code before acting; skip and report any that are wrong.
+</hard_rules>
+<report>
+Final message: (1) each item DONE / SKIPPED (why); (2) files changed; (3) verify commands run with pass/fail and last output lines; (4) before/after timings; (5) anything unverified.
+</report>

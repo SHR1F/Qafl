@@ -1,0 +1,38 @@
+You work in a git worktree of Qafl (KeePassXC fork, Qt 6 Windows app). This task: fix the desktop app's functional bugs and make it fast. Owner's words: no delay or slowness anywhere: unlocking, searching, scrolling, opening an item, editing, saving.
+
+<background>Read docs/design/redesign-2026-12/audits/audit-desktop.md section "2. Bugs & Design Inconsistencies Found Outside / Beyond Spec". Verify each claim in code first.</background>
+
+<task>
+Bugs:
+1. Security: Quick Access rebuildIndex() shows usernames/URLs without honouring protectUsername / isProtected(UserNameKey) / GUI_HideUsernames / protectUrl (QaflQuickAccess.cpp). Match the Command Palette's handling. Add a test.
+2. UnlockButtonController's permanent 50 ms QTimer: run it only while visible and animating; stop on hide/unlock.
+3. Wire Motion::shakeUnlockCard() into showUnlockFailure() (respect reduced motion). Keep typed password on failure.
+4. Quick Access best-match card stays highlighted after arrowing: pass and honour a selected flag; hide the empty username line.
+5. Detail-pane Tab order (QaflLayout.cpp insertSortInFocusOrder): remove hidden/dead names, include HoverCopyRow, folder chip, website link etc. Sidebar tab order: collapse button in footer beside Settings; include categories header.
+6. Ctrl+/ shortcuts sheet: list every live shortcut (generate the list from the registered shortcuts so it cannot drift).
+7. RTL: PreviewCard::alignText subtitle, rebuildExtraUrlRows, rebuildCustomRows must use Qt::AlignAbsolute correctly so Latin values stay LTR and rows mirror; QaflShellMoreMenu panel icon via panelIconName; TOTP text forced LTR in Command Palette and Quick Access.
+8. Fix the broken unlock-error screenshot test (TestQaflScreens.cpp looks up "editPassword"; real name "passwordEdit").
+9. Emergency sheet hint now points to the right settings section; duplicate objectName qaflRadarRecheck.
+Speed:
+10. EntryView in Cards mode: restore uniformRowHeights (letter headers same height or a separate header delegate approach) so the list does not do O(N) sizeHint; do not flush the meta cache on every dataChanged, only for changed rows.
+11. HoverCopyRow: stop installing an app-wide qApp event filter per row; use enter/leave/hover events on the row itself; reuse rows instead of tearing down on every selection change.
+12. Sidebar GroupView/TagView: avoid O(N) indexBelow walks on every update; cache height and update incrementally.
+13. Watchtower Surface: no setMask polygon rebuild per resize (paint rounded corners instead); ActionToast must delete its QGraphicsOpacityEffect after the fade.
+14. Measure with tests/gui perf tests (testqaflperf or add QElapsedTimer benchmarks): select-entry-to-detail-painted, search keystroke at 10k entries, scroll 10k rows, unlock-to-list after KDF. Report before/after.
+</task>
+<must_not_touch>src/gui/styles/qafl/qafl.qss, QaflPalette.*, QaflPainter.*, QaflMenus.*, QaflMetrics* / any token or font definition, DESIGN.md, src/gui/qafl/settings/QaflSettingsWidgets_p.h, the locked core dirs</must_not_touch>
+<verify>
+Build in a NEW folder C:/Users/sheri/Desktop/KeePassXC/build-rd-desktop-bugs with MSYS2 UCRT64 + ninja, configured like C:/Users/sheri/Desktop/KeePassXC/build-v2 (read its CMakeCache.txt for options). Then: ctest --test-dir C:/Users/sheri/Desktop/KeePassXC/build-rd-desktop-bugs -E '^testgui$|^testcli$' --output-on-failure, plus the qafl GUI tests you touched. Report exact results.
+</verify>
+<hard_rules>
+- Never change vault encryption, key derivation, the KDBX format, sync integrity, or backward compatibility with existing vaults.
+- No new network calls anywhere. Android must not gain INTERNET or any network permission.
+- Do not edit locked core dirs: src/core, src/crypto, src/format, src/keys, src/streams, src/browser, src/quickunlock, src/cloud.
+- Never log secrets. Keep GPL headers. Keep every existing setting key working.
+- Another engineer is changing design tokens, fonts, colours and stylesheets in parallel on another branch. Do NOT touch the files listed under must_not_touch; fix behaviour and speed, not looks.
+- Every bug you fix gets a regression test where the test harness allows it. Every speed change gets a measurement before and after, reported with numbers.
+- Do NOT commit, push or create branches. Verify each audit claim in the code before acting; skip and report any that are wrong.
+</hard_rules>
+<report>
+Final message: (1) each item DONE / SKIPPED (why); (2) files changed; (3) verify commands run with pass/fail and last output lines; (4) before/after timings; (5) anything unverified.
+</report>

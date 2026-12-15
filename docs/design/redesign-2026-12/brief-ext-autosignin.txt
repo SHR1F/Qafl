@@ -1,0 +1,40 @@
+You work in a git worktree of Qafl (KeePassXC fork). This task is the browser extension in browser-extension/ (MV3, TypeScript, vitest, Playwright e2e).
+
+<goal>
+Owner's words: when the user picks an account for a site, Qafl must do the whole sign-in by itself: fill the email, press Continue, wait for the password step, fill the password, press Sign in (and fill the one-time code if the item has one). The user must not click Continue or pick the password again. It must be fast (no visible delay) and reliable on real sites, and it must never sign in to the wrong account.
+This feature already exists: background/autoSignIn.ts (design notes at the top), content/autoSubmit.ts, router.ts, content/detect/*. Your job is to make it bulletproof and fast, and fix the extension's functional bugs.
+</goal>
+
+<task>
+A. Auto sign-in reliability. Build a fixture corpus (e2e/fixtures or test/fixtures, local HTML only, no network) covering at least these flows, each with a Playwright e2e test that picks the account once and asserts the final "signed in" state with zero further user input:
+ 1. Same-page SPA: email step swaps to password step with a 300 ms CSS animation (Google-like).
+ 2. Full navigation: email page POSTs/navigates to a separate password page (Microsoft-like).
+ 3. Password input present but hidden (display:none / aria-hidden / off-screen) during the email step; must not fill it early.
+ 4. Password step renders after a 1.5 s delay.
+ 5. Buttons labelled Next / Continue / Sign in / Log in / التالي / متابعة / تسجيل الدخول, buttons as <div role=button>, and a form with no button where Enter submits.
+ 6. Login inside a same-origin iframe.
+ 7. One-time code step with a single input and with 6 split boxes.
+ 8. Email step that shows the chosen account as a chip on step 2 with a "not you?" link: must not click it.
+ 9. Wrong password: the password step returns with an error; Qafl must stop, never retry.
+ 10. CAPTCHA or passkey prompt on a step: stop and leave it to the user.
+ 11. The user picks account B in step 1: step 2 must use account B only (the "100% right account" rule in docs/design/redesign-spec-2026-12.md §3.2).
+ Fix whatever fails. Prefer a MutationObserver-driven step detector over polling; fill within 150 ms of the step becoming visible and interactable (measure and report it). Respect the existing per-site off list and skipAutoSubmit.
+B. Functional bugs from docs/design/redesign-2026-12/audits/audit-extension.md section "1. Bugs": #1 ArrowDown closes an open inline menu; #2 generate-password shortcut (popupView vs hash); #3 popup ensureVisible no-op, full DOM rebuild on each arrow key (update the active row only), scroll listener leak; #8 keyboard items (Ctrl+C in search copies password, Enter in menu search picks wrong row, options focus loss, aria-invalid never cleared, aria-label fallback); #9 clipboard auto-clear for notes and generator copies; #10 save-prompt listener leak and theme change; #11 Firefox shortcuts page link, 'qafl-show-entry' action that the desktop does not implement (hide "Open in Qafl" unless supported, do not edit src/browser), detail link scheme validation via openableUrl; #13 broken settings screenshot test.
+C. Speed: popup open to first rows painted, inline menu open on focus, fill latency. Measure in e2e (performance.now marks) before/after and report.
+</task>
+<must_not_touch>browser-extension/src/**/*.css, src/shared/tokens.css, any colour/font/size token, public/icons/**, src/** outside browser-extension</must_not_touch>
+<verify>
+cd browser-extension && npm ci && npm run typecheck && npm test && npm run build && npx playwright test (install browsers with npx playwright install chromium if needed). Report exact results.
+</verify>
+<hard_rules>
+- Never change vault encryption, key derivation, the KDBX format, sync integrity, or backward compatibility with existing vaults.
+- No new network calls anywhere. Android must not gain INTERNET or any network permission.
+- Do not edit locked core dirs: src/core, src/crypto, src/format, src/keys, src/streams, src/browser, src/quickunlock, src/cloud.
+- Never log secrets. Keep GPL headers. Keep every existing setting key working.
+- Another engineer is changing design tokens, fonts, colours and stylesheets in parallel on another branch. Do NOT touch the files listed under must_not_touch; fix behaviour and speed, not looks.
+- Every bug you fix gets a regression test where the test harness allows it. Every speed change gets a measurement before and after, reported with numbers.
+- Do NOT commit, push or create branches. Verify each audit claim in the code before acting; skip and report any that are wrong.
+</hard_rules>
+<report>
+Final message: (1) each item DONE / SKIPPED (why); (2) files changed; (3) verify commands run with pass/fail and last output lines; (4) before/after timings; (5) anything unverified.
+</report>
