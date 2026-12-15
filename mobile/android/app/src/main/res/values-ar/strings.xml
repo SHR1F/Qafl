@@ -23,7 +23,8 @@
     <string name="tab_safety">الأمان</string>
     <string name="tab_settings">الإعدادات</string>
     <string name="unlock_touch">المس لفتح القفل</string>
-    <string name="unlock_enter_password">أدخل كلمة المرور الرئيسية</string>
+    <string name="unlock_title">فتح قفل</string>
+    <string name="unlock_use_fingerprint">استخدم البصمة</string>
     <string name="unlock_master_password">كلمة المرور الرئيسية</string>
     <string name="unlock_go">فتح القفل</string>
     <string name="unlock_switch_vault">تبديل الخزنة</string>

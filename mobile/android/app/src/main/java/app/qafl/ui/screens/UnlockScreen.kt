@@ -17,9 +17,6 @@
 
 package app.qafl.ui.screens
 
-import app.qafl.ui.theme.trackedFor
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -31,7 +28,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,12 +56,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
@@ -73,17 +74,21 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.qafl.R
 import app.qafl.ui.components.Crest
 import app.qafl.ui.components.DirectionalIcon
 import app.qafl.ui.components.QIcon
+import app.qafl.ui.components.QaflHaptic
 import app.qafl.ui.components.QaflIcons
-import app.qafl.ui.components.lattice
+import app.qafl.ui.components.focusRing
+import app.qafl.ui.components.rememberQaflHaptics
 import app.qafl.ui.theme.Qafl
-import kotlin.math.roundToInt
+import app.qafl.ui.theme.trackedFor
 
 /** What Unlock shows (MOBILE.md §5.1). Strings are already translated. */
 data class UnlockUiState(
@@ -99,6 +104,12 @@ data class UnlockUiState(
     val errorCount: Int = 0,
 )
 
+/**
+ * Unlock (redesign spec §1.2, polish guide C): the logo, "Unlock Qafl", the vault, and one
+ * password field with the unlock arrow inside it. The keyboard opens at once; a wrong
+ * password shakes the field once and keeps what was typed; the key derivation shows as a
+ * spinner in the arrow, so nothing else on the screen moves.
+ */
 @Composable
 fun UnlockScreen(
     state: UnlockUiState,
@@ -109,225 +120,228 @@ fun UnlockScreen(
 ) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
+    val reducedMotion = Qafl.reducedMotion
+    val haptic = rememberQaflHaptics()
     var password by rememberSaveable { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
     val shake = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     LaunchedEffect(state.errorCount) {
         if (state.errorCount > 0) {
-            password = ""
-            for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, tween(40))
+            haptic(QaflHaptic.Reject)
+            if (!reducedMotion) {
+                for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, tween(m.motionShakeStepMs))
+            }
         }
     }
-    val submit = {
-        if (!state.working && (password.isNotEmpty() || state.usesKeyFile)) {
-            val bytes = password.encodeToByteArray()
-            password = ""
-            onPassword(bytes)
-        }
-    }
-    Box(Modifier.fillMaxSize().background(c.screen)) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.55f).lattice(c.lattice))
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        // The two flexible gaps of the mockup, fixed sizes so the page can scroll at 200 % text.
-        val gap = ((maxHeight - 600.dp) / 2).coerceAtLeast(32.dp)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp)
-                .padding(top = 68.dp, bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Crest(78.dp)
-            // One line: a long name ends in "…" instead of wrapping or breaking a word.
-            Text(
-                state.vaultName,
-                style = t.hero.copy(fontSize = 30.sp, letterSpacing = (-0.5).sp).trackedFor(state.vaultName),
-                color = c.text,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(top = 26.dp).testTag(UNLOCK_VAULT_NAME_TAG),
-            )
-            if (state.meta != null) {
-                Row(
-                    Modifier.padding(top = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    QIcon(QaflIcons.Sync, c.textSecondary, size = 14.dp)
-                    Text(state.meta, style = t.subtitle, color = c.textSecondary, textAlign = TextAlign.Center)
-                }
-            }
-            Spacer(Modifier.height(gap))
-            if (state.biometricReady) {
-                val label = stringResource(R.string.unlock_touch)
-                Box(
-                    Modifier
-                        .size(162.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClickLabel = label, onClick = onBiometric)
-                        .semantics { contentDescription = label },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(162.dp).border(1.dp, c.hairline, CircleShape))
-                    Box(Modifier.size(160.dp).clip(CircleShape).background(c.tint))
-                    Box(
-                        Modifier
-                            .size(136.dp)
-                            .clip(CircleShape)
-                            .background(c.card)
-                            .border(1.5.dp, c.hairline, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        QIcon(QaflIcons.Fingerprint, c.accent, size = 60.dp)
-                    }
-                }
-                Text(label, style = t.bodyStrong.copy(fontSize = 18.sp), color = c.text, modifier = Modifier.padding(top = 18.dp))
-            } else {
-                Box(
-                    Modifier.size(96.dp).clip(CircleShape).background(c.tint),
-                    contentAlignment = Alignment.Center,
-                ) { QIcon(QaflIcons.Lock, c.tintText, size = 36.dp) }
-                Text(
-                    stringResource(R.string.unlock_enter_password),
-                    style = t.bodyStrong.copy(fontSize = 18.sp),
-                    color = c.text,
-                    modifier = Modifier.padding(top = 18.dp),
-                )
-            }
-            Text(
-                stringResource(R.string.skeleton_line),
-                style = t.caption.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                color = c.textSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-            Spacer(Modifier.height(gap))
+    val canSubmit = !state.working && (password.isNotEmpty() || state.usesKeyFile)
+    val submit = { if (canSubmit) onPassword(password.encodeToByteArray()) }
 
-            // The master password field, always visible.
-            val shakePx = with(LocalDensity.current) { shake.value.dp.roundToPx() }
-            val fieldLabel = stringResource(R.string.unlock_master_password)
-            Row(
+    Box(Modifier.fillMaxSize().background(c.screen)) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // The logo sits in the top third; a fixed minimum lets the page scroll at 200 % text.
+            val top: Dp = (maxHeight * 0.1f).coerceIn(m.space32, m.space68)
+            Column(
                 Modifier
-                    .offset { IntOffset(shakePx, 0) }
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(c.card)
-                    .border(1.dp, if (state.error != null) c.danger else c.inputBorder, RoundedCornerShape(18.dp))
-                    .padding(start = 18.dp, end = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .fillMaxSize()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = m.space24)
+                    .padding(top = top, bottom = m.space20),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                QIcon(QaflIcons.Lock, c.textSecondary)
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (password.isEmpty()) Text(fieldLabel, style = t.body, color = c.textSecondary, maxLines = 1)
-                    BasicTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        enabled = !state.working,
-                        singleLine = true,
-                        textStyle = t.body.copy(color = c.text, letterSpacing = 2.sp),
-                        cursorBrush = SolidColor(c.accent),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Go,
-                            autoCorrectEnabled = false,
-                        ),
-                        keyboardActions = KeyboardActions(onGo = { submit() }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics {
-                                contentDescription = fieldLabel
-                                password()
-                            },
-                    )
-                }
-                val goLabel = stringResource(R.string.unlock_go)
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(c.accent)
-                        .clickable(enabled = !state.working, role = Role.Button, onClickLabel = goLabel) { submit() }
-                        .semantics { contentDescription = goLabel },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (state.working) {
-                        CircularProgressIndicator(color = c.onAccent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                    } else {
-                        DirectionalIcon(QaflIcons.Arrow, c.onAccent)
-                    }
-                }
-            }
-            if (state.working) {
-                // Shown at once, so a slow key derivation never looks stuck.
+                Crest(m.crestHero)
                 Text(
-                    stringResource(R.string.unlock_opening),
-                    style = t.caption.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    stringResource(R.string.unlock_title),
+                    style = t.hero,
+                    color = c.text,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = m.space28).semantics { heading() },
+                )
+                // One line: a long name ends in "…" instead of wrapping or breaking a word.
+                Text(
+                    state.vaultName,
+                    style = t.subtitle.trackedFor(state.vaultName),
                     color = c.textSecondary,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(top = 10.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(top = m.space6).testTag(UNLOCK_VAULT_NAME_TAG),
                 )
-            }
-            if (state.error != null) {
-                Text(
-                    state.error,
-                    style = t.caption.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                    color = c.danger,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(top = 10.dp)
-                        .semantics { liveRegion = LiveRegionMode.Assertive },
-                )
-            }
-            if (state.usesKeyFile) {
+                if (state.meta != null) {
+                    Row(
+                        Modifier.padding(top = m.space4),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(m.space6),
+                    ) {
+                        QIcon(QaflIcons.Sync, c.textSecondary, size = m.iconSmall)
+                        Text(state.meta, style = t.caption, color = c.textSecondary, textAlign = TextAlign.Center)
+                    }
+                }
+                Spacer(Modifier.height(m.space40))
+
+                // The master password field, with the unlock arrow inside it.
+                val shakePx = with(LocalDensity.current) { shake.value.dp.roundToPx() }
+                val fieldLabel = stringResource(R.string.unlock_master_password)
+                val fieldShape = RoundedCornerShape(m.radiusField)
+                val borderColor = when {
+                    state.error != null -> c.danger
+                    focused -> c.accent
+                    else -> c.inputBorder
+                }
                 Row(
                     Modifier
-                        .padding(top = 10.dp)
+                        .offset { IntOffset(shakePx, 0) }
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Button, onClick = onChooseKeyFile)
-                        .padding(horizontal = 18.dp),
+                        .heightIn(min = m.editBoxHeight)
+                        .clip(fieldShape)
+                        .background(c.card)
+                        .border(if (focused || state.error != null) m.focusRingWidth else m.borderThin, borderColor, fieldShape)
+                        .padding(start = m.space18, end = m.space6),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(m.space10),
                 ) {
-                    QIcon(QaflIcons.Key, c.textSecondary)
-                    Text(
-                        state.keyFileName ?: stringResource(R.string.unlock_choose_key_file),
-                        style = t.body,
-                        color = if (state.keyFileName != null) c.text else c.tintText,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (password.isEmpty()) {
+                            Text(fieldLabel, style = t.body, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        BasicTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            enabled = !state.working,
+                            singleLine = true,
+                            textStyle = t.secretDots.copy(color = c.text, textDirection = TextDirection.Ltr),
+                            cursorBrush = SolidColor(c.accent),
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Go,
+                                autoCorrectEnabled = false,
+                            ),
+                            keyboardActions = KeyboardActions(onGo = { submit() }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focus)
+                                .onFocusChanged { focused = it.isFocused || it.hasFocus }
+                                .testTag(UNLOCK_FIELD_TAG)
+                                .semantics {
+                                    contentDescription = fieldLabel
+                                    password()
+                                },
+                        )
+                    }
+                    val goLabel = stringResource(R.string.unlock_go)
+                    Box(
+                        Modifier
+                            .size(m.minTouchTarget)
+                            .focusRing(m.radiusSquareButton)
+                            .clip(RoundedCornerShape(m.radiusSquareButton))
+                            .background(if (canSubmit || state.working) c.accent else c.disabledContainer)
+                            .clickable(enabled = canSubmit, role = Role.Button, onClickLabel = goLabel) { submit() }
+                            .semantics { contentDescription = goLabel },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (state.working) {
+                            CircularProgressIndicator(color = c.onAccent, strokeWidth = m.progressStroke, modifier = Modifier.size(m.icon))
+                        } else {
+                            DirectionalIcon(QaflIcons.Arrow, if (canSubmit) c.onAccent else c.disabledContent)
+                        }
+                    }
+                }
+                // One line under the field that never changes height: the label, the progress
+                // note, or the error.
+                val (line, lineColor, mode) = when {
+                    state.error != null -> Triple(state.error, c.danger, LiveRegionMode.Assertive)
+                    state.working -> Triple(stringResource(R.string.unlock_opening), c.textSecondary, LiveRegionMode.Polite)
+                    else -> Triple(stringResource(R.string.skeleton_line), c.textSecondary, LiveRegionMode.Polite)
+                }
+                Text(
+                    line,
+                    style = t.caption,
+                    color = lineColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = m.space40)
+                        .padding(start = m.space4, end = m.space4, top = m.space8)
+                        .testTag(UNLOCK_MESSAGE_TAG)
+                        .semantics { liveRegion = mode },
+                )
+
+                if (state.usesKeyFile) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = m.minTouchTarget)
+                            .focusRing(m.radiusInput)
+                            .clip(RoundedCornerShape(m.radiusInput))
+                            .background(c.card)
+                            .border(m.borderThin, c.hairline, RoundedCornerShape(m.radiusInput))
+                            .clickable(role = Role.Button, onClick = onChooseKeyFile)
+                            .padding(horizontal = m.space18),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(m.space10),
+                    ) {
+                        QIcon(QaflIcons.Key, c.textSecondary)
+                        Text(
+                            state.keyFileName ?: stringResource(R.string.unlock_choose_key_file),
+                            style = t.body,
+                            color = if (state.keyFileName != null) c.text else c.tintText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                if (state.biometricReady) {
+                    val label = stringResource(R.string.unlock_use_fingerprint)
+                    Column(
+                        Modifier
+                            .padding(top = m.space24)
+                            .focusRing(m.radiusCard)
+                            .clip(RoundedCornerShape(m.radiusCard))
+                            .clickable(role = Role.Button, onClickLabel = label, onClick = onBiometric)
+                            .padding(horizontal = m.space16, vertical = m.space10)
+                            .semantics { contentDescription = label },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(m.space10),
+                    ) {
+                        Box(
+                            Modifier.size(m.tileSizeHero).clip(CircleShape).background(c.tint),
+                            contentAlignment = Alignment.Center,
+                        ) { QIcon(QaflIcons.Fingerprint, c.tintText, size = m.space32) }
+                        Text(label, style = t.bodySmallStrong, color = c.tintText)
+                    }
+                }
+
+                Spacer(Modifier.height(m.space24))
+                Row(horizontalArrangement = Arrangement.spacedBy(m.space8)) {
+                    TextLink(stringResource(R.string.unlock_switch_vault), onSwitchVault)
+                    if (!state.usesKeyFile) TextLink(stringResource(R.string.unlock_use_key_file), onChooseKeyFile)
                 }
             }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextLink(stringResource(R.string.unlock_switch_vault), onSwitchVault)
-                if (!state.usesKeyFile) TextLink(stringResource(R.string.unlock_use_key_file), onChooseKeyFile)
-            }
-        }
         }
     }
 }
 
 @Composable
 internal fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val m = Qafl.metrics
     Text(
         text,
-        style = Qafl.type.bodyStrong.copy(fontSize = 15.sp, lineHeight = 20.sp),
+        style = Qafl.type.bodySmallStrong,
         color = Qafl.colors.tintText,
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .focusRing(m.radiusIconButton)
+            .clip(RoundedCornerShape(m.radiusIconButton))
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .heightIn(min = m.minTouchTarget)
+            .padding(horizontal = m.space12, vertical = m.space14),
     )
 }
 
 const val UNLOCK_VAULT_NAME_TAG = "unlock-vault-name"
+const val UNLOCK_FIELD_TAG = "unlock-field"
+const val UNLOCK_MESSAGE_TAG = "unlock-message"
