@@ -370,13 +370,15 @@ class QaflAutofillService : AutofillService() {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val REQUEST_CODE = 0x51
         const val SAVE_REQUEST_CODE = 0x52
         const val FILL_REQUEST_CODE = 0x100
 
-        /** Items offered directly when the keyboard doesn't say how many fit. */
-        // Up to three accounts, then "Open Qafl" (spec §1.8): more is noise in a keyboard strip.
+        /**
+         * Items offered directly, then "Open Qafl" (spec §1.8): three at most, fewer when the
+         * keyboard has less room. More is noise in a keyboard strip.
+         */
         const val MAX_ITEMS = 3
         const val ITEM_PREFIX = "item:"
         const val CODE_PREFIX = "code:"
