@@ -24,14 +24,17 @@ beforeAll(async () => {
   await vi.waitFor(() => expect(document.querySelector('.no-logins-text')).toBeTruthy());
 });
 
-describe('popup no-logins row and save form', () => {
-  it('shows the slim row and saves through saveLogin', async () => {
+describe('popup no-logins suggestions area and save form', () => {
+  it('shows "No logins for <host>", "Save a login for this site" and the All items list below', () => {
     expect(document.querySelector('.no-logins-text')?.textContent).toBe('No logins for example.com');
-    const save = document.querySelector<HTMLButtonElement>('.save-login-link')!;
-    expect(save.textContent).toContain('Save a login');
+    expect(document.querySelector('.save-login-link')?.textContent).toBe('Save a login for this site');
+    const headings = [...document.querySelectorAll('.section-title')].map(h => h.textContent);
+    expect(headings).toEqual(['All items']);
+  });
 
-    save.click();
-    await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeTruthy());
+  it('opens the save form in the right pane and saves through saveLogin', async () => {
+    document.querySelector<HTMLButtonElement>('.save-login-link')!.click();
+    await vi.waitFor(() => expect(document.querySelector('#popup-detail #save-form')).toBeTruthy());
     const username = document.querySelector<HTMLInputElement>('#save-username')!;
     const password = document.querySelector<HTMLInputElement>('#save-password')!;
     expect(document.querySelector<HTMLInputElement>('#save-title')?.value).toBe('example.com');

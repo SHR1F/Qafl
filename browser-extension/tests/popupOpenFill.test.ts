@@ -40,7 +40,6 @@ beforeEach(() => {
   mark = fake.sendMessage.mock.calls.length;
 });
 
-/** The requests of one type sent since the test started. */
 function sent(type: string): Record<string, unknown>[] {
   return fake.sendMessage.mock.calls.slice(mark).map(([m]) => m as Record<string, unknown>).filter(m => m.type === type);
 }
@@ -66,10 +65,11 @@ describe('popup: Open and fill', () => {
     expect(sent('openAndFill')).toEqual([{ type: 'openAndFill', uuid: 'uuid-alice' }]);
   });
 
-  it('the detail view names the action: Fill here, Open and fill elsewhere', async () => {
+  it('the right-pane detail action says Autofill for this site and Open and fill elsewhere', () => {
+    select('uuid-alice');
+    expect(document.querySelector('.detail-fill')!.textContent).toBe('Autofill');
+
     select('uuid-carol');
-    keydown(search(), { key: 'ArrowRight' });
-    await vi.waitFor(() => expect(document.querySelector('.detail-fill')).not.toBeNull());
     expect(document.querySelector('.detail-fill')!.textContent).toBe('Open and fill');
     document.querySelector<HTMLButtonElement>('.detail-fill')!.click();
     expect(sent('openAndFill')).toEqual([{ type: 'openAndFill', uuid: 'uuid-carol' }]);

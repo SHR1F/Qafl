@@ -15,14 +15,11 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { entry, fakeBackground, installChrome, mountPopupDom, unlockedSession } from './popupHarness';
-
-// The popup's frame (spec §3.3): logo, vault name and Lock in the header,
-// "+ New item" and Settings in the footer, Fill on every row.
+import { entry, fakeBackground, installChrome, mountPopupDom, typeSearch, unlockedSession } from './popupHarness';
 
 const alice = entry('uuid-alice', { username: 'alice@example.com' });
 let fake: ReturnType<typeof fakeBackground>;
-let close: ReturnType<typeof vi.fn>;
+let openOptionsPage: ReturnType<typeof vi.fn>;
 
 beforeAll(async () => {
   vi.resetModules();
@@ -31,46 +28,70 @@ beforeAll(async () => {
     session: () => unlockedSession({ connection: { kind: 'unlocked', databases: ['Personal'] } }),
     home: { site: 'example.com', forSite: [alice], favorites: [], recent: [] },
   });
-  close = installChrome(fake).close;
+  openOptionsPage = installChrome(fake).openOptionsPage;
   await import('../src/popup/popup');
   await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
 });
 
-describe('popup frame', () => {
-  it('shows the 20 px logo and the open vault\'s name in the header', () => {
-    const logo = document.querySelector('.header-bar > svg')!;
-    expect(logo.getAttribute('width')).toBe('20');
-    expect(document.querySelector('#vault-name')!.textContent).toBe('Personal');
-    expect(document.querySelector<HTMLButtonElement>('#lock-vault')!.hidden).toBe(false);
+describe('popup header and two-pane chrome', () => {
+  it('renders exactly one 20 px Qafl mark and omits segmented tabs, status dot and footer', () => {
+    const marks = document.querySelectorAll('#popup-header svg.qafl-mark');
+    expect(marks).toHaveLength(1);
+    expect(marks[0].getAttribute('width')).toBe('20');
+    expect(document.querySelector('#tab-vault')).toBeNull();
+    expect(document.querySelector('#tab-generator')).toBeNull();
+    expect(document.querySelector('#popup-status')).toBeNull();
+    expect(document.querySelector('.status-dot')).toBeNull();
+    expect(document.querySelector('#popup-footer')).toBeNull();
   });
 
-  it('labels the footer "+ New item" and Settings', () => {
-    expect(document.querySelector('#new-item')!.textContent).toBe('New item');
-    expect(document.querySelector('#new-item svg')).toBeTruthy();
-    expect(document.querySelector('#tab-settings')!.textContent).toBe('Settings');
+  it('hides the / keycap while typing in search and restores it when cleared', () => {
+    const kbd = document.querySelector<HTMLElement>('#search-kbd')!;
+    expect(kbd.textContent).toBe('/');
+    expect(kbd.hidden).toBe(false);
+
+    typeSearch('git');
+    expect(kbd.hidden).toBe(true);
+
+    typeSearch('');
+    expect(kbd.hidden).toBe(false);
   });
 
-  it('each row has a Fill action that fills the login and closes', async () => {
-    const fill = document.querySelector<HTMLButtonElement>('.row .row-fill')!;
-    expect(fill.textContent).toBe('Fill');
-    close.mockClear();
-    // A real click (isTrusted) is needed: synthetic clicks are ignored on purpose.
-    expect(fake.calls('fillTab')).toHaveLength(0);
+  it('exposes Password generator, New item and 3-dot overflow menu buttons in header', () => {
+    expect(document.querySelector('#open-generator')?.getAttribute('aria-label')).toBe('Password generator');
+    expect(document.querySelector('#new-item')?.getAttribute('aria-label')).toBe('New item');
+    expect(document.querySelector('#header-menu-btn')?.getAttribute('aria-label')).toBe('More options');
   });
 
-  it('"+ New item" opens the save form for this site', async () => {
+  it('"+ New item" opens the save form in the right pane and Esc closes it', async () => {
     document.querySelector<HTMLButtonElement>('#new-item')!.click();
-    await vi.waitFor(() => expect(document.querySelector('.save-form')).toBeTruthy());
+    await vi.waitFor(() => expect(document.querySelector('#popup-detail .save-form')).toBeTruthy());
     expect(document.querySelector<HTMLInputElement>('.save-form input')!.value).toBe('example.com');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(document.querySelector('.save-form')).toBeNull());
   });
 
-  it('Lock locks the vault in Qafl for desktop and says so', async () => {
-    document.querySelector<HTMLButtonElement>('#lock-vault')!.click();
+  it('overflow menu has Open Qafl, Settings and Lock Qafl and each performs its action', async () => {
+    const trigger = document.querySelector<HTMLButtonElement>('#header-menu-btn')!;
+    trigger.click();
+    const menu = document.querySelector<HTMLElement>('#header-menu')!;
+    expect(menu.hidden).toBe(false);
+    const labels = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map(b => b.textContent);
+    expect(labels).toEqual(['Open Qafl', 'Settings', 'Lock Qafl']);
+
+    document.querySelector<HTMLButtonElement>('#menu-settings')!.click();
+    expect(openOptionsPage).toHaveBeenCalledTimes(1);
+    expect(menu.hidden).toBe(true);
+
+    trigger.click();
+    document.querySelector<HTMLButtonElement>('#menu-open-qafl')!.click();
+    await vi.waitFor(() => expect(fake.calls('openInQafl')).toContainEqual({ type: 'openInQafl', uuid: 'uuid-alice' }));
+
+    trigger.click();
+    document.querySelector<HTMLButtonElement>('#menu-lock-qafl')!.click();
     await vi.waitFor(() => expect(fake.calls('lock')).toHaveLength(1));
     await vi.waitFor(() => expect(document.querySelector('#popup-toast')!.textContent).toBe('Vault locked'));
-    expect(document.querySelector<HTMLButtonElement>('#lock-vault')!.hidden).toBe(true);
-    expect(document.querySelector('#popup-status')!.getAttribute('data-status')).toBe('locked');
+    expect(document.body.dataset.state).toBe('locked');
+    expect(document.querySelector<HTMLElement>('#popup-state')?.hidden).toBe(false);
   });
 });

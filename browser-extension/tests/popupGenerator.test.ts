@@ -59,9 +59,11 @@ function setToggle(id: string, checked: boolean): void {
   toggle.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-describe('popup generator tab', () => {
-  it('opens directly from #generator with the settings defaults', async () => {
-    expect(document.querySelector('#tab-generator')?.getAttribute('aria-selected')).toBe('true');
+describe('popup password generator in the right pane', () => {
+  it('opens directly from #generator in the right pane with settings defaults', async () => {
+    expect(document.querySelector('#open-generator')?.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('#popup-detail .gen-output')).toBeTruthy();
+    expect(document.querySelectorAll('#popup-list .row')).toHaveLength(1);
     expect(lastOptions()).toEqual({
       mode: 'password', length: 20, letters: true, digits: true, symbols: true,
       avoidLookAlikes: true, words: 4, separator: '-', capitalize: true,
@@ -71,7 +73,7 @@ describe('popup generator tab', () => {
     );
   });
 
-  it('tints digits and symbols and shows a strength meter', () => {
+  it('tints digits and symbols and shows a strength meter and semantic strength word', () => {
     const output = document.querySelector('.gen-output')!;
     expect(output.querySelector('.pw-digit')?.textContent).toMatch(/[0-9]/);
     expect(output.querySelector('.pw-symbol')?.textContent).toMatch(/[^A-Za-z0-9]/);
@@ -79,6 +81,7 @@ describe('popup generator tab', () => {
     expect(meter.getAttribute('role')).toBe('meter');
     expect(meter.getAttribute('aria-valuenow')).toBe('96');
     expect(meter.querySelectorAll('span.active')).toHaveLength(5);
+    expect(document.querySelector('.gen-strength-word')?.textContent).toBe('Strong');
   });
 
   it('maps the length slider and number field to options.length, clamped', async () => {
@@ -125,7 +128,7 @@ describe('popup generator tab', () => {
     );
   });
 
-  it('regenerates on demand and persists the options through setSettings', async () => {
+  it('regenerates on demand and persists options through setSettings', async () => {
     const before = generated.length;
     document.querySelector<HTMLButtonElement>('#gen-regenerate')!.click();
     await vi.waitFor(() => expect(generated.length).toBeGreaterThan(before));
@@ -136,7 +139,7 @@ describe('popup generator tab', () => {
     );
   });
 
-  it('copies locally and fills through fillGenerated, then closes', async () => {
+  it('copies locally with auto-clear and fills through fillGenerated, then closes', async () => {
     document.querySelector<HTMLButtonElement>('#gen-mode-password')!.click();
     await vi.waitFor(() => expect(lastOptions().mode).toBe('password'));
     await vi.waitFor(() =>
@@ -144,11 +147,11 @@ describe('popup generator tab', () => {
     );
     document.querySelector<HTMLButtonElement>('#gen-copy')!.click();
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('Ab3#xY9kLm2$pQ7wZx4vN8sD'));
-    // The generated password is cleared from the clipboard like any other copy.
     await vi.waitFor(() => expect(fake.calls('armClipboardClear')).toHaveLength(1));
     expect(fake.calls('armClipboardClear')[0].hash).toMatch(/^[0-9a-f]{64}$/);
     await vi.waitFor(() =>
-      expect(document.querySelector('#popup-toast')?.textContent).toBe('Password copied · clears in 30 s'));
+      expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied · clears in 30s'),
+    );
 
     close.mockClear();
     document.querySelector<HTMLButtonElement>('#gen-fill')!.click();

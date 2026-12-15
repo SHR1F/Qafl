@@ -10,7 +10,7 @@ import {
   unlockedSession,
 } from './popupHarness';
 
-const alice = entry('uuid-alice', { username: 'alice@example.com' });
+const alice = entry('uuid-alice', { title: 'Example', username: 'alice@example.com' });
 
 beforeAll(async () => {
   vi.resetModules();
@@ -26,24 +26,27 @@ beforeAll(async () => {
 });
 
 describe('popup RTL mirroring', () => {
-  it('renders the popup right-to-left with Arabic strings', () => {
+  it('renders the popup right-to-left with Arabic strings across header, list and detail', () => {
     expect(document.documentElement.dir).toBe('rtl');
     expect(document.documentElement.lang).toBe('ar');
     expect(document.querySelector<HTMLInputElement>('#popup-search')?.placeholder).toBe('ابحث في قفل');
-    expect(document.body.textContent).toContain('المفضلة');
-    expect(document.querySelector('#tab-vault')?.textContent).toBe('الخزنة');
+    expect(document.querySelector('#open-generator')?.getAttribute('aria-label')).toBe('مولّد كلمات المرور');
+    expect(document.querySelector('#new-item')?.getAttribute('aria-label')).toBe('عنصر جديد');
+    expect(document.body.textContent).toContain('اقتراحات لـ example.com');
+    expect(document.body.textContent).toContain('كل العناصر');
+    expect(document.querySelector('.detail-fill')?.textContent).toBe('تعبئة تلقائية');
   });
 
-  it('opens the detail with the trailing key (ArrowLeft in RTL) and slides from the left', async () => {
+  it('moves keyboard focus to detail with ArrowLeft in RTL and back to the list with ArrowRight', () => {
     const box = document.querySelector<HTMLInputElement>('#popup-search')!;
+    box.focus();
     keydown(box, { key: 'ArrowRight' });
-    expect(document.querySelector<HTMLElement>('#popup-detail')?.hidden).toBe(true);
+    expect(document.activeElement).toBe(box);
 
     keydown(box, { key: 'ArrowLeft' });
-    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#popup-detail')?.hidden).toBe(false));
-    expect(document.querySelector<HTMLElement>('#popup-detail')?.classList.contains('detail-rtl')).toBe(true);
+    expect(document.activeElement?.classList.contains('detail-fill')).toBe(true);
 
     keydown(document.activeElement as HTMLElement, { key: 'ArrowRight' });
-    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#popup-detail')?.hidden).toBe(true));
+    expect(document.activeElement?.id).toBe('popup-row-0');
   });
 });
