@@ -685,6 +685,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val counts = mapOf(
             SafetyCheck.Reused to s.reused.sumOf { it.size },
             SafetyCheck.Weak to s.weak.size,
+            SafetyCheck.Old to s.old.size,
             SafetyCheck.NoCode to s.noCode.size,
             SafetyCheck.Expiring to s.expired.size + s.expiring.size,
         )
@@ -1169,6 +1170,7 @@ fun safetyGroups(items: List<ItemSummary>, safety: app.qafl.core.SafetyView?, ch
     return when (check) {
         SafetyCheck.Reused -> s.reused.map(::map)
         SafetyCheck.Weak -> listOf(map(s.weak))
+        SafetyCheck.Old -> listOf(map(s.old))
         SafetyCheck.NoCode -> listOf(map(s.noCode))
         SafetyCheck.Expiring -> listOf(map(s.expired + s.expiring))
     }.filter { it.isNotEmpty() }

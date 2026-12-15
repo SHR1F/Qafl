@@ -225,7 +225,7 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
                 SafetyTabState(
                     score = 86,
                     toFix = 3,
-                    counts = mapOf(SafetyCheck.Reused to 2, SafetyCheck.Weak to 1, SafetyCheck.NoCode to 5, SafetyCheck.Expiring to 0),
+                    counts = mapOf(SafetyCheck.Reused to 2, SafetyCheck.Weak to 1, SafetyCheck.Old to 4, SafetyCheck.NoCode to 5, SafetyCheck.Expiring to 0),
                 ),
                 {},
                 0.dp,

@@ -172,6 +172,7 @@ fun QaflAppUi(controller: AppController) {
                 val (title, body) = when (top.check) {
                     SafetyCheck.Reused -> R.string.check_reused to R.string.check_reused_explain
                     SafetyCheck.Weak -> R.string.check_weak to R.string.check_weak_explain
+                    SafetyCheck.Old -> R.string.check_old to R.string.check_old_explain
                     SafetyCheck.NoCode -> R.string.check_no_code to R.string.check_no_code_explain
                     SafetyCheck.Expiring -> R.string.check_expiring to R.string.check_expiring_explain
                 }
