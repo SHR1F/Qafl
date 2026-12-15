@@ -280,7 +280,15 @@ function flatRows(): EntrySummary[] {
 }
 
 function updateStatus(): void {
-  const kind = session?.connection.kind ?? 'disconnected';
+  if (!session) {
+    // Not known yet (the popup paints before Qafl answers): claim no state.
+    delete statusEl.dataset.status;
+    statusEl.removeAttribute('title');
+    statusEl.setAttribute('aria-label', t('loading'));
+    searchInput.disabled = true;
+    return;
+  }
+  const kind = session.connection.kind;
   const label =
     kind === 'unlocked'
       ? t('statusUnlocked')

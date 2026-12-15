@@ -83,16 +83,16 @@ test('perf: inline menu from field focus to drawn', async ({ sitePage: page }) =
       const scope = window as unknown as { __focusAt?: number; __menuAt?: number };
       scope.__focusAt = 0;
       scope.__menuAt = 0;
-      const check = () => {
-        const frame = document.querySelector<HTMLIFrameElement>('iframe[src*="menu.html"]');
-        if (frame && frame.getBoundingClientRect().height > 60 && scope.__focusAt) {
+      // The menu page reports its height to the page once its rows are drawn
+      // (qafl:resize); a card taller than one row plus the search box counts.
+      window.addEventListener('message', event => {
+        const data = event.data as { type?: unknown; height?: unknown } | null;
+        if (!scope.__focusAt || scope.__menuAt || !String(event.origin).startsWith('chrome-extension://')) return;
+        if (data?.type === 'qafl:resize' && typeof data.height === 'number' && data.height >= 80) {
           scope.__menuAt = performance.now();
-          return;
         }
-        requestAnimationFrame(check);
-      };
-      requestAnimationFrame(check);
-      const field = document.querySelector<HTMLInputElement>('#username, input[type="email"], input[type="text"]')!;
+      });
+      const field = document.querySelector<HTMLInputElement>('#username')!;
       scope.__focusAt = performance.now();
       field.focus();
     });

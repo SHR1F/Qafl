@@ -34,3 +34,25 @@ describe('the generate-password shortcut', () => {
     await vi.waitFor(() => expect(document.querySelector('#gen-copy')).toBeTruthy());
   });
 });
+
+describe('the first paint', () => {
+  it('claims no connection state until Qafl answers', async () => {
+    vi.resetModules();
+    mountPopupDom();
+    let answer: (() => void) | undefined;
+    const fake = fakeBackground({ session: () => unlockedSession() });
+    const original = fake.sendMessage.getMockImplementation()!;
+    fake.sendMessage.mockImplementation(async (message: { type: string }) => {
+      if (message.type === 'getSession') await new Promise<void>(resolve => { answer = resolve; });
+      return original(message);
+    });
+    installChrome(fake);
+    await import('../src/popup/popup');
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    // Painted at once (rows-shaped placeholders), with no status claimed yet.
+    expect(document.querySelector('#popup-status')!.hasAttribute('data-status')).toBe(false);
+    answer!();
+    await vi.waitFor(() => expect(document.querySelector('#popup-status')!.getAttribute('data-status')).toBe('unlocked'));
+  });
+});
+
