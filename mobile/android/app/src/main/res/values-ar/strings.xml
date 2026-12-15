@@ -408,6 +408,11 @@
     <string name="show_items">عرض العناصر</string>
     <string name="all_good">كل شيء جيد</string>
     <string name="safety_explain">مبني على كلمات المرور المكررة والضعيفة والقديمة في هذه الخزنة. لا شيء يغادر هاتفك.</string>
+    <string name="large_type">خط كبير</string>
+    <string name="field_more">المزيد لـ %1$s</string>
+    <string name="tags">الوسوم</string>
+    <string name="website">الموقع</string>
+    <string name="copy_website">نسخ الموقع</string>
     <plurals name="days_short">
         <item quantity="zero">%d يوم</item>
         <item quantity="one">يوم واحد</item>

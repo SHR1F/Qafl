@@ -408,6 +408,11 @@
     <string name="show_items">Show items</string>
     <string name="all_good">All good</string>
     <string name="safety_explain">Based on reused, weak and old passwords in this vault. Nothing leaves your phone.</string>
+    <string name="large_type">Large type</string>
+    <string name="field_more">More for %1$s</string>
+    <string name="tags">Tags</string>
+    <string name="website">Website</string>
+    <string name="copy_website">Copy website</string>
     <plurals name="days_short">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
