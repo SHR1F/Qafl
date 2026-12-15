@@ -88,7 +88,7 @@ export function renderDetail(
     copy.setAttribute('aria-label', `${label}: ${valueEl.textContent ?? ''}`);
     copy.append(el('span', 'detail-field-label', label), valueEl);
     copy.addEventListener('click', () => {
-      void onCopy().catch(() => env.toast(env.t('error'), true));
+      void onCopy().catch(() => env.toast(env.t('copyError'), true));
     });
     return el('div', 'detail-field', copy);
   };
@@ -145,7 +145,7 @@ export function renderDetail(
       copyNotes.setAttribute('aria-label', env.t('notes'));
       copyNotes.append(value);
       copyNotes.addEventListener('click', () => {
-        void env.copyText(secrets.notes ?? '').catch(() => env.toast(env.t('error'), true));
+        void env.copyText(secrets.notes ?? '', 'notes').catch(() => env.toast(env.t('copyError'), true));
       });
       details.append(summary, copyNotes);
       fields.append(details);
@@ -158,7 +158,7 @@ export function renderDetail(
     .then(applySecrets)
     .catch(() => {
       if (!disposed) {
-        status.textContent = env.t('error');
+        status.textContent = env.t('itemError');
       }
     });
 

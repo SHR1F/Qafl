@@ -148,7 +148,7 @@ describe('popup generator tab', () => {
     await vi.waitFor(() => expect(fake.calls('armClipboardClear')).toHaveLength(1));
     expect(fake.calls('armClipboardClear')[0].hash).toMatch(/^[0-9a-f]{64}$/);
     await vi.waitFor(() =>
-      expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied · clears in 30 s'));
+      expect(document.querySelector('#popup-toast')?.textContent).toBe('Password copied · clears in 30 s'));
 
     close.mockClear();
     document.querySelector<HTMLButtonElement>('#gen-fill')!.click();

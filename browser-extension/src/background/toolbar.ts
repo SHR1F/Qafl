@@ -48,9 +48,9 @@ const TITLES = {
     disconnected: 'Qafl for desktop is not connected',
   },
   ar: {
-    ready: 'متصفح قفل',
-    one: 'قفل: بيانات دخول واحدة لـ {site}',
-    many: 'قفل: {count} بيانات دخول لـ {site}',
+    ready: 'قفل للمتصفح',
+    one: 'قفل: بيانات دخول واحدة لموقع {site}',
+    many: 'قفل: {count} من بيانات الدخول لموقع {site}',
     locked: 'قفل مقفل',
     disconnected: 'قفل لسطح المكتب غير متصل',
   },

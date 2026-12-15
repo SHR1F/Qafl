@@ -100,7 +100,7 @@ describe('popup keyboard shortcuts', () => {
       expect(fake.calls('copy')).toContainEqual({ type: 'copy', uuid: 'uuid-bob', field: 'password' }),
     );
     await vi.waitFor(() =>
-      expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied · clears in 30 s'),
+      expect(document.querySelector('#popup-toast')?.textContent).toBe('Password copied · clears in 30 s'),
     );
     keydown(box, { key: 'b', ctrlKey: true });
     await vi.waitFor(() =>
