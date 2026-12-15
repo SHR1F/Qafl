@@ -145,7 +145,7 @@ namespace Qafl::SettingsPages
             void SettingsController::buildBrowserPage(QWidget* browserWidget)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsBrowserScroll", "qaflSettingsBrowserPage");
-                makePageTitle(page, Text::tr("Browser & passkeys"));
+                makePageTitle(page, Text::tr("Autofill & browser"));
                 m_browserColumn = page.column;
                 m_browserLayout = page.layout;
 
@@ -156,7 +156,7 @@ namespace Qafl::SettingsPages
                         makeCaption(page.column, Text::tr("Browser integration is not included in this build."));
                     page.layout->addWidget(m_browserUnavailableLabel);
                 }
-                registerPage(Text::tr("Browser & passkeys"), "passkey", page.scroll);
+                registerPage(BrowserPage, Text::tr("Autofill & browser"), "passkey", page.scroll);
             }
 
             void SettingsController::attachBrowserWidget(QWidget* browserWidget)

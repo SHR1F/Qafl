@@ -11466,4 +11466,34 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>%1 · clears in %2 s</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::EmergencySheet</name>
+    <message>
+        <source>Automatic backups are off. Turn them on in Settings, under Backup.</source>
+        <translation>Automatic backups are off. Turn them on in Settings, under Backup.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::SettingsPages</name>
+    <message>
+        <source>Backup</source>
+        <translation>Backup</translation>
+    </message>
+    <message>
+        <source>Sync</source>
+        <translation>Sync</translation>
+    </message>
+    <message>
+        <source>Looking for synced folders…</source>
+        <translation>Looking for synced folders…</translation>
+    </message>
+    <message>
+        <source>Checking where this vault is stored…</source>
+        <translation>Checking where this vault is stored…</translation>
+    </message>
+    <message>
+        <source>Autofill &amp; browser</source>
+        <translation>Autofill &amp; browser</translation>
+    </message>
+</context>
 </TS>

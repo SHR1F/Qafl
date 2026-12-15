@@ -135,12 +135,13 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
-            void SettingsController::buildImportExportPage(QPushButton* importSettingsBtn,
-                                                           QPushButton* exportSettingsBtn,
-                                                           QPushButton* resetSettingsBtn)
+            /// Adds the vault import and export rows and the application settings file rows to the
+            /// Advanced page (spec 2.3 keeps Import & export under Advanced).
+            void SettingsController::buildImportExportSections(CalmPage& page,
+                                                               QPushButton* importSettingsBtn,
+                                                               QPushButton* exportSettingsBtn,
+                                                               QPushButton* resetSettingsBtn)
             {
-                auto page = createScrollPage(m_stack, "qaflSettingsImportScroll", "qaflSettingsImportPage");
-                makePageTitle(page, Text::tr("Import & export"));
 
                 auto vaultSection = addSection(page, Text::tr("Vault data"), "qaflSectionVaultTransfer");
                 auto* mw = qobject_cast<MainWindow*>(m_dialog->window());
@@ -195,9 +196,6 @@ namespace Qafl::SettingsPages
                 page.tabOrder.append(exportCsvBtn);
                 finalizeSection(vaultSection);
                 buildApplicationSettingsSection(page, importSettingsBtn, exportSettingsBtn, resetSettingsBtn);
-
-                recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Import & export"), "document-import", page.scroll);
             }
 
             void SettingsController::buildApplicationSettingsSection(CalmPage& page,

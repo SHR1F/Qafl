@@ -458,6 +458,11 @@ namespace Qafl::SettingsPages
         };
     } // namespace
 
+    void makeToggleSwitch(QAbstractButton* control)
+    {
+        enableToggleSwitch(control, true);
+    }
+
     namespace detail
     {
         void addOptionRow(Section& section, QWidget* row, bool indented, bool initiallyHidden)

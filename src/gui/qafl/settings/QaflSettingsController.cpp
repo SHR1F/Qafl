@@ -128,6 +128,27 @@ namespace Qafl::SettingsPages
 {
     namespace
     {
+        // Settings search folds case and Arabic spelling variants, so "اعدادات" finds "إعدادات"
+        // and a word with or without short vowels matches the same row.
+        QString foldForSearch(const QString& text)
+        {
+            QString folded = text.toCaseFolded();
+            QString out;
+            out.reserve(folded.size());
+            for (const QChar ch : std::as_const(folded)) {
+                const char16_t u = ch.unicode();
+                if ((u >= 0x064B && u <= 0x0652) || u == 0x0640 || u == 0x0670) {
+                    continue; // short vowels, tatweel, superscript alef
+                }
+                switch (u) {
+                case 0x0622: case 0x0623: case 0x0625: case 0x0671: out.append(QChar(0x0627)); break; // alef forms
+                case 0x0629: out.append(QChar(0x0647)); break; // taa marbuta -> haa
+                case 0x0649: out.append(QChar(0x064A)); break; // alef maqsura -> yaa
+                default: out.append(ch); break;
+                }
+            }
+            return out;
+        }
         struct Text
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::SettingsPages)
@@ -235,8 +256,11 @@ namespace Qafl::SettingsPages
                     {QStringLiteral("sitelogos"), SecurityPage},
                     {QStringLiteral("browser"), BrowserPage},
                     {QStringLiteral("backups"), BackupsPage},
-                    {QStringLiteral("import"), ImportExportPage},
-                    {QStringLiteral("language"), AppearancePage},
+                    {QStringLiteral("backup"), BackupsPage},
+                    {QStringLiteral("sync"), SyncPage},
+                    {QStringLiteral("import"), AdvancedPage},
+                    {QStringLiteral("about"), AboutPage},
+                    {QStringLiteral("language"), GeneralPage},
                     {QStringLiteral("accessibility"), AppearancePage},
                     {QStringLiteral("access"), AppearancePage},
                     {QStringLiteral("advanced"), AdvancedPage},
@@ -248,6 +272,8 @@ namespace Qafl::SettingsPages
                     {QStringLiteral("logos"), "qaflSectionLogos"},
                     {QStringLiteral("sitelogos"), "qaflSectionLogos"},
                     {QStringLiteral("backups"), "qaflSectionBackups"},
+                    {QStringLiteral("backup"), "qaflSectionBackups"},
+                    {QStringLiteral("sync"), "qaflSectionCloudSync"},
                     {QStringLiteral("import"), "qaflSectionVaultTransfer"},
                     {QStringLiteral("language"), "qaflSectionLanguage"},
                     {QStringLiteral("accessibility"), "qaflSectionAccessMotion"},
@@ -259,7 +285,12 @@ namespace Qafl::SettingsPages
                     clearSearchIfActive();
                     m_categories->setCurrentRow(idx);
                     m_stack->setCurrentIndex(idx);
-                    QCoreApplication::processEvents();
+                    if (auto* scroll = qobject_cast<QScrollArea*>(m_stack->widget(idx)); scroll && scroll->widget()
+                                                                                         && scroll->widget()->layout()) {
+                        // Lay the page out now instead of spinning the event loop, so the target
+                        // section has its real position before it is scrolled into view.
+                        scroll->widget()->layout()->activate();
+                    }
                     if (const char* targetName = targets.value(key, nullptr)) {
                         if (auto* scroll = qobject_cast<QScrollArea*>(m_stack->widget(idx))) {
                             if (auto* target = scroll->findChild<QWidget*>(QLatin1String(targetName))) {
@@ -410,7 +441,7 @@ namespace Qafl::SettingsPages
                     }
                 }
 
-                // Extract Reset/Import/Export buttons for Import & export page before Advanced consumes generalContents.
+                // Extract Reset/Import/Export buttons for the import and export rows before Advanced consumes generalContents.
                 QPushButton* resetButton =
                     generalContents ? generalContents->findChild<QPushButton*>(QStringLiteral("resetSettingsButton"))
                                     : nullptr;
@@ -421,15 +452,18 @@ namespace Qafl::SettingsPages
                     generalContents ? generalContents->findChild<QPushButton*>(QStringLiteral("exportSettingsButton"))
                                     : nullptr;
 
-                // Build the 7 settings pages in exact order. Advanced claims the less-used
-                // rows moved off the primary pages, so it is built last.
+                // Build the 8 settings pages. registerPage() files each one at its spec position
+                // (PageIndex). Advanced claims the less-used rows moved off the primary pages, so it is
+                // built after them.
+                m_registeredPages.clear();
                 buildGeneralPage(generalWidget, generalContents);
                 buildAppearancePage(generalWidget, generalContents);
                 buildSecurityPage(securityWidget, generalContents);
                 buildBrowserPage(browserWidget);
                 buildBackupsPage(generalWidget, generalContents);
-                buildImportExportPage(importButton, exportButton, resetButton);
-                buildAdvancedPage(generalWidget, generalContents, securityWidget, initialExtras);
+                buildAdvancedPage(
+                    generalWidget, generalContents, securityWidget, initialExtras, importButton, exportButton, resetButton);
+                buildAboutPage();
                 reapplyTabOrders();
 
                 m_categories->setCurrentRow(GeneralPage);
@@ -465,11 +499,22 @@ namespace Qafl::SettingsPages
                 }
             }
 
-            void SettingsController::registerPage(const QString& title, const char* iconName, QScrollArea* page)
+            void SettingsController::registerPage(PageIndex id,
+                                                  const QString& title,
+                                                  const char* iconName,
+                                                  QScrollArea* page)
             {
-                m_stack->addWidget(page);
+                // Pages are built in dependency order but listed in spec order.
+                int position = 0;
+                for (const int registered : std::as_const(m_registeredPages)) {
+                    if (registered < id) {
+                        ++position;
+                    }
+                }
+                m_registeredPages.append(id);
+                m_stack->insertWidget(position, page);
                 auto* item = new QListWidgetItem(icons()->icon(QLatin1String(iconName)), title);
-                m_categories->addItem(item);
+                m_categories->insertItem(position, item);
             }
 
             void SettingsController::absorbExtraPages()
@@ -724,7 +769,18 @@ namespace Qafl::SettingsPages
                             for (auto* lbl : row->findChildren<QLabel*>()) {
                                 tokens.append(lbl->text());
                             }
-                            m_searchIndex.append({pageIdx, sec, row, tokens.join(QLatin1Char(' ')).toCaseFolded()});
+                            // Dropdown choices are searchable too ("Compact" finds the density row).
+                            for (auto* combo : row->findChildren<QComboBox*>()) {
+                                for (int i = 0; i < combo->count(); ++i) {
+                                    tokens.append(combo->itemText(i));
+                                }
+                            }
+                            for (auto* control : row->findChildren<QWidget*>()) {
+                                if (control->focusPolicy() != Qt::NoFocus) {
+                                    tokens.append(control->accessibleDescription());
+                                }
+                            }
+                            m_searchIndex.append({pageIdx, sec, row, foldForSearch(tokens.join(QLatin1Char(' ')))});
                         }
                     }
                 }
@@ -732,7 +788,7 @@ namespace Qafl::SettingsPages
 
             void SettingsController::applySearchFilter(const QString& rawQuery)
             {
-                const QString query = rawQuery.trimmed().toCaseFolded();
+                const QString query = foldForSearch(rawQuery.trimmed());
                 const bool filtering = !query.isEmpty();
 
                 int firstMatchedPage = -1;
@@ -762,7 +818,7 @@ namespace Qafl::SettingsPages
                         continue;
                     }
                     auto* item = m_categories->item(entry.pageIndex);
-                    const bool catMatch = item && item->text().toCaseFolded().contains(query);
+                    const bool catMatch = item && foldForSearch(item->text()).contains(query);
                     const bool rowMatch = catMatch || entry.foldedText.contains(query);
                     entry.row->setVisible(rowMatch);
                     if (rowMatch) {
@@ -775,7 +831,7 @@ namespace Qafl::SettingsPages
                     auto* pageWidget = m_stack->widget(pageIdx);
                     auto* item = m_categories->item(pageIdx);
                     bool pageMatches = !filtering || matchedPages.contains(pageIdx);
-                    if (filtering && !pageMatches && item && item->text().toCaseFolded().contains(query)) {
+                    if (filtering && !pageMatches && item && foldForSearch(item->text()).contains(query)) {
                         pageMatches = true;
                     }
 
@@ -823,14 +879,14 @@ namespace Qafl::SettingsPages
                     if (filtering && !pageMatches
                         && (!hasStructuredSections || pageIdx == AdvancedPage || pageIdx == BrowserPage)) {
                         for (auto* lbl : pageWidget->findChildren<QLabel*>()) {
-                            if (lbl->text().toCaseFolded().contains(query)) {
+                            if (foldForSearch(lbl->text()).contains(query)) {
                                 pageMatches = true;
                                 break;
                             }
                         }
                         if (!pageMatches) {
                             for (auto* btn : pageWidget->findChildren<QAbstractButton*>()) {
-                                if (btn->text().toCaseFolded().contains(query)) {
+                                if (foldForSearch(btn->text()).contains(query)) {
                                     pageMatches = true;
                                     break;
                                 }

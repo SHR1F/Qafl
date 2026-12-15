@@ -374,7 +374,7 @@ private slots:
             QVERIFY(text.contains("Where your vault is"));
             QVERIFY(text.contains(QDir::toNativeSeparators(fixture.vaultPath)));
             QVERIFY(text.contains("Last saved: "));
-            QVERIFY(text.contains("Automatic backups are off. Turn them on in Settings, under Backups & sync."));
+            QVERIFY(text.contains("Automatic backups are off. Turn them on in Settings, under Backup."));
             QVERIFY(!text.contains("A backup copy is saved each time you save."));
             QVERIFY(text.contains("Other copies I keep (USB stick, cloud folder"));
             QVERIFY(text.contains("Master password: yes (never written on this sheet)"));

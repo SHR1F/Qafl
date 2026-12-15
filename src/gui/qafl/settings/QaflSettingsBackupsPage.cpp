@@ -129,6 +129,40 @@ namespace Qafl::SettingsPages
 
     namespace
     {
+#ifdef KPXC_FEATURE_NETWORK
+        // Result of the synced-folder probes. They touch the disk (and on Windows several drive
+        // letters), so they run off the GUI thread and the panel fills in when they finish.
+        struct CloudProbe
+        {
+            QString vaultPath;
+            QList<Qafl::Cloud::DetectedSyncFolder> folders;
+            Qafl::Cloud::CloudFilePinStatus pin;
+            QString autoFolder;
+            bool done = false;
+        };
+
+        struct CloudProbeState
+        {
+            CloudProbe cache;
+            bool running = false;
+            bool rerun = false;
+            std::function<void()> start;
+        };
+
+        CloudProbe probeCloud(const QString& vaultPath)
+        {
+            CloudProbe probe;
+            probe.vaultPath = vaultPath;
+            probe.folders = Qafl::Cloud::CloudSyncManager::detectCloudFolders();
+            if (!vaultPath.isEmpty()) {
+                probe.pin = Qafl::Cloud::SyncedFolderProvider::inspectWindowsCloudFileStatus(vaultPath);
+                probe.autoFolder = Qafl::Cloud::SyncedFolderProvider::detectProviderForPath(vaultPath);
+            }
+            probe.done = true;
+            return probe;
+        }
+#endif
+
         struct Text
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::SettingsPages)
@@ -195,13 +229,13 @@ namespace Qafl::SettingsPages
 
     namespace detail
     {
-            /// Builds the Backups & sync page: automatic backups, recent backups with non-destructive restore,
-            /// and the cloud sync and storage mode options.
+            /// Builds two pages: Backup (automatic backups, recent backups with non-destructive restore)
+            /// and Sync (cloud sync, synced folders and storage mode options).
             void SettingsController::buildBackupsPage(QWidget* generalWidget, QWidget* generalContents)
             {
                 auto page = createScrollPage(m_stack, "qaflSettingsBackupsScroll", "qaflSettingsBackupsPage");
                 m_backupsScroll = page.scroll;
-                makePageTitle(page, Text::tr("Backups & sync"));
+                makePageTitle(page, Text::tr("Backup"));
 
                 auto autoBackups = addSection(page, Text::tr("Automatic backups"), "qaflSectionBackups");
                 if (auto* backupBeforeSave =
@@ -253,13 +287,25 @@ namespace Qafl::SettingsPages
                     const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss"));
                     const QString copyPath = srcInfo.dir().filePath(
                         QStringLiteral("%1-restored-copy-%2.kdbx").arg(srcInfo.completeBaseName(), stamp));
-                    if (QFile::copy(srcPath, copyPath)) {
+                    // Copy off the GUI thread: a backup on a slow or synced drive can take a while.
+                    m_restoreBackupButton->setEnabled(false);
+                    auto* watcher = new QFutureWatcher<bool>(this);
+                    connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, copyPath] {
+                        const bool copied = watcher->result();
+                        watcher->deleteLater();
+                        if (m_restoreBackupButton) {
+                            m_restoreBackupButton->setEnabled(m_backupList && m_backupList->currentItem());
+                        }
+                        if (!copied) {
+                            return;
+                        }
                         if (auto* mw = qobject_cast<MainWindow*>(m_dialog->window())) {
                             if (auto* tabs = mw->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"))) {
                                 tabs->addDatabaseTab(copyPath);
                             }
                         }
-                    }
+                    });
+                    watcher->setFuture(QtConcurrent::run([srcPath, copyPath] { return QFile::copy(srcPath, copyPath); }));
                 });
                 addSettingsRow(
                     page,
@@ -269,9 +315,15 @@ namespace Qafl::SettingsPages
                     m_restoreBackupButton);
                 page.tabOrder.append(m_restoreBackupButton);
                 finalizeSection(history);
+                recordTabOrder(page.tabOrder);
+                registerPage(BackupsPage, Text::tr("Backup"), "document-save", page.scroll);
+
+                auto syncPage = createScrollPage(m_stack, "qaflSettingsSyncScroll", "qaflSettingsSyncPage");
+                makePageTitle(syncPage, Text::tr("Sync"));
 
                 // Cloud sync & synced-folder slot wired to CloudSyncManager.
-                auto syncSection = addSection(page, Text::tr("Cloud sync and synced folders"), "qaflSectionCloudSync");
+                auto syncSection =
+                    addSection(syncPage, Text::tr("Cloud sync and synced folders"), "qaflSectionCloudSync");
                 m_cloudSyncSlot = syncSection.card;
                 m_cloudSyncSlot->setObjectName(QStringLiteral("qaflCloudSyncSlot"));
 #ifdef KPXC_FEATURE_NETWORK
@@ -646,7 +698,7 @@ namespace Qafl::SettingsPages
                 connect(providerCombo, &QComboBox::currentIndexChanged, cloudHost, updateProviderStack);
                 updateProviderStack();
 
-                const auto refreshCloudPanel = [activeVaultPath,
+                const auto applyCloudPanel = [activeVaultPath,
                                                 storageModeSeg,
                                                 modeCaption,
                                                 statusTitle,
@@ -665,14 +717,14 @@ namespace Qafl::SettingsPages
                                                 connectWebDavBtn,
                                                 activeOAuth,
                                                 desiredMode,
-                                                modeDescription]() {
+                                                modeDescription](const CloudProbe& probe) {
                     const QString vaultPath = activeVaultPath();
                     const bool hasVault = !vaultPath.isEmpty();
                     const bool oauthBusy = (*activeOAuth != nullptr);
                     oauthCancelBtn->setVisible(oauthBusy);
 
                     // Populate detected folders
-                    const auto folders = Qafl::Cloud::CloudSyncManager::detectCloudFolders();
+                    const auto& folders = probe.folders;
                     {
                         const QSignalBlocker b(folderCombo);
                         folderCombo->clear();
@@ -682,7 +734,9 @@ namespace Qafl::SettingsPages
                                     .arg(f.providerName, Qafl::isolateLtr(QDir::toNativeSeparators(f.rootPath))),
                                 f.rootPath);
                         }
-                        if (folders.isEmpty()) {
+                        if (!probe.done && folders.isEmpty()) {
+                            folderCombo->addItem(Text::tr("Looking for synced folders…"), QString());
+                        } else if (folders.isEmpty()) {
                             folderCombo->addItem(Text::tr("No synced folder detected on this PC"), QString());
                         }
                     }
@@ -705,7 +759,7 @@ namespace Qafl::SettingsPages
                         return;
                     }
 
-                    const auto pinStatus = Qafl::Cloud::SyncedFolderProvider::inspectWindowsCloudFileStatus(vaultPath);
+                    const auto& pinStatus = probe.pin;
                     if (pinStatus.checked && pinStatus.isCloudPlaceholder) {
                         folderPinNote->setText(
                             Text::tr("Warning: Windows reports this vault is cloud-only. Right-click it in File "
@@ -753,10 +807,11 @@ namespace Qafl::SettingsPages
                     } else {
                         storageModeSeg->setCurrentValue(static_cast<int>(Qafl::Cloud::StorageMode::LocalOnly));
                         modeCaption->setText(modeDescription(Qafl::Cloud::StorageMode::LocalOnly));
-                        const QString autoFolder = Qafl::Cloud::SyncedFolderProvider::detectProviderForPath(vaultPath);
+                        const QString& autoFolder = probe.autoFolder;
                         statusTitle->setText(Qafl::isolateLtr(displayName));
                         statusDetail->setText(
-                            autoFolder.isEmpty()
+                            !probe.done ? Text::tr("Checking where this vault is stored…")
+                            : autoFolder.isEmpty()
                                 ? Text::tr("Stored locally on this PC. Choose a provider below to enable sync.")
                                 : Text::tr("Detected inside your %1 folder. Connect below to enable conflict-safe "
                                            "cloud sync monitoring.")
@@ -779,6 +834,56 @@ namespace Qafl::SettingsPages
                             quickFolderBanner->setVisible(false);
                         }
                     }
+                };
+
+                // The panel refreshes often (sync state changes, button presses). It paints at once from
+                // the last probe and refreshes the folder checks in the background, one probe at a time.
+                const auto probeState = std::make_shared<CloudProbeState>();
+                const QPointer<QWidget> probeHost(cloudHost);
+                probeState->start = [weakState = std::weak_ptr<CloudProbeState>(probeState),
+                                     probeHost,
+                                     activeVaultPath,
+                                     applyCloudPanel]() {
+                    const auto state = weakState.lock();
+                    if (!state || !probeHost) {
+                        return;
+                    }
+                    if (state->running) {
+                        state->rerun = true;
+                        return;
+                    }
+                    state->running = true;
+                    auto* watcher = new QFutureWatcher<CloudProbe>(probeHost.data());
+                    QObject::connect(watcher, &QFutureWatcher<CloudProbe>::finished, watcher, [weakState, watcher, activeVaultPath, applyCloudPanel] {
+                        const auto finishedState = weakState.lock();
+                        watcher->deleteLater();
+                        if (!finishedState) {
+                            return;
+                        }
+                        finishedState->running = false;
+                        finishedState->cache = watcher->result();
+                        if (finishedState->cache.vaultPath == activeVaultPath()) {
+                            applyCloudPanel(finishedState->cache);
+                        }
+                        if (finishedState->rerun) {
+                            finishedState->rerun = false;
+                            finishedState->start();
+                        }
+                    });
+                    watcher->setFuture(QtConcurrent::run(probeCloud, activeVaultPath()));
+                };
+                const auto refreshCloudPanel = [probeState, activeVaultPath, applyCloudPanel]() {
+                    const QString vaultPath = activeVaultPath();
+                    if (probeState->cache.done && probeState->cache.vaultPath == vaultPath) {
+                        applyCloudPanel(probeState->cache);
+                    } else {
+                        CloudProbe pending;
+                        pending.vaultPath = vaultPath;
+                        // Folder detection does not depend on the vault, so keep the last list while waiting.
+                        pending.folders = probeState->cache.folders;
+                        applyCloudPanel(pending);
+                    }
+                    probeState->start();
                 };
 
                 // Handle Storage Mode 3-segment switching cleanly without ever losing data or leaving stale paths.
@@ -1219,12 +1324,12 @@ namespace Qafl::SettingsPages
                     }
                 });
                 addSettingsRow(
-                    page,
+                    syncPage,
                     syncSection,
                     Text::tr("Open an existing cloud vault"),
                     Text::tr("Download and open an encrypted .kdbx vault already stored in your cloud provider."),
                     openFromCloudBtn);
-                page.tabOrder.append(openFromCloudBtn);
+                syncPage.tabOrder.append(openFromCloudBtn);
 #endif
                 auto* syncNote = makeCaption(
                     syncSection.card,
@@ -1236,8 +1341,8 @@ namespace Qafl::SettingsPages
                 ++syncSection.visibleOptions;
                 finalizeSection(syncSection);
 
-                recordTabOrder(page.tabOrder);
-                registerPage(Text::tr("Backups & sync"), "document-save", page.scroll);
+                recordTabOrder(syncPage.tabOrder);
+                registerPage(SyncPage, Text::tr("Sync"), "remote-sync", syncPage.scroll);
             }
 
             /// Rescans the backup folder off the GUI thread and refreshes the backup list when the scan finishes.
