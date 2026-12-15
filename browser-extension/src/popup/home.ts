@@ -139,6 +139,12 @@ export function renderHome(
     ensureVisible(index: number) {
       for (const mount of mounts) mount.ensureVisible(index);
     },
+    setSelected(index: number) {
+      for (const mount of mounts) mount.setSelected(index);
+    },
+    destroy() {
+      for (const mount of mounts) mount.destroy();
+    },
   };
 }
 

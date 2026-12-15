@@ -144,7 +144,11 @@ describe('popup generator tab', () => {
     );
     document.querySelector<HTMLButtonElement>('#gen-copy')!.click();
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('Ab3#xY9kLm2$pQ7wZx4vN8sD'));
-    expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied');
+    // The generated password is cleared from the clipboard like any other copy.
+    await vi.waitFor(() => expect(fake.calls('armClipboardClear')).toHaveLength(1));
+    expect(fake.calls('armClipboardClear')[0].hash).toMatch(/^[0-9a-f]{64}$/);
+    await vi.waitFor(() =>
+      expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied · clears in 30 s'));
 
     close.mockClear();
     document.querySelector<HTMLButtonElement>('#gen-fill')!.click();

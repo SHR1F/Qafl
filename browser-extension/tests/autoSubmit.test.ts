@@ -2,7 +2,7 @@
 
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hasCaptcha, planSubmit, pressOnce } from '../src/content/autoSubmit';
+import { executePress, hasCaptcha, hasPasskeyPrompt, planSubmit, pressOnce } from '../src/content/autoSubmit';
 import { fieldsIn, scopeFor } from '../src/content/detect/form';
 
 function page(html: string) {
@@ -58,6 +58,84 @@ describe('which button "Sign in automatically" presses', () => {
     const plan = planFor('#pw');
     expect(plan.button).toBeUndefined();
     expect(plan.form?.id).toBe('f');
+  });
+});
+
+describe('account switches are never pressed', () => {
+  it('"Not you?", "Switch account" and "Use another account" are skipped for Sign in', () => {
+    page(`<div class="chip"><span>shefo@example.com</span>
+        <button type="button" id="switch">Switch account</button></div>
+      <form>
+        <button type="button" id="another">Use another account</button>
+        <button type="button" id="notyou">Not you?</button>
+        <input type="password" id="password" autocomplete="current-password">
+        <button type="submit" id="signin">Sign in</button></form>`);
+    expect(planFor('#password').button?.id).toBe('signin');
+  });
+
+  it('a button inside the account chip is never the step\'s button', () => {
+    page(`<form><div data-email="shefo@example.com"><button type="button" id="chip">shefo@example.com</button></div>
+      <input type="password" id="password" autocomplete="current-password">
+      <button type="submit" id="go">Continue</button></form>`);
+    expect(planFor('#password').button?.id).toBe('go');
+  });
+
+  it('Arabic account switches are skipped too', () => {
+    page(`<form><button type="button" id="other">تسجيل الدخول بحساب آخر</button>
+      <input type="password" id="password" autocomplete="current-password">
+      <button type="submit" id="go">تسجيل الدخول</button></form>`);
+    expect(planFor('#password').button?.id).toBe('go');
+  });
+});
+
+describe('passkey prompts', () => {
+  it('a visible passkey dialog stops the press, and leaves the step to the person', () => {
+    page(`<div role="dialog">Use your passkey to sign in</div>
+      <form><input type="password" id="password" autocomplete="current-password">
+      <button type="submit">Sign in</button></form>`);
+    expect(hasPasskeyPrompt(document)).toBe(true);
+    expect(planFor('#password').stop).toBe('passkey');
+  });
+
+  it('a pending WebAuthn request stops the press even with no dialog drawn', () => {
+    page(`<form><input type="password" id="password" autocomplete="current-password">
+      <button type="submit">Sign in</button></form>`);
+    const input = document.querySelector<HTMLInputElement>('#password')!;
+    const scope = scopeFor(input);
+    expect(planSubmit(scope, fieldsIn(scope, input), [input], { passkeyActive: true }).stop).toBe('passkey');
+  });
+
+  it('a dialog that holds the password form itself is a sign-in dialog, not a passkey prompt', () => {
+    page(`<div role="dialog"><p>Sign in with your password or a passkey</p>
+      <form><input type="password" id="password" autocomplete="current-password">
+      <button type="submit" id="go">Sign in</button></form></div>`);
+    expect(hasPasskeyPrompt(document)).toBe(false);
+    expect(planFor('#password').button?.id).toBe('go');
+  });
+});
+
+describe('a form with no button', () => {
+  it('Enter goes to the last filled field first, and a page that handles it is not submitted twice', () => {
+    page(`<form id="f"><input type="password" id="password" autocomplete="current-password"></form>`);
+    const plan = planFor('#password');
+    expect(plan.form?.id).toBe('f');
+    expect(plan.lastField?.id).toBe('password');
+    const submitted = vi.fn((event: Event) => event.preventDefault());
+    plan.form!.addEventListener('submit', submitted);
+    plan.lastField!.addEventListener('keydown', event => {
+      if ((event as KeyboardEvent).key === 'Enter') event.preventDefault();
+    });
+    expect(executePress(plan)).toBe(true);
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it('a page that ignores Enter gets the form submitted', () => {
+    page(`<form id="f"><input type="password" id="password" autocomplete="current-password"></form>`);
+    const plan = planFor('#password');
+    const submitted = vi.fn((event: Event) => event.preventDefault());
+    plan.form!.addEventListener('submit', submitted);
+    expect(executePress(plan)).toBe(true);
+    expect(submitted).toHaveBeenCalledTimes(1);
   });
 });
 

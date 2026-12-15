@@ -28,6 +28,10 @@ export interface PopupEnv {
   tabUrl: string;
   toast(text: string, error?: boolean): void;
   copyField(entry: EntrySummary, field: CopyField): Promise<void>;
+  /** Copy a local secret value (notes, generated password) and arm clipboard auto-clear. */
+  copyText(value: string): Promise<void>;
+  /** Whether the connected desktop supports the qafl-show-entry action. */
+  supportsShowEntry?: boolean;
   fillEntry(entry: EntrySummary, kind: 'login' | 'otp'): Promise<void>;
   /** Open the item's site in a new tab and sign in there. */
   openAndFill(entry: EntrySummary): Promise<void>;

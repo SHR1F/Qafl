@@ -14,5 +14,5 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 export { attachFieldIcon } from './fieldIcon';
-export { closeInlineMenu, openInlineMenu } from './inlineMenu';
+export { closeInlineMenu, isInlineMenuOpen, openInlineMenu } from './inlineMenu';
 export { showSavePrompt } from './savePrompt';

@@ -70,23 +70,31 @@ function sameSnapshot(a: ScanSnapshot | undefined, b: ScanSnapshot): boolean {
   return a.fields.every((field, index) => field.input === b.fields[index].input && field.kind === b.fields[index].kind);
 }
 
-function defaultSchedule(callback: () => void): void {
-  const ric = (globalThis as { requestIdleCallback?: typeof requestIdleCallback }).requestIdleCallback;
-  if (ric) ric.call(globalThis, callback, { timeout: 200 });
-  else setTimeout(callback, 0);
+function isQaflOverlay(node: Node): boolean {
+  if (!(node instanceof Element)) return false;
+  if (node.hasAttribute('data-qafl-field-icon')) return true;
+  if (node instanceof HTMLIFrameElement) {
+    const src = node.getAttribute('src') ?? '';
+    if (src.includes('menu.html') || src.includes('prompt.html')) return true;
+  }
+  return false;
 }
+
+const VISUAL_EVENTS = ['transitionend', 'transitioncancel', 'animationend', 'animationcancel'] as const;
 
 /**
  * Incremental page scanner. Runs a full scan on start (the content script
  * itself runs at document_idle), then re-scans only the scopes touched by
- * each MutationObserver batch, scheduled through requestIdleCallback with a
- * 200 ms timeout. Walks open shadow roots; every frame (same-origin or
- * cross-origin) runs its own content script and therefore its own scanner.
- * Each batch is timed into `lastBatchMs` (budget: 2 ms, hard-fail above 4 ms
- * in tests on a 2,000-node fixture).
+ * each MutationObserver batch (plus CSS transition/animation completions so
+ * animated SPA step swaps are detected as soon as fields become visible).
+ * Walks open shadow roots; every frame (same-origin or cross-origin) runs
+ * its own content script and therefore its own scanner. Each batch is timed
+ * into `lastBatchMs` (budget: 2 ms, hard-fail above 4 ms in tests on a
+ * 2,000-node fixture).
  */
 export class PageScanner {
   private observer?: MutationObserver;
+  private timer?: ReturnType<typeof setTimeout>;
   private scheduled = false;
   private dirtyScopes = new Set<ParentNode>();
   private needsFullScan = true;
@@ -94,6 +102,14 @@ export class PageScanner {
   private signatures = new Map<ParentNode, string>();
   private last?: ScanSnapshot;
   lastBatchMs = 0;
+
+  private readonly onVisualEnd = (event: Event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || isQaflOverlay(target)) return;
+    if (!(target instanceof HTMLInputElement) && !target.querySelector('input') && !target.shadowRoot) return;
+    this.needsFullScan = true;
+    this.schedule();
+  };
 
   constructor(
     private readonly root: Document,
@@ -108,6 +124,9 @@ export class PageScanner {
   start(): void {
     if (this.observer) return;
     this.scanNow(true);
+    for (const eventName of VISUAL_EVENTS) {
+      this.root.addEventListener(eventName, this.onVisualEnd, true);
+    }
     if (typeof MutationObserver === 'undefined') return;
     this.observer = new MutationObserver(mutations => this.onMutations(mutations));
     this.observer.observe(this.root.documentElement, {
@@ -118,6 +137,13 @@ export class PageScanner {
   stop(): void {
     this.observer?.disconnect();
     this.observer = undefined;
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+    for (const eventName of VISUAL_EVENTS) {
+      this.root.removeEventListener(eventName, this.onVisualEnd, true);
+    }
     this.scheduled = false;
   }
 
@@ -141,30 +167,54 @@ export class PageScanner {
     const started = performance.now();
     const snapshot = this.recomputeDirty();
     this.lastBatchMs = performance.now() - started;
-    if (!sameSnapshot(this.last, snapshot)) this.onScan(snapshot);
+    // Store first: the callback reads `snapshot` (the account on this step,
+    // the scope to fill) and must see this scan, not the step before it.
+    const changed = !sameSnapshot(this.last, snapshot);
     this.last = snapshot;
+    if (changed) this.onScan(snapshot);
     return snapshot;
   }
 
+  private schedule(): void {
+    if (this.scheduled) return;
+    this.scheduled = true;
+    if (this.options.scheduleIdle) {
+      this.options.scheduleIdle(() => this.flushBatch());
+      return;
+    }
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.flushBatch();
+    }, 0);
+  }
+
   private onMutations(mutations: MutationRecord[]): void {
+    let touched = false;
     for (const mutation of mutations) {
+      if (isQaflOverlay(mutation.target)) continue;
       if (mutation.type === 'attributes' || mutation.type === 'characterData') {
+        touched = true;
         const target = mutation.target instanceof HTMLInputElement ? mutation.target : null;
         if (target) this.dirtyScopes.add(scopeFor(target));
         else this.needsFullScan = true;
         continue;
       }
-      for (const node of Array.from(mutation.addedNodes)) this.markDirty(node);
+      for (const node of Array.from(mutation.addedNodes)) {
+        if (isQaflOverlay(node)) continue;
+        touched = true;
+        this.markDirty(node);
+      }
       for (const node of Array.from(mutation.removedNodes)) {
+        if (isQaflOverlay(node)) continue;
+        touched = true;
         // A removed subtree can take a whole scope with it: rescan fully.
         if (node instanceof Element && (node.querySelector('input, form') || node instanceof HTMLInputElement)) {
           this.needsFullScan = true;
         }
       }
     }
-    if (this.scheduled) return;
-    this.scheduled = true;
-    (this.options.scheduleIdle ?? defaultSchedule)(() => this.flushBatch());
+    if (!touched) return;
+    this.schedule();
   }
 
   private markDirty(node: Node): void {
@@ -247,7 +297,10 @@ export class PageScanner {
         input.getAttribute('autocomplete') ?? 'off', input.getAttribute('aria-label') ?? '',
         input.placeholder ?? '', input.title ?? '', String(input.maxLength),
         input.getAttribute('inputmode') ?? '', input.pattern ?? '',
-        String(input.disabled), String(input.readOnly), labels, labelledBy,
+        String(input.disabled), String(input.readOnly), String(input.hidden),
+        input.getAttribute('aria-hidden') ?? '',
+        String((input as HTMLElement & { inert?: boolean }).inert ?? false),
+        labels, labelledBy,
       ].join(' '));
     }
     parts.push(...buttonParts);

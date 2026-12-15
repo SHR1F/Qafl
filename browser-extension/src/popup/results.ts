@@ -81,12 +81,11 @@ export function rowElement(
   row.dataset.selected = String(selected);
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', String(selected));
-  row.setAttribute(
-    'aria-label',
-    entry.expired ? `${entry.title}, ${caption}, ${env.t('expired')}` : `${entry.title}, ${caption}`,
-  );
+  const displayTitle = entry.title || entry.username;
+  const ariaParts = [displayTitle, caption, ...(entry.expired ? [env.t('expired')] : [])].filter(Boolean);
+  row.setAttribute('aria-label', ariaParts.join(', '));
 
-  const title = el('span', 'row-title', entry.title || entry.username);
+  const title = el('span', 'row-title', displayTitle);
   const captionEl = el('span', `row-caption${entry.expired ? ' expired' : ''}`, caption);
   if (entry.expired) captionEl.title = env.t('expired');
   const text = el('div', 'row-text', title, captionEl);
@@ -101,9 +100,9 @@ export function rowElement(
     actions.append(actionButton(env, entry, 'totp', env.t('copyCode'), true));
   }
 
-  row.append(tile(entry.title || entry.username), text, actions);
+  row.append(tile(displayTitle), text, actions);
   row.addEventListener('click', () => {
-    if (selected) handlers.onOpen(entry);
+    if (row.dataset.selected === 'true') handlers.onOpen(entry);
     else handlers.onSelect(globalIndex);
   });
   return row;
@@ -113,6 +112,8 @@ const scrollCleanups = new WeakMap<HTMLElement, () => void>();
 
 export interface MountedRows {
   ensureVisible(globalIndex: number): void;
+  setSelected(globalIndex: number): void;
+  destroy(): void;
 }
 
 /**
@@ -131,17 +132,60 @@ export function mountRows(
 ): MountedRows {
   scrollCleanups.get(container)?.();
   scrollCleanups.delete(container);
+  let active = selected;
   const makeRow = (entry: EntrySummary, localIndex: number) =>
-    rowElement(entry, offset + localIndex, offset + localIndex === selected, env, handlers);
+    rowElement(entry, offset + localIndex, offset + localIndex === active, env, handlers);
+
+  const setSelected = (nextSelected: number) => {
+    const prev = active;
+    active = nextSelected;
+    if (prev === nextSelected) return;
+    if (prev >= offset && prev < offset + entries.length) {
+      const prevRow = container.querySelector<HTMLElement>(`#popup-row-${prev}`);
+      if (prevRow) {
+        prevRow.dataset.selected = 'false';
+        prevRow.setAttribute('aria-selected', 'false');
+      }
+    }
+    if (nextSelected >= offset && nextSelected < offset + entries.length) {
+      const nextRow = container.querySelector<HTMLElement>(`#popup-row-${nextSelected}`);
+      if (nextRow) {
+        nextRow.dataset.selected = 'true';
+        nextRow.setAttribute('aria-selected', 'true');
+      }
+    }
+  };
 
   if (entries.length <= VIRTUALIZE_AT) {
     container.replaceChildren(...entries.map((entry, i) => makeRow(entry, i)));
     tickRowRings(container);
     return {
-      ensureVisible() {},
+      ensureVisible(globalIndex: number) {
+        const local = globalIndex - offset;
+        if (local < 0 || local >= entries.length) return;
+        const row = container.querySelector<HTMLElement>(`#popup-row-${globalIndex}`);
+        if (!row) return;
+        const rowRect = row.getBoundingClientRect();
+        const scrollRect = scrollEl.getBoundingClientRect();
+        const viewHeight = scrollEl.clientHeight || 400;
+        const rowHeight = rowRect.height || ROW_HEIGHT;
+        const hasGeometry = rowRect.height > 0 || rowRect.top !== 0 || scrollRect.top !== 0;
+        const rowTop = hasGeometry
+          ? rowRect.top - scrollRect.top + scrollEl.scrollTop
+          : (row.offsetTop || local * ROW_HEIGHT);
+        const viewTop = scrollEl.scrollTop;
+        if (rowTop < viewTop) scrollEl.scrollTop = rowTop;
+        else if (rowTop + rowHeight > viewTop + viewHeight) {
+          scrollEl.scrollTop = rowTop + rowHeight - viewHeight;
+        }
+      },
+      setSelected,
+      destroy() {},
     };
   }
 
+  let rafPending = false;
+  let rafId = 0;
   const renderWindow = () => {
     const viewport = scrollEl.clientHeight || 400;
     const containerRect = container.getBoundingClientRect();
@@ -161,9 +205,24 @@ export function mountRows(
     tickRowRings(container);
   };
   renderWindow();
-  const onScroll = () => renderWindow();
+  const onScroll = () => {
+    if (rafPending) return;
+    rafPending = true;
+    const schedule = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (cb: FrameRequestCallback) => setTimeout(() => cb(0), 0) as unknown as number;
+    rafId = schedule(() => {
+      rafPending = false;
+      renderWindow();
+    });
+  };
   scrollEl.addEventListener('scroll', onScroll, { passive: true });
-  const cleanup = () => scrollEl.removeEventListener('scroll', onScroll);
+  const cleanup = () => {
+    scrollEl.removeEventListener('scroll', onScroll);
+    if (rafPending && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    rafPending = false;
+    scrollCleanups.delete(container);
+  };
   scrollCleanups.set(container, cleanup);
 
   return {
@@ -182,6 +241,8 @@ export function mountRows(
       }
       renderWindow();
     },
+    setSelected,
+    destroy: cleanup,
   };
 }
 
@@ -199,7 +260,7 @@ export function renderResults(
   container.setAttribute('aria-label', env.t('vault'));
   if (!entries.length) {
     container.replaceChildren(el('div', 'no-results', env.t('noResults')));
-    return { ensureVisible() {} };
+    return { ensureVisible() {}, setSelected() {}, destroy() {} };
   }
   return mountRows(container, scrollEl, entries, 0, selected, env, handlers);
 }

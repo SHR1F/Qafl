@@ -37,6 +37,14 @@
       "host": "accounts.qafl.test",
       "login": "shefo.home@qafl.test",
       "password": "e2e-accounts-home-1"
+    },
+    {
+      "uuid": "66666666-6666-4666-8666-666666666666",
+      "name": "Manual only QAFL",
+      "host": "skip.qafl.test",
+      "login": "manual@qafl.test",
+      "password": "e2e-skip-password-1",
+      "skipAutoSubmit": true
     }
   ]
 }

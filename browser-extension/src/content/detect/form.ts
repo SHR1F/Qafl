@@ -39,14 +39,103 @@ export interface FormFields {
 
 export type DetectedIntent = FormIntent | 'ignore';
 
+function parsedOpacity(value: string): number {
+  if (!value) return 1;
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 1;
+}
+
+function hidesByClip(style: CSSStyleDeclaration): boolean {
+  const clip = style.clip;
+  if (clip && /^rect\(\s*0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?[\s,]+0(?:px)?\s*\)$/i.test(clip)) return true;
+  const clipPath = style.clipPath;
+  if (clipPath && clipPath !== 'none'
+    && /(?:inset\(\s*(?:[5-9]\d|100)%|circle\(\s*0(?:px|%)?\b|ellipse\(\s*0(?:px|%)?\b)/i.test(clipPath)) {
+    return true;
+  }
+  return false;
+}
+
+function isShownControl(control: HTMLElement): boolean {
+  const view = control.ownerDocument.defaultView;
+  if (!view) return false;
+  if (control.hidden || control.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+  const style = view.getComputedStyle(control);
+  if (style.display === 'none' || style.visibility === 'hidden' || parsedOpacity(style.opacity) === 0) return false;
+  const rect = control.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
 function passesUsable(input: HTMLInputElement, minWidth: number, minHeight: number): boolean {
   if (!input.isConnected || input.disabled || input.readOnly || input.matches(':disabled')
     || input.closest('[hidden], [inert], [aria-hidden="true"]') || input.type === 'hidden') return false;
+  const view = input.ownerDocument.defaultView;
+  if (!view) return false;
   const size = input.getBoundingClientRect();
   if (size.width < minWidth || size.height < minHeight) return false;
-  const computed = input.ownerDocument.defaultView?.getComputedStyle(input);
-  return !!computed && computed.visibility === 'visible' && computed.display !== 'none'
-    && computed.opacity !== '0' && (input.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) ?? true);
+  const computed = view.getComputedStyle(input);
+  if (!computed || computed.visibility !== 'visible' || computed.display === 'none'
+    || computed.pointerEvents === 'none' || hidesByClip(computed)) return false;
+
+  let opacity = parsedOpacity(computed.opacity);
+  if (opacity < 0.5) return false;
+  let fixed = computed.position === 'fixed';
+  let absolute = computed.position === 'absolute';
+
+  let current: Element | null = input.parentElement;
+  if (!current) {
+    const root = input.getRootNode();
+    current = root instanceof ShadowRoot ? root.host : null;
+  }
+  while (current) {
+    const style = view.getComputedStyle(current);
+    opacity *= parsedOpacity(style.opacity);
+    if (opacity < 0.5 || style.display === 'none' || style.visibility === 'hidden'
+      || style.visibility === 'collapse' || hidesByClip(style)) return false;
+    if (style.position === 'fixed') fixed = true;
+    const isRoot = current === input.ownerDocument.documentElement || current === input.ownerDocument.body;
+    if (!fixed && !isRoot) {
+      const clipsAbsolute = !absolute || style.position !== 'static' || (!!style.transform && style.transform !== 'none');
+      if (clipsAbsolute) {
+        const ox = style.overflowX || style.overflow;
+        const oy = style.overflowY || style.overflow;
+        if (ox === 'hidden' || ox === 'clip' || oy === 'hidden' || oy === 'clip') {
+          const aRect = current.getBoundingClientRect();
+          if ((ox === 'hidden' || ox === 'clip')
+            && Math.min(aRect.right, size.right) - Math.max(aRect.left, size.left) < minWidth) {
+            return false;
+          }
+          if ((oy === 'hidden' || oy === 'clip')
+            && Math.min(aRect.bottom, size.bottom) - Math.max(aRect.top, size.top) < minHeight) {
+            return false;
+          }
+        }
+      }
+    }
+    if (style.position === 'absolute') absolute = true;
+    const parent: Element | null = current.parentElement;
+    if (parent) {
+      current = parent;
+    } else {
+      const root = current.getRootNode();
+      current = root instanceof ShadowRoot ? root.host : null;
+    }
+  }
+
+  const scrollX = view.scrollX || 0;
+  const scrollY = view.scrollY || 0;
+  if (fixed && view.innerWidth > 0 && view.innerHeight > 0) {
+    if (size.right <= 0 || size.left >= view.innerWidth || size.bottom <= 0 || size.top >= view.innerHeight) return false;
+  } else {
+    if (size.bottom + Math.max(0, scrollY) <= 0) return false;
+    const docEl = input.ownerDocument.documentElement;
+    const docRtl = docEl.dir === 'rtl' || view.getComputedStyle(docEl).direction === 'rtl';
+    if (!docRtl && size.right + Math.max(0, scrollX) <= 0) return false;
+    if (docRtl && size.right + scrollX < -2000) return false;
+    if (view.innerWidth > 0 && size.left + scrollX > Math.max(view.innerWidth, 1200) * 4) return false;
+  }
+
+  return input.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) ?? true;
 }
 
 /**
@@ -316,7 +405,14 @@ export function detectIntent(fields: FormFields, scope: ParentNode): DetectedInt
   if (newCount === 1 && !hasPassword) return 'signup';
   if (hasPassword) return 'login';
   if (fields.otp || fields.otpGroup) return 'otp';
-  if (fields.username && scope instanceof Element && hasNextButton(scope)) return 'identifierFirst';
+  if (fields.username && scope instanceof Element) {
+    if (hasNextButton(scope)) return 'identifierFirst';
+    // A buttonless <form> with an explicit username field submits on Enter.
+    if (scope instanceof HTMLFormElement && autocompleteTokens(fields.username).includes('username')
+      && collectMatching(scope, ACTION_CONTROLS).every(control => !isShownControl(control))) {
+      return 'identifierFirst';
+    }
+  }
   return 'ignore';
 }
 

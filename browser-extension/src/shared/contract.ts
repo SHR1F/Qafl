@@ -18,6 +18,8 @@ export interface SessionState {
   /** 2 when the desktop answers qafl-capabilities, else 1 (site logins only). */
   protocol: 1 | 2;
   compatibility: Compatibility;
+  /** Desktop capability flags reported by qafl-capabilities, when known. */
+  features?: string[];
 }
 
 /** Never carries a secret. */
@@ -174,7 +176,7 @@ export type BackgroundEvent =
 
 /** Events a content script sends about the page (fire-and-forget). */
 export type PageEvent =
-  | { type: 'fieldsDetected'; intent: FormIntent; kinds: FieldKind[] }
+  | { type: 'fieldsDetected'; intent: FormIntent; kinds: FieldKind[]; account?: string }
   | { type: 'loginSubmitted'; url: string; username: string; password: string; intent: FormIntent }
   | { type: 'loginSucceeded'; url: string }
   | { type: 'loginFailed'; url: string }

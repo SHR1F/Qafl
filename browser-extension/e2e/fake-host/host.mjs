@@ -242,7 +242,7 @@ function handle(packet) {
         entries: matched.map(entry => ({
           uuid: entry.uuid, name: entry.name, login: entry.login, password: entry.password,
           ...(entry.totpSecret ? { totp: 'present' } : {}),
-          expired: 'false', skipAutoSubmit: 'false',
+          expired: 'false', skipAutoSubmit: entry.skipAutoSubmit ? 'true' : 'false',
         })),
       };
       break;

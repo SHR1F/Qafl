@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flow 8: account chip with "Not you?" on the password step</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 32px; color: #111; }
+    .card { width: 380px; border: 1px solid #d4d4d8; border-radius: 8px; padding: 24px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { display: block; width: 320px; height: 36px; padding: 4px 10px; margin-bottom: 14px; font-size: 14px; }
+    button { height: 36px; padding: 0 18px; font-size: 14px; cursor: pointer; }
+    .chip { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 18px; background: #f3f4f6; margin-bottom: 12px; }
+    .chip button, .chip a { height: auto; padding: 2px 6px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Sign in</h1>
+    <form id="email-form" novalidate>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username">
+      <button id="next-btn" type="submit">Next</button>
+    </form>
+    <div id="password-step" hidden>
+      <!-- The chosen account comes first, with ways to change it, before the real Sign in button. -->
+      <div class="chip" id="chip">
+        <span id="chip-email"></span>
+        <a href="#" id="not-you">Not you?</a>
+        <button type="button" id="switch-account">Switch account</button>
+      </div>
+      <form id="password-form" novalidate>
+        <button type="button" id="use-another">Use another account</button>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password">
+        <button id="signin-btn" type="submit">Sign in</button>
+      </form>
+    </div>
+    <pre id="state">{"signedIn":"","changedAccount":"0"}</pre>
+  </main>
+  <script>
+    const ACCOUNTS = {
+      'alice@qafl.test': 'e2e-login-password-1',
+      'shefo.work@qafl.test': 'e2e-accounts-work-1',
+      'shefo.home@qafl.test': 'e2e-accounts-home-1',
+    };
+    const emailForm = document.getElementById('email-form');
+    const passwordStep = document.getElementById('password-step');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const stateEl = document.getElementById('state');
+    let chosenEmail = '';
+    let changedAccount = 0;
+    const write = extra => {
+      stateEl.textContent = JSON.stringify({ signedIn: '', changedAccount: String(changedAccount), ...extra });
+    };
+    const backToEmail = event => {
+      event.preventDefault();
+      changedAccount += 1;
+      passwordStep.hidden = true;
+      emailForm.hidden = false;
+      write({});
+    };
+    for (const id of ['not-you', 'switch-account', 'use-another']) {
+      document.getElementById(id).addEventListener('click', backToEmail);
+    }
+    emailForm.addEventListener('submit', event => {
+      event.preventDefault();
+      chosenEmail = emailInput.value.trim();
+      if (!chosenEmail) return;
+      document.getElementById('chip-email').textContent = chosenEmail;
+      emailForm.hidden = true;
+      passwordStep.hidden = false;
+    });
+    document.getElementById('password-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const ok = ACCOUNTS[chosenEmail] !== undefined && ACCOUNTS[chosenEmail] === passwordInput.value;
+      write(ok ? { signedIn: chosenEmail } : { error: 'invalid' });
+      if (ok) passwordStep.hidden = true;
+    });
+  </script>
+</body>
+</html>

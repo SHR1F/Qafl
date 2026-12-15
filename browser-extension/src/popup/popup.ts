@@ -37,7 +37,7 @@ import {
 import { renderResults, tickRowRings, type MountedRows } from './results';
 import { makeTranslator } from './strings';
 import { applyLanguage, resolveLanguage, watchLanguage, type UiLanguage } from '../shared/language';
-import { loadSettings } from '../shared/settings';
+import { clipboardDigest } from '../shared/clipboard';
 import { renderState, versionCard } from './states';
 
 const DEFAULT_GENERATOR: GeneratorOptions = {
@@ -94,6 +94,7 @@ let generatorRendered = false;
 let showSave = false;
 let saveData: SaveFormData = { site: '', url: '', title: '', username: '', password: '' };
 let mounted: MountedRows | undefined;
+let firstRowsMarked = false;
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchSequence = 0;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -122,6 +123,24 @@ const env: PopupEnv = {
   async copyField(entry, field) {
     const result = await request('copy', { uuid: entry.uuid, field });
     env.toast(result.clearsInSeconds > 0 ? t('copiedClears', { seconds: result.clearsInSeconds }) : t('copied'));
+  },
+  async copyText(value) {
+    await navigator.clipboard.writeText(value);
+    let clearsInSeconds = 0;
+    try {
+      const hash = await clipboardDigest(value);
+      const reply = (await chrome.runtime.sendMessage({ type: 'armClipboardClear', hash })) as
+        { ok?: boolean; value?: { clearsInSeconds?: number } } | undefined;
+      if (reply?.ok && typeof reply.value?.clearsInSeconds === 'number') {
+        clearsInSeconds = reply.value.clearsInSeconds;
+      }
+    } catch {
+      // Clearing is best effort; copying already succeeded.
+    }
+    env.toast(clearsInSeconds > 0 ? t('copiedClears', { seconds: clearsInSeconds }) : t('copied'));
+  },
+  get supportsShowEntry() {
+    return !!session?.features?.some(feature => feature === 'showEntry' || feature === 'show-entry');
   },
   forThisSite(entry) {
     return !!home && [...home.forSite, ...(home.otherAccounts ?? [])].some(item => item.uuid === entry.uuid);
@@ -196,11 +215,33 @@ const env: PopupEnv = {
   },
 };
 
+function clearMounted(): void {
+  mounted?.destroy();
+  mounted = undefined;
+}
+
+function updateSelection(nextIndex: number, scroll = false): void {
+  selected = clampIndex(nextIndex, flatRows().length);
+  mounted?.setSelected(selected);
+  if (scroll) mounted?.ensureVisible(selected);
+  const active = flatRows()[selected];
+  searchInput.setAttribute('aria-activedescendant', active ? `popup-row-${selected}` : '');
+}
+
+function hasTextSelection(target: HTMLElement | null): boolean {
+  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+    return target.selectionStart !== null && target.selectionEnd !== null
+      && target.selectionStart !== target.selectionEnd;
+  }
+  return !!window.getSelection()?.toString();
+}
+
 function isUnlocked(): boolean {
   return session?.connection.kind === 'unlocked';
 }
 
 async function afterSessionChange(): Promise<void> {
+  clearMounted();
   detailCleanup?.();
   detailCleanup = undefined;
   renderedDetailUuid = undefined;
@@ -239,7 +280,15 @@ function flatRows(): EntrySummary[] {
 }
 
 function updateStatus(): void {
-  const kind = session?.connection.kind ?? 'disconnected';
+  if (!session) {
+    // Not known yet (the popup paints before Qafl answers): claim no state.
+    delete statusEl.dataset.status;
+    statusEl.removeAttribute('title');
+    statusEl.setAttribute('aria-label', t('loading'));
+    searchInput.disabled = true;
+    return;
+  }
+  const kind = session.connection.kind;
   const label =
     kind === 'unlocked'
       ? t('statusUnlocked')
@@ -274,6 +323,7 @@ function render(): void {
   generatorTab.classList.toggle('active', currentTab === 'generator');
 
   if (currentTab === 'generator') {
+    clearMounted();
     detailCleanup?.();
     detailCleanup = undefined;
     detailEl.hidden = true;
@@ -288,6 +338,7 @@ function render(): void {
 
   listEl.hidden = false;
   if (detailEntry) {
+    clearMounted();
     listEl.hidden = true;
     detailEl.hidden = false;
     detailEl.className = rtl ? 'detail detail-rtl' : 'detail';
@@ -306,10 +357,10 @@ function render(): void {
   renderedDetailUuid = undefined;
   detailEl.hidden = true;
 
+  clearMounted();
   listEl.removeAttribute('role');
   listEl.removeAttribute('aria-label');
   listEl.replaceChildren();
-  mounted = undefined;
 
   if (!session) {
     listEl.append(el('div', 'state-card', el('p', 'state-loading', t('loading'))));
@@ -368,8 +419,7 @@ function render(): void {
     } else {
       mounted = renderResults(listEl, bodyEl, results, selected, env, {
         onSelect: index => {
-          selected = index;
-          render();
+          updateSelection(index);
           searchInput.focus();
         },
         onOpen: entry => env.openDetail(entry),
@@ -378,8 +428,7 @@ function render(): void {
   } else if (home) {
     mounted = renderHome(listEl, bodyEl, home, selected, env, {
       onSelect: index => {
-        selected = index;
-        render();
+        updateSelection(index);
         searchInput.focus();
       },
       onOpen: entry => env.openDetail(entry),
@@ -398,10 +447,18 @@ function render(): void {
   }
 
   if (card) listEl.prepend(card);
-  const active = flatRows()[selected];
+  const rows = flatRows();
+  const active = rows[selected];
   searchInput.setAttribute('aria-activedescendant', active ? `popup-row-${selected}` : '');
   tickRowRings(document);
   updateHints();
+  if (!firstRowsMarked && rows.length > 0) {
+    firstRowsMarked = true;
+    try {
+      performance.mark('qafl:popup-first-rows');
+      performance.measure('qafl:popup-open-to-rows', 'qafl:popup-boot-start', 'qafl:popup-first-rows');
+    } catch {}
+  }
 }
 
 function switchTab(tab: 'vault' | 'generator'): void {
@@ -466,7 +523,11 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
     }
     if (ctrl) {
       const key = event.key.toLowerCase();
-      if (key === 'c') { event.preventDefault(); copySelected('password'); }
+      if (key === 'c') {
+        if (hasTextSelection(target)) return;
+        event.preventDefault();
+        copySelected('password');
+      }
       else if (key === 'b') { event.preventDefault(); copySelected('username'); }
       else if (key === 't') { event.preventDefault(); copySelected('totp'); }
     }
@@ -523,16 +584,19 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     if (!rows.length) return;
     event.preventDefault();
-    selected = moveIndex(selected, rows.length, event.key === 'ArrowDown' ? 1 : -1);
-    render();
-    mounted?.ensureVisible(selected);
+    updateSelection(moveIndex(selected, rows.length, event.key === 'ArrowDown' ? 1 : -1), true);
     searchInput.focus();
     return;
   }
 
   if (ctrl) {
     const key = event.key.toLowerCase();
-    if (key === 'c') { event.preventDefault(); copySelected('password'); return; }
+    if (key === 'c') {
+      if (hasTextSelection(target)) return;
+      event.preventDefault();
+      copySelected('password');
+      return;
+    }
     if (key === 'b') { event.preventDefault(); copySelected('username'); return; }
     if (key === 't') { event.preventDefault(); copySelected('totp'); return; }
   }
@@ -659,10 +723,27 @@ function paintChrome(): void {
   );
 }
 
+async function consumePopupView(): Promise<'vault' | 'generator' | undefined> {
+  try {
+    const local = chrome.storage?.local;
+    if (!local) return undefined;
+    const data = await local.get('popupView');
+    if (data?.popupView === 'generator') {
+      void local.remove('popupView').catch(() => {});
+      return 'generator';
+    }
+  } catch {
+    // Storage unavailable; keep default tab.
+  }
+  return undefined;
+}
+
 async function boot(): Promise<void> {
-  setLanguage(resolveLanguage((await loadSettings().catch(() => undefined))?.language));
+  try { performance.mark('qafl:popup-boot-start'); } catch {}
   headerEl.prepend(mark(24));
   paintChrome();
+  // Paint the shell immediately on open; never hold a blank popup on IPC.
+  if (currentTab === 'vault') render();
   watchLanguage(next => {
     setLanguage(next);
     paintChrome();
@@ -671,17 +752,50 @@ async function boot(): Promise<void> {
     render();
   }, language);
 
-  await updateActiveTab();
-  const [sessionResult, settingsResult] = await Promise.allSettled([
-    request('getSession', {}),
-    request('getSettings', {}),
+  // Fire all independent queries in parallel (one settings fetch, zero waterfall).
+  const tabPromise = updateActiveTab();
+  const sessionPromise = request('getSession', {});
+  const settingsPromise = request('getSettings', {});
+  const viewPromise = consumePopupView();
+
+  let homeRendered = false;
+  const applySettings = settingsPromise.then(loaded => {
+    settings = loaded;
+    const nextLanguage = resolveLanguage(loaded.language);
+    const languageChanged = nextLanguage !== language;
+    if (languageChanged) {
+      setLanguage(nextLanguage);
+      paintChrome();
+      generatorRendered = false;
+      renderedDetailUuid = undefined;
+    }
+    if (homeRendered && (languageChanged || currentTab === 'vault' || currentTab === 'generator')) {
+      if (currentTab === 'generator') generatorRendered = false;
+      render();
+    }
+  }).catch(() => {});
+
+  const [, sessionResult, viewResult] = await Promise.allSettled([
+    tabPromise,
+    sessionPromise,
+    viewPromise,
   ]);
+  if (viewResult.status === 'fulfilled' && viewResult.value === 'generator') {
+    currentTab = 'generator';
+  }
   if (sessionResult.status === 'fulfilled') session = sessionResult.value;
-  if (settingsResult.status === 'fulfilled') settings = settingsResult.value;
+  if (currentTab === 'generator') {
+    await applySettings;
+    homeRendered = true;
+    render();
+    document.querySelector<HTMLElement>('#gen-copy')?.focus();
+    return;
+  }
   if (isUnlocked()) await refreshHome();
+  homeRendered = true;
   render();
   focusDefault();
-  if (currentTab === 'generator') document.querySelector<HTMLElement>('#gen-copy')?.focus();
+  void applySettings;
 }
 
 searchInput.addEventListener('input', onSearchInput);

@@ -53,10 +53,31 @@ interface OpenMenu extends MenuGate {
   height: number;
   observer?: IntersectionObserver;
   pending: boolean;
+  painted: boolean;
   resizeObserver?: ResizeObserver;
 }
 
 let open: OpenMenu | undefined;
+
+function perfMark(name: string): void {
+  try { performance.mark(name); } catch {}
+}
+
+function perfMeasure(name: string, start: string, end: string): void {
+  try { performance.measure(name, start, end); } catch {}
+}
+
+function deepActiveElement(doc: Document): Element | null {
+  let active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
+/** Whether the inline menu is currently open (optionally for a specific field). */
+export function isInlineMenuOpen(anchor?: HTMLInputElement): boolean {
+  if (!open) return false;
+  return anchor ? open.anchor === anchor : true;
+}
 
 export function openInlineMenu(
   anchor: HTMLInputElement, kind: FieldKind, url: string, hooks: InlineMenuHooks = {},
@@ -65,12 +86,14 @@ export function openInlineMenu(
   const doc = anchor.ownerDocument;
   const view = doc.defaultView;
   if (!view) return;
+  perfMark('qafl:menu-open-start');
   const token = randomToken();
   notifyBackground({ type: 'menuOpen', token, kind, url, account: hooks.account ?? '' });
 
+  const lang = languageOf(doc);
   const iframe = doc.createElement('iframe');
-  iframe.title = t(languageOf(doc), 'menuTitle');
-  const params: Record<string, string> = { token, kind, url };
+  iframe.title = t(lang, 'menuTitle');
+  const params: Record<string, string> = { token, kind, url, lang };
   if (hooks.crossOrigin) {
     params.xframe = hooks.crossOrigin.frame;
     params.xtop = hooks.crossOrigin.top;
@@ -94,7 +117,7 @@ export function openInlineMenu(
 
   const menu: OpenMenu = {
     token, anchor, hooks, iframe, visibleAt: Date.now(),
-    height: 120, intersectionTracked: false, pending: false,
+    height: 120, intersectionTracked: false, pending: false, painted: false,
   };
   open = menu;
   overlayParent(anchor).append(iframe);
@@ -221,7 +244,8 @@ function onKeydown(event: KeyboardEvent): void {
   // No isTrusted check here: this handler only moves focus into the menu or
   // closes it. Selection is gated in onMessage (trusted + delay + visibility).
   const doc = menu.anchor.ownerDocument;
-  if (event.key === 'ArrowDown' && doc.activeElement === menu.anchor) {
+  const onAnchor = deepActiveElement(doc) === menu.anchor;
+  if (event.key === 'ArrowDown' && onAnchor) {
     event.preventDefault();
     event.stopPropagation();
     menu.iframe.focus();
@@ -236,7 +260,7 @@ function onKeydown(event: KeyboardEvent): void {
     }
     return;
   }
-  if (event.key === 'Escape' && doc.activeElement === menu.anchor) {
+  if (event.key === 'Escape' && onAnchor) {
     event.preventDefault();
     closeInlineMenu();
   }
@@ -269,6 +293,11 @@ function onMessage(event: MessageEvent): void {
     if (height > 0) {
       menu.height = height;
       position();
+      if (!menu.painted) {
+        menu.painted = true;
+        perfMark('qafl:menu-first-paint');
+        perfMeasure('qafl:menu-open-to-paint', 'qafl:menu-open-start', 'qafl:menu-first-paint');
+      }
     }
     return;
   }

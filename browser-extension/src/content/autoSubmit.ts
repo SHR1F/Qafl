@@ -28,7 +28,7 @@ import { hintsOf, hits } from './detect/lexicon';
  */
 
 export type SubmitStop =
-  | 'insecure' | 'not-sign-in' | 'payment' | 'captcha' | 'other-site' | 'no-button';
+  | 'insecure' | 'not-sign-in' | 'payment' | 'captcha' | 'passkey' | 'other-site' | 'no-button';
 
 export interface SubmitPlan {
   /** The step being submitted. */
@@ -36,27 +36,41 @@ export interface SubmitPlan {
   button?: HTMLElement;
   /** Set when the form has no visible button: submit it the way Enter would. */
   form?: HTMLFormElement;
+  /** Last filled field for synthetic Enter dispatch on buttonless forms. */
+  lastField?: HTMLInputElement;
   stop?: SubmitStop;
 }
 
-const CONTROLS = 'button, input[type="submit"], input[type="image"], [role="button"]';
+const CONTROLS = 'button, input[type="submit"], input[type="button"], input[type="image"], [role="button"]';
 
 /** Buttons that do something other than continue this sign-in. */
 const NOT_SUBMIT = new RegExp([
   'sign ?up', 'register', 'create', 'join', 'forgot', 'reset', 'recover', 'passkey', 'security key',
+  'webauthn', 'not you', 'switch account', 'another account', 'different account', 'change account',
+  'change email', 'change user', 'use another', 'wrong account', 'edit email', '^change$',
   'another way', 'other way', 'try another', 'other options', 'back', 'cancel', 'show', 'hide', 'reveal',
   'google', 'apple', 'facebook', 'microsoft', 'github', 'twitter', 'linkedin', 'single sign', '\\bsso\\b',
   'qr', 'remember', 'help', 'privacy', 'terms',
   'إنشاء', 'نسيت', 'استعادة', 'إلغاء', 'رجوع', 'عودة', 'عرض', 'إظهار', 'إخفاء', 'مفتاح المرور', 'جوجل', 'آبل',
+  'لست أنت', 'ليس أنت', 'حساب آخر', 'تغيير الحساب', 'تبديل الحساب', 'تغيير البريد', 'مستخدم آخر',
 ].join('|'), 'i');
 
 const CAPTCHA_SELECTOR = [
   'iframe[src*="recaptcha" i]', 'iframe[src*="hcaptcha" i]', 'iframe[src*="challenges.cloudflare.com" i]',
   'iframe[src*="turnstile" i]', 'iframe[src*="arkoselabs" i]', 'iframe[src*="funcaptcha" i]',
   'iframe[src*="geetest" i]', 'iframe[title*="captcha" i]', '.g-recaptcha', '.h-captcha', '.cf-turnstile',
-  '[data-sitekey]', 'input[name*="captcha" i]', 'input[id*="captcha" i]', 'img[src*="captcha" i]',
-  'img[alt*="captcha" i]',
+  '[data-sitekey]', '[data-captcha]', 'input[name*="captcha" i]', 'input[id*="captcha" i]',
+  'input[aria-label*="captcha" i]', '[role="checkbox"][aria-label*="robot" i]',
+  'img[src*="captcha" i]', 'img[alt*="captcha" i]',
 ].join(', ');
+
+const PASSKEY_PROMPT_SELECTOR = [
+  '[data-passkey-prompt]', '[data-webauthn-prompt]',
+  '[id*="passkey-prompt" i]', '[class*="passkey-prompt" i]',
+  '[id*="webauthn-prompt" i]', '[class*="webauthn-prompt" i]',
+].join(', ');
+
+const PASSKEY_DIALOG_TEXT = /(?:use|verify|sign in with|touch|tap|insert)[\s\S]{0,40}(?:passkey|security key|authenticator|biometric|windows hello|touch id|face id)|مفتاح المرور|مفتاح الأمان/i;
 
 function secureContext(doc: Document): boolean {
   const location = doc.location;
@@ -91,6 +105,20 @@ export function hasCaptcha(doc: Document): boolean {
   return false;
 }
 
+/** An active passkey / security-key prompt on the page (WebAuthn call or visible prompt modal). */
+export function hasPasskeyPrompt(doc: Document, activeWebAuthn = false): boolean {
+  if (activeWebAuthn) return true;
+  for (const element of collectMatching(doc, PASSKEY_PROMPT_SELECTOR)) {
+    if (shown(element)) return true;
+  }
+  for (const dialog of collectMatching(doc, '[role="dialog"], [role="alertdialog"]')) {
+    if (!shown(dialog)) continue;
+    if (dialog.querySelector('input[type="password"]')) continue;
+    if (PASSKEY_DIALOG_TEXT.test(dialog.textContent ?? '')) return true;
+  }
+  return false;
+}
+
 /** Card, expiry or security-code fields in the form. */
 function hasPaymentFields(scope: ParentNode): boolean {
   return collectInputs(scope).some(input => {
@@ -115,6 +143,7 @@ export function submitButton(scope: ParentNode, lastField: HTMLInputElement): HT
   let best: { control: HTMLElement; score: number } | undefined;
   for (const control of collectMatching(scope, CONTROLS)) {
     if (!shown(control)) continue;
+    if (control.closest('[data-email], [data-identifier], [data-profile-identifier], .account-chip')) continue;
     const text = controlText(control);
     if (NOT_SUBMIT.test(text)) continue;
     if (control instanceof HTMLButtonElement && control.type !== 'submit' && control.form && !text) continue;
@@ -133,7 +162,12 @@ export function submitButton(scope: ParentNode, lastField: HTMLInputElement): HT
  * Whether and how to submit the form just filled. `filled` are the fields
  * written by this fill, in order.
  */
-export function planSubmit(scope: ParentNode, fields: FormFields, filled: HTMLInputElement[]): SubmitPlan {
+export function planSubmit(
+  scope: ParentNode,
+  fields: FormFields,
+  filled: HTMLInputElement[],
+  options: { passkeyActive?: boolean } = {},
+): SubmitPlan {
   const doc = filled[0]?.ownerDocument;
   if (!doc || !filled.length) return { stop: 'no-button' };
   if (!secureContext(doc)) return { stop: 'insecure' };
@@ -142,6 +176,7 @@ export function planSubmit(scope: ParentNode, fields: FormFields, filled: HTMLIn
   if (!step) return { stop: 'not-sign-in' };
   if (hasPaymentFields(scope)) return { stop: 'payment', step };
   if (hasCaptcha(doc)) return { stop: 'captcha', step };
+  if (hasPasskeyPrompt(doc, options.passkeyActive)) return { stop: 'passkey', step };
   if (!filled.every(input => safeFormDestination(input))) return { stop: 'other-site', step };
   const last = filled[filled.length - 1];
   const button = submitButton(scope, last);
@@ -149,15 +184,15 @@ export function planSubmit(scope: ParentNode, fields: FormFields, filled: HTMLIn
   if (button) return { step, button };
   const form = last.form;
   // A form with no visible button submits on Enter; do the same.
-  if (form && collectMatching(form, CONTROLS).every(control => !shown(control))) return { step, form };
+  if (form && collectMatching(form, CONTROLS).every(control => !shown(control))) return { step, form, lastField: last };
   return { stop: 'no-button', step };
 }
 
 /**
- * Press once. A button that the page enables only after its own validation
- * gets up to a second to become enabled; it is never pressed twice.
+ * Wait until the planned button is enabled (up to waitMs) and confirm the
+ * planned target is still connected. Returns true when ready to press.
  */
-export async function pressOnce(plan: SubmitPlan, waitMs = 1000): Promise<boolean> {
+export async function waitUntilReady(plan: SubmitPlan, waitMs = 1000): Promise<boolean> {
   const view = (plan.button ?? plan.form)?.ownerDocument.defaultView;
   if (!view) return false;
   if (plan.button) {
@@ -165,14 +200,39 @@ export async function pressOnce(plan: SubmitPlan, waitMs = 1000): Promise<boolea
     while (disabled(plan.button) && Date.now() - started < waitMs) {
       await new Promise(resolve => view.setTimeout(resolve, 50));
     }
+    return !disabled(plan.button) && plan.button.isConnected;
+  }
+  return !!plan.form?.isConnected;
+}
+
+/** Execute the prepared press synchronously (never called twice). */
+export function executePress(plan: SubmitPlan): boolean {
+  if (plan.button) {
     if (disabled(plan.button) || !plan.button.isConnected) return false;
     plan.button.click();
     return true;
   }
   if (plan.form?.isConnected) {
+    const view = plan.form.ownerDocument.defaultView;
+    if (plan.lastField?.isConnected && view) {
+      const enter = new view.KeyboardEvent('keydown', {
+        key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
+        bubbles: true, cancelable: true, composed: true,
+      });
+      if (!plan.lastField.dispatchEvent(enter)) return true;
+    }
     if (typeof plan.form.requestSubmit === 'function') plan.form.requestSubmit();
     else plan.form.submit();
     return true;
   }
   return false;
+}
+
+/**
+ * Press once. A button that the page enables only after its own validation
+ * gets up to a second to become enabled; it is never pressed twice.
+ */
+export async function pressOnce(plan: SubmitPlan, waitMs = 1000): Promise<boolean> {
+  if (!(await waitUntilReady(plan, waitMs))) return false;
+  return executePress(plan);
 }

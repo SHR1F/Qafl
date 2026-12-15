@@ -218,8 +218,7 @@ export function renderGenerator(
   copy.id = 'gen-copy';
   copy.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(current);
-      env.toast(env.t('copied'));
+      await env.copyText(current);
     } catch {
       env.toast(env.t('error'), true);
     }

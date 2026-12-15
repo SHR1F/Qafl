@@ -19,6 +19,7 @@ import type {
 } from '../shared/contract';
 import { generate } from '../shared/generator';
 import { hostOf, registrableDomain } from '../shared/psl';
+import { openableUrl } from '../shared/url';
 import { copyWithAutoClear } from '../shared/clipboard';
 import type { ClipboardTarget } from '../shared/clipboard';
 import type { SettingsPatch } from '../shared/settings';
@@ -157,17 +158,7 @@ async function keepGenerated(
   }
 }
 
-/** An item's address as a page to open: http(s) only, never javascript:, data: or a file. */
-export function openableUrl(raw: string): string | undefined {
-  try {
-    const url = new URL(raw.includes('://') ? raw : 'https://' + raw);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
-    if (!url.hostname || url.username || url.password) return undefined;
-    return url.href;
-  } catch {
-    return undefined;
-  }
-}
+export { openableUrl };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -544,9 +535,12 @@ async function handlePageEvent(
     case 'fieldsDetected': {
       if (!FORM_INTENTS.has(message.intent as string) || !Array.isArray(message.kinds) || message.kinds.length > 8
         || !message.kinds.every(kind => typeof kind === 'string' && FIELD_KINDS.has(kind))) return false;
+      const account = message.account === undefined ? undefined : boundedString(message.account, 254);
+      if (message.account !== undefined && account === undefined) return false;
       const frame = {
         tabId: context.tabId, frameId: context.frameId, url, origin: context.origin,
         intent: message.intent as FormIntent, kinds: message.kinds as FieldKind[], ts: Date.now(),
+        ...(account?.trim() ? { account: account.trim() } : {}),
       };
       deps.frames.record(frame);
       // The next step of a sign-in the person started with one pick.
@@ -692,15 +686,23 @@ export async function handleMessage(
   const pagePath = extensionPagePath(sender, runtimeId);
   const context = contentContext(sender);
 
-  // Internal clipboard arming from an extension page (shared/ui.ts legacy).
+  // Internal clipboard arming from an extension page (notes, generator, shared/ui.ts).
   if (type === 'armClipboardClear') {
     if (!pagePath || pagePath === '/offscreen.html') return fail('Request rejected');
     const hash = boundedString(message.hash, 64);
+    const defaultSeconds = deps.session.clipboardClearSeconds > 0 ? Math.trunc(deps.session.clipboardClearSeconds) : 0;
     const delayMs = message.delayMs === undefined
-      ? deps.session.clipboardClearSeconds * 1000
-      : intInRange(message.delayMs, 1, 600_000);
+      ? defaultSeconds * 1000
+      : intInRange(message.delayMs, 0, 600_000);
     if (!hash || !/^[0-9a-f]{64}$/.test(hash) || delayMs === undefined) return fail('Invalid clipboard clear');
-    return { ok: await deps.armOffscreen(hash, delayMs) };
+    if (delayMs === 0) return { ok: true, value: { clearsInSeconds: 0 } };
+    const clearsInSeconds = Math.max(1, Math.round(delayMs / 1000));
+    if (deps.clipboardTarget === 'background') {
+      deps.armBackgroundClear(hash, delayMs);
+      return { ok: true, value: { clearsInSeconds } };
+    }
+    const armed = await deps.armOffscreen(hash, delayMs);
+    return { ok: armed, value: { clearsInSeconds: armed ? clearsInSeconds : 0 } };
   }
 
   // WebAuthn relay: only from a page's top frame, validated against the sender's own origin.
@@ -712,6 +714,8 @@ export async function handleMessage(
       || JSON.stringify(message.publicKey).length > 65_536) {
       return fail('Invalid passkey request');
     }
+    // An active passkey prompt ends any auto sign-in run and leaves the step to the user.
+    await deps.autoSignIn?.end(context.tabId).catch(() => undefined);
     const value = await deps.session.passkey(action, context.url.origin, message.publicKey).catch(() => null);
     return { ok: true, value };
   }

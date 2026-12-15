@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flow 7b — One-Time Code 6 Split Boxes</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 32px; color: #111; }
+    .card { width: 400px; border: 1px solid #d4d4d8; border-radius: 8px; padding: 24px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input.wide { display: block; width: 320px; height: 36px; padding: 4px 10px; margin-bottom: 14px; font-size: 14px; }
+    .otp-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .otp-box { width: 44px; height: 48px; text-align: center; font-size: 20px; }
+    button { height: 36px; padding: 0 18px; font-size: 14px; cursor: pointer; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Sign in</h1>
+    <form id="email-form" novalidate>
+      <label for="email">Email</label>
+      <input class="wide" id="email" name="email" type="email" autocomplete="username">
+      <button id="next-btn" type="submit">Next</button>
+    </form>
+    <form id="password-form" novalidate hidden>
+      <label for="password">Password</label>
+      <input class="wide" id="password" name="password" type="password" autocomplete="current-password">
+      <button id="signin-btn" type="submit">Sign in</button>
+    </form>
+    <form id="otp-form" novalidate hidden>
+      <label>Enter 6-digit verification code</label>
+      <div class="otp-row">
+        <input class="otp-box" id="d1" name="d1" type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1">
+        <input class="otp-box" id="d2" name="d2" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2">
+        <input class="otp-box" id="d3" name="d3" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3">
+        <input class="otp-box" id="d4" name="d4" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4">
+        <input class="otp-box" id="d5" name="d5" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5">
+        <input class="otp-box" id="d6" name="d6" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6">
+      </div>
+      <button id="verify-btn" type="submit">Verify</button>
+    </form>
+    <section id="signed-in" hidden><h2>Welcome</h2></section>
+    <pre id="state">{"signedIn":"","otp":""}</pre>
+  </main>
+  <script>
+    const emailForm = document.getElementById('email-form');
+    const passwordForm = document.getElementById('password-form');
+    const otpForm = document.getElementById('otp-form');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const boxes = Array.from(document.querySelectorAll('.otp-box'));
+    const stateEl = document.getElementById('state');
+    let chosenEmail = '';
+
+    emailForm.addEventListener('submit', event => {
+      event.preventDefault();
+      chosenEmail = emailInput.value.trim();
+      if (!chosenEmail) return;
+      emailForm.hidden = true;
+      passwordForm.hidden = false;
+    });
+
+    passwordForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (chosenEmail === 'alice@qafl.test' && passwordInput.value === 'e2e-login-password-1') {
+        passwordForm.hidden = true;
+        otpForm.hidden = false;
+      }
+    });
+
+    otpForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const code = boxes.map(box => box.value.trim()).join('');
+      if (/^\d{6}$/.test(code)) {
+        otpForm.hidden = true;
+        document.getElementById('signed-in').hidden = false;
+        stateEl.textContent = JSON.stringify({ signedIn: chosenEmail, otp: code });
+      }
+    });
+  </script>
+</body>
+</html>

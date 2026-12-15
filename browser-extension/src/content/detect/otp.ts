@@ -16,8 +16,11 @@
 import { numericish } from './classify';
 
 export function isOtpBox(input: HTMLInputElement): boolean {
-  return input.maxLength === 1 && ['text', 'tel', 'number', ''].includes(input.type)
-    && (numericish(input) || (input.getAttribute('autocomplete')?.includes('one-time-code') ?? false));
+  const singleChar = input.maxLength === 1 || input.getAttribute('maxlength') === '1';
+  if (!singleChar || !['text', 'tel', 'number', ''].includes(input.type)) return false;
+  if (numericish(input) || (input.getAttribute('autocomplete')?.includes('one-time-code') ?? false)) return true;
+  const hint = [input.name, input.id, input.getAttribute('aria-label') ?? ''].join(' ');
+  return /\b(otp|code|digit|pin)\b/i.test(hint);
 }
 
 /**

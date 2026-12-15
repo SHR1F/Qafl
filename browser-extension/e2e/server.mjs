@@ -23,14 +23,54 @@ import { extname, resolve, sep } from 'node:path';
  * so each host is a real distinct origin. The navigation-success login
  * POSTs here and is redirected to /welcome.html.
  */
+function readFormBody(request, maxBytes = 4096) {
+  return new Promise(resolveBody => {
+    const chunks = [];
+    let size = 0;
+    request.on('data', chunk => {
+      size += chunk.length;
+      if (size <= maxBytes) chunks.push(chunk);
+    });
+    request.on('end', () => resolveBody(new URLSearchParams(Buffer.concat(chunks).toString('utf8'))));
+    request.on('error', () => resolveBody(new URLSearchParams()));
+  });
+}
+
+const VALID_TEST_PASSWORDS = {
+  'alice@qafl.test': 'e2e-login-password-1',
+  'shefo.work@qafl.test': 'e2e-accounts-work-1',
+  'shefo.home@qafl.test': 'e2e-accounts-home-1',
+};
+
 export function createServer({ cert, key, sitesDir, fixturesDir }) {
   const server = createHttpsServer({ cert, key }, async (request, response) => {
     try {
       const url = new URL(request.url, 'https://localhost');
+      const host = String(request.headers.host ?? '');
       if (request.method === 'POST' && url.pathname === '/submit-login') {
         request.resume();
-        const host = String(request.headers.host ?? '');
         response.writeHead(302, { location: `https://${host}/welcome.html` });
+        response.end();
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/fixtures/autosignin/02-nav-password.html') {
+        const form = await readFormBody(request);
+        const email = (form.get('email') ?? '').trim();
+        response.writeHead(303, {
+          location: `https://${host}/fixtures/autosignin/02-nav-password.html?email=${encodeURIComponent(email)}`,
+        });
+        response.end();
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/fixtures/autosignin/02-nav-complete') {
+        const form = await readFormBody(request);
+        const email = (form.get('email') ?? '').trim().toLowerCase();
+        const password = form.get('password') ?? '';
+        const ok = VALID_TEST_PASSWORDS[email] !== undefined && VALID_TEST_PASSWORDS[email] === password;
+        const target = ok
+          ? `https://${host}/fixtures/autosignin/welcome.html?account=${encodeURIComponent(email)}`
+          : `https://${host}/fixtures/autosignin/02-nav-password.html?email=${encodeURIComponent(email)}&error=1`;
+        response.writeHead(303, { location: target });
         response.end();
         return;
       }
