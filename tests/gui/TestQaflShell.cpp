@@ -3463,8 +3463,8 @@ private slots:
             QCoreApplication::processEvents();
             QCOMPARE(dbWidget->getCurrentSearch(), Qafl::Layout::typeQuery("card"));
 
-            // Tab order reaches the visible categories (the static heading itself
-            // is not focusable) and then qaflTypeFilter.
+            // Tab order reaches the Categories heading (it folds the section), the visible
+            // categories and then qaflTypeFilter.
             allBtn->click();
             QCoreApplication::processEvents();
             safety->setFocus();
@@ -3475,7 +3475,6 @@ private slots:
                 QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
                 QCoreApplication::processEvents();
                 QWidget* focused = QApplication::focusWidget();
-                QVERIFY(focused != static_cast<QWidget*>(catHeader));
                 if (focused == loginCat) {
                     sawLoginCat = true;
                 } else if (focused == typeFilterBtn) {
