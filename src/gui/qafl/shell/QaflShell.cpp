@@ -586,7 +586,7 @@ namespace Qafl::Shell
                 if (!active) {
                     sb->setStyleSheet({});
                     help->setStyleSheet({});
-                    sb->setFixedHeight(24);
+                    sb->setFixedHeight(Metrics::s(24));
                     return;
                 }
                 const auto t = current();
