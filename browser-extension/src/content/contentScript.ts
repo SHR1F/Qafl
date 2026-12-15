@@ -134,8 +134,9 @@ function start() {
   }
 
   if (window === window.top) {
-    startPasskeyRelay(() => {
-      passkeyPromptActive = true;
+    // A passkey prompt is open while its request is pending: no auto press then.
+    startPasskeyRelay(active => {
+      passkeyPromptActive = active;
     });
   }
 

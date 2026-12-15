@@ -146,4 +146,30 @@ describe('popup keyboard shortcuts', () => {
     await vi.waitFor(() => expect(toast.hidden).toBe(false));
     await vi.waitFor(() => expect(toast.hidden).toBe(true), { timeout: 3000 });
   });
+
+  it('arrows move the highlight without rebuilding the list', async () => {
+    typeSearch('');
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
+    const before = [...document.querySelectorAll('.row')];
+    keydown(search(), { key: 'ArrowDown' });
+    const after = [...document.querySelectorAll('.row')];
+    // Same row elements: only the old and new active rows changed.
+    expect(after).toEqual(before);
+    expect(after.filter(row => (row as HTMLElement).dataset.selected === 'true')).toHaveLength(1);
+    expect(search().getAttribute('aria-activedescendant')).toBe(`popup-row-${after.findIndex(row =>
+      (row as HTMLElement).dataset.selected === 'true')}`);
+    keydown(search(), { key: 'ArrowUp' });
+  });
+
+  it('Ctrl+C with text selected in the search box copies that text, not a password', async () => {
+    const box = search();
+    box.value = 'alice';
+    box.setSelectionRange(0, 5);
+    const copies = fake.calls('copy').length;
+    const event = new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true, cancelable: true });
+    box.dispatchEvent(event);
+    expect(fake.calls('copy')).toHaveLength(copies);
+    expect(event.defaultPrevented).toBe(false);
+    box.value = '';
+  });
 });

@@ -248,5 +248,22 @@ describe('save card: choosing which login to update', () => {
     await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
     expect(sent.find(m => m.type === 'saveLogin')!.draft).toMatchObject({ updateUuid: 'u-new', username: 'alice' });
   });
+
+  it('drawing the card again adds no page listener, and a click outside closes the ⋯ menu', async () => {
+    await loadPrompt();
+    const add = vi.spyOn(win.document, 'addEventListener');
+    deliverDraft(saveDraft);
+    await vi.waitFor(() => expect(heading()).toContain('Save login'));
+    deliverDraft(saveDraft);
+    deliverDraft(saveDraft);
+    await vi.waitFor(() => expect(heading()).toContain('Save login'));
+    expect(add.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(0);
+    const more = doc().querySelector<HTMLButtonElement>('.more-button')!;
+    more.click();
+    const menu = doc().querySelector<HTMLElement>('.more-menu')!;
+    expect(menu.hidden).toBe(false);
+    doc().querySelector('#prompt')!.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+    expect(menu.hidden).toBe(true);
+  });
 });
 

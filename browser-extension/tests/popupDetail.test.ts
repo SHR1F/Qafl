@@ -142,14 +142,12 @@ describe('popup detail view', () => {
     await vi.waitFor(() => expect(close).toHaveBeenCalled());
   });
 
-  it('asks the desktop to open the item, then goes back', async () => {
+  it('hides "Open in Qafl" while the desktop cannot show an item, then goes back', async () => {
+    // Qafl for desktop does not answer qafl-show-entry yet: the button would always fail.
     const open = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
       b => b.textContent === 'Open in Qafl',
-    )!;
-    open.click();
-    await vi.waitFor(() =>
-      expect(fake.calls('openInQafl')).toContainEqual({ type: 'openInQafl', uuid: 'uuid-alice' }),
     );
+    expect(open).toBeUndefined();
     document.querySelector<HTMLButtonElement>('.detail-back')!.click();
     await vi.waitFor(() => expect(document.querySelector<HTMLElement>('#popup-detail')?.hidden).toBe(true));
     expect(document.activeElement?.id).toBe('popup-search');

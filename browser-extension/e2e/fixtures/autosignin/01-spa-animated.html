@@ -97,7 +97,12 @@
     document.getElementById('password-form').addEventListener('submit', event => {
       event.preventDefault();
       submits += 1;
-      const ok = chosenEmail === 'alice@qafl.test' && passwordInput.value === 'e2e-login-password-1';
+      const ACCOUNTS = {
+        'alice@qafl.test': 'e2e-login-password-1',
+        'shefo.work@qafl.test': 'e2e-accounts-work-1',
+        'shefo.home@qafl.test': 'e2e-accounts-home-1',
+      };
+      const ok = ACCOUNTS[chosenEmail] !== undefined && ACCOUNTS[chosenEmail] === passwordInput.value;
       const latency = window.__step2VisibleAt && window.__passwordFilledAt
         ? Math.round((window.__passwordFilledAt - window.__step2VisibleAt) * 10) / 10
         : -1;

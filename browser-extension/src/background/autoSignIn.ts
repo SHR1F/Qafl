@@ -76,6 +76,15 @@ function secure(url: string): boolean {
   }
 }
 
+/**
+ * A one-time code step: a code form, or a code box with no password field
+ * beside it. A password field that comes back with a code box is the
+ * password step again (a wrong password), never a code step.
+ */
+function otpStep(frame: { intent: FormIntent; kinds: FieldKind[] }): boolean {
+  return frame.intent === 'otp' || (frame.kinds.includes('otp') && !frame.kinds.includes('password'));
+}
+
 function listed(list: string[], url: string): boolean {
   const host = hostOf(url);
   const site = registrableDomain(url);
@@ -123,7 +132,7 @@ export class AutoSignIn {
     if (!run || !last || startedAt === undefined || last.at < startedAt) return;
     if (registrableDomain(last.frame.url) !== run.site) return;
     const due = run.next === 'otp'
-      ? (last.frame.intent === 'otp' || last.frame.kinds.includes('otp'))
+      ? otpStep(last.frame)
       : last.frame.intent === 'login' && last.frame.kinds.includes('password');
     if (due) void this.fieldsDetected(tabId, last.frame).catch(() => undefined);
   }
@@ -224,7 +233,7 @@ export class AutoSignIn {
       await this.end(tabId);
       return undefined;
     }
-    if ((frame.intent === 'otp' || frame.kinds.includes('otp')) && run.next === 'otp' && run.passwordSubmitted) {
+    if (otpStep(frame) && run.next === 'otp' && run.passwordSubmitted) {
       await this.end(tabId);
       if (!run.hasTotp) return undefined;
       return this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'otp', true);

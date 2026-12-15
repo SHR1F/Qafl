@@ -357,6 +357,18 @@ describe('inline menu: searching the whole vault', () => {
     expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u1' });
   });
 
+  it('Enter in the box takes a login row the person arrowed to, not the first result', async () => {
+    searchResults = [entry({ uuid: 'u1' })];
+    await loadMenu('password');
+    const input = await search('alice');
+    // The rows are u1, u2, the search box, then the results: arrow onto u2.
+    key(input, 'ArrowDown');
+    key(input, 'ArrowDown');
+    expect((doc().querySelector('.entry-row[data-active="true"]') as HTMLElement | null)?.dataset.uuid).toBe('u2');
+    key(input, 'Enter');
+    expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u2' });
+  });
+
   it('inside a frame from another site, logins saved for other sites are not offered', async () => {
     searchResults = [elsewhere];
     await loadMenu('password', '&xframe=idp.example.net&xtop=shop.example.com');

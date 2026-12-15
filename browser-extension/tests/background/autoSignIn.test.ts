@@ -133,6 +133,50 @@ describe('Sign in automatically: one pick, every step', () => {
 // Before this fix, a page that showed its next step (a code box) before the
 // background had recorded the press saw that step ignored for good: the
 // sign-in stopped at the code (seen on the QNB fixture in CI).
+describe('Sign in automatically: the "100% right account" rule', () => {
+  const picked = { uuid: 'u1', hasTotp: true, username: 'shefo.home@example.com' };
+
+  it('step two that names the picked account is filled with that item', async () => {
+    const { auto, fills } = setup();
+    await auto.picked(7, step1, picked, { filled: true, submitted: 'identifier' });
+    await auto.fieldsDetected(7, { ...loginFrame(), account: 'Shefo.Home@example.com' });
+    expect(fills).toEqual([{ frameId: 0, kind: 'login', submit: true }]);
+  });
+
+  it('step two that names another account is never filled, and the run ends', async () => {
+    const { auto, fills } = setup();
+    await auto.picked(7, step1, picked, { filled: true, submitted: 'identifier' });
+    expect(await auto.fieldsDetected(7, { ...loginFrame(), account: 'shefo.work@example.com' })).toBeUndefined();
+    expect(fills).toEqual([]);
+    expect(await auto.active(7)).toBeUndefined();
+    // Even when the page then shows the right account, nothing restarts.
+    await auto.fieldsDetected(7, { ...loginFrame(), account: 'shefo.home@example.com' });
+    expect(fills).toEqual([]);
+  });
+
+  it('a code step that names another account is never filled', async () => {
+    const { auto, fills } = setup();
+    await auto.picked(7, step2, picked, { filled: true, submitted: 'password' });
+    await auto.fieldsDetected(7, { ...otpFrame, account: 'someone.else@example.com' });
+    expect(fills).toEqual([]);
+  });
+
+  it('a password step that comes back with a code box is a wrong password, not a code step', async () => {
+    const { auto, fills } = setup();
+    await auto.picked(7, step2, picked, { filled: true, submitted: 'password' });
+    await auto.fieldsDetected(7, { frameId: 0, url: step2, intent: 'login', kinds: ['password', 'otp'] });
+    expect(fills).toEqual([]);
+    expect(await auto.active(7)).toBeUndefined();
+  });
+
+  it('a code box reported without a code form intent still counts as the code step', async () => {
+    const { auto, fills } = setup();
+    await auto.picked(7, step2, picked, { filled: true, submitted: 'password' });
+    await auto.fieldsDetected(7, { frameId: 0, url: otpPage, intent: 'login', kinds: ['otp'] });
+    expect(fills).toEqual([{ frameId: 0, kind: 'otp', submit: true }]);
+  });
+});
+
 describe('Sign in automatically: a next step that shows up before the press is recorded', () => {
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flow 10: the password step asks for a CAPTCHA or a passkey</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 32px; color: #111; }
+    .card { width: 380px; border: 1px solid #d4d4d8; border-radius: 8px; padding: 24px; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { display: block; width: 320px; height: 36px; padding: 4px 10px; margin-bottom: 14px; font-size: 14px; }
+    button { height: 36px; padding: 0 18px; font-size: 14px; cursor: pointer; }
+    .g-recaptcha { width: 300px; height: 74px; border: 1px solid #d4d4d8; margin-bottom: 14px; }
+    .dialog { border: 1px solid #d4d4d8; border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Sign in</h1>
+    <form id="email-form" novalidate>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username">
+      <button id="next-btn" type="submit">Next</button>
+    </form>
+    <div id="step2" hidden></div>
+    <pre id="state">{"signedIn":"","identifierSubmits":"0","passwordSubmits":"0"}</pre>
+  </main>
+  <script>
+    const mode = new URLSearchParams(location.search).get('mode') || 'captcha';
+    const stateEl = document.getElementById('state');
+    let identifierSubmits = 0;
+    let passwordSubmits = 0;
+    const write = () => {
+      stateEl.textContent = JSON.stringify({
+        signedIn: '', mode, identifierSubmits: String(identifierSubmits), passwordSubmits: String(passwordSubmits),
+      });
+    };
+    document.getElementById('email-form').addEventListener('submit', event => {
+      event.preventDefault();
+      if (!document.getElementById('email').value.trim()) return;
+      identifierSubmits += 1;
+      write();
+      document.getElementById('email-form').hidden = true;
+      const step2 = document.getElementById('step2');
+      step2.hidden = false;
+      const challenge = mode === 'passkey'
+        ? '<div class="dialog" role="dialog" aria-label="Passkey">Use your passkey to sign in, or enter your password.</div>'
+        : '<div class="g-recaptcha" data-sitekey="e2e-test-site-key">I am not a robot</div>';
+      step2.innerHTML = challenge
+        + '<form id="password-form" novalidate><label for="password">Password</label>'
+        + '<input id="password" name="password" type="password" autocomplete="current-password">'
+        + '<button id="signin-btn" type="submit">Sign in</button></form>';
+      document.getElementById('password-form').addEventListener('submit', submitEvent => {
+        submitEvent.preventDefault();
+        passwordSubmits += 1;
+        write();
+      });
+    });
+  </script>
+</body>
+</html>

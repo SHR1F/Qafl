@@ -101,6 +101,8 @@ export function fakeBackground(handlers: {
       }
       case 'copy':
         return reply({ clearsInSeconds: 30 });
+      case 'armClipboardClear':
+        return reply({ clearsInSeconds: 30 });
       case 'fillTab':
       case 'fillGenerated':
         return reply({ filled: true });

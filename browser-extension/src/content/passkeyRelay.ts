@@ -2,7 +2,7 @@ import { base64url, isObject, randomNonce } from '../protocol/encoding';
 import type { PasskeyRequest } from '../shared/contract';
 import { bridgeName, validPublicKey } from './webauthn';
 
-export function startPasskeyRelay(onPrompt?: () => void) {
+export function startPasskeyRelay(onPrompt?: (active: boolean) => void) {
   const nonce = base64url(randomNonce());
   const channel = new MessageChannel();
   const seen = new Set<string>();
@@ -18,7 +18,7 @@ export function startPasskeyRelay(onPrompt?: () => void) {
       reply(null);
       return;
     }
-    onPrompt?.();
+    onPrompt?.(true);
     seen.add(id);
     if (seen.size > 64) seen.delete(seen.values().next().value!);
     busy = true;
@@ -32,6 +32,7 @@ export function startPasskeyRelay(onPrompt?: () => void) {
       reply(null);
     } finally {
       busy = false;
+      onPrompt?.(false);
     }
   };
   window.postMessage({ bridge: bridgeName, type: 'offer', nonce }, location.origin, [channel.port2]);

@@ -130,4 +130,30 @@ describe('options page: language and Sign in automatically', () => {
     expect(input.checked).toBe(true);
     expect(document.querySelector('#auto-sign-in-hint')!.textContent).toContain('never submits sign-up');
   });
+
+  it('a bad site name is explained under the field, and the error clears as you type', async () => {
+    const input = document.querySelector<HTMLInputElement>('.site-input')!;
+    const add = input.parentElement!.querySelector<HTMLButtonElement>('.add-site')!;
+    input.value = 'not a site';
+    add.click();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const error = document.getElementById(input.getAttribute('aria-describedby')!)!;
+    expect(error.hidden).toBe(false);
+    expect(error.textContent).toBe('Enter a domain name like example.com.');
+    input.value = 'example.com';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(error.hidden).toBe(true);
+  });
+
+  it('removing the last site keeps keyboard focus on the list', async () => {
+    const remove = [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find(b => b.getAttribute('aria-label') === 'Remove c.example');
+    if (!remove) return;
+    remove.focus();
+    remove.click();
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('c.example'));
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
+  });
 });
+
