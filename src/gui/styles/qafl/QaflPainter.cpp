@@ -206,7 +206,7 @@ namespace Qafl::Painter
         for (int i = layers; i >= 1; --i) {
             const qreal t = static_cast<qreal>(i) / layers;
             const qreal spread = blur * 0.5 * t;
-            QColor shadow = isDark() ? c(current().bgWindow).darker(300) : c(current().textPrimary);
+            QColor shadow = isDark() ? QColor(current().bgWindow).darker(300) : QColor(current().textPrimary);
             shadow.setAlphaF(totalAlpha / layers);
             painter.setBrush(shadow);
             const QRectF bounds =
@@ -338,8 +338,8 @@ namespace Qafl::Painter
         {
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
-            const bool focus = enabled && (combo->editable ? (option->state & QStyle::State_HasFocus)
-                                                           : shouldDrawFocusRing(option));
+            // Text inputs always show focus, also after a mouse click: the caret lives there.
+            const bool focus = enabled && (option->state & QStyle::State_HasFocus);
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
@@ -1146,8 +1146,8 @@ namespace Qafl::Painter
             }
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
-            const bool focus = enabled && (combo->editable ? (option->state & QStyle::State_HasFocus)
-                                                           : shouldDrawFocusRing(option));
+            // Text inputs always show focus, also after a mouse click: the caret lives there.
+            const bool focus = enabled && (option->state & QStyle::State_HasFocus);
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool sunken = option->state & QStyle::State_Sunken;
             const qreal radius = inputRadius(widget);
