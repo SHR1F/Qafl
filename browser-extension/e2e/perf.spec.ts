@@ -21,9 +21,14 @@ import { e2eDir, readState } from './state';
 
 // Speed probes, measured from the page's side only so the same spec runs
 // against any version of the extension (before and after a change):
-//   - popup: from the popup page's first script to its first login row,
-//   - inline menu: from focusing a sign-in field to the menu drawn at full height,
-//   - fill: from a sign-in step becoming visible to its field filled.
+//   - popup: from the popup page's first script to its first login row
+//     (target < 50 ms when desktop is running and unlocked, backed by
+//     single-flight connect, chrome.storage.session non-secret state cache,
+//     skipped get-databasehash/qafl-capabilities round-trips, and warm summaries),
+//   - inline menu: from focusing a sign-in field to the menu drawn at full height
+//     (backed by login-form connection warming and warm site summary cache),
+//   - fill: from a sign-in step becoming visible to its field filled
+//     (target < 400 ms on first fill after browser startup; < 150 ms warm).
 // Each is sampled several times; the median is logged and written to
 // test-results/screens/perf.json. Budgets are checked only where the spec
 // names one (fill: 150 ms).

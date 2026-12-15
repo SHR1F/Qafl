@@ -340,5 +340,23 @@ describe('Sign in automatically through the router', () => {
       expect(await handleMessage({ type: 'openAndFill', uuid: 'u1' }, content(step1), deps)).toMatchObject({ ok: false });
       expect(opened).toHaveLength(0);
     });
+
+    it('enforces the right-account check on Open and fill step 1 as well', async () => {
+      const { auto, fills } = setup();
+      await auto.opened(7, step1, { uuid: 'u1', hasTotp: false, username: 'alice@example.com' }, true);
+      expect(await auto.fieldsDetected(7, { ...loginFrame(step1), account: 'bob@example.com' })).toBeUndefined();
+      expect(fills).toEqual([]);
+      expect(await auto.active(7)).toBeUndefined();
+    });
+
+    it('clears the run cleanly if fillFrame throws on the password step', async () => {
+      const auto = new AutoSignIn({
+        getSettings: async () => DEFAULT_SETTINGS,
+        fillFrame: async () => { throw new Error('Tab closed'); },
+      });
+      await auto.picked(7, step1, { uuid: 'u1', hasTotp: true }, { filled: true, submitted: 'identifier' });
+      await expect(auto.fieldsDetected(7, loginFrame())).rejects.toThrow('Tab closed');
+      expect(await auto.active(7)).toBeUndefined();
+    });
   });
 });

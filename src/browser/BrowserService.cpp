@@ -411,23 +411,10 @@ BrowserService::findEntries(const EntryParameters& entryParameters, const String
         *entriesFound = false;
     }
 
-    const auto getEntryItem = [](Entry* entry) {
-        EntryItem entryItem;
-        entryItem.databaseUuid = entry->database()->uuid();
-        entryItem.entryUuid = entry->uuid();
-        entryItem.title = entry->resolveMultiplePlaceholders(entry->title());
-        entryItem.url = entry->resolveMultiplePlaceholders(entry->url());
-        entryItem.username = entry->resolveMultiplePlaceholders(entry->username());
-        return entryItem;
-    };
-
-    const bool alwaysAllowAccess = browserSettings()->alwaysAllowAccess();
-    const bool ignoreHttpAuth = browserSettings()->httpAuthPermission();
     const QString siteHost = QUrl(entryParameters.siteUrl).host();
     const QString formHost = QUrl(entryParameters.formUrl).host();
 
     // Check entries for authorization
-    QList<EntryItem> entriesToConfirm;
     QList<Entry*> allowedEntries;
     for (auto* entry : searchEntries(entryParameters.siteUrl, entryParameters.formUrl, keyList)) {
         auto entryCustomData = entry->customData();
@@ -446,43 +433,18 @@ BrowserService::findEntries(const EntryParameters& entryParameters, const String
             continue;
         }
 
-        // HTTP Basic Auth always needs a confirmation
-        if (!ignoreHttpAuth && entryParameters.httpAuth) {
-            entriesToConfirm.append(getEntryItem(entry));
-            continue;
-        }
-
         switch (checkAccess(entry, siteHost, formHost, entryParameters.realm)) {
         case Denied:
             continue;
 
         case Unknown:
-            if (alwaysAllowAccess || (entryParameters.httpAuth && ignoreHttpAuth)) {
-                allowedEntries.append(entry);
-            } else {
-                entriesToConfirm.append(getEntryItem(entry));
-            }
-            break;
-
         case Allowed:
             allowedEntries.append(entry);
             break;
         }
     }
 
-    if (entriesToConfirm.isEmpty() && allowedEntries.isEmpty()) {
-        return {};
-    }
-
-    // Confirm entries
-    auto selectedEntriesToConfirm =
-        confirmEntries(entriesToConfirm, entryParameters, siteHost, formHost, entryParameters.httpAuth);
-    if (!selectedEntriesToConfirm.isEmpty()) {
-        allowedEntries.append(selectedEntriesToConfirm);
-    }
-
-    // Ensure that database is not locked when the popup was visible
-    if (!isDatabaseOpened()) {
+    if (allowedEntries.isEmpty() || !isDatabaseOpened()) {
         return {};
     }
 

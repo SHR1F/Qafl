@@ -194,4 +194,30 @@ describe('field icon', () => {
     expect(shadows.get(host)).toBeTruthy();
     detach();
   });
+
+  it('respects explicit dir="ltr" on an input nested inside a dir="rtl" container', () => {
+    const el = input('<div dir="rtl"><input dir="ltr" type="text" autocomplete="username"></div>');
+    const detach = attachFieldIcon(el, 'username', vi.fn());
+    const host = hostOf(el);
+    el.focus();
+    el.dispatchEvent(new Event('focus'));
+    expect(host.style.left).toBe('312px'); // LTR trailing edge, not 104px
+    detach();
+  });
+
+  it('shows on 18px-tall inputs and cancels pending animation frame on detach', () => {
+    const cancelSpy = vi.fn();
+    let queued: FrameRequestCallback | undefined;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { queued = cb; return 42; });
+    vi.stubGlobal('cancelAnimationFrame', cancelSpy);
+    const el = input('<input data-h="18" type="password">');
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    el.focus();
+    el.dispatchEvent(new Event('focus'));
+    queued?.(0);
+    expect(hostOf(el).style.visibility).toBe('visible');
+    el.dispatchEvent(new Event('pointerenter'));
+    detach();
+    expect(cancelSpy).toHaveBeenCalledWith(42);
+  });
 });

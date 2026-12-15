@@ -217,6 +217,12 @@ export class AutoSignIn {
       await this.end(tabId);
       return undefined;
     }
+    // Enforce the "100% right account" rule on every step (including Open and fill):
+    // if the page explicitly names a different account than the chosen item, stop immediately.
+    if (frame.account && run.username && !sameAccount(run.username, frame.account)) {
+      await this.end(tabId);
+      return undefined;
+    }
     if (run.next === 'start') {
       if (frame.intent !== 'login' && frame.intent !== 'identifierFirst') return undefined;
       // Claim the step first: a second report of the same form fills nothing.
@@ -226,12 +232,6 @@ export class AutoSignIn {
       const outcome = await this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'login', submit);
       if (submit) await this.picked(tabId, frame.url, run, outcome, startedAt);
       return outcome;
-    }
-    // Enforce the "100% right account" rule: if the page explicitly names a
-    // different account than the one picked on step 1, stop immediately.
-    if (frame.account && run.username && !sameAccount(run.username, frame.account)) {
-      await this.end(tabId);
-      return undefined;
     }
     if (otpStep(frame) && run.next === 'otp' && run.passwordSubmitted) {
       await this.end(tabId);
@@ -247,9 +247,14 @@ export class AutoSignIn {
       if (run.next !== 'password') return undefined;
       // Claim the step before filling, so a second report can never press twice.
       await this.runs.set(String(tabId), { ...run, passwordSubmitted: true, next: 'otp', until: this.now() + STEP_WINDOW_MS });
-      const outcome = await this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'login', true);
-      if (!outcome.filled || outcome.submitted !== 'password' || !run.hasTotp) await this.end(tabId);
-      return outcome;
+      try {
+        const outcome = await this.deps.fillFrame(tabId, frame.frameId, frame.url, run.uuid, 'login', true);
+        if (!outcome.filled || outcome.submitted !== 'password' || !run.hasTotp) await this.end(tabId);
+        return outcome;
+      } catch (error) {
+        await this.end(tabId);
+        throw error;
+      }
     }
     return undefined;
   }
@@ -261,7 +266,10 @@ export class AutoSignIn {
 
   async navigated(tabId: number, url: string): Promise<void> {
     const run = await this.runs.get(String(tabId));
-    if (run && run.site !== registrableDomain(url)) await this.end(tabId);
+    if (run && run.site !== registrableDomain(url)) {
+      this.lastReport.delete(tabId);
+      await this.end(tabId);
+    }
   }
 
   async active(tabId: number): Promise<AutoRun | undefined> {
@@ -279,6 +287,7 @@ export class AutoSignIn {
   }
 
   async endAll(): Promise<void> {
+    this.lastReport.clear();
     for (const [key] of await this.runs.entries()) await this.runs.delete(key);
   }
 }

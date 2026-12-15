@@ -81,6 +81,8 @@ export interface CopyWithAutoClearDeps {
   writeDirect(value: string): Promise<void>;
   /** Firefox path: arm the background-page timer for `hash`. */
   armBackgroundClear(hash: string, delayMs: number): void;
+  /** Optional hook to persist only the hash + deadline across worker restarts. */
+  onArmed?(hash: string, delayMs: number): void;
   digest?: DigestFn;
 }
 
@@ -99,7 +101,99 @@ export async function copyWithAutoClear(value: string, deps: CopyWithAutoClearDe
     await deps.writeDirect(value);
     if (delayMs > 0) deps.armBackgroundClear(hash, delayMs);
   }
+  if (delayMs > 0 && hash) deps.onArmed?.(hash, delayMs);
   return seconds;
+}
+
+// ---------------------------------------------------------------------------
+// Pending clear deadline persistence (survives MV3 worker restarts; hash only)
+// ---------------------------------------------------------------------------
+
+export const CLIPBOARD_PENDING_KEY = 'clipboard:pendingClear';
+const HASH_PATTERN = /^[0-9a-f]{64}$/;
+
+export interface PendingClipboardClear {
+  hash: string;
+  clearAt: number;
+}
+
+export interface ClipboardStorageLike {
+  get(key: string): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+  remove(keys: string | string[]): Promise<void>;
+}
+
+/** Persist only the SHA-256 digest and deadline (never the copied secret). */
+export async function recordPendingClipboardClear(
+  storage: ClipboardStorageLike | undefined,
+  hash: string,
+  delayMs: number,
+  now: () => number = Date.now,
+): Promise<void> {
+  if (!storage || !HASH_PATTERN.test(hash) || !(delayMs > 0)) return;
+  const record: PendingClipboardClear = { hash, clearAt: now() + delayMs };
+  await storage.set({ [CLIPBOARD_PENDING_KEY]: record }).catch(() => {});
+}
+
+export async function clearPendingClipboardClear(
+  storage: ClipboardStorageLike | undefined,
+  expectedHash?: string,
+): Promise<void> {
+  if (!storage) return;
+  if (expectedHash) {
+    try {
+      const stored = (await storage.get(CLIPBOARD_PENDING_KEY))[CLIPBOARD_PENDING_KEY] as Partial<PendingClipboardClear> | undefined;
+      if (stored?.hash && stored.hash !== expectedHash) return;
+    } catch {
+      return;
+    }
+  }
+  await storage.remove(CLIPBOARD_PENDING_KEY).catch(() => {});
+}
+
+export interface ReconcileClipboardDeps {
+  storage?: ClipboardStorageLike;
+  target: ClipboardTarget;
+  armOffscreen(hash: string, delayMs: number): Promise<boolean>;
+  clearViaOffscreen(hash: string): Promise<boolean>;
+  armBackgroundClear(hash: string, delayMs: number): void;
+  clearDirect(hash: string): Promise<boolean>;
+  now?: () => number;
+}
+
+/**
+ * Re-arm or immediately execute a pending clipboard clear after the service
+ * worker wakes up from idle sleep.
+ */
+export async function reconcilePendingClipboardClear(deps: ReconcileClipboardDeps): Promise<'none' | 'cleared' | 'rearmed'> {
+  if (!deps.storage) return 'none';
+  let raw: unknown;
+  try {
+    raw = (await deps.storage.get(CLIPBOARD_PENDING_KEY))[CLIPBOARD_PENDING_KEY];
+  } catch {
+    return 'none';
+  }
+  if (!raw || typeof raw !== 'object') return 'none';
+  const record = raw as Partial<PendingClipboardClear>;
+  if (typeof record.hash !== 'string' || !HASH_PATTERN.test(record.hash)
+    || typeof record.clearAt !== 'number' || !Number.isFinite(record.clearAt)) {
+    await deps.storage.remove(CLIPBOARD_PENDING_KEY).catch(() => {});
+    return 'none';
+  }
+  const remaining = record.clearAt - (deps.now?.() ?? Date.now());
+  if (remaining <= 0) {
+    if (deps.target === 'offscreen') await deps.clearViaOffscreen(record.hash).catch(() => false);
+    else await deps.clearDirect(record.hash).catch(() => false);
+    await clearPendingClipboardClear(deps.storage, record.hash);
+    return 'cleared';
+  }
+  const delayMs = Math.min(remaining, 600_000);
+  if (deps.target === 'offscreen') {
+    await deps.armOffscreen(record.hash, delayMs).catch(() => false);
+  } else {
+    deps.armBackgroundClear(record.hash, delayMs);
+  }
+  return 'rearmed';
 }
 
 // ---------------------------------------------------------------------------
@@ -110,27 +204,51 @@ const OFFSCREEN_PATH = 'offscreen.html';
 
 let offscreenPromise: Promise<void> | undefined;
 
-/** Create the offscreen document once per service-worker lifetime. */
+async function hasOffscreenDocument(): Promise<boolean> {
+  const runtime = chrome.runtime as unknown as {
+    getContexts?: (filter: { contextTypes: string[]; documentUrls?: string[] }) => Promise<unknown[]>;
+  };
+  if (typeof runtime?.getContexts !== 'function') return false;
+  try {
+    const contexts = await runtime.getContexts({
+      contextTypes: ['OFFSCREEN_DOCUMENT'],
+      documentUrls: [chrome.runtime.getURL(OFFSCREEN_PATH)],
+    });
+    return contexts.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Ensure the offscreen document exists, recreating it if Chrome closed it while idle. */
 export async function ensureOffscreen(): Promise<void> {
   if (!chrome.offscreen?.createDocument) return;
-  offscreenPromise ??= chrome.offscreen.createDocument({
-    url: chrome.runtime.getURL(OFFSCREEN_PATH),
-    reasons: [chrome.offscreen.Reason.CLIPBOARD],
-    justification: 'Copy from Qafl and clear the clipboard after a timeout',
-  }).catch(() => undefined);
+  if (await hasOffscreenDocument()) return;
+  if (!offscreenPromise) {
+    const creating: Promise<void> = chrome.offscreen.createDocument({
+      url: chrome.runtime.getURL(OFFSCREEN_PATH),
+      reasons: [chrome.offscreen.Reason.CLIPBOARD],
+      justification: 'Copy from Qafl and clear the clipboard after a timeout',
+    }).catch(() => undefined).finally(() => {
+      if (offscreenPromise === creating) offscreenPromise = undefined;
+    });
+    offscreenPromise = creating;
+  }
   await offscreenPromise;
 }
 
 async function sendToOffscreen(message: Record<string, unknown>): Promise<boolean> {
+  const payload = { ...message, target: 'offscreen' };
   await ensureOffscreen();
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const reply = await chrome.runtime.sendMessage(message) as { ok?: boolean } | undefined;
+      const reply = await chrome.runtime.sendMessage(payload) as { ok?: boolean } | undefined;
       if (reply?.ok === true) return true;
     } catch {
-      // The offscreen document may still be loading; retry below.
+      // The offscreen document may still be loading or may have been closed.
     }
     await new Promise(resolve => setTimeout(resolve, 100));
+    if (attempt === 1) await ensureOffscreen();
   }
   return false;
 }
@@ -142,8 +260,14 @@ export function offscreenCopy(value: string, hash: string, delayMs: number): Pro
 
 /** Ask the offscreen document to clear a hash-checked value after `delayMs`. */
 export function armOffscreenClear(hash: string, delayMs: number): Promise<boolean> {
-  if (!/^[0-9a-f]{64}$/.test(hash) || !(delayMs > 0)) return Promise.resolve(false);
+  if (!HASH_PATTERN.test(hash) || !(delayMs > 0)) return Promise.resolve(false);
   return sendToOffscreen({ type: 'armClipboardClear', hash, delayMs });
+}
+
+/** Ask the offscreen document to immediately clear a hash-checked value (e.g. overdue after worker wake). */
+export function offscreenClearNow(hash: string): Promise<boolean> {
+  if (!HASH_PATTERN.test(hash)) return Promise.resolve(false);
+  return sendToOffscreen({ type: 'clearClipboardNow', hash });
 }
 
 // ---------------------------------------------------------------------------
@@ -165,10 +289,11 @@ export function armBackgroundTimer(
   delayMs: number,
   port: ClipboardPort = navigatorClipboardPort(),
   digest: DigestFn = clipboardDigest,
+  onCleared?: (hash: string) => void,
 ): void {
   if (backgroundTimer) clearTimeout(backgroundTimer);
   backgroundTimer = setTimeout(() => {
     backgroundTimer = undefined;
-    void clearIfHashMatches(hash, port, digest);
+    void clearIfHashMatches(hash, port, digest).finally(() => onCleared?.(hash));
   }, delayMs);
 }

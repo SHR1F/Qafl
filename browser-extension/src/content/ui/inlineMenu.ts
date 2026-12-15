@@ -61,6 +61,7 @@ interface OpenMenu extends MenuGate {
   height: number;
   observer?: IntersectionObserver;
   pending: boolean;
+  rafId?: number;
   painted: boolean;
   resizeObserver?: ResizeObserver;
 }
@@ -156,6 +157,10 @@ export function closeInlineMenu(options: { notify?: boolean } = {}): void {
   const view = doc.defaultView;
   menu.observer?.disconnect();
   menu.resizeObserver?.disconnect();
+  if (menu.rafId !== undefined) {
+    view?.cancelAnimationFrame(menu.rafId);
+    menu.rafId = undefined;
+  }
   menu.pending = false;
   doc.removeEventListener('keydown', onKeydown, true);
   doc.removeEventListener('focusin', onFocusin, true);
@@ -176,7 +181,8 @@ function schedulePosition(): void {
   const view = menu.anchor.ownerDocument.defaultView;
   if (!view) return;
   menu.pending = true;
-  view.requestAnimationFrame(() => {
+  menu.rafId = view.requestAnimationFrame(() => {
+    menu.rafId = undefined;
     menu.pending = false;
     position();
   });
@@ -209,7 +215,7 @@ function position(): void {
   // The menu follows the extension's language (Settings → Language), never the page's.
   const rtl = languageOf(doc) === 'ar';
   const width = menuWidth(rect.width, view.innerWidth);
-  const height = Math.min(menu.height, view.innerHeight - 16);
+  const height = Math.max(0, Math.min(menu.height, view.innerHeight - 16));
   iframe.style.width = width + 'px';
   iframe.style.height = height + 'px';
   const left = Math.max(8, Math.min(view.innerWidth - width - 8, rtl ? rect.right - width : rect.left));
@@ -280,8 +286,9 @@ function onKeydown(event: KeyboardEvent): void {
 function onFocusin(event: FocusEvent): void {
   const menu = open;
   if (!menu) return;
-  const target = event.target;
-  if (target === menu.anchor || target === menu.iframe) return;
+  const path = event.composedPath();
+  if (path.includes(menu.anchor) || path.includes(menu.iframe)
+    || event.target === menu.anchor || event.target === menu.iframe) return;
   closeInlineMenu();
 }
 

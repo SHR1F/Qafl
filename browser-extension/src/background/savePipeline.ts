@@ -31,6 +31,8 @@ interface PendingSubmit {
 interface StoredDraft {
   draft: SaveDraft;
   expiresAt: number;
+  /** True once the top frame has accepted the saveDraft message on the current page. */
+  delivered?: boolean;
 }
 
 export interface SessionStorageLike {
@@ -105,11 +107,26 @@ export class SavePipeline {
   /** A navigation within 10 s of the submit, with no failure, counts as success. */
   async onNavigation(tabId: number): Promise<void> {
     const pending = this.pending.get(tabId);
-    if (!pending) return;
-    this.pending.delete(tabId);
-    if (this.now() - pending.ts <= NAVIGATION_WINDOW_MS) {
-      await this.buildAndOffer(tabId, pending);
+    if (pending) {
+      this.pending.delete(tabId);
+      if (this.now() - pending.ts <= NAVIGATION_WINDOW_MS) {
+        await this.buildAndOffer(tabId, pending);
+      }
+      return;
     }
+    // If a draft was already shown on the previous page and the tab navigated
+    // again, mark it undelivered so onTabComplete re-shows it on the loaded page.
+    const stored = await this.readStored(tabId);
+    if (stored?.delivered) {
+      await this.deps.storage.set({ [draftKey(tabId)]: { ...stored, delivered: false } }).catch(() => {});
+    }
+  }
+
+  /** Deliver a pending undelivered draft once the top frame finishes loading. */
+  async onTabComplete(tabId: number): Promise<void> {
+    const stored = await this.readStored(tabId);
+    if (!stored || stored.delivered) return;
+    await this.deliver(tabId, stored);
   }
 
   async forgetTab(tabId: number): Promise<void> {
@@ -118,18 +135,35 @@ export class SavePipeline {
     await this.clearDraft(tabId);
   }
 
-  async getDraft(tabId: number): Promise<SaveDraft | undefined> {
+  private async readStored(tabId: number): Promise<StoredDraft | undefined> {
     const data = await this.deps.storage.get(draftKey(tabId)).catch((): Record<string, unknown> => ({}));
     const stored = data[draftKey(tabId)] as StoredDraft | undefined;
     if (!stored?.draft || stored.expiresAt <= this.now()) {
       if (stored) await this.clearDraft(tabId);
       return undefined;
     }
-    return stored.draft;
+    return stored;
+  }
+
+  async getDraft(tabId: number): Promise<SaveDraft | undefined> {
+    return (await this.readStored(tabId))?.draft;
   }
 
   async clearDraft(tabId: number): Promise<void> {
     await this.deps.storage.remove(draftKey(tabId)).catch(() => {});
+  }
+
+  private async deliver(tabId: number, stored: StoredDraft): Promise<void> {
+    try {
+      await this.deps.sendToTopFrame(tabId, stored.draft);
+      // Confirm draft wasn't cleared while sendToTopFrame was in flight.
+      const current = await this.readStored(tabId);
+      if (current && current.expiresAt === stored.expiresAt) {
+        await this.deps.storage.set({ [draftKey(tabId)]: { ...current, delivered: true } }).catch(() => {});
+      }
+    } catch {
+      // Top frame content script is not ready yet (mid-navigation); onTabComplete will deliver it.
+    }
   }
 
   private async buildAndOffer(tabId: number, pending: PendingSubmit): Promise<void> {
@@ -157,9 +191,9 @@ export class SavePipeline {
       password: pending.password,
       ...(target ? { updateUuid: target.uuid } : {}),
     };
-    const stored: StoredDraft = { draft, expiresAt: this.now() + DRAFT_TTL_MS };
+    const stored: StoredDraft = { draft, expiresAt: this.now() + DRAFT_TTL_MS, delivered: false };
     await this.deps.storage.set({ [draftKey(tabId)]: stored }).catch(() => {});
-    await this.deps.sendToTopFrame(tabId, draft).catch(() => {});
+    await this.deliver(tabId, stored);
   }
 }
 

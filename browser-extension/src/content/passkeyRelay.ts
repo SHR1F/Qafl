@@ -13,8 +13,16 @@ export function startPasskeyRelay(onPrompt?: (active: boolean) => void) {
     const id = data.id;
     const reply = (credential: unknown) => channel.port1.postMessage({ nonce, id, credential });
     const create = data.op === 'create';
-    if (busy || !validPublicKey(data.publicKey, new URL(location.href), create)
-      || JSON.stringify(data.publicKey).length > 65_536) {
+    let publicKey: Record<string, unknown> | undefined;
+    try {
+      if (!busy && validPublicKey(data.publicKey, new URL(location.href), create)
+        && JSON.stringify(data.publicKey).length <= 65_536) {
+        publicKey = data.publicKey;
+      }
+    } catch {
+      publicKey = undefined;
+    }
+    if (!publicKey) {
       reply(null);
       return;
     }
@@ -24,7 +32,7 @@ export function startPasskeyRelay(onPrompt?: (active: boolean) => void) {
     busy = true;
     try {
       const message: PasskeyRequest = {
-        type: 'passkey', action: create ? 'passkeys-register' : 'passkeys-get', publicKey: data.publicKey,
+        type: 'passkey', action: create ? 'passkeys-register' : 'passkeys-get', publicKey,
       };
       const answer = (await chrome.runtime.sendMessage(message)) as { ok?: boolean; value?: unknown } | undefined;
       reply(answer?.ok ? answer.value ?? null : null);

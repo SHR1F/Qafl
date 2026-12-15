@@ -79,16 +79,21 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     }
   })();
   let iconHover = false;
-  let focused = doc.activeElement === input;
+  let deepActive: Element | null = doc.activeElement;
+  while (deepActive?.shadowRoot?.activeElement) deepActive = deepActive.shadowRoot.activeElement;
+  let focused = deepActive === input;
   // Keyboard focus on the icon itself keeps it shown (a blur of the field would hide it).
   let iconFocused = false;
   let detached = false;
   let pending = false;
+  let rafId: number | undefined;
 
   const isRtl = () => {
     const computed = view?.getComputedStyle(input).direction;
     if (computed) return computed === 'rtl';
-    return input.closest('[dir="rtl"]') !== null || doc.documentElement.dir === 'rtl';
+    const nearestDir = input.closest('[dir]')?.getAttribute('dir')?.toLowerCase();
+    if (nearestDir === 'rtl' || nearestDir === 'ltr') return nearestDir === 'rtl';
+    return doc.documentElement.dir.toLowerCase() === 'rtl';
   };
 
   // The field and the shadow hosts around it: document-level hit testing
@@ -117,15 +122,15 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
   };
 
   const update = () => {
-    if (detached) return;
+    if (detached || !view) return;
     // Follow the field into or out of the top layer (a modal dialog that
     // opened or closed since the icon was attached).
     const parent = overlayParent(input);
     if (host.parentElement !== parent) parent.append(host);
     button.setAttribute('aria-label', label());
     const rect = input.getBoundingClientRect();
-    const shown = input.isConnected && rect.width > 0 && rect.height >= 20
-      && rect.bottom > 0 && rect.top < view!.innerHeight && rect.right > 0 && rect.left < view!.innerWidth
+    const shown = input.isConnected && rect.width > 0 && rect.height >= 18
+      && rect.bottom > 0 && rect.top < view.innerHeight && rect.right > 0 && rect.left < view.innerWidth
       && (inputHover || iconHover || focused || iconFocused);
     if (!shown) {
       host.style.setProperty('opacity', '0', 'important');
@@ -164,9 +169,10 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
   };
 
   const schedule = () => {
-    if (pending || !view) return;
+    if (pending || detached || !view) return;
     pending = true;
-    view.requestAnimationFrame(() => {
+    rafId = view.requestAnimationFrame(() => {
+      rafId = undefined;
       pending = false;
       update();
     });
@@ -205,6 +211,10 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     if (detached) return;
     detached = true;
     pending = false;
+    if (rafId !== undefined) {
+      view?.cancelAnimationFrame(rafId);
+      rafId = undefined;
+    }
     observer?.disconnect();
     input.removeEventListener('pointerenter', onPointerEnter);
     input.removeEventListener('pointerleave', onPointerLeave);

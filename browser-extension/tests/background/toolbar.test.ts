@@ -69,4 +69,36 @@ describe('toolbar button', () => {
     expect(badgeText(12)).toBe('9+');
     expect(badgeText(0)).toBe('');
   });
+
+  it('ignores stale async stateChanged and loginCount updates when state flips mid-flight', async () => {
+    let state: SessionState = unlocked;
+    const pendingLang: Array<(lang: 'en' | 'ar') => void> = [];
+    const icons: ToolbarLook[] = [];
+    const badges = new Map<number, string>();
+    const toolbar = new Toolbar({
+      state: () => state,
+      language: () => new Promise(resolve => { pendingLang.push(resolve); }),
+      setIcon: async look => { icons.push(look); },
+      setBadge: async (tabId, text) => { badges.set(tabId, text); },
+      setTitle: async () => {},
+    });
+
+    // Start loginCount while unlocked, then lock before language() resolves.
+    const countCall = toolbar.loginCount(1, 'https://example.com/', 3);
+    state = locked;
+    const lockCall = toolbar.stateChanged();
+    state = unlocked;
+    const unlockCall = toolbar.stateChanged();
+
+    // Resolve the slower earlier calls AFTER the latest unlock call.
+    pendingLang[2]('en'); // unlockCall
+    await unlockCall;
+    pendingLang[1]('en'); // stale lockCall
+    await lockCall;
+    pendingLang[0]('en'); // stale countCall
+    await countCall;
+
+    expect(icons).toEqual(['ready']);
+    expect(badges.has(1)).toBe(false);
+  });
 });

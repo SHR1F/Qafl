@@ -43,6 +43,10 @@ export interface RouterDeps {
   writeDirect(value: string): Promise<void>;
   armBackgroundClear(hash: string, delayMs: number): void;
   armOffscreen(hash: string, delayMs: number): Promise<boolean>;
+  /** Persist non-secret clipboard clear deadline (hash + timestamp) across worker restarts. */
+  recordClipboardClear?(hash: string, delayMs: number): void;
+  /** Remove persisted clipboard clear record once cleared. */
+  clearClipboardRecord?(hash?: string): void;
   /** Open inline-menu sessions; persisted so a worker restart keeps them. */
   menuSessions?: PersistedMap<MenuSession>;
   /** Two-step sign-ins in progress, one per tab (see signIn.ts). */
@@ -345,7 +349,7 @@ async function handleRequest(
 ): Promise<unknown> {
   switch (type) {
     case 'getSession':
-      return deps.session.refresh();
+      return typeof deps.session.getSession === 'function' ? deps.session.getSession() : deps.session.refresh();
     case 'connect':
       return deps.session.associate();
     case 'unlock':
@@ -388,7 +392,9 @@ async function handleRequest(
       }
       const menu = await menuSession(deps.menuSessions ?? memoryMenus, token);
       if (!menu || sender.tab?.id !== menu.tabId) throw new Error('Menu closed');
-      const entries = await deps.session.siteLogins(menu.url);
+      const entries = typeof deps.session.siteLoginsCached === 'function'
+        ? await deps.session.siteLoginsCached(menu.url)
+        : await deps.session.siteLogins(menu.url);
       const hints = await signInsOf(deps).hints(menu.tabId, menu.url);
       // What the page shows right now beats anything remembered.
       if (menu.account !== undefined) hints.pageAccount = menu.account || undefined;
@@ -414,6 +420,7 @@ async function handleRequest(
         writeViaOffscreen: deps.writeViaOffscreen,
         writeDirect: deps.writeDirect,
         armBackgroundClear: deps.armBackgroundClear,
+        onArmed: (hash, delayMs) => deps.recordClipboardClear?.(hash, delayMs),
       });
       return { clearsInSeconds };
     }
@@ -454,7 +461,11 @@ async function handleRequest(
     case 'openAndFill': {
       const uuid = boundedString(message.uuid, 128);
       if (!uuid) throw new Error('Invalid uuid');
-      const summary = deps.session.summaryFor(uuid);
+      let summary = deps.session.summaryFor(uuid);
+      if (!summary && typeof deps.session.search === 'function') {
+        const all = await deps.session.search('', 50).catch(() => []);
+        summary = all.find(entry => entry.uuid === uuid);
+      }
       const target = summary ? openableUrl(summary.url) : undefined;
       if (!summary || !target || !deps.openTab || !deps.autoSignIn) return { opened: false };
       const tabId = await deps.openTab(target);
@@ -562,6 +573,9 @@ async function handlePageEvent(
         ...(account?.trim() ? { account: account.trim() } : {}),
       };
       deps.frames.record(frame);
+      // Warm the native desktop link as soon as a tab shows a sign-in form so
+      // the inline menu and popup never wait for a cold start.
+      void deps.session.warm?.(url).catch(() => {});
       // The next step of a sign-in the person started with one pick.
       await deps.autoSignIn?.fieldsDetected(context.tabId, frame).catch(() => undefined);
       return true;
@@ -610,20 +624,32 @@ async function handlePageEvent(
 
 async function handleMenuMessage(
   type: string, message: Record<string, unknown>, sender: SenderLike,
-  context: ContentContext | undefined, deps: RouterDeps,
+  context: ContentContext | undefined, pagePath: string | undefined, deps: RouterDeps,
 ): Promise<boolean> {
   const token = boundedString(message.token, 256);
   if (!token) return false;
   const menus = deps.menuSessions ?? memoryMenus;
+  if (type === 'promptDone') {
+    // Save prompt is shown in the top frame without menuOpen; validate sender
+    // as top frame or /prompt.html and always clear that tab's stored draft.
+    const tabId = context?.frameId === 0
+      ? context.tabId
+      : pagePath === '/prompt.html' && sender.tab?.id !== undefined
+        ? sender.tab.id
+        : undefined;
+    if (tabId === undefined) return false;
+    await menus.delete(token).catch(() => {});
+    await deps.pipeline.clearDraft(tabId).catch(() => {});
+    return true;
+  }
   if (type === 'menuOpen') {
     if (!context) return false;
     const kind = boundedString(message.kind, 32);
-    const url = boundedString(message.url, 2048);
-    if (!kind || !url) return false;
+    if (!kind || !FIELD_KINDS.has(kind)) return false;
     const account = message.account === undefined ? undefined : boundedString(message.account, 254);
     await purgeExpiredMenus(menus);
     await menus.set(token, {
-      tabId: context.tabId, frameId: context.frameId, url,
+      tabId: context.tabId, frameId: context.frameId, url: context.url.href,
       kind, expiresAt: Date.now() + 120_000, crossOrigin: context.crossOrigin,
       ...(account !== undefined ? { account: account.trim() } : {}),
     });
@@ -633,14 +659,12 @@ async function handleMenuMessage(
   if (!session) return false;
   const senderTabId = sender.tab?.id;
   if (senderTabId !== session.tabId) return false;
-  if (context && context.frameId !== session.frameId) return false;
+  const fromMenuPage = pagePath === '/menu.html';
+  const fromOwnerFrame = context !== undefined && context.frameId === session.frameId;
+  if (!fromMenuPage && !fromOwnerFrame) return false;
   switch (type) {
     case 'menuClose':
       await menus.delete(token);
-      return true;
-    case 'promptDone':
-      await menus.delete(token);
-      await deps.pipeline.clearDraft(session.tabId).catch(() => {});
       return true;
     case 'menuSelect': {
       const uuid = boundedString(message.uuid, 128);
@@ -705,6 +729,14 @@ export async function handleMessage(
   const pagePath = extensionPagePath(sender, runtimeId);
   const context = contentContext(sender);
 
+  // Notification from the offscreen document after a clipboard clear timer fires.
+  if (type === 'clipboardCleared') {
+    if (pagePath !== '/offscreen.html') return fail('Request rejected');
+    const hash = boundedString(message.hash, 64);
+    deps.clearClipboardRecord?.(hash);
+    return { ok: true };
+  }
+
   // Internal clipboard arming from an extension page (notes, generator, shared/ui.ts).
   if (type === 'armClipboardClear') {
     if (!pagePath || pagePath === '/offscreen.html') return fail('Request rejected');
@@ -718,9 +750,11 @@ export async function handleMessage(
     const clearsInSeconds = Math.max(1, Math.round(delayMs / 1000));
     if (deps.clipboardTarget === 'background') {
       deps.armBackgroundClear(hash, delayMs);
+      deps.recordClipboardClear?.(hash, delayMs);
       return { ok: true, value: { clearsInSeconds } };
     }
     const armed = await deps.armOffscreen(hash, delayMs);
+    if (armed) deps.recordClipboardClear?.(hash, delayMs);
     return { ok: armed, value: { clearsInSeconds: armed ? clearsInSeconds : 0 } };
   }
 
@@ -740,7 +774,7 @@ export async function handleMessage(
   }
 
   if (MENU_MESSAGE_TYPES.has(type)) {
-    const handled = await handleMenuMessage(type, message, sender, context, deps).catch(() => false);
+    const handled = await handleMenuMessage(type, message, sender, context, pagePath, deps).catch(() => false);
     return handled ? { ok: true } : fail('Request rejected');
   }
 
@@ -749,11 +783,11 @@ export async function handleMessage(
     try {
       // Only how many logins this frame's own site has, so the menu knows
       // whether to open on focus. No names, no secrets.
-      const entries = await deps.session.siteLogins(context.url.href).catch(() => []);
+      const entries = await deps.session.siteLogins(context.url.href);
       if (context.frameId === 0) deps.onLoginCount?.(context.tabId, context.url.href, entries.length);
       return { ok: true, value: { count: entries.length } };
     } catch {
-      return fail('Request failed');
+      return { ok: true, value: { count: 0, unavailable: true } };
     }
   }
 

@@ -32,6 +32,7 @@ export interface FrameInfo {
 export class FrameRegistry {
   private frames = new Map<string, FrameInfo>();
   private hydrated = new Set<number>();
+  private tabEpoch = new Map<number, number>();
 
   /**
    * `area` (chrome.storage.session in the extension) keeps the list across
@@ -41,13 +42,24 @@ export class FrameRegistry {
   constructor(private readonly area?: KeyValueArea) {}
 
   record(frame: FrameInfo): void {
+    const epoch = this.tabEpoch.get(frame.tabId) ?? 0;
     this.frames.set(frame.tabId + ':' + frame.frameId, frame);
-    this.hydrated.add(frame.tabId);
-    void this.persist(frame.tabId);
+    void this.persist(frame.tabId, epoch);
+  }
+
+  /** True if any recorded frame of `tabId` has sign-in / password / OTP fields. */
+  hasLoginFrame(tabId: number): boolean {
+    for (const frame of this.frames.values()) {
+      if (frame.tabId === tabId && (frame.kinds.length > 0 || frame.intent === 'login' || frame.intent === 'identifierFirst')) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Forget a tab's frames (navigation or tab close). */
   forgetTab(tabId: number): void {
+    this.tabEpoch.set(tabId, (this.tabEpoch.get(tabId) ?? 0) + 1);
     const prefix = tabId + ':';
     for (const key of this.frames.keys()) {
       if (key.startsWith(prefix)) this.frames.delete(key);
@@ -59,10 +71,11 @@ export class FrameRegistry {
   /** Load a tab's frames from session storage after a worker restart. */
   async hydrate(tabId: number): Promise<void> {
     if (!this.area || this.hydrated.has(tabId)) return;
+    const epoch = this.tabEpoch.get(tabId) ?? 0;
     this.hydrated.add(tabId);
     try {
       const stored = (await this.area.get('frames:' + tabId))['frames:' + tabId];
-      if (!Array.isArray(stored)) return;
+      if ((this.tabEpoch.get(tabId) ?? 0) !== epoch || !Array.isArray(stored)) return;
       for (const frame of stored as FrameInfo[]) {
         const key = tabId + ':' + frame.frameId;
         if (frame.tabId === tabId && !this.frames.has(key)) this.frames.set(key, frame);
@@ -72,9 +85,10 @@ export class FrameRegistry {
     }
   }
 
-  private async persist(tabId: number): Promise<void> {
-    if (!this.area) return;
+  private async persist(tabId: number, epoch: number): Promise<void> {
+    if (!this.area || (this.tabEpoch.get(tabId) ?? 0) !== epoch) return;
     const list = [...this.frames.values()].filter(frame => frame.tabId === tabId);
+    if ((this.tabEpoch.get(tabId) ?? 0) !== epoch) return;
     await this.area.set({ ['frames:' + tabId]: list }).catch(() => {});
   }
 
@@ -248,18 +262,20 @@ export class Filler {
     }
     if (!summary || !siteMatches(summary.url, tabUrl)) return { filled: false };
 
-    const secrets = await this.deps.session.entrySecrets(
-      uuid, kind === 'otp' ? ['totp'] : ['username', 'password'],
-    );
     await this.deps.frames.hydrate(tabId);
     const candidates = this.deps.frames.candidates(tabId, tabUrl, kind)
       .filter(frame => siteMatches(summary.url, frame.url) && crossOriginAllowed(frame.url, tabUrl));
+    if (!candidates.length) return { filled: false };
+
+    const secrets = await this.deps.session.entrySecrets(
+      uuid, kind === 'otp' ? ['totp'] : ['username', 'password'],
+    );
+    if (kind === 'otp' && !secrets.totp) return { filled: false };
     for (const frame of candidates) {
       const event: BackgroundEvent = kind === 'otp'
         ? { type: 'fill', uuid, totp: secrets.totp }
         : { type: 'fill', uuid, username: secrets.username, password: secrets.password };
       if (submit) event.submit = true;
-      if (kind === 'otp' && !secrets.totp) return { filled: false };
       try {
         // The content script answers false when nothing in that frame could
         // be filled (or the value did not stick); try the next frame then.
@@ -284,6 +300,12 @@ export class Filler {
     tabId: number, frameId: number, frameUrl: string, uuid: string, kind: 'login' | 'otp', submit = false,
     options: { otherSite?: boolean } = {},
   ): Promise<FillOutcome> {
+    const tab = await this.deps.getTab(tabId).catch(() => undefined);
+    const tabUrl = tab?.url ?? '';
+    if (!tabUrl) return { filled: false };
+    if (frameId === 0 ? !siteMatches(frameUrl, tabUrl) : !crossOriginAllowed(frameUrl, tabUrl)) {
+      return { filled: false };
+    }
     let summary = this.deps.session.summaryFor(uuid);
     if (!summary) {
       const logins = await this.deps.session.siteLogins(frameUrl).catch(() => []);

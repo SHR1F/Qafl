@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import { clearIfHashMatches } from '../shared/clipboard';
-import type { ClipboardPort } from '../shared/clipboard';
+import { clearIfHashMatches, clipboardDigest } from '../shared/clipboard';
+import type { ClipboardPort, DigestFn } from '../shared/clipboard';
 
 /**
  * Offscreen clipboard document. The service worker sends a value to write
@@ -56,25 +56,48 @@ function execClipboard(): ClipboardPort {
   };
 }
 
-export function armClear(hash: string, delayMs: number, port: ClipboardPort = execClipboard()): boolean {
+let clearTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function armClear(
+  hash: string,
+  delayMs: number,
+  port: ClipboardPort = execClipboard(),
+  digest: DigestFn = clipboardDigest,
+): boolean {
   if (!HASH_PATTERN.test(hash) || !(delayMs > 0)) return false;
-  setTimeout(() => {
-    void clearIfHashMatches(hash, port);
+  if (clearTimer !== undefined) clearTimeout(clearTimer);
+  clearTimer = setTimeout(() => {
+    clearTimer = undefined;
+    void clearIfHashMatches(hash, port, digest).finally(() => {
+      try {
+        void chrome.runtime?.sendMessage?.({ type: 'clipboardCleared', hash })?.catch?.(() => {});
+      } catch {
+        // Service worker may be asleep; nothing to notify.
+      }
+    });
   }, delayMs);
   return true;
 }
 
 interface OffscreenMessage {
+  target?: string;
   type?: string;
   value?: string;
   hash?: string;
   delayMs?: number;
 }
 
-chrome.runtime.onMessage.addListener((message: OffscreenMessage, sender, respond) => {
-  // Only the service worker drives this document: not a content script (it has a tab) nor another extension.
-  if (sender.id !== chrome.runtime.id || sender.tab) return;
-  if (message?.type === 'clipboardCopy') {
+export function handleOffscreenMessage(
+  message: OffscreenMessage,
+  sender: chrome.runtime.MessageSender,
+  respond: (response: { ok: boolean }) => void,
+  portFactory: () => ClipboardPort = execClipboard,
+  digest: DigestFn = clipboardDigest,
+): boolean {
+  // Only service-worker messages explicitly targeted at this offscreen document
+  // are handled here; popup/options armClipboardClear messages go to the router.
+  if (sender.id !== chrome.runtime?.id || sender.tab || message?.target !== 'offscreen') return false;
+  if (message.type === 'clipboardCopy') {
     const { value, hash, delayMs } = message;
     const valid = typeof value === 'string' && value.length <= 16384
       && typeof delayMs === 'number' && delayMs >= 0 && delayMs <= 600_000
@@ -85,9 +108,13 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, sender, respond
     }
     void (async () => {
       try {
-        const port = execClipboard();
+        const port = portFactory();
         await port.writeText(value);
-        if (delayMs > 0) armClear(hash!, delayMs, port);
+        if (delayMs > 0) armClear(hash!, delayMs, port, digest);
+        else if (clearTimer !== undefined) {
+          clearTimeout(clearTimer);
+          clearTimer = undefined;
+        }
         respond({ ok: true });
       } catch {
         respond({ ok: false });
@@ -95,11 +122,33 @@ chrome.runtime.onMessage.addListener((message: OffscreenMessage, sender, respond
     })();
     return true;
   }
-  if (message?.type === 'armClipboardClear') {
+  if (message.type === 'armClipboardClear') {
     const armed = typeof message.hash === 'string' && typeof message.delayMs === 'number'
-      && armClear(message.hash, message.delayMs);
+      && armClear(message.hash, message.delayMs, portFactory(), digest);
     respond({ ok: armed });
     return true;
   }
+  if (message.type === 'clearClipboardNow') {
+    if (typeof message.hash !== 'string' || !HASH_PATTERN.test(message.hash)) {
+      respond({ ok: false });
+      return true;
+    }
+    const hash = message.hash;
+    if (clearTimer !== undefined) {
+      clearTimeout(clearTimer);
+      clearTimer = undefined;
+    }
+    void clearIfHashMatches(hash, portFactory(), digest).then(
+      () => respond({ ok: true }),
+      () => respond({ ok: false }),
+    );
+    return true;
+  }
   return false;
-});
+}
+
+if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((message: OffscreenMessage, sender, respond) =>
+    handleOffscreenMessage(message, sender, respond),
+  );
+}

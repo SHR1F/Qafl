@@ -508,3 +508,87 @@ describe('router passkey relay', () => {
       .toEqual({ ok: true, value: null });
   });
 });
+
+describe('router security and lifecycle regressions', () => {
+  it('menuOpen uses verified sender URL instead of message.url and validates kind', async () => {
+    const { deps, session } = setup();
+    // Invalid kind is rejected.
+    expect(await handleMessage(
+      { type: 'menuOpen', token: 'tok-bad-kind', kind: 'arbitrary', url: tabUrl },
+      contentSender({ frameId: 2 }), deps,
+    )).toMatchObject({ ok: false });
+
+    // Spoofed message.url is ignored; menuLogins queries sender.url (tabUrl).
+    expect(await handleMessage(
+      { type: 'menuOpen', token: 'tok-spoof', kind: 'password', url: 'https://bank.example/login' },
+      contentSender({ frameId: 2 }), deps,
+    )).toEqual({ ok: true });
+    await handleMessage({ type: 'menuLogins', token: 'tok-spoof' }, menuSender, deps);
+    expect(session.siteLogins).toHaveBeenCalledWith(tabUrl);
+  });
+
+  it('menuSelect rejects an untrusted frame in the same tab (no ContentContext, not /menu.html)', async () => {
+    const { deps, sendToFrame } = setup();
+    await handleMessage({ type: 'menuOpen', token: 'tok-untrusted', kind: 'password', url: tabUrl }, contentSender(), deps);
+    const untrustedFrame = {
+      id: runtimeId, url: 'http://evil.example/frame', origin: 'null', frameId: 99, tab: { id: 42, url: tabUrl },
+    };
+    expect(await handleMessage(
+      { type: 'menuSelect', token: 'tok-untrusted', uuid: 'u1', isTrusted: true },
+      untrustedFrame, deps,
+    )).toMatchObject({ ok: false });
+    expect(sendToFrame).not.toHaveBeenCalled();
+  });
+
+  it('promptDone from top frame or /prompt.html clears the tab draft without prior menuOpen', async () => {
+    const { deps } = setup();
+    deps.pipeline.onLoginSubmitted(42, { url: tabUrl, username: 'alice', password: 'new-secret' });
+    await deps.pipeline.onLoginSucceeded(42);
+    expect(await deps.pipeline.getDraft(42)).toBeDefined();
+
+    // A subframe cannot dismiss the save prompt.
+    expect(await handleMessage({ type: 'promptDone', token: 'prompt-tok' }, contentSender({ frameId: 3 }), deps))
+      .toMatchObject({ ok: false });
+    expect(await deps.pipeline.getDraft(42)).toBeDefined();
+
+    // Top frame clears the draft cleanly.
+    expect(await handleMessage({ type: 'promptDone', token: 'prompt-tok' }, contentSender({ frameId: 0 }), deps))
+      .toEqual({ ok: true });
+    expect(await deps.pipeline.getDraft(42)).toBeUndefined();
+  });
+
+  it('pageLoginCount flags unavailable when vault is locked instead of reporting 0 to toolbar', async () => {
+    const { deps, session } = setup();
+    const counts: number[] = [];
+    deps.onLoginCount = (_tabId, _url, count) => counts.push(count);
+    session.siteLogins.mockRejectedValueOnce(new Error('Vault is locked'));
+    expect(await handleMessage({ type: 'pageLoginCount' }, contentSender(), deps))
+      .toEqual({ ok: true, value: { count: 0, unavailable: true } });
+    expect(counts).toEqual([]);
+  });
+
+  it('openAndFill falls back to search when summaryFor is empty after worker restart', async () => {
+    const { deps, session } = setup();
+    session.summaryFor.mockReturnValueOnce(undefined as unknown as EntrySummary);
+    deps.openTab = vi.fn(async () => 77);
+    deps.autoSignIn = {
+      allowed: vi.fn(async () => false),
+      opened: vi.fn(async () => {}),
+    } as unknown as RouterDeps['autoSignIn'];
+    expect(await handleMessage({ type: 'openAndFill', uuid: 'u1' }, extensionSender, deps))
+      .toEqual({ ok: true, value: { opened: true } });
+    expect(session.search).toHaveBeenCalledWith('', 50);
+    expect(deps.openTab).toHaveBeenCalledWith(tabUrl);
+  });
+
+  it('fieldsDetected warms the desktop session for the tab URL', async () => {
+    const { deps, session } = setup();
+    const warm = vi.fn(async () => unlockedState);
+    (session as unknown as { warm?: typeof warm }).warm = warm;
+    await handleMessage(
+      { type: 'fieldsDetected', intent: 'login', kinds: ['username', 'password'] },
+      contentSender(), deps,
+    );
+    expect(warm).toHaveBeenCalledWith(tabUrl);
+  });
+});

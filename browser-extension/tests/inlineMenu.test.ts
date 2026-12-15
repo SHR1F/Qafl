@@ -271,4 +271,26 @@ describe('inline menu host', () => {
     expect(document.querySelector('iframe')).toBeNull();
     expect(sent).toContainEqual({ type: 'menuClose', token });
   });
+
+  it('keeps the menu open when focusin originates from an anchor inside an open shadow root', () => {
+    document.body.innerHTML = '<div id="shadow-host"></div>';
+    const host = document.getElementById('shadow-host')!;
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<input type="password" autocomplete="current-password">';
+    const shadowInput = root.querySelector('input')!;
+    openInlineMenu(shadowInput, 'password', 'https://example.com/');
+    expect(document.querySelector('iframe')).toBeTruthy();
+    shadowInput.dispatchEvent(new FocusEvent('focusin', { bubbles: true, composed: true }));
+    expect(document.querySelector('iframe')).toBeTruthy();
+  });
+
+  it('cancels a pending reposition animation frame when closing', () => {
+    const cancelSpy = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', () => 99);
+    vi.stubGlobal('cancelAnimationFrame', cancelSpy);
+    openInlineMenu(anchor(), 'password', 'https://example.com/');
+    window.dispatchEvent(new Event('resize'));
+    closeInlineMenu();
+    expect(cancelSpy).toHaveBeenCalledWith(99);
+  });
 });

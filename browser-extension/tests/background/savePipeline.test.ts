@@ -186,4 +186,32 @@ describe('save pipeline', () => {
     });
     expect(await restarted.getDraft(42)).toMatchObject({ username: 'alice' });
   });
+
+  it('delivers draft on onTabComplete when sendToTopFrame failed during navigation loading', async () => {
+    const storage = fakeStorage();
+    let failFirst = true;
+    const delivered: SaveDraft[] = [];
+    const pipeline = new SavePipeline({
+      session: { findForSave: vi.fn(async () => []) } as unknown as Session,
+      getSettings: async () => DEFAULT_SETTINGS,
+      storage,
+      sendToTopFrame: async (_tabId, draft) => {
+        if (failFirst) {
+          failFirst = false;
+          throw new Error('Receiving end does not exist');
+        }
+        delivered.push(draft);
+      },
+      now: () => 1_000_000,
+    });
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret' });
+    await pipeline.onNavigation(42);
+    expect(delivered).toEqual([]);
+    await pipeline.onTabComplete(42);
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0].username).toBe('alice');
+    // Calling onTabComplete a second time does not re-show an already delivered draft.
+    await pipeline.onTabComplete(42);
+    expect(delivered).toHaveLength(1);
+  });
 });

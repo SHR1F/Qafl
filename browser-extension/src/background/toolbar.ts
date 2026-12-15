@@ -70,6 +70,7 @@ export function badgeText(count: number): string {
 
 export class Toolbar {
   private look: ToolbarLook | undefined;
+  private stateSeq = 0;
   /** Tabs that show a count, with the page it is for. */
   private readonly counted = new Map<number, string>();
 
@@ -83,19 +84,29 @@ export class Toolbar {
   async stateChanged(): Promise<void> {
     const look = lookOf(this.deps.state());
     if (look === this.look) return;
+    const seq = ++this.stateSeq;
     this.look = look;
     const titles = await this.titles();
+    if (seq !== this.stateSeq) return;
     await this.deps.setIcon(look).catch(() => {});
+    if (seq !== this.stateSeq) return;
     await this.deps.setTitle(undefined, titles[look]).catch(() => {});
+    if (seq !== this.stateSeq) return;
     if (look !== 'ready') {
-      for (const tabId of [...this.counted.keys()]) await this.clear(tabId, titles[look]);
+      for (const tabId of [...this.counted.keys()]) {
+        if (seq !== this.stateSeq) return;
+        await this.clear(tabId, titles[look]);
+      }
     }
   }
 
   /** The extension learned how many logins the page in a tab has. */
   async loginCount(tabId: number, url: string, count: number): Promise<void> {
     if (lookOf(this.deps.state()) !== 'ready') return;
+    const seq = this.stateSeq;
     const titles = await this.titles();
+    // Re-check after the async language read so a lock/disconnect mid-flight is never overwritten.
+    if (seq !== this.stateSeq || lookOf(this.deps.state()) !== 'ready') return;
     let site = '';
     try {
       site = hostOf(url).replace(/^www\./, '');

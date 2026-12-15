@@ -285,6 +285,9 @@ private slots:
                                        QStringLiteral("toolButtonStyleComboBox"),
                                        QStringLiteral("showNotification"),
                                        QStringLiteral("noMigrationPrompt"),
+                                       // Qafl never shows the browser access prompt, so these switches would do nothing.
+                                       QStringLiteral("alwaysAllowAccess"),
+                                       QStringLiteral("httpAuthPermission"),
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
                                        QStringLiteral("trayIconAppearance"),
                                        QStringLiteral("customBrowserSupport"),
@@ -420,7 +423,6 @@ private slots:
         QVERIFY(!checked("singleInstanceCheckBox"));
         QVERIFY(checked("enableBrowserSupport"));
         QVERIFY(checked("searchInAllDatabases"));
-        QVERIFY(checked("alwaysAllowAccess"));
         QVERIFY(checked("qaflDensityCompact"));
         QVERIFY(checked("qaflReduceMotionCheckBox"));
         auto* list = settings->findChild<QComboBox*>(QStringLiteral("qaflListStyle"));

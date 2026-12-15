@@ -15,4 +15,4 @@
 
 export { attachFieldIcon } from './fieldIcon';
 export { closeInlineMenu, isInlineMenuOpen, openInlineMenu } from './inlineMenu';
-export { showSavePrompt } from './savePrompt';
+export { closeSavePrompt, showSavePrompt } from './savePrompt';

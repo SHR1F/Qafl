@@ -12,19 +12,21 @@ function install() {
   const pending = new Map<string, (value: unknown) => void>();
   let busy = false;
 
-  window.addEventListener('message', (event: MessageEvent<unknown>) => {
+  const onOffer = (event: MessageEvent<unknown>) => {
     if (channel || !event.isTrusted || event.source !== window || event.origin !== location.origin || event.ports.length !== 1
       || !isObject(event.data) || event.data.bridge !== bridgeName || event.data.type !== 'offer'
       || typeof event.data.nonce !== 'string' || !/^[\w-]{32}$/.test(event.data.nonce)) return;
     const { nonce } = event.data;
     const [port] = event.ports;
     channel = { port, nonce };
+    window.removeEventListener('message', onOffer);
     port.onmessage = ({ data }: MessageEvent<unknown>) => {
       if (!isObject(data) || data.nonce !== nonce || typeof data.id !== 'string') return;
       pending.get(data.id)?.(data.credential);
     };
     accept();
-  });
+  };
+  window.addEventListener('message', onOffer);
 
   async function invoke<O extends CredentialCreationOptions | CredentialRequestOptions>(
     native: (options?: O) => Promise<Credential | null>, receiver: CredentialsContainer,
