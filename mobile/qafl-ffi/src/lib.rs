@@ -2513,6 +2513,9 @@ mod tests {
         assert_eq!(report.eligible, 120);
         vault.lock();
         assert!(matches!(vault.safety(now), Err(QaflError::Locked)));
-        assert!(matches!(vault.item_health(first_id, now), Err(QaflError::Locked)));
+        assert!(matches!(
+            vault.item_health(first_id, now),
+            Err(QaflError::Locked)
+        ));
     }
 }
