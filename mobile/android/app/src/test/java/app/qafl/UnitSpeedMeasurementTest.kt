@@ -119,6 +119,7 @@ class UnitSpeedMeasurementTest {
                             all = index.all,
                             chips = index.chips,
                             canCreate = true,
+                            sections = app.qafl.ui.vault.sectionedList(index.all, app.qafl.ui.vault.VaultSort.Name, Locale.US, neverUsedLabel = ""),
                         ),
                         actions = noActions,
                         bottomPadding = 0.dp,

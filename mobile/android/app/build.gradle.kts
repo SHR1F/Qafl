@@ -243,7 +243,8 @@ android {
                 it.jvmArgs("--add-exports=java.base/jdk.internal.ref=ALL-UNNAMED")
                 // The whole stack trace in the CI log, where the reports can't always be read.
                 it.testLogging {
-                    events("failed")
+                    // Standard output too, so the timing lines of the speed tests show in the CI log.
+                    events("failed", "standardOut")
                     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
                 }
             }

@@ -17,6 +17,12 @@
 
 package app.qafl.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import app.qafl.ui.vault.VaultSort
+import app.qafl.ui.screens.vaultListHeaderIndex
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -293,6 +299,21 @@ fun QaflAppUi(controller: AppController) {
                 onCancel = controller::cancelScan,
             )
         }
+        is Sheet.Category -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            val chips = remember(open?.items) { open?.let { controller.vaultIndex(it.items).chips }.orEmpty() }
+            app.qafl.ui.screens.CategoryPickerContent(chips, controller.filter, controller::chooseCategory)
+        }
+        is Sheet.Sort -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            val settings by graph.settings.collectAsState()
+            app.qafl.ui.screens.SortPickerContent(controller.vaultSort(settings), controller::chooseSort)
+        }
+        is Sheet.Customise -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            val settings by graph.settings.collectAsState()
+            val layout = remember(settings.vaultSections, settings.vaultCollapsed) {
+                app.qafl.ui.vault.VaultLayout.decode(settings.vaultSections, settings.vaultCollapsed)
+            }
+            app.qafl.ui.screens.CustomiseVaultContent(layout, controller::changeVaultLayout)
+        }
         is Sheet.History -> QaflSheet(onDismiss = { controller.sheet = null }) {
             app.qafl.ui.screens.HistoryContent(sheet.rows) { i -> controller.copyHistory(sheet.itemId, i) }
         }
@@ -312,11 +333,18 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
     val filteredItems by remember(vaultIndex) {
         derivedStateOf { filterItems(vaultIndex.all, controller.filter) }
     }
-    val vaultTabState by remember(open, vaultIndex, settings.keyboardOnVault) {
+    val sort = controller.vaultSort(settings)
+    val sections = remember(filteredItems, sort, locale.toLanguageTag()) {
+        controller.vaultSections(vaultIndex, filteredItems, sort, locale)
+    }
+    val vaultTabState by remember(open, vaultIndex, settings, sections) {
         derivedStateOf {
-            controller.vaultTabState(open, vaultIndex, filteredItems, settings.keyboardOnVault)
+            controller.vaultTabState(open, vaultIndex, filteredItems, settings.keyboardOnVault, sections)
         }
     }
+    // Each tab keeps its scroll position and state when you switch (spec §1.1).
+    val tabStates = rememberSaveableStateHolder()
+    val vaultList = rememberLazyListState()
     LaunchedEffect(open.vault) { controller.runShortcut() }
     LaunchedEffect(open.vault) {
         withFrameNanos { }
@@ -332,67 +360,80 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
     }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
-            when (controller.tab) {
-                Tab.Vault -> VaultTab(
-                    state = vaultTabState,
-                    actions = VaultTabActions(
-                        onQuery = controller::changeQuery,
-                        onFilter = controller::changeFilter,
-                        onOpen = { controller.push(Route.Item(it.id)) },
-                        onLongPress = { controller.sheet = Sheet.Quick(it) },
-                        onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
-                        onAttention = { controller.tab = Tab.Safety },
-                        onSwitchVault = { controller.sheet = Sheet.Switcher },
-                        onLock = controller::lock,
-                        onNewItem = { controller.sheet = Sheet.TypePicker() },
-                    ),
-                    bottomPadding = 0.dp,
-                )
-                Tab.Codes -> CodesTabHost(controller, open, locale)
-                Tab.Safety -> {
-                    val safetyState = remember(open.safety) { controller.safetyState(open) }
-                    SafetyTab(
-                        state = safetyState,
-                        onOpen = { controller.push(Route.SafetyList(it)) },
+            val scope = rememberCoroutineScope()
+            tabStates.SaveableStateProvider(controller.tab.name) {
+                when (controller.tab) {
+                    Tab.Vault -> VaultTab(
+                        state = vaultTabState,
+                        actions = VaultTabActions(
+                            onQuery = controller::changeQuery,
+                            onFilter = controller::changeFilter,
+                            onOpen = { controller.push(Route.Item(it.id)) },
+                            onLongPress = { controller.sheet = Sheet.Quick(it) },
+                            onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
+                            onAttention = { controller.tab = Tab.Safety },
+                            onSwitchVault = { controller.sheet = Sheet.Switcher },
+                            onLock = controller::lock,
+                            onNewItem = { controller.sheet = Sheet.TypePicker() },
+                            onChooseCategory = { controller.sheet = Sheet.Category },
+                            onChooseSort = { controller.sheet = Sheet.Sort },
+                            onCustomise = { controller.sheet = Sheet.Customise },
+                            onToggleSection = controller::toggleVaultSection,
+                            onSeeAllRecent = {
+                                controller.chooseSort(VaultSort.RecentlyUsed)
+                                scope.launch { vaultList.animateScrollToItem(vaultListHeaderIndex(vaultTabState)) }
+                            },
+                            onImport = { controller.push(Route.HowTo) },
+                        ),
                         bottomPadding = 0.dp,
+                        listState = vaultList,
                     )
-                }
-                Tab.Settings -> {
-                    val lifecycleOwner = LocalLifecycleOwner.current
-                    LaunchedEffect(Unit) { controller.refreshSettingsChecks() }
-                    DisposableEffect(lifecycleOwner) {
-                        val observer = LifecycleEventObserver { _, event ->
-                            if (event == Lifecycle.Event.ON_RESUME) controller.refreshSettingsChecks()
-                        }
-                        lifecycleOwner.lifecycle.addObserver(observer)
-                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    Tab.Codes -> CodesTabHost(controller, open, locale)
+                    Tab.Safety -> {
+                        val safetyState = remember(open.safety) { controller.safetyState(open) }
+                        SafetyTab(
+                            state = safetyState,
+                            onOpen = { controller.push(Route.SafetyList(it)) },
+                            bottomPadding = 0.dp,
+                        )
                     }
-                    val places = remember(known) { known.associate { it.uri to controller.placeName(it.place) } }
-                    SettingsTab(
-                        state = SettingsTabState(
-                            settings = settings,
-                            biometricAvailable = controller.biometricAvailable,
-                            vaults = known,
-                            places = places,
-                            currentVaultUri = open.ref.uri,
-                            version = BuildConfig.VERSION_NAME,
-                            showAutofill = true,
-                            autofillEnabled = controller.autofillServiceEnabled,
-                            showPasskeys = android.os.Build.VERSION.SDK_INT >= 34,
-                        ),
-                        actions = SettingsActions(
-                            onChange = controller::changeSettings,
-                            onAutofillSetup = { controller.host?.openAutofillSettings() },
-                            onLockAll = controller::lock,
-                            onOpenVault = controller::switchTo,
-                            onOpenAnother = { controller.host?.pickVaultFile() },
-                            onCreateVault = { controller.push(Route.Create) },
-                            onLicences = { controller.push(Route.Licences) },
-                            onVerifyRelease = { controller.toast.show(context.getString(R.string.verify_later)) },
-                            onPasskeySetup = { controller.host?.openPasskeySettings() },
-                        ),
-                        bottomPadding = 0.dp,
-                    )
+                    Tab.Settings -> {
+                        val lifecycleOwner = LocalLifecycleOwner.current
+                        LaunchedEffect(Unit) { controller.refreshSettingsChecks() }
+                        DisposableEffect(lifecycleOwner) {
+                            val observer = LifecycleEventObserver { _, event ->
+                                if (event == Lifecycle.Event.ON_RESUME) controller.refreshSettingsChecks()
+                            }
+                            lifecycleOwner.lifecycle.addObserver(observer)
+                            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                        }
+                        val places = remember(known) { known.associate { it.uri to controller.placeName(it.place) } }
+                        SettingsTab(
+                            state = SettingsTabState(
+                                settings = settings,
+                                biometricAvailable = controller.biometricAvailable,
+                                vaults = known,
+                                places = places,
+                                currentVaultUri = open.ref.uri,
+                                version = BuildConfig.VERSION_NAME,
+                                showAutofill = true,
+                                autofillEnabled = controller.autofillServiceEnabled,
+                                showPasskeys = android.os.Build.VERSION.SDK_INT >= 34,
+                            ),
+                            actions = SettingsActions(
+                                onChange = controller::changeSettings,
+                                onAutofillSetup = { controller.host?.openAutofillSettings() },
+                                onLockAll = controller::lock,
+                                onOpenVault = controller::switchTo,
+                                onOpenAnother = { controller.host?.pickVaultFile() },
+                                onCreateVault = { controller.push(Route.Create) },
+                                onLicences = { controller.push(Route.Licences) },
+                                onVerifyRelease = { controller.toast.show(context.getString(R.string.verify_later)) },
+                                onPasskeySetup = { controller.host?.openPasskeySettings() },
+                            ),
+                            bottomPadding = 0.dp,
+                        )
+                    }
                 }
             }
         }

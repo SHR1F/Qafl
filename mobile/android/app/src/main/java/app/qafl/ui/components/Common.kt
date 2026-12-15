@@ -289,22 +289,19 @@ fun SearchField(
     val c = Qafl.colors
     val t = Qafl.type
     val m = Qafl.metrics
-    val shape = RoundedCornerShape(m.radiusInput)
+    // A pill on the filled field colour (polish guide A6); the accent ring shows focus.
+    val shape = RoundedCornerShape(percent = 50)
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = height)
             .clip(shape)
-            .background(c.card)
-            .border(
-                width = if (focused) m.focusRingWidth else m.borderThin,
-                color = if (focused) c.accent else c.hairline,
-                shape = shape,
-            )
-            .padding(start = m.space16, end = if (value.isNotEmpty()) m.space4 else m.space16),
+            .background(c.field)
+            .then(if (focused) Modifier.border(m.focusRingWidth, c.accent, shape) else Modifier)
+            .padding(start = m.space18, end = if (value.isNotEmpty()) m.space4 else m.space18),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space10),
+        horizontalArrangement = Arrangement.spacedBy(m.space12),
     ) {
         QIcon(QaflIcons.Search, c.textSecondary)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -329,8 +326,8 @@ fun SearchField(
             Box(
                 Modifier
                     .size(m.minTouchTarget)
-                    .focusRing(m.radiusIconButton)
-                    .clip(RoundedCornerShape(m.radiusIconButton))
+                    .focusRing(m.minTouchTarget / 2)
+                    .clip(RoundedCornerShape(percent = 50))
                     .clickable(role = Role.Button) { onValueChange("") },
                 contentAlignment = Alignment.Center,
             ) {

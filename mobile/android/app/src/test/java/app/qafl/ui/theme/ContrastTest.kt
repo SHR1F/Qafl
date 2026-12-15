@@ -88,6 +88,10 @@ class ContrastTest {
                 check("$t on-camera secondary on camera backdrop", c.onCameraSecondary, c.cameraBackdrop, 4.5)
                 check("$t qr module on qr background", c.qrModule, c.qrBackground, 4.5)
                 check("$t chip label on selected chip", c.screen, c.text, 4.5)
+                check("$t text on search pill", c.text, c.field, 4.5)
+                check("$t secondary on search pill", c.textSecondary, c.field, 4.5)
+                check("$t secondary on bottom bar", c.textSecondary, c.container, 4.5)
+                check("$t active tab label on bottom bar", c.tintText, c.container, 4.5)
             }
             for ((i, tile) in allTileColors(dark).withIndex()) {
                 check("${if (dark) "dark" else "light"} tile $i letter", tile.letter, tile.background, 4.5)

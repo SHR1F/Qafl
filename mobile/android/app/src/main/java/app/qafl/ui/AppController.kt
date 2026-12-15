@@ -50,7 +50,13 @@ import app.qafl.ui.screens.HealthUi
 import app.qafl.ui.screens.SafetyCheck
 import app.qafl.ui.screens.SafetyTabState
 import app.qafl.ui.screens.UnlockUiState
+import app.qafl.ui.screens.SafetySummary
 import app.qafl.ui.screens.VaultTabState
+import app.qafl.ui.vault.ListSection
+import app.qafl.ui.vault.TopSection
+import app.qafl.ui.vault.VaultLayout
+import app.qafl.ui.vault.VaultSort
+import app.qafl.ui.vault.sectionedList
 import java.io.IOException
 import java.text.CollationKey
 import java.text.Collator
@@ -85,6 +91,9 @@ sealed interface Sheet {
     data class Folders(val itemId: String?) : Sheet
     data class History(val itemId: String, val rows: List<Pair<String, Boolean>>) : Sheet
     data object ScanResult : Sheet
+    data object Category : Sheet
+    data object Sort : Sheet
+    data object Customise : Sheet
 }
 
 /** Requests the activity carries out (pickers and the biometric prompt). */
@@ -473,6 +482,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         index: VaultIndex = vaultIndex(open.items),
         filtered: List<ItemSummary>? = filterItems(index.all, filter),
         openKeyboardSetting: Boolean = graph.settings.value.keyboardOnVault,
+        sections: List<ListSection> = emptyList(),
     ): VaultTabState {
         val safety = open.safety
         val attention = safety?.let {
@@ -481,6 +491,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             val other = it.expired.size
             Attention(total = reused + weak + other, reused = reused, weak = weak, other = other)
         }
+        val settings = graph.settings.value
         return VaultTabState(
             vaultName = open.ref.name,
             itemCount = open.items.size,
@@ -501,7 +512,41 @@ class AppController(private val context: Context, val graph: AppGraph) {
             openKeyboard = openKeyboardSetting || focusSearchOnce,
             canCreate = true,
             filtered = filtered,
+            safety = SafetySummary(
+                score = safety?.score?.toInt(),
+                attention = safety?.attention?.toInt() ?: 0,
+                checking = safety == null,
+            ),
+            layout = VaultLayout.decode(settings.vaultSections, settings.vaultCollapsed),
+            sort = vaultSort(settings),
+            sections = sections,
         )
+    }
+
+    fun vaultSort(settings: app.qafl.data.AppSettings = graph.settings.value): VaultSort =
+        VaultSort.entries.firstOrNull { it.name == settings.vaultSort } ?: VaultSort.Name
+
+    /** The full list for the current category and sort, split into headed sections (off the UI's hot path). */
+    fun vaultSections(index: VaultIndex, filtered: List<ItemSummary>, sort: VaultSort, locale: Locale): List<ListSection> =
+        sectionedList(filtered, sort, locale, neverUsedLabel = context.getString(R.string.never_used))
+
+    fun chooseSort(sort: VaultSort) {
+        sheet = null
+        changeSettings { it.copy(vaultSort = sort.name) }
+    }
+
+    fun chooseCategory(category: String) {
+        sheet = null
+        filter = category
+    }
+
+    fun changeVaultLayout(layout: VaultLayout) {
+        changeSettings { it.copy(vaultSections = layout.encodeOrder(), vaultCollapsed = layout.encodeCollapsed()) }
+    }
+
+    fun toggleVaultSection(section: TopSection) {
+        val settings = graph.settings.value
+        changeVaultLayout(VaultLayout.decode(settings.vaultSections, settings.vaultCollapsed).toggleCollapsed(section))
     }
 
     // ---------------------------------------------------------------- copy
