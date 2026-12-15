@@ -17,7 +17,10 @@
 
 package app.qafl.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,36 +32,46 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.qafl.R
-import app.qafl.ui.components.CountdownRing
-import app.qafl.ui.components.EmptyState
 import app.qafl.ui.components.LetterTile
 import app.qafl.ui.components.LtrText
+import app.qafl.ui.components.QIcon
+import app.qafl.ui.components.QaflHaptic
 import app.qafl.ui.components.QaflIcons
-import app.qafl.ui.components.RowDivider
 import app.qafl.ui.components.SearchField
-import app.qafl.ui.components.SquareIconButton
-import app.qafl.ui.components.groupedRow
+import app.qafl.ui.components.focusRing
+import app.qafl.ui.components.rememberQaflHaptics
 import app.qafl.ui.components.tapRow
 import app.qafl.ui.theme.Qafl
+import app.qafl.ui.theme.motionDurationMs
+import kotlinx.coroutines.delay
 
 /** One row of Codes: the item name small, the code large. */
 data class CodeRowUi(
@@ -112,7 +125,12 @@ fun nextCodeBoundarySec(rows: List<CodeRowUi>, generatedAtSec: Long): Long {
     return soonest
 }
 
-/** The Codes tab (MOBILE.md §5.4): every one-time code, a replacement for an authenticator app. */
+/**
+ * The Codes tab (MOBILE.md §5.4, polish guide C): every one-time code on its own card, the
+ * code large and grouped ("482 913"), with a ring that runs down smoothly. A tap copies the
+ * code with a light tick and the ring turns into a check for 1.2 s. In the last five seconds
+ * the code and ring turn amber; the next code only fades in when its period starts.
+ */
 @Composable
 fun CodesTab(
     state: CodesTabState,
@@ -123,70 +141,84 @@ fun CodesTab(
 ) {
     val c = Qafl.colors
     val t = Qafl.type
-    LazyColumn(
-        Modifier.fillMaxSize().background(c.screen).statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomPadding + 96.dp),
-    ) {
-        item(key = "title") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                Text(
-                    stringResource(R.string.tab_codes),
-                    style = t.largeTitle,
-                    color = c.text,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                if (state.canScan) SquareIconButton(QaflIcons.Scan, stringResource(R.string.scan_code), onScan)
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(stringResource(R.string.codes_hint), style = t.subtitle, color = c.textSecondary)
-            Spacer(Modifier.height(16.dp))
+    val m = Qafl.metrics
+    val haptic = rememberQaflHaptics()
+    var copied by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(copied) {
+        if (copied != null) {
+            delay(COPY_CHECK_MS)
+            copied = null
         }
-        item(key = "search") {
-            SearchField(state.query, onQuery, stringResource(R.string.search_codes), height = 48.dp)
-            Spacer(Modifier.height(16.dp))
+    }
+    LazyColumn(
+        Modifier.fillMaxSize().background(c.screen).statusBarsPadding().testTag(CODES_LIST_TAG),
+        contentPadding = PaddingValues(start = m.space16, end = m.space16, top = m.space8, bottom = bottomPadding + m.space40),
+        verticalArrangement = Arrangement.spacedBy(m.space10),
+    ) {
+        item(key = "title", contentType = "title") {
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = m.space4, top = m.space8),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.tab_codes),
+                        style = t.largeTitle,
+                        color = c.text,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    if (state.canScan) RoundButton(QaflIcons.Scan, stringResource(R.string.scan_code), onScan)
+                }
+                Text(
+                    stringResource(R.string.codes_hint),
+                    style = t.subtitle,
+                    color = c.textSecondary,
+                    modifier = Modifier.padding(start = m.space4, top = m.space4, bottom = m.space16),
+                )
+                SearchField(state.query, onQuery, stringResource(R.string.search_codes))
+                Spacer(Modifier.height(m.space6))
+            }
         }
         if (state.rows.isEmpty()) {
-            item(key = "empty") {
+            item(key = "empty", contentType = "empty") {
                 if (state.query.isEmpty()) {
-                    EmptyState(stringResource(R.string.codes_empty_title), stringResource(R.string.codes_empty_body))
+                    EmptyCard(QaflIcons.Timer, stringResource(R.string.codes_empty_title), stringResource(R.string.codes_empty_body))
                 } else {
-                    EmptyState(stringResource(R.string.search_no_results, state.query), null)
+                    EmptyCard(QaflIcons.Search, stringResource(R.string.search_no_results, state.query), null)
                 }
             }
         }
-        itemsIndexed(state.rows, key = { _, row -> row.id }) { index, row ->
-            CodeRowItem(
+        items(state.rows, key = { it.id }, contentType = { "code" }) { row ->
+            CodeCard(
                 row = row,
                 nowMillis = state.nowMillis,
                 generatedAtSec = state.generatedAtSec,
-                first = index == 0,
-                last = index == state.rows.lastIndex,
-                showDivider = index > 0,
-                onCopy = { onCopy(row) },
+                copied = copied == row.id,
+                onCopy = {
+                    haptic(QaflHaptic.Tick)
+                    copied = row.id
+                    onCopy(row)
+                },
             )
         }
-        item(key = "end") { Box(Modifier.width(1.dp)) }
     }
 }
 
 @Composable
-private fun CodeRowItem(
+private fun CodeCard(
     row: CodeRowUi,
     nowMillis: (() -> Long)?,
     generatedAtSec: Long?,
-    first: Boolean,
-    last: Boolean,
-    showDivider: Boolean,
+    copied: Boolean,
     onCopy: () -> Unit,
 ) {
     val c = Qafl.colors
     val t = Qafl.type
+    val m = Qafl.metrics
     val period = row.code.period.coerceAtLeast(1)
-    val ending by remember(row, nowMillis) {
-        derivedStateOf {
-            val rem = if (nowMillis != null) remainingSeconds(nowMillis(), period) else row.code.remaining
-            rem <= 5
-        }
+    // Read once a second, not once a frame: only the ring below redraws every frame.
+    val remaining by remember(row, nowMillis) {
+        derivedStateOf { if (nowMillis != null) remainingSeconds(nowMillis(), period) else row.code.remaining }
     }
     val shown by remember(row, nowMillis, generatedAtSec) {
         derivedStateOf {
@@ -200,37 +232,79 @@ private fun CodeRowItem(
             }
         }
     }
-    Column(Modifier.groupedRow(first, last, c.card, c.hairline)) {
-        if (showDivider) RowDivider()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .tapRow(onClick = onCopy, label = stringResource(R.string.copy_code))
-                .heightIn(min = 76.dp)
-                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            LetterTile(row.tileLetter, row.tileHue)
-            Column(Modifier.weight(1f)) {
-                Text(row.name, style = t.caption.copy(fontSize = 14.sp), color = c.textSecondary, maxLines = 1)
-                LtrText(shown, t.codeList.copy(fontWeight = FontWeight.Medium), if (ending) c.attentionText else c.text)
+    val ending = remaining <= ENDING_SECONDS
+    val shape = RoundedCornerShape(m.radiusCard)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .focusRing(m.radiusCard)
+            .clip(shape)
+            .background(c.card)
+            .border(m.borderThin, c.hairline, shape)
+            .tapRow(onClick = onCopy, label = stringResource(R.string.copy_code))
+            .heightIn(min = m.choiceHeight)
+            .padding(start = m.space16, end = m.space12, top = m.space12, bottom = m.space12)
+            .testTag(codeCardTag(row.id)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(m.space14),
+    ) {
+        LetterTile(row.tileLetter, row.tileHue)
+        Column(Modifier.weight(1f)) {
+            Text(row.name, style = t.caption, color = c.textSecondary, maxLines = 1)
+            Crossfade(
+                targetState = shown,
+                animationSpec = tween(motionDurationMs(m.motionCardMs, Qafl.reducedMotion)),
+                label = "code",
+            ) { code ->
+                LtrText(code, t.codeLarge, if (ending) c.attentionText else c.text)
             }
-            LiveCountdownRing(row.code, nowMillis)
+        }
+        Box(Modifier.size(m.minTouchTarget), contentAlignment = Alignment.Center) {
+            if (copied) {
+                Box(
+                    Modifier
+                        .size(m.countdownRing)
+                        .clip(CircleShape)
+                        .background(c.tint),
+                    contentAlignment = Alignment.Center,
+                ) { QIcon(QaflIcons.Check, c.tintText, size = m.iconSmall) }
+            } else {
+                SmoothRing(row.code, nowMillis, remaining, ending)
+            }
         }
     }
 }
 
+/**
+ * The countdown ring: the arc follows the clock every frame in the draw phase only (no
+ * recomposition), and the seconds label changes once a second.
+ */
 @Composable
-private fun LiveCountdownRing(code: CodeUi, nowMillis: (() -> Long)?) {
+private fun SmoothRing(code: CodeUi, nowMillis: (() -> Long)?, remaining: Int, ending: Boolean) {
     val c = Qafl.colors
+    val m = Qafl.metrics
     val period = code.period.coerceAtLeast(1)
-    val now = nowMillis?.invoke()
-    val progress = if (now != null) codeProgress(now, period) else code.remaining.toFloat() / period
-    val remaining = if (now != null) remainingSeconds(now, period) else code.remaining
-    CountdownRing(
-        progress,
-        if (remaining <= 5) c.attentionText else c.accent,
-        label = remaining.toString(),
-    )
+    val color = if (ending) c.attentionText else c.accent
+    val track = c.hairline
+    Box(
+        Modifier
+            .size(m.countdownRing)
+            .drawBehind {
+                val w = m.ringStroke.toPx()
+                val inset = w / 2
+                val diameter = size.minDimension - 2 * inset
+                val fraction = if (nowMillis != null) codeProgress(nowMillis(), period) else code.remaining.toFloat() / period
+                drawArc(track, 0f, 360f, false, Offset(inset, inset), Size(diameter, diameter), style = Stroke(w))
+                drawArc(color, -90f, 360f * fraction.coerceIn(0f, 1f), false, Offset(inset, inset), Size(diameter, diameter), style = Stroke(w, cap = StrokeCap.Round))
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(remaining.toString(), style = Qafl.type.micro, color = c.text)
+    }
 }
+
+private const val ENDING_SECONDS = 5
+private const val COPY_CHECK_MS = 1200L
+
+const val CODES_LIST_TAG = "codes-list"
+fun codeCardTag(id: String) = "code-card-$id"
