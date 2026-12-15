@@ -321,7 +321,7 @@ private fun TagChip(tag: String) {
     )
 }
 
-private class QuickAction(val label: String, val icon: ImageVector, val onClick: () -> Unit, val tag: String)
+private class ItemQuickAction(val label: String, val icon: ImageVector, val onClick: () -> Unit, val tag: String)
 
 /**
  * Up to four round tinted buttons with their labels under them (polish guide C, quick
@@ -336,21 +336,21 @@ private fun QuickActions(state: ItemScreenState, actions: ItemActions) {
     val list = buildList {
         when (d.summary.typeId) {
             "card" -> {
-                if (has("Card number")) add(QuickAction(stringResource(R.string.copy_number), QaflIcons.Card, { actions.onCopy("Card number") }, "number"))
-                if (has("Security code")) add(QuickAction(stringResource(R.string.copy_code), QaflIcons.Key, { actions.onCopy("Security code") }, "cvc"))
+                if (has("Card number")) add(ItemQuickAction(stringResource(R.string.copy_number), QaflIcons.Card, { actions.onCopy("Card number") }, "number"))
+                if (has("Security code")) add(ItemQuickAction(stringResource(R.string.copy_code), QaflIcons.Key, { actions.onCopy("Security code") }, "cvc"))
             }
             "wifi" -> {
-                if (has("Password")) add(QuickAction(stringResource(R.string.copy_password), QaflIcons.Copy, { actions.onCopy("Password") }, "password"))
-                add(QuickAction(stringResource(R.string.show_qr), QaflIcons.Qr, actions.onShowWifiQr, "qr"))
+                if (has("Password")) add(ItemQuickAction(stringResource(R.string.copy_password), QaflIcons.Copy, { actions.onCopy("Password") }, "password"))
+                add(ItemQuickAction(stringResource(R.string.show_qr), QaflIcons.Qr, actions.onShowWifiQr, "qr"))
             }
             "secure-note" -> {
-                if (d.notes != null || d.notesProtected) add(QuickAction(stringResource(R.string.copy_note), QaflIcons.Copy, { actions.onCopy("Notes") }, "note"))
+                if (d.notes != null || d.notesProtected) add(ItemQuickAction(stringResource(R.string.copy_note), QaflIcons.Copy, { actions.onCopy("Notes") }, "note"))
             }
             else -> {
-                if (has("Password")) add(QuickAction(stringResource(R.string.copy_password), QaflIcons.Key, { actions.onCopy("Password") }, "password"))
-                if (has("UserName")) add(QuickAction(stringResource(R.string.copy_username), QaflIcons.Identity, { actions.onCopy("UserName") }, "username"))
-                if (d.url != null) add(QuickAction(stringResource(R.string.open_site), QaflIcons.Open, actions.onOpenSite, "site"))
-                if (state.code != null) add(QuickAction(stringResource(R.string.copy_code), QaflIcons.Timer, actions.onCopyCode, "code"))
+                if (has("Password")) add(ItemQuickAction(stringResource(R.string.copy_password), QaflIcons.Key, { actions.onCopy("Password") }, "password"))
+                if (has("UserName")) add(ItemQuickAction(stringResource(R.string.copy_username), QaflIcons.Identity, { actions.onCopy("UserName") }, "username"))
+                if (d.url != null) add(ItemQuickAction(stringResource(R.string.open_site), QaflIcons.Open, actions.onOpenSite, "site"))
+                if (state.code != null) add(ItemQuickAction(stringResource(R.string.copy_code), QaflIcons.Timer, actions.onCopyCode, "code"))
             }
         }
     }
