@@ -62,7 +62,7 @@ private slots:
         Config::createConfigFromFile(directory.filePath("settings.ini"), directory.filePath("local.ini"));
         Qafl::setTheme(false, false);
         Application::applyFontSize();
-        const auto systemFont = QApplication::font();
+        const auto classicFont = QApplication::font();
         const auto systemMono = Type::mono();
         auto restore = qScopeGuard([] {
             Qafl::setTheme(false, false);
@@ -72,9 +72,27 @@ private slots:
         const auto plex = QStringLiteral("IBM Plex Sans");
         const auto arabic = QStringLiteral("IBM Plex Sans Arabic");
         const auto mono = QStringLiteral("IBM Plex Mono");
-        QCOMPARE(Settings::fontMode(), Settings::FontMode::Qafl);
+        QCOMPARE(Settings::fontMode(), Settings::FontMode::System);
         Qafl::setTheme(true, false);
         Application::applyFontSize();
+#ifdef Q_OS_WIN
+        QCOMPARE(QApplication::font().families().first(2),
+                 QStringList({QStringLiteral("Segoe UI Variable Text"), QStringLiteral("Segoe UI Variable")}));
+#endif
+        const auto qaflSystemFont = QApplication::font();
+        QCOMPARE(Type::mono(), systemMono);
+
+        QWidget window;
+        QLabel secret(&window);
+        Type::applyMono(&secret);
+        window.show();
+        QCOMPARE(secret.font(), systemMono);
+
+        QSignalSpy changes(&Settings::changes(), &Settings::Changes::fontModeChanged);
+        QSettings stored(directory.filePath("qafl.ini"), QSettings::IniFormat);
+        Settings::setFontMode(Settings::FontMode::Qafl);
+        QCOMPARE(stored.value("Appearance/FontMode").toString(), QStringLiteral("qafl"));
+        QCOMPARE(changes.count(), 1);
         QCOMPARE(QApplication::font().families().first(2), QStringList({plex, arabic}));
         for (const auto& family : {plex, arabic, mono}) {
             QVERIFY2(QFontDatabase::hasFamily(family), qPrintable(family));
@@ -82,6 +100,7 @@ private slots:
         }
         QCOMPARE(QFontInfo(Type::body()).family(), plex);
         QCOMPARE(QFontInfo(Type::mono()).family(), mono);
+        QCOMPARE(QFontInfo(secret.font()).family(), mono);
         QCOMPARE(QFontInfo(Type::verificationCode()).family(), mono);
         QCOMPARE(Type::verificationCode().weight(), QFont::DemiBold);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
@@ -101,28 +120,22 @@ private slots:
             QVERIFY(!run.glyphIndexes().contains(0));
         }
 
-        QWidget window;
-        QLabel secret(&window);
-        Type::applyMono(&secret);
-        window.show();
-        QSignalSpy changes(&Settings::changes(), &Settings::Changes::fontModeChanged);
-        QSettings stored(directory.filePath("qafl.ini"), QSettings::IniFormat);
         Settings::setFontMode(Settings::FontMode::System);
         QCOMPARE(stored.value("Appearance/FontMode").toString(), QStringLiteral("system"));
-        QCOMPARE(changes.count(), 1);
-        QCOMPARE(QApplication::font(), systemFont);
+        QCOMPARE(changes.count(), 2);
+        QCOMPARE(QApplication::font(), qaflSystemFont);
         QCOMPARE(Type::mono(), systemMono);
         QCOMPARE(secret.font(), systemMono);
         Settings::setFontMode(Settings::FontMode::System);
-        QCOMPARE(changes.count(), 1);
+        QCOMPARE(changes.count(), 2);
 
         Settings::setFontMode(Settings::FontMode::Qafl);
         QCOMPARE(stored.value("Appearance/FontMode").toString(), QStringLiteral("qafl"));
-        QCOMPARE(changes.count(), 2);
+        QCOMPARE(changes.count(), 3);
         QCOMPARE(QFontInfo(secret.font()).family(), mono);
         Qafl::setTheme(false, false);
         Application::applyFontSize();
-        QCOMPARE(QApplication::font(), systemFont);
+        QCOMPARE(QApplication::font(), classicFont);
         QCOMPARE(Type::mono(), systemMono);
         QCOMPARE(secret.font(), systemMono);
         QCOMPARE(Settings::fontMode(), Settings::FontMode::Qafl);

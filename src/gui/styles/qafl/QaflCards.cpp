@@ -26,6 +26,7 @@
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflSecretDots.h"
@@ -254,18 +255,22 @@ namespace Qafl::Cards
                 const QColor bg = !isEnabled()
                                       ? QColor(colors.bgControl)
                                       : (isDown() || underMouse() ? QColor(colors.accentHover) : QColor(colors.accent));
-                painter.setBrush(bg);
-                if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accentOn), focusRingWidth()));
-                } else if (!isEnabled()) {
-                    painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                } else {
+                const bool focus = Painter::shouldDrawFocusRing(this);
+                const qreal radius = Metrics::sf(Metrics::RadiusContainer);
+                if (focus) {
+                    const int ringW = focusRingWidth();
+                    Painter::drawFocusRing(painter, QRectF(rect()), radius);
+                    const int inset = ringW + Metrics::FocusRingOffset;
+                    const QRect inner = rect().adjusted(inset, inset, -inset, -inset);
                     painter.setPen(Qt::NoPen);
+                    painter.setBrush(bg);
+                    const qreal innerRadius = qMax<qreal>(0.0, radius - inset * 0.5);
+                    painter.drawRoundedRect(QRectF(inner), innerRadius, innerRadius);
+                } else {
+                    painter.setBrush(bg);
+                    painter.setPen(!isEnabled() ? QPen(QColor(colors.borderSubtle), 1.0) : Qt::NoPen);
+                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
                 }
-                const qreal inset = isHighContrast() && hasFocus() ? focusRingWidth() / 2.0 : 0.5;
-                painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
-                                        Metrics::sf(Metrics::RadiusContainer),
-                                        Metrics::sf(Metrics::RadiusContainer));
                 const int horizontalPadding = Metrics::s(12);
                 const int iconSide = iconSize().width();
                 const QRect iconRect = visual(QRect(horizontalPadding,
@@ -942,9 +947,9 @@ namespace Qafl::Cards
                         painter->drawRoundedRect(QRectF(bar), Metrics::sf(1.5), Metrics::sf(1.5));
                     } else {
                         const bool dark = isDark();
-                        const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
-                        const QColor lift = dark ? QColor(255, 255, 255, qRound(14.0 * hoverT))
-                                                 : QColor(0, 0, 0, qRound(10.0 * hoverT));
+                        const bool highContrast = isHighContrast();
+                        QColor lift(tokens.textPrimary);
+                        lift.setAlpha(qRound((dark ? 14.0 : 10.0) * hoverT));
                         QColor tint(tokens.accent);
                         tint.setAlpha(qRound((dark ? 30.0 : 22.0) * hoverT));
                         painter->setPen(Qt::NoPen);
@@ -1117,18 +1122,8 @@ namespace Qafl::Cards
                     }
                 }
 
-                const bool focusRing = (item.state & QStyle::State_HasFocus)
-                                       && (Settings::alwaysShowFocusRings()
-                                           || (item.state & QStyle::State_KeyboardFocusChange));
-                if (focusRing) {
-                    painter->save();
-                    painter->setRenderHint(QPainter::Antialiasing);
-                    const qreal ringW = focusRingWidth(2.0);
-                    const qreal inset = ringW / 2.0;
-                    painter->setPen(QPen(QColor(tokens.accent), ringW));
-                    painter->setBrush(Qt::NoBrush);
-                    painter->drawRoundedRect(pill.adjusted(inset, inset, -inset, -inset), RowRadius, RowRadius);
-                    painter->restore();
+                if (Painter::shouldDrawFocusRing(&item)) {
+                    Painter::drawFocusRing(*painter, pill, RowRadius);
                 }
                 painter->restore();
             }

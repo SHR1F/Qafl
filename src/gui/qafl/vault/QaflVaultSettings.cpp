@@ -1475,7 +1475,7 @@ namespace Qafl::VaultSettings
         {
             QPainter painter(&swatch);
             painter.setRenderHint(QPainter::Antialiasing);
-            painter.setPen(QColor(120, 130, 128));
+            painter.setPen(QColor(current().borderInput));
             if (color.isValid()) {
                 painter.setBrush(color);
             }

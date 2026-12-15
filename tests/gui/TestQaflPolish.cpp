@@ -31,6 +31,8 @@
 #include "gui/MainWindow.h"
 #include "gui/entry/EntryView.h"
 #include "gui/qafl/settings/QaflSettings.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -38,10 +40,15 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QFontMetricsF>
 #include <QImage>
 #include <QLocale>
+#include <QPainter>
+#include <QScopeGuard>
+#include <QScrollBar>
 #include <QStandardPaths>
+#include <QStyleOptionButton>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
@@ -170,6 +177,125 @@ private slots:
             QVERIFY2(isRule,
                      qPrintable(QStringLiteral("row %1 top pixel %2, rule %3").arg(i).arg(pixel.name(), rule.name())));
         }
+    }
+
+    // Shared focus ring helper respects keyboard-only vs alwaysShowFocusRings and High Contrast width,
+    // and toggle switches reserve enough space for 150% zoom + High Contrast focus rings.
+    void testFocusRingAndToggleAndScrollbar()
+    {
+        auto restore = qScopeGuard([] {
+            Qafl::Settings::setAlwaysShowFocusRings(false);
+            Qafl::Settings::setThemeOverride(Qafl::Settings::ThemeOverride::None);
+            Qafl::Settings::setUiZoomPercent(Qafl::Settings::DefaultUiZoomPercent);
+            config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+            kpxcApp->applyTheme();
+            QCoreApplication::processEvents();
+        });
+
+        QStyleOptionButton opt;
+        opt.state = QStyle::State_Enabled | QStyle::State_HasFocus;
+        Qafl::Settings::setAlwaysShowFocusRings(false);
+        QVERIFY(!Qafl::Painter::shouldDrawFocusRing(&opt));
+        opt.state |= QStyle::State_KeyboardFocusChange;
+        QVERIFY(Qafl::Painter::shouldDrawFocusRing(&opt));
+        opt.state &= ~QStyle::State_KeyboardFocusChange;
+        Qafl::Settings::setAlwaysShowFocusRings(true);
+        QVERIFY(Qafl::Painter::shouldDrawFocusRing(&opt));
+        Qafl::Settings::setAlwaysShowFocusRings(false);
+
+        QImage canvas(64, 48, QImage::Format_ARGB32);
+        canvas.fill(Qt::transparent);
+        {
+            QPainter p(&canvas);
+            Qafl::Painter::drawFocusRing(p, QRectF(8, 8, 48, 32), 6.0);
+        }
+        const QColor accent(Qafl::current().accent);
+        int accentPixels = 0;
+        for (int y = 0; y < canvas.height(); ++y) {
+            for (int x = 0; x < canvas.width(); ++x) {
+                if (canvas.pixelColor(x, y) == accent) {
+                    ++accentPixels;
+                }
+            }
+        }
+        QVERIFY(accentPixels > 100);
+
+        // Toggle switch sizing accommodates High Contrast 3 px focus ring + 2 px offset at 100% and 150% zoom.
+        Qafl::Settings::setThemeOverride(Qafl::Settings::ThemeOverride::HighContrastLight);
+        kpxcApp->applyTheme();
+        QVERIFY(Qafl::isHighContrast());
+        QCOMPARE(Qafl::focusRingWidth(), 3);
+        QCheckBox toggle(m_window.get());
+        toggle.setProperty("qaflToggleSwitch", true);
+        toggle.setProperty("qaflToggleOnly", true);
+        Qafl::repolish(&toggle);
+        QVERIFY(toggle.sizeHint().width() >= Qafl::Metrics::ToggleWidthBase);
+        QVERIFY(toggle.sizeHint().height() >= Qafl::Metrics::ToggleHeightBase);
+
+        Qafl::Settings::setUiZoomPercent(150);
+        kpxcApp->applyTheme();
+        Qafl::repolish(&toggle);
+        const QSize zoomedHint = toggle.sizeHint();
+        QVERIFY(zoomedHint.width() >= Qafl::Metrics::s(Qafl::Metrics::ToggleWidthBase));
+        QVERIFY(zoomedHint.height() >= Qafl::Metrics::s(Qafl::Metrics::ToggleHeightBase));
+
+        // Verify the High Contrast 150%-zoom toggle paints its focus ring inside bounds without clipping.
+        QImage toggleImg(zoomedHint, QImage::Format_ARGB32);
+        toggleImg.fill(Qt::transparent);
+        {
+            QStyleOptionButton toggleOpt;
+            toggleOpt.initFrom(&toggle);
+            toggleOpt.rect = toggleImg.rect();
+            toggleOpt.state = QStyle::State_Enabled | QStyle::State_Off | QStyle::State_HasFocus
+                              | QStyle::State_KeyboardFocusChange;
+            QPainter tp(&toggleImg);
+            QVERIFY(Qafl::Painter::drawControl(QStyle::CE_CheckBox, &toggleOpt, &tp, &toggle));
+        }
+        const QColor hcAccent(Qafl::current().accent);
+        int toggleRingPixels = 0;
+        for (int y = 0; y < toggleImg.height(); ++y) {
+            for (int x = 0; x < toggleImg.width(); ++x) {
+                if (toggleImg.pixelColor(x, y) == hcAccent) {
+                    ++toggleRingPixels;
+                }
+            }
+        }
+        QVERIFY(toggleRingPixels > 100);
+
+        // Light scrollbar idle thumb uses borderStrong (calm subtle thumb, Round 2 #13).
+        Qafl::Settings::setUiZoomPercent(Qafl::Settings::DefaultUiZoomPercent);
+        Qafl::Settings::setThemeOverride(Qafl::Settings::ThemeOverride::None);
+        config()->set(Config::GUI_ApplicationTheme, QStringLiteral("light"));
+        kpxcApp->applyTheme();
+        QCoreApplication::processEvents();
+        QVERIFY(!Qafl::isHighContrast());
+        QTest::mouseMove(m_window.get(), QPoint(m_window->width() - 10, m_window->height() - 10));
+        QScrollBar bar(Qt::Vertical, m_window.get());
+        bar.setRange(0, 100);
+        bar.setPageStep(25);
+        bar.resize(12, 120);
+        bar.show();
+        QCoreApplication::processEvents();
+        const QImage barImg = bar.grab().toImage().convertToFormat(QImage::Format_RGB32);
+        const QColor subtleThumb(Qafl::current().borderStrong);
+        const QColor darkInput(Qafl::current().borderInput);
+        int subtlePixels = 0;
+        int darkInputPixels = 0;
+        for (int y = 0; y < barImg.height(); ++y) {
+            for (int x = 0; x < barImg.width(); ++x) {
+                const QColor px = barImg.pixelColor(x, y);
+                if (qAbs(px.red() - subtleThumb.red()) <= 2 && qAbs(px.green() - subtleThumb.green()) <= 2
+                    && qAbs(px.blue() - subtleThumb.blue()) <= 2) {
+                    ++subtlePixels;
+                }
+                if (qAbs(px.red() - darkInput.red()) <= 2 && qAbs(px.green() - darkInput.green()) <= 2
+                    && qAbs(px.blue() - darkInput.blue()) <= 2) {
+                    ++darkInputPixels;
+                }
+            }
+        }
+        QVERIFY2(subtlePixels > 20, qPrintable(QString::number(subtlePixels)));
+        QCOMPARE(darkInputPixels, 0);
     }
 
     void cleanupTestCase()

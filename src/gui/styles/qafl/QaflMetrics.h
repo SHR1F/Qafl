@@ -76,6 +76,9 @@ namespace Qafl::Metrics
     constexpr int UnlockFieldHeightBase = 44;
     constexpr int ChipHeightBase = 24;
     constexpr int SearchHeightBase = 34;
+    constexpr int ToggleWidthBase = 48;
+    constexpr int ToggleHeightBase = 32;
+    constexpr int FocusRingOffset = 2;
 
     inline qreal zoomFactor()
     {

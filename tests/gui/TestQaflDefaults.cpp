@@ -58,6 +58,7 @@ private slots:
         auto dir = freshProfile();
         QVERIFY(dir);
         QCOMPARE(Qafl::Settings::density(), Density::Balanced);
+        QCOMPARE(Qafl::Settings::fontMode(), Qafl::Settings::FontMode::System);
         QSettings saved(qaflIni(*dir), QSettings::IniFormat);
         QVERIFY(!saved.contains("Appearance/Density"));
         QCOMPARE(saved.value("Appearance/DefaultsVersion").toInt(), 2);

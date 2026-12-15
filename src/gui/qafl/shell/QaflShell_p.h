@@ -801,9 +801,9 @@ namespace Qafl::Shell
                     const qreal h = (std::max)(m_hover.value(), underMouse() && !Motion::enabled() ? 1.0 : 0.0);
                     if (h > 0.005) {
                         const bool dark = isDark();
-                        const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
-                        const QColor lift = dark ? QColor(255, 255, 255, qRound(12.0 * h))
-                                                 : QColor(0, 0, 0, qRound(8.0 * h));
+                        const bool highContrast = isHighContrast();
+                        QColor lift(colors.textPrimary);
+                        lift.setAlpha(qRound((dark ? 12.0 : 8.0) * h));
                         QColor tint(colors.accent);
                         tint.setAlpha(qRound((dark ? 26.0 : 20.0) * h));
                         painter.setPen(Qt::NoPen);
@@ -1319,9 +1319,9 @@ namespace Qafl::Shell
                         }
                     } else {
                         const bool dark = isDark();
-                        const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
-                        const QColor lift = dark ? QColor(255, 255, 255, qRound(12.0 * hoverT))
-                                                 : QColor(0, 0, 0, qRound(8.0 * hoverT));
+                        const bool highContrast = isHighContrast();
+                        QColor lift(colors.textPrimary);
+                        lift.setAlpha(qRound((dark ? 12.0 : 8.0) * hoverT));
                         QColor tint(colors.accent);
                         tint.setAlpha(qRound((dark ? 26.0 : 20.0) * hoverT));
                         painter->setPen(Qt::NoPen);

@@ -664,11 +664,11 @@ namespace Qafl::Layout
                     painter.setRenderHint(QPainter::Antialiasing, true);
                     const auto colors = current();
                     const bool dark = isDark();
-                    const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
+                    const bool highContrast = isHighContrast();
                     const QRectF washRect = QRectF(rect()).adjusted(
                         Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0));
-                    const QColor lift = dark ? QColor(255, 255, 255, qRound(10.0 * m_hoverT))
-                                             : QColor(0, 0, 0, qRound(7.0 * m_hoverT));
+                    QColor lift(colors.textPrimary);
+                    lift.setAlpha(qRound((dark ? 10.0 : 7.0) * m_hoverT));
                     QColor tint(colors.accent);
                     tint.setAlpha(qRound((dark ? 22.0 : 18.0) * m_hoverT));
                     painter.setPen(Qt::NoPen);

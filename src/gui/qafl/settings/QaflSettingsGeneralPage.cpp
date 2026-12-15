@@ -273,8 +273,12 @@ namespace Qafl::SettingsPages
                     auto* errorLabel = new QLabel(quick.card ? static_cast<QWidget*>(quick.card) : quick.widget);
                     errorLabel->setObjectName(QStringLiteral("qaflQuickAccessError"));
                     errorLabel->setWordWrap(true);
-                    errorLabel->setStyleSheet(
-                        QStringLiteral("QLabel { color: %1; }").arg(QColor(current().danger).name()));
+                    const auto paintError = [errorLabel] {
+                        errorLabel->setStyleSheet(
+                            QStringLiteral("QLabel { color: %1; }").arg(QColor(current().danger).name()));
+                    };
+                    paintError();
+                    installThemeRefresh(errorLabel, paintError);
                     errorLabel->hide();
                     addOptionRow(quick, errorLabel, true, true);
 

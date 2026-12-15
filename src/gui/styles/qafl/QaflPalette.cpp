@@ -270,7 +270,7 @@ namespace Qafl
 
         QString resolvedAppStyleSheet(bool)
         {
-            const int key = isHighContrast() ? 1 : 0;
+            const int key = (isHighContrast() ? 100000 : 0) + qRound(Metrics::zoomFactor() * 100.0);
             static QHash<int, QString> cache;
             const auto cached = cache.constFind(key);
             if (cached != cache.constEnd()) {
@@ -880,7 +880,7 @@ QAbstractButton[qaflGeneratorPill="true"]:checked {
         qss = scaledQss;
 
         qss.replace(QStringLiteral("${focus.width}"), QString::number(focusRingWidth()));
-        qss.replace(QStringLiteral("${focus.border-width}"), QString::number(focusRingWidth(1.0)));
+        qss.replace(QStringLiteral("${focus.border-width}"), QString::number(focusRingWidth()));
         if (qss.contains(QStringLiteral("${"))) {
             qWarning("Qafl stylesheet has an unknown token.");
         }
@@ -901,6 +901,34 @@ QAbstractButton[qaflGeneratorPill="true"]:checked {
         }
         if (auto view = qobject_cast<QAbstractItemView*>(widget)) {
             view->viewport()->setAttribute(Qt::WA_Hover, true);
+        }
+        if (widget->property("qaflSettingsCallout").toString() == QLatin1String("warning")) {
+            QPointer<QWidget> guard(widget);
+            auto syncWarningCallout = [guard] {
+                if (!guard) {
+                    return;
+                }
+                if (!isActive()) {
+                    guard->setPalette(QPalette());
+                    return;
+                }
+                const Tokens t = current();
+                QPalette pal;
+                pal.setColor(QPalette::All, QPalette::AlternateBase, QColor(t.bannerWarning));
+                pal.setColor(QPalette::All, QPalette::Mid, QColor(isHighContrast() ? t.warning : t.borderStrong));
+                guard->setPalette(pal);
+            };
+            syncWarningCallout();
+            if (!widget->property("qaflWarningCalloutBound").toBool()) {
+                widget->setProperty("qaflWarningCalloutBound", true);
+                installThemeRefresh(widget, [guard, syncWarningCallout] {
+                    if (!guard) {
+                        return;
+                    }
+                    syncWarningCallout();
+                    Qafl::repolish(guard);
+                });
+            }
         }
         return isActive()
                && (qobject_cast<QMainWindow*>(widget) || qobject_cast<QDialog*>(widget)
@@ -974,13 +1002,12 @@ QAbstractButton[qaflGeneratorPill="true"]:checked {
         const auto hover = highContrast ? QColor(t.bgControlHover) : mix(bg, status, 0.18);
         const auto border = highContrast ? status : mix(bg, status, 0.35);
         auto closeStyle = QStringLiteral("QToolButton { background: transparent; border: none; border-radius: %1px; }"
-                                         "QToolButton:hover, QToolButton:focus { background: %2; }")
+                                         "QToolButton:hover, QToolButton:focus { background: %2; }"
+                                         "QToolButton:focus { border: %3px solid %4; }")
                               .arg(Metrics::s(Metrics::RadiusSmall))
-                              .arg(hover.name());
-        if (highContrast) {
-            closeStyle += QStringLiteral("QToolButton:focus { border: %1px solid %2; }")
-                              .arg(focusRingWidth()).arg(hex(t.accent));
-        }
+                              .arg(hover.name())
+                              .arg(focusRingWidth())
+                              .arg(hex(t.accent));
         closeButton->setStyleSheet(closeStyle);
         content->setStyleSheet(
             QStringLiteral(".QFrame { background-color: %1; border: 1px solid %2; border-radius: %5px;"

@@ -62,6 +62,59 @@ namespace Qafl
 
 namespace Qafl::Painter
 {
+    bool shouldDrawFocusRing(const QStyleOption* option)
+    {
+        if (!option || !(option->state & QStyle::State_Enabled) || !(option->state & QStyle::State_HasFocus)) {
+            return false;
+        }
+        return Settings::alwaysShowFocusRings() || (option->state & QStyle::State_KeyboardFocusChange);
+    }
+
+    bool shouldDrawFocusRing(const QWidget* widget)
+    {
+        if (!widget || !widget->isEnabled() || !widget->hasFocus()) {
+            return false;
+        }
+        if (Settings::alwaysShowFocusRings()) {
+            return true;
+        }
+        const auto* window = widget->window();
+        return window && window->testAttribute(Qt::WA_KeyboardFocusChange);
+    }
+
+    void drawFocusRing(QPainter& painter, const QRectF& rect, qreal radius, bool outerOffset, const QColor& color)
+    {
+        if (rect.isEmpty()) {
+            return;
+        }
+        const qreal width = focusRingWidth();
+        const qreal half = width / 2.0;
+        const qreal delta = outerOffset ? (Metrics::FocusRingOffset + half) : -half;
+        const qreal ringRadius = outerOffset ? (radius + delta) : qMax<qreal>(0.0, radius - half);
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(color.isValid() ? color : QColor(current().accent), width));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRoundedRect(rect.adjusted(-delta, -delta, delta, delta), ringRadius, ringRadius);
+        painter.restore();
+    }
+
+    void drawRoundFocusRing(QPainter& painter, const QRectF& rect, bool outerOffset, const QColor& color)
+    {
+        if (rect.isEmpty()) {
+            return;
+        }
+        const qreal width = focusRingWidth();
+        const qreal half = width / 2.0;
+        const qreal delta = outerOffset ? (Metrics::FocusRingOffset + half) : -half;
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(color.isValid() ? color : QColor(current().accent), width));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(rect.adjusted(-delta, -delta, delta, delta));
+        painter.restore();
+    }
+
     void drawPopoverCard(QPainter& painter, const QRectF& cardRect)
     {
         struct PopoverCacheEntry
@@ -98,7 +151,7 @@ namespace Qafl::Painter
             constexpr qreal radius = 12.0;
             constexpr int layers = 6;
             const auto colors = current();
-            QColor shadow = dark ? QColor(0, 0, 0) : QColor(20, 30, 30);
+            QColor shadow = dark ? QColor(colors.bgWindow).darker(300) : QColor(colors.textPrimary);
 
             const QSize logicalTotal(logicalCardSize.width() + popoverShadowMargins.left() + popoverShadowMargins.right(),
                                      logicalCardSize.height() + popoverShadowMargins.top() + popoverShadowMargins.bottom());
@@ -153,7 +206,7 @@ namespace Qafl::Painter
         for (int i = layers; i >= 1; --i) {
             const qreal t = static_cast<qreal>(i) / layers;
             const qreal spread = blur * 0.5 * t;
-            QColor shadow(0, 0, 0);
+            QColor shadow = isDark() ? QColor(current().bgWindow).darker(300) : QColor(current().textPrimary);
             shadow.setAlphaF(totalAlpha / layers);
             painter.setBrush(shadow);
             const QRectF bounds =
@@ -208,14 +261,6 @@ namespace Qafl::Painter
             p->drawRoundedRect(strokeRect(r, width), rr, rr);
         }
 
-        bool keyboardFocus(const QStyleOption* o)
-        {
-            if (!(o->state & QStyle::State_HasFocus)) {
-                return false;
-            }
-            return Settings::alwaysShowFocusRings() || (o->state & QStyle::State_KeyboardFocusChange);
-        }
-
         // ---------------------------------------------------------------- buttons
         bool drawButtonPanel(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
@@ -234,7 +279,7 @@ namespace Qafl::Painter
             const bool on = option->state & QStyle::State_On;
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool down = enabled && (option->state & QStyle::State_Sunken);
-            const bool focus = enabled && keyboardFocus(option);
+            const bool focus = enabled && shouldDrawFocusRing(option);
 
             // Rest, hover and pressed fills.
             QColor rest = c(t.bgControl), hovered = c(t.bgControlHover);
@@ -271,12 +316,15 @@ namespace Qafl::Painter
             p->setRenderHint(QPainter::Antialiasing);
             QRect r = option->rect;
             if (focus) {
-                // Leave a 1px surface gap between the focus ring and the button fill.
+                // Leave a FocusRingOffset (2 px) gap between the focus ring and the button fill.
                 const int width = focusRingWidth();
-                strokeRounded(p, r, radius, c(t.accent), width);
-                const int inset = width + 1;
+                const int gap = qMin(r.width(), r.height()) >= (width + Metrics::FocusRingOffset) * 2 + 12
+                                    ? Metrics::FocusRingOffset
+                                    : 1;
+                drawFocusRing(*p, QRectF(r), radius);
+                const int inset = width + gap;
                 r.adjust(inset, inset, -inset, -inset);
-                fillRounded(p, QRectF(r), radius - 2, fill);
+                fillRounded(p, QRectF(r), qMax<qreal>(0.0, radius - inset * 0.5), fill);
             } else {
                 fillRounded(p, QRectF(r), radius, fill);
                 strokeRounded(p, r, radius, border, 1.0);
@@ -290,12 +338,17 @@ namespace Qafl::Painter
         {
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
+            // Text inputs always show focus, also after a mouse click: the caret lives there.
             const bool focus = enabled && (option->state & QStyle::State_HasFocus);
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
             if (widget && widget->property("qaflUnlockError").toBool()) {
-                strokeRounded(p, option->rect, inputRadius(widget), c(t.danger), focus ? focusRingWidth() : 1);
+                if (focus) {
+                    drawFocusRing(*p, QRectF(option->rect), inputRadius(widget), false, c(t.danger));
+                } else {
+                    strokeRounded(p, option->rect, inputRadius(widget), c(t.danger), 1.0);
+                }
                 p->restore();
                 return true;
             }
@@ -304,7 +357,7 @@ namespace Qafl::Painter
                 strokeRounded(p, option->rect, inputRadius(widget), hover ? c(t.textSecondary) : rest, 1.0);
             }
             if (focus) {
-                strokeRounded(p, option->rect, inputRadius(widget), c(t.accent), focusRingWidth());
+                drawFocusRing(*p, QRectF(option->rect), inputRadius(widget));
             }
             p->restore();
             return true;
@@ -350,7 +403,7 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool checked = (option->state & QStyle::State_On) != 0;
-            const bool focus = enabled && keyboardFocus(option);
+            const bool focus = enabled && shouldDrawFocusRing(option);
             const bool rtl = option->direction == Qt::RightToLeft;
 
             qreal progress = checked ? 1.0 : 0.0;
@@ -361,8 +414,10 @@ namespace Qafl::Painter
                 }
             }
 
-            const qreal trackW = Metrics::sf(36.0);
-            const qreal trackH = Metrics::sf(20.0);
+            const qreal ringPad = focusRingWidth() + Metrics::FocusRingOffset + 0.5;
+            const QRectF bounds(option->rect);
+            const qreal trackW = qMin(Metrics::sf(36.0), qMax<qreal>(16.0, bounds.width() - ringPad * 2.0));
+            const qreal trackH = qMin(Metrics::sf(20.0), qMax<qreal>(12.0, bounds.height() - ringPad * 2.0));
             const qreal trackRadius = trackH / 2.0;
             const qreal thumbInset = Metrics::sf(2.0);
             const qreal thumbSize = trackH - thumbInset * 2.0;
@@ -404,7 +459,9 @@ namespace Qafl::Painter
 
             if (enabled && !isHighContrast()) {
                 p->setPen(Qt::NoPen);
-                p->setBrush(QColor(0, 0, 0, isDark() ? 72 : 30));
+                QColor thumbShadow = isDark() ? c(t.bgWindow).darker(300) : c(t.textPrimary);
+                thumbShadow.setAlpha(isDark() ? 72 : 30);
+                p->setBrush(thumbShadow);
                 p->drawEllipse(thumbRect.translated(0.0, 0.8));
             }
             const QColor offThumb = isDark() ? c(enabled ? t.textSecondary : t.textDisabled)
@@ -416,12 +473,7 @@ namespace Qafl::Painter
             p->drawEllipse(thumbRect);
 
             if (focus) {
-                const int width = focusRingWidth();
-                const qreal extent = width + 1.0;
-                const QRectF focusRect = track.adjusted(-extent, -extent, extent, extent);
-                p->setPen(QPen(c(t.accent), width));
-                p->setBrush(Qt::NoBrush);
-                p->drawRoundedRect(focusRect, trackRadius + extent, trackRadius + extent);
+                drawFocusRing(*p, track, trackRadius, true);
             }
 
             p->restore();
@@ -436,7 +488,7 @@ namespace Qafl::Painter
             const bool down = option->state & QStyle::State_Sunken;
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool check = (option->state & QStyle::State_On) || partial;
-            const bool focus = enabled && keyboardFocus(option);
+            const bool focus = enabled && shouldDrawFocusRing(option);
 
             // Square box, centred in the indicator rect.
             const int side = qMin(option->rect.width(), option->rect.height());
@@ -447,30 +499,39 @@ namespace Qafl::Painter
             p->setRenderHint(QPainter::Antialiasing);
             if (!check) {
                 fillRounded(p, QRectF(r), RadiusSmall, c(down ? t.accentSubtle : (enabled ? t.bgSurface : t.bgWindow)));
-                const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
-                strokeRounded(p, r, RadiusSmall, hover ? c(t.accent) : rest, 1.0);
+                if (focus) {
+                    drawFocusRing(*p, QRectF(r), RadiusSmall, false);
+                } else {
+                    const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
+                    strokeRounded(p, r, RadiusSmall, hover ? c(t.accent) : rest, 1.0);
+                }
             }
             if (check) {
                 QColor fill = c(down || hover ? t.accentHover : t.accent);
                 if (!enabled) {
                     fill = c(t.borderStrong);
                 }
-                fillRounded(p, QRectF(r), RadiusSmall, fill);
+                QRect fillRect = r;
+                qreal fillRadius = RadiusSmall;
+                if (focus) {
+                    drawFocusRing(*p, QRectF(r), RadiusSmall, false);
+                    const int inset = focusRingWidth() + 1;
+                    if (side > inset * 2 + 4) {
+                        fillRect = r.adjusted(inset, inset, -inset, -inset);
+                        fillRadius = qMax<qreal>(1.0, RadiusSmall - inset * 0.5);
+                    }
+                }
+                fillRounded(p, QRectF(fillRect), fillRadius, fill);
                 const QColor mark = c(enabled ? t.accentOn : t.bgSurface);
-                const QRectF markRect(r);
+                const QRectF markRect(fillRect);
                 if (partial) {
                     const qreal y = markRect.center().y() + 0.5;
-                    p->setPen(QPen(mark, qMax<qreal>(1.5, side / 9.0), Qt::SolidLine, Qt::RoundCap));
+                    p->setPen(QPen(mark, qMax<qreal>(1.5, fillRect.width() / 9.0), Qt::SolidLine, Qt::RoundCap));
                     p->drawLine(QPointF(markRect.left() + markRect.width() * 0.28, y),
                                 QPointF(markRect.right() - markRect.width() * 0.28, y));
                 } else {
                     drawCheckMark(p, markRect, mark);
                 }
-            }
-            if (focus) {
-                const int width = focusRingWidth();
-                const int extent = width + 1;
-                strokeRounded(p, r.adjusted(-extent, -extent, extent, extent), RadiusSmall + width, c(t.accent), width);
             }
             p->restore();
             return true;
@@ -482,7 +543,7 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool check = option->state & QStyle::State_On;
-            const bool focus = enabled && keyboardFocus(option);
+            const bool focus = enabled && shouldDrawFocusRing(option);
             const int side = qMin(option->rect.width(), option->rect.height());
             QRectF r(0, 0, side, side);
             r.moveCenter(QRectF(option->rect).center());
@@ -491,28 +552,35 @@ namespace Qafl::Painter
             p->setRenderHint(QPainter::Antialiasing);
             if (!check) {
                 p->setBrush(c(enabled ? t.bgSurface : t.bgWindow));
-                const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
-                p->setPen(QPen(hover ? c(t.accent) : rest, 1.0));
-                p->drawEllipse(r.adjusted(0.5, 0.5, -0.5, -0.5));
+                if (focus) {
+                    p->setPen(Qt::NoPen);
+                    p->drawEllipse(r);
+                    drawRoundFocusRing(*p, r, false);
+                } else {
+                    const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
+                    p->setPen(QPen(hover ? c(t.accent) : rest, 1.0));
+                    p->drawEllipse(r.adjusted(0.5, 0.5, -0.5, -0.5));
+                }
             }
             if (check) {
+                QRectF fillRect = r;
+                if (focus) {
+                    drawRoundFocusRing(*p, r, false);
+                    const qreal inset = focusRingWidth() + 1.0;
+                    if (side > inset * 2.0 + 4.0) {
+                        fillRect = r.adjusted(inset, inset, -inset, -inset);
+                    }
+                }
                 p->setPen(Qt::NoPen);
                 QColor fill = c(hover ? t.accentHover : t.accent);
                 if (!enabled) {
                     fill = c(t.borderStrong);
                 }
                 p->setBrush(fill);
-                p->drawEllipse(r);
+                p->drawEllipse(fillRect);
                 p->setBrush(c(enabled ? t.accentOn : t.bgSurface));
-                const qreal dot = side * 0.36;
-                p->drawEllipse(r.center(), dot / 2, dot / 2);
-            }
-            if (focus) {
-                p->setBrush(Qt::NoBrush);
-                const auto width = focusRingWidth();
-                const auto extent = width / 2.0 + 1.0;
-                p->setPen(QPen(c(t.accent), width));
-                p->drawEllipse(r.adjusted(-extent, -extent, extent, extent));
+                const qreal dot = fillRect.width() * 0.36;
+                p->drawEllipse(fillRect.center(), dot / 2.0, dot / 2.0);
             }
             p->restore();
             return true;
@@ -607,9 +675,9 @@ namespace Qafl::Painter
                 fillRounded(p, pillRect, radius, c(shellFolders ? t.accentSubtle : t.accentSelected));
             } else if (shellFolders) {
                 const bool dark = isDark();
-                const bool highContrast = Settings::themeOverride() != Settings::ThemeOverride::None;
-                const QColor lift = dark ? QColor(255, 255, 255, qRound(12.0 * hoverT))
-                                         : QColor(0, 0, 0, qRound(8.0 * hoverT));
+                const bool highContrast = isHighContrast();
+                QColor lift = c(t.textPrimary);
+                lift.setAlpha(qRound((dark ? 12.0 : 8.0) * hoverT));
                 QColor tint = c(t.accent);
                 tint.setAlpha(qRound((dark ? 26.0 : 20.0) * hoverT));
                 fillRounded(p, pillRect, radius, lift);
@@ -746,10 +814,18 @@ namespace Qafl::Painter
             const bool enabled = item->state & QStyle::State_Enabled;
             p->save();
             p->fillRect(item->rect, c(t.bgWindow));
+            const QRect pillRect = item->rect.adjusted(0, Metrics::s(2), 0, Metrics::s(-2));
             if (enabled && (item->state & (QStyle::State_Selected | QStyle::State_Sunken | QStyle::State_MouseOver))) {
                 p->setRenderHint(QPainter::Antialiasing);
-                fillRounded(
-                    p, item->rect.adjusted(0, Metrics::s(2), 0, Metrics::s(-2)), RadiusControl, c(t.bgControlHover));
+                fillRounded(p, pillRect, RadiusControl, c(t.bgControlHover));
+                const bool menuKeyboard = (item->state & QStyle::State_Selected)
+                                          && ((item->state & QStyle::State_KeyboardFocusChange)
+                                              || Settings::alwaysShowFocusRings()
+                                              || (widget && widget->window()
+                                                  && widget->window()->testAttribute(Qt::WA_KeyboardFocusChange)));
+                if (menuKeyboard) {
+                    drawFocusRing(*p, QRectF(pillRect), RadiusControl);
+                }
             }
             int alignment = Qt::AlignCenter | Qt::TextShowMnemonic | Qt::TextSingleLine;
             if (widget) {
@@ -833,6 +909,10 @@ namespace Qafl::Painter
                                 : line.adjusted(Metrics::s(4), 0, Metrics::s(-4), 0);
                 fillRounded(p, QRectF(line), 1.0, c(t.accent));
             }
+            if (shouldDrawFocusRing(option)) {
+                const QRect focusBounds = option->rect.adjusted(Metrics::s(2), Metrics::s(2), Metrics::s(-2), Metrics::s(-2));
+                drawFocusRing(*p, QRectF(focusBounds), RadiusControl);
+            }
             p->restore();
             return true;
         }
@@ -862,8 +942,8 @@ namespace Qafl::Painter
         }
 
         // -------------------------------------------------------------- scrollbars
-        // DESIGN.md section 5: slim, no arrows, rounded thumb that grows on hover / drag.
-        constexpr qreal ScrollThumbIdle = 6.0;
+        // DESIGN.md sections 5 & 9: slim, no arrows, 4 px subtle idle thumb that grows to 8 px on hover / drag.
+        constexpr qreal ScrollThumbIdle = 4.0;
         constexpr qreal ScrollThumbActive = 8.0;
 
         // The color behind the scrollbar: the scrolled view's own background, so the track
@@ -913,8 +993,8 @@ namespace Qafl::Painter
             } else {
                 thumb = QRectF(slider.left() + (slider.width() - thick) / 2.0, slider.top() + 2, thick, slider.height() - 4);
             }
-            // Idle thumb in border.input (>= 3:1 on surfaces), hover / drag in text.secondary.
-            QColor color = c(active ? t.textSecondary : t.borderInput);
+            // Idle thumb in subtle border.strong (border.input in High Contrast), hover / drag in text.secondary.
+            QColor color = c(active ? t.textSecondary : (isHighContrast() ? t.borderInput : t.borderStrong));
             if (!enabled) {
                 color = c(t.borderStrong);
             }
@@ -982,7 +1062,7 @@ namespace Qafl::Painter
             const bool favorite = widget && widget->objectName() == QLatin1String("qaflFavoriteButton");
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool down = enabled && (option->state & QStyle::State_Sunken);
-            const bool focus = enabled && keyboardFocus(option);
+            const bool focus = enabled && shouldDrawFocusRing(option);
 
             // Ghost / tool button (DESIGN.md section 5): transparent, hover bg.control-hover,
             // checked accent.subtle. Tool buttons outside toolbars look like secondary buttons.
@@ -1012,10 +1092,15 @@ namespace Qafl::Painter
             QRect r = option->rect;
             if (focus) {
                 const int width = focusRingWidth();
-                strokeRounded(p, r, RadiusControl, c(t.accent), width);
-                const int inset = width + 1;
+                const int gap = qMin(r.width(), r.height()) >= (width + Metrics::FocusRingOffset) * 2 + 12
+                                    ? Metrics::FocusRingOffset
+                                    : 1;
+                drawFocusRing(*p, QRectF(r), RadiusControl);
+                const int inset = width + gap;
                 r.adjust(inset, inset, -inset, -inset);
-                fillRounded(p, QRectF(r), RadiusControl - 2, fill);
+                if (fill.alpha() > 0) {
+                    fillRounded(p, QRectF(r), qMax<qreal>(0.0, RadiusControl - inset * 0.5), fill);
+                }
             } else if (fill.alpha() > 0) {
                 fillRounded(p, QRectF(r), RadiusControl, fill);
             }
@@ -1061,6 +1146,7 @@ namespace Qafl::Painter
             }
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
+            // Text inputs always show focus, also after a mouse click: the caret lives there.
             const bool focus = enabled && (option->state & QStyle::State_HasFocus);
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool sunken = option->state & QStyle::State_Sunken;
@@ -1130,7 +1216,7 @@ namespace Qafl::Painter
 
             if (spinBox->frame) {
                 if (focus) {
-                    strokeRounded(p, spinBox->rect, radius, c(t.accent), focusRingWidth());
+                    drawFocusRing(*p, QRectF(spinBox->rect), radius);
                 } else {
                     const QColor border = c(enabled ? (hover ? t.textSecondary : t.borderInput) : t.borderSubtle);
                     strokeRounded(p, spinBox->rect, radius, border, 1.0);
@@ -1151,7 +1237,8 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             const bool sunken = enabled && (option->state & (QStyle::State_Sunken | QStyle::State_On));
-            const bool focus = enabled && (option->state & QStyle::State_HasFocus);
+            const bool focus = enabled && (combo->editable ? (option->state & QStyle::State_HasFocus)
+                                                           : shouldDrawFocusRing(option));
             const qreal radius = RadiusControl;
 
             p->save();
@@ -1164,7 +1251,7 @@ namespace Qafl::Painter
                                             : c(!enabled ? t.bgControl : (sunken ? t.borderSubtle : (hover ? t.bgControlHover : t.bgControl)));
                     fillRounded(p, QRectF(combo->rect), radius, fill);
                     if (focus) {
-                        strokeRounded(p, combo->rect, radius, c(t.accent), focusRingWidth());
+                        drawFocusRing(*p, QRectF(combo->rect), radius);
                     } else {
                         const QColor restBorder = c(combo->editable ? t.borderInput : t.borderStrong);
                         const QColor border = !enabled ? c(t.borderSubtle) : (hover ? c(t.textSecondary) : restBorder);
@@ -1216,25 +1303,20 @@ namespace Qafl::Painter
             return true;
         }
 
-        bool drawFocusRect(const QStyleOption* option, QPainter* p)
+        bool drawFocusRect(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
-            if (isHighContrast()) {
-                p->save();
-                p->setRenderHint(QPainter::Antialiasing);
-                strokeRounded(p, option->rect, RadiusControl, c(current().accent), focusRingWidth());
-                p->restore();
+            // Tab bars and toggle switches paint their own focus rings in drawTabShape / drawToggleSwitch.
+            if (qobject_cast<const QTabBar*>(widget)) {
                 return true;
             }
-            if (option->state & QStyle::State_Item) {
-                if (keyboardFocus(option)) {
-                    p->save();
-                    p->setRenderHint(QPainter::Antialiasing);
-                    strokeRounded(p, option->rect, RadiusControl, c(current().accent), focusRingWidth(2.0));
-                    p->restore();
-                }
+            if (widget && (widget->property("qaflToggleSwitch").toBool() || widget->property("qaflToggleOnly").toBool())) {
                 return true;
             }
-            return false;
+            if (isHighContrast() || (option->state & QStyle::State_KeyboardFocusChange)
+                || Settings::alwaysShowFocusRings()) {
+                drawFocusRing(*p, QRectF(option->rect), RadiusControl);
+            }
+            return true;
         }
     } // namespace
 
@@ -1271,7 +1353,7 @@ namespace Qafl::Painter
             drawBranchIndicator(option, painter, widget);
             return true;
         case QStyle::PE_FrameFocusRect:
-            return drawFocusRect(option, painter);
+            return drawFocusRect(option, painter, widget);
         case QStyle::PE_FrameTabWidget:
             return drawTabWidgetFrame(option, painter);
         case QStyle::PE_FrameTabBarBase:

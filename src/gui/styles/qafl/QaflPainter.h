@@ -35,6 +35,21 @@ namespace Qafl
 
 namespace Qafl::Painter
 {
+    // Keyboard focus ring (redesign-spec section 2.2, DESIGN.md sections 4 and 22):
+    // 2 px accent ring with 2 px offset (3 px in High Contrast), keyboard-only unless
+    // Settings::alwaysShowFocusRings() is enabled.
+    bool shouldDrawFocusRing(const QStyleOption* option);
+    bool shouldDrawFocusRing(const QWidget* widget);
+    void drawFocusRing(QPainter& painter,
+                       const QRectF& rect,
+                       qreal radius,
+                       bool outerOffset = false,
+                       const QColor& color = QColor());
+    void drawRoundFocusRing(QPainter& painter,
+                            const QRectF& rect,
+                            bool outerOffset = true,
+                            const QColor& color = QColor());
+
     // Insets around the visible card reserve space for its painted shadow.
     inline const QMargins popoverShadowMargins{14, 4, 14, 20};
     void drawPopoverCard(QPainter& painter, const QRectF& cardRect);
