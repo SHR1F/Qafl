@@ -43,6 +43,7 @@
             android:id="@+id/autofill_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textAlignment="viewStart"
             android:ellipsize="end"
             android:maxLines="1"
             android:textAppearance="@android:style/TextAppearance.Material.Body2" />
@@ -51,6 +52,8 @@
             android:id="@+id/autofill_subtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textAlignment="viewStart"
+            android:textDirection="ltr"
             android:ellipsize="end"
             android:maxLines="1"
             android:textAppearance="@android:style/TextAppearance.Material.Caption" />

@@ -121,4 +121,13 @@ class SuggestionsTest {
         assertNull(SignInSessions.get("google.com", now = 2_000 + SignInSessions.LIFETIME_MS + 1))
         SignInSessions.clear()
     }
+
+    @Test
+    fun theStripOffersAtMostThreeAccountsMostRecentFirst() {
+        assertEquals(3, QaflAutofillService.MAX_ITEMS)
+        val matches = (1..6).map { login("user$it@example.com", "example.com", used = it * 100L) }
+        val plan = Suggestions.plan(matches, "example.com", session = null, passwordStep = false, max = QaflAutofillService.MAX_ITEMS)
+        assertEquals(listOf("user6@example.com", "user5@example.com", "user4@example.com"), plan.items.map { it.subtitle })
+        assertEquals(Suggestions.OpenLabel.OpenQafl, plan.openLabel)
+    }
 }

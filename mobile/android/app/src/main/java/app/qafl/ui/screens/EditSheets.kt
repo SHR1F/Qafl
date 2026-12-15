@@ -17,6 +17,8 @@
 
 package app.qafl.ui.screens
 
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,9 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.qafl.R
 import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.LtrText
@@ -130,7 +130,7 @@ fun GeneratorContent(state: GeneratorState, actions: GeneratorActions) {
                 .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LtrText(state.preview, t.secret.copy(fontSize = 18.sp), c.text, Modifier.weight(1f), maxLines = 4)
+            LtrText(state.preview, t.secret, c.text, Modifier.weight(1f), maxLines = 4)
             GhostIconButton(QaflIcons.Sync, stringResource(R.string.generate_again), c.tintText, actions.onRegenerate)
         }
         Text(stringResource(R.string.generator_bits, state.entropyBits), style = t.caption, color = c.textSecondary, modifier = Modifier.padding(horizontal = 4.dp))
@@ -203,7 +203,7 @@ fun DeleteContent(title: String, toRecycleBin: Boolean, onDelete: () -> Unit, on
     Text(stringResource(R.string.delete_question, title), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(horizontal = 4.dp))
     Text(
         stringResource(if (toRecycleBin) R.string.delete_recycle_note else R.string.delete_forever_note),
-        style = Qafl.type.caption.copy(fontSize = 14.sp),
+        style = Qafl.type.bodySmall,
         color = c.textSecondary,
         modifier = Modifier.padding(4.dp),
     )
@@ -219,58 +219,69 @@ fun DeleteContent(title: String, toRecycleBin: Boolean, onDelete: () -> Unit, on
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.delete), style = Qafl.type.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = c.screen)
+            Text(stringResource(R.string.delete), style = Qafl.type.actionStrong, color = c.screen)
         }
     }
 }
 
 /** Pick a folder (Move to folder, and the editor's folder row). */
-@Composable
-fun FolderPickerContent(folders: List<Pair<String, String>>, currentId: String?, onPick: (String) -> Unit) {
-    val c = Qafl.colors
-    Text(stringResource(R.string.move_to_folder), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(horizontal = 4.dp))
-    Column(Modifier.padding(top = 8.dp)) {
-        for ((id, path) in folders) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button) { onPick(id) }
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                QIcon(QaflIcons.Folder, if (id == currentId) c.tintText else c.textSecondary)
-                Text(path.ifEmpty { stringResource(R.string.folder_top) }, style = Qafl.type.body, color = c.text, modifier = Modifier.weight(1f))
-                if (id == currentId) QIcon(QaflIcons.Check, c.tintText)
-            }
+/** "Move to folder": every folder, the current one ticked. Lazy, so a deep tree stays smooth. */
+fun LazyListScope.folderPickerItems(folders: List<Pair<String, String>>, currentId: String?, onPick: (String) -> Unit) {
+    item(key = "title", contentType = "title") {
+        Text(
+            stringResource(R.string.move_to_folder),
+            style = Qafl.type.sheetTitle,
+            color = Qafl.colors.text,
+            modifier = Modifier.padding(start = Qafl.metrics.space4, end = Qafl.metrics.space4, bottom = Qafl.metrics.space8),
+        )
+    }
+    items(folders, key = { it.first }, contentType = { "folder" }) { (id, path) ->
+        val c = Qafl.colors
+        val m = Qafl.metrics
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(m.radiusInput))
+                .clickable(role = Role.Button) { onPick(id) }
+                .heightIn(min = m.buttonHeight)
+                .padding(horizontal = m.space8),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(m.space12),
+        ) {
+            QIcon(QaflIcons.Folder, if (id == currentId) c.tintText else c.textSecondary)
+            Text(path.ifEmpty { stringResource(R.string.folder_top) }, style = Qafl.type.body, color = c.text, modifier = Modifier.weight(1f))
+            if (id == currentId) QIcon(QaflIcons.Check, c.tintText)
         }
     }
 }
 
-/** Password history: when each earlier password was replaced; tap copies it. */
-@Composable
-fun HistoryContent(rows: List<Pair<String, Boolean>>, onCopy: (Int) -> Unit) {
-    val c = Qafl.colors
-    Text(stringResource(R.string.password_history), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(horizontal = 4.dp))
-    Column(Modifier.padding(top = 8.dp)) {
-        rows.forEachIndexed { i, (date, changed) ->
-            if (!changed) return@forEachIndexed
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button) { onCopy(i) }
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                QIcon(QaflIcons.Clock, c.textSecondary)
-                Text(stringResource(R.string.history_row, date), style = Qafl.type.body, color = c.text, modifier = Modifier.weight(1f))
-                QIcon(QaflIcons.Copy, c.tintText)
-            }
+/** Password history: when each earlier password was replaced; tap copies it. Lazy. */
+fun LazyListScope.historyItems(rows: List<Pair<String, Boolean>>, onCopy: (Int) -> Unit) {
+    item(key = "title", contentType = "title") {
+        Text(
+            stringResource(R.string.password_history),
+            style = Qafl.type.sheetTitle,
+            color = Qafl.colors.text,
+            modifier = Modifier.padding(start = Qafl.metrics.space4, end = Qafl.metrics.space4, bottom = Qafl.metrics.space8),
+        )
+    }
+    val shown = rows.withIndex().filter { it.value.second }
+    items(shown, key = { it.index }, contentType = { "history" }) { (i, row) ->
+        val c = Qafl.colors
+        val m = Qafl.metrics
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(m.radiusInput))
+                .clickable(role = Role.Button) { onCopy(i) }
+                .heightIn(min = m.buttonHeight)
+                .padding(horizontal = m.space8),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(m.space12),
+        ) {
+            QIcon(QaflIcons.Clock, c.textSecondary)
+            Text(stringResource(R.string.history_row, row.first), style = Qafl.type.body, color = c.text, modifier = Modifier.weight(1f))
+            QIcon(QaflIcons.Copy, c.tintText)
         }
     }
 }

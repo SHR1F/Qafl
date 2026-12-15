@@ -195,9 +195,11 @@ class UnitSpeedMeasurementTest {
             }
 
             println(
-                "QaflUnitSpeed(640 items): unlock->firstFrame=%.2f ms (kdf=%.2f, decrypt=%.2f, parse=%.2f, index=%.2f), " +
-                    "searchP95=%.2f ms, openItem(preSafety)=%.2f ms, openItem(cached)=%.2f ms, " +
-                    "safetyBg=%.2f ms, concurrentReadP95=%.2f ms".format(
+                (
+                    "QaflUnitSpeed(640 items): unlock->firstFrame=%.2f ms (kdf=%.2f, decrypt=%.2f, parse=%.2f, index=%.2f), " +
+                        "searchP95=%.2f ms, openItem(preSafety)=%.2f ms, openItem(cached)=%.2f ms, " +
+                        "safetyBg=%.2f ms, concurrentReadP95=%.2f ms"
+                    ).format(
                         Locale.ROOT,
                         unlockToFirstFrameMs,
                         t.kdfMs,

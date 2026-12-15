@@ -207,6 +207,7 @@ jobs:
           ls -l app-debug.apk
 
       - name: Instrumented tests on the emulator
+        timeout-minutes: 25
         working-directory: mobile/android
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -222,6 +223,8 @@ jobs:
           ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
           echo "Speed budgets (MOBILE.md section 10, emulator allowance 2x):"
           "$adb" logcat -d -s QaflSpeed:I | grep "QaflSpeed" || true
+          echo "Frame times while scrolling (JankStats; software-rendered emulator, report only):"
+          "$adb" logcat -d -s QaflJank:I | grep "QaflJank" || true
 
       # Cold start, reported rather than enforced: this is a debug build on a
       # software-rendered emulator, so it says little about a real phone.
@@ -253,6 +256,8 @@ jobs:
         run: |
           tail -n 80 "$RUNNER_TEMP/emulator.log" || true
           "$ANDROID_HOME/platform-tools/adb" devices || true
+          # Which test was running when it failed or hung (test names and crashes only).
+          "$ANDROID_HOME/platform-tools/adb" logcat -d -s TestRunner:I AndroidRuntime:E QaflJank:I | tail -n 120 || true
 
       - name: Lint report
         if: failure()
