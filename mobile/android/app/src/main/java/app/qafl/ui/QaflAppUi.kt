@@ -420,6 +420,8 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                                 showAutofill = true,
                                 autofillEnabled = controller.autofillServiceEnabled,
                                 showPasskeys = android.os.Build.VERSION.SDK_INT >= 34,
+                                showLanguage = android.os.Build.VERSION.SDK_INT >= 33,
+                                language = appLanguageName(context),
                             ),
                             actions = SettingsActions(
                                 onChange = controller::changeSettings,
@@ -431,6 +433,9 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                                 onLicences = { controller.push(Route.Licences) },
                                 onVerifyRelease = { controller.toast.show(context.getString(R.string.verify_later)) },
                                 onPasskeySetup = { controller.host?.openPasskeySettings() },
+                                onExport = controller::exportVault,
+                                onHowTo = { controller.push(Route.HowTo) },
+                                onLanguage = { controller.host?.openAppLanguageSettings() },
                             ),
                             bottomPadding = 0.dp,
                         )
@@ -553,4 +558,17 @@ private fun ItemPage(controller: AppController, open: OpenVault, id: String) {
             onFavorite = { controller.toggleFavorite(detail.summary) },
         ),
     )
+}
+
+
+/** The language picked for Qafl alone in Android 13+ settings, in its own words, or null for the system's. */
+@Composable
+private fun appLanguageName(context: android.content.Context): String? {
+    val configuration = LocalConfiguration.current
+    return remember(configuration) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return@remember null
+        val locales = runCatching { context.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales }.getOrNull()
+        val first = locales?.takeIf { !it.isEmpty }?.get(0) ?: return@remember null
+        first.getDisplayName(first).replaceFirstChar { it.titlecase(first) }
+    }
 }

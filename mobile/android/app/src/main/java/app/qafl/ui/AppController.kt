@@ -105,6 +105,10 @@ interface Host {
     fun openUrl(url: String)
     fun openAutofillSettings()
     fun openPasskeySettings()
+    /** Ask where to save an encrypted copy of the open vault (Settings, Backup & export). */
+    fun exportVaultCopy(suggestedName: String) {}
+    /** Android 13+: the system's per-app language page. */
+    fun openAppLanguageSettings() {}
 }
 
 enum class BiometricPurpose { Unlock, Enrol }
@@ -981,6 +985,31 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     /** The user chose where the new vault goes. */
+    /** Starts saving an encrypted copy of the open vault: the file picker, then [onExportPicked]. */
+    fun exportVault() {
+        val open = session.open.value ?: return
+        val base = open.ref.name.removeSuffix(".kdbx").ifBlank { "vault" }
+        host?.exportVaultCopy("$base copy.kdbx")
+    }
+
+    /**
+     * Writes the open vault, encrypted with its own key (fresh seeds, the same format), to
+     * [uri]. Nothing is decrypted on disk; the copy opens with the same master password.
+     */
+    fun onExportPicked(uri: Uri?) {
+        if (uri == null) return
+        val open = session.open.value ?: return
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = open.vault.save()
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("no stream")
+                }.isSuccess
+            }
+            toast.show(context.getString(if (ok) R.string.export_done else R.string.export_failed))
+        }
+    }
+
     fun onCreateFilePicked(uri: Uri?) {
         val pending = pendingCreate ?: return
         pendingCreate = null
