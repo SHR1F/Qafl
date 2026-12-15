@@ -3,6 +3,28 @@
 All notable changes to Qafl are listed here. Full release notes with download verification steps live in
 [`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-15
+
+Feature release. [Release notes](docs/releases/v1.6.0.md)
+
+### Added
+- Browser extension 2.3: one pick signs you in through email, Continue, password, Sign in and the one-time code, and stops if the next step shows a different account.
+- Extension popup with vault name, Lock, site suggestions with Fill, "+ New item", and a "Clear clipboard after" setting.
+- Desktop: command palette reaches every action; Safety Check score ring with "Show items".
+- Android: Customise for the Vault tab, an "Old passwords" check, app language setting, encrypted backup copy.
+
+### Changed
+- One redesign across Windows, Android and the extension: system font, design tokens, focus rings, screens checked in light, dark and Arabic.
+- Desktop: new window shell and folding sidebar, 56 px list rows with a footer, new item pane, Settings in eight sections (existing config keys kept), "Recently deleted".
+- Android: new unlock, Vault, Codes, Safety, item and Settings screens; autofill shows at most three suggestions.
+- Extension: the field menu follows the field width and marks the login last used on the site.
+- Android: Safety runs in the background without blocking the vault; the Vault list comes from a cached sorted index; codes are worked out off the main thread.
+
+### Fixed
+- Desktop: Quick Access showed protected usernames and URLs; tab order, shortcuts sheet and Arabic alignment; Home greeting clipped.
+- Android: copying a code with more than 5 s left copied wiped bytes; Vault list crash with two "#" sections; Arabic vault name split mid-word; Safety list copy opened the item; empty autofill search.
+- Extension: the account printed on a password step was read from the previous step.
+
 ## [1.5.0] - 2026-12-14
 
 Feature release. [Release notes](docs/releases/v1.5.0.md)
