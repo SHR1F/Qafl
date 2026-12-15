@@ -24,10 +24,12 @@ import { e2eDir, readState } from './state';
 
 /**
  * Pictures of every extension surface in light, dark and Arabic, for design
- * review: the popup (home, an entry, the generator, locked), the inline menu
- * (logins, a strong password, a one-time code, a frame from another site)
- * and the save card. They are written to e2e/test-results/screens/ and the
- * run checks only that each surface appeared.
+ * review: the popup (home, an entry, the generator, settings, locked, not
+ * connected, not paired, empty, keyboard focus), the options page, the
+ * inline menu (logins, a strong password, a one-time code, a frame from
+ * another site, the account of step two, keyboard focus) and the save card.
+ * They are written to e2e/test-results/screens/ and the run checks only
+ * that each surface appeared.
  */
 
 const LOGIN_HOST = 'login.qafl.test';
@@ -54,9 +56,41 @@ async function dress(page: Page, look: Look): Promise<void> {
   }
 }
 
-async function openPopup(page: Page, look: Look): Promise<void> {
+/** A popup state the fake host cannot reach on its own, set by rewriting the background's replies. */
+type PopupState = 'live' | 'disconnected' | 'unassociated' | 'empty';
+
+async function forceState(page: Page, state: PopupState): Promise<void> {
+  if (state === 'live') return;
+  await page.addInitScript((wanted: string) => {
+    const runtime = (globalThis as unknown as {
+      chrome?: { runtime?: { sendMessage?: (message: unknown) => Promise<unknown> } };
+    }).chrome?.runtime;
+    const send = runtime?.sendMessage?.bind(runtime);
+    if (!runtime || !send) return;
+    runtime.sendMessage = async (message: unknown) => {
+      const reply = await send(message) as { ok?: boolean; value?: Record<string, unknown> } | undefined;
+      const type = (message as { type?: string } | null)?.type;
+      if (!reply?.ok || !reply.value) return reply;
+      if ((type === 'getSession' || type === 'connect') && wanted !== 'empty') {
+        const connection = wanted === 'disconnected'
+          ? { kind: 'disconnected', reason: 'noHost' }
+          : { kind: 'unassociated', databaseName: 'Personal' };
+        return { ...reply, value: { ...reply.value, connection } };
+      }
+      if (type === 'popupHome' && wanted === 'empty') {
+        return { ...reply, value: { site: reply.value.site, forSite: [], favorites: [], recent: [] } };
+      }
+      if (type === 'search' && wanted === 'empty') return { ...reply, value: [] };
+      return reply;
+    };
+  }, state);
+}
+
+async function openPopup(page: Page, look: Look, state: PopupState = 'live'): Promise<void> {
   await dress(page, look);
-  await page.setViewportSize({ width: 380, height: 560 });
+  await forceState(page, state);
+  // The popup is 360 px wide; its height follows its content up to 560 px.
+  await page.setViewportSize({ width: 360, height: 560 });
   await page.goto('chrome-extension://' + readState().extId + '/popup.html');
   await expect.poll(() => page.locator('#popup-status').getAttribute('data-status'), { timeout: 15_000 })
     .not.toBeNull();
@@ -86,6 +120,18 @@ for (const look of LOOKS) {
   test(`screens: popup (${look})`, async ({ sitePage: page }) => {
     await openPopup(page, look);
     save(`popup-home-${look}`, await page.screenshot());
+    // Keyboard focus: the ring on the search box, then on the first row.
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(200);
+    save(`popup-focus-${look}`, await page.screenshot());
+    // An entry: arrow to the first row, open it.
+    await page.locator('#popup-search').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press(look === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+    await expect(page.locator('#popup-detail')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(400);
+    save(`popup-detail-${look}`, await page.screenshot());
+    await page.keyboard.press('Escape');
     await page.locator('#tab-generator').click();
     await page.waitForTimeout(500);
     save(`popup-generator-${look}`, await page.screenshot());
@@ -104,6 +150,20 @@ for (const look of LOOKS) {
       await optionsPage.close().catch(() => {});
     }
   });
+
+  for (const state of ['disconnected', 'unassociated', 'empty'] as const) {
+    test(`screens: popup ${state} (${look})`, async ({ extContext }) => {
+      const page = await extContext.newPage();
+      try {
+        await openPopup(page, look, state);
+        await expect(page.locator('#popup-status')).toHaveAttribute('data-status',
+          state === 'empty' ? 'unlocked' : state, { timeout: 15_000 });
+        save(`popup-${state}-${look}`, await page.screenshot());
+      } finally {
+        await page.close();
+      }
+    });
+  }
 
   test(`screens: options (${look})`, async ({ sitePage: page }) => {
     await dress(page, look);
@@ -153,6 +213,30 @@ for (const look of LOOKS) {
       await clickFieldIcon(page, page.locator('#password'));
       await menuShot(page, `menu-${name}-${look}`);
     }
+
+    // Keyboard focus inside the menu: ArrowDown from the field moves into it.
+    await page.goto(fixtureUrl(LOGIN_HOST, file));
+    await clickFieldIcon(page, page.locator('#email').first());
+    await menuFrame(page);
+    await page.locator('#email').first().focus();
+    await page.keyboard.press('ArrowDown');
+    await menuShot(page, `menu-focus-${look}`);
+  });
+
+  test(`screens: save card (${look})`, async ({ sitePage: page }) => {
+    await dress(page, look);
+    await page.goto(siteUrl(LOGIN_HOST, '/spa.html'));
+    await page.locator('#username').click();
+    await page.keyboard.type(`screens-${look}-` + Date.now() + '@qafl.test');
+    await page.locator('#password').click();
+    await page.keyboard.type('e2e-screens-password-1');
+    await page.locator('#sign-in').click();
+    await expect.poll(() => page.frames().some(frame => frame.url().includes('/prompt.html')),
+      { timeout: 10_000 }).toBe(true);
+    await page.waitForTimeout(800);
+    const box = await page.locator('iframe[src*="prompt.html"]').boundingBox();
+    expect(box, 'the save card shows').not.toBeNull();
+    if (box) save(`save-card-${look}`, await page.screenshot({ clip: box }));
   });
 }
 
@@ -160,27 +244,17 @@ test.afterAll(async ({ extContext }) => {
   await setLanguageSetting(extContext, 'auto');
 });
 
-test('screens: save card and locked popup', async ({ sitePage: page }) => {
-  await setLanguageSetting(page.context(), 'en');
-  await page.goto(siteUrl(LOGIN_HOST, '/spa.html'));
-  await page.locator('#username').click();
-  await page.keyboard.type('screens-' + Date.now() + '@qafl.test');
-  await page.locator('#password').click();
-  await page.keyboard.type('e2e-screens-password-1');
-  await page.locator('#sign-in').click();
-  await expect.poll(() => page.frames().some(frame => frame.url().includes('/prompt.html')),
-    { timeout: 10_000 }).toBe(true);
-  await page.waitForTimeout(800);
-  const box = await page.locator('iframe[src*="prompt.html"]').boundingBox();
-  if (box) save('save-card-light', await page.screenshot({ clip: box }));
-
-  setHostLocked(true);
-  try {
-    const popup = await page.context().newPage();
-    await openPopup(popup, 'light');
-    save('popup-locked-light', await popup.screenshot());
-    await popup.close();
-  } finally {
-    setHostLocked(false);
-  }
-});
+for (const look of LOOKS) {
+  test(`screens: locked popup (${look})`, async ({ extContext }) => {
+    setHostLocked(true);
+    const popup = await extContext.newPage();
+    try {
+      await openPopup(popup, look);
+      await expect(popup.locator('#popup-status')).toHaveAttribute('data-status', 'locked', { timeout: 15_000 });
+      save(`popup-locked-${look}`, await popup.screenshot());
+    } finally {
+      await popup.close();
+      setHostLocked(false);
+    }
+  });
+}

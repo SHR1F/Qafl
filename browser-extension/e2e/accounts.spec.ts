@@ -75,3 +75,26 @@ test('the page beats the session: the account the page prints is the one offered
   await expect(menu.locator('.entry-row')).toHaveCount(1);
   await expect(menu.locator('.entry-row').first()).toContainText(HOME.login);
 });
+
+test('step two: the lone matching login is already selected, ArrowDown moves into the menu and Enter fills it', async ({ sitePage: page, extContext }) => {
+  await typeOnStepOne(page, HOME.login);
+  await waitForPageEvent(extContext, 'fieldsDetected', event => event.intent === 'login');
+  // As a person would: click into the password field, which opens the menu.
+  await page.locator('#password').click();
+  const selectedRow = async (): Promise<string> => {
+    const open = await menuFrame(page);
+    return open.evaluate(() => {
+      const row = document.querySelector('.entry-row[aria-selected="true"]');
+      return `${row?.textContent?.includes('shefo.home@qafl.test') ? 'home-selected' : 'none-selected'}`
+        + `/${document.hasFocus() ? 'menu-focused' : 'menu-not-focused'}`;
+    }).catch(() => 'no-menu');
+  };
+  await expect.poll(selectedRow, { timeout: 10_000 }).toMatch(/^home-selected\//);
+  // ArrowDown from the field moves focus into the open menu and keeps the selection.
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(selectedRow, { timeout: 10_000 }).toBe('home-selected/menu-focused');
+  // The menu takes no choice in its first 300 ms on screen.
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.locator('#password').inputValue()).toBe(HOME.password);
+});

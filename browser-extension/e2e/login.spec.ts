@@ -14,6 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { expect, test } from './fixtures';
+import { readState } from './state';
 import {
   resetPageEvents, sendFillToTab, siteUrl, totpCodesAround, vaultEntry, waitForPageEvent,
 } from './helpers';
@@ -91,4 +92,20 @@ test('signup generated fill: both new-password fields receive the generated pass
   expect(delivered).toBe(true);
   await expect.poll(() => page.locator('#new-password').inputValue()).toBe(GENERATED);
   await expect.poll(() => page.locator('#confirm-password').inputValue()).toBe(GENERATED);
+});
+
+test('the generate-password shortcut opens the popup on the Generator', async ({ extContext: context }) => {
+  // The shortcut's handler leaves this flag and opens the popup; the popup starts on the Generator and clears it.
+  const worker = context.serviceWorkers()[0];
+  await worker.evaluate(() => chrome.storage.local.set({ popupView: 'generator' }));
+  const popup = await context.newPage();
+  try {
+    await popup.goto('chrome-extension://' + readState().extId + '/popup.html');
+    await expect(popup.locator('#tab-generator')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+    await expect(popup.locator('.search-row')).toBeHidden();
+    await expect.poll(() => worker.evaluate(async () => (await chrome.storage.local.get('popupView')).popupView ?? null))
+      .toBeNull();
+  } finally {
+    await popup.close();
+  }
 });
