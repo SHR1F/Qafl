@@ -411,6 +411,6 @@ describe('inline menu: searching the whole vault', () => {
     doc().querySelector<HTMLButtonElement>('.result-row')!.click();
     expect(doc().querySelector('.other-site-question')!.textContent)
       .toBe('بيانات الدخول هذه محفوظة لـ mail.example.org. هل تملؤها في example.com؟');
-    expect(doc().querySelector('.confirm-fill')!.textContent).toBe('املأ هنا');
+    expect(doc().querySelector('.confirm-fill')!.textContent).toBe('تعبئة هنا');
   });
 });

@@ -29,7 +29,7 @@ export interface PopupEnv {
   toast(text: string, error?: boolean): void;
   copyField(entry: EntrySummary, field: CopyField): Promise<void>;
   /** Copy a local secret value (notes, generated password) and arm clipboard auto-clear. */
-  copyText(value: string): Promise<void>;
+  copyText(value: string, kind?: 'password' | 'notes'): Promise<void>;
   /** Whether the connected desktop supports the qafl-show-entry action. */
   supportsShowEntry?: boolean;
   fillEntry(entry: EntrySummary, kind: 'login' | 'otp'): Promise<void>;

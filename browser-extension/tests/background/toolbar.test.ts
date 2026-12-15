@@ -65,7 +65,7 @@ describe('toolbar button', () => {
   it('Arabic titles, and big counts stay short', async () => {
     const { toolbar, titles } = setup('ar');
     await toolbar.loginCount(1, 'https://example.com/', 12);
-    expect(titles.get(1)).toBe('قفل: 12 بيانات دخول لـ example.com');
+    expect(titles.get(1)).toBe('قفل: 12 من بيانات الدخول لموقع example.com');
     expect(badgeText(12)).toBe('9+');
     expect(badgeText(0)).toBe('');
   });

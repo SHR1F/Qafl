@@ -127,9 +127,9 @@ const env: PopupEnv = {
   },
   async copyField(entry, field) {
     const result = await request('copy', { uuid: entry.uuid, field });
-    env.toast(result.clearsInSeconds > 0 ? t('copiedClears', { seconds: result.clearsInSeconds }) : t('copied'));
+    env.toast(copiedToast(field === 'totp' ? 'code' : field, result.clearsInSeconds));
   },
-  async copyText(value) {
+  async copyText(value, kind = 'password') {
     await navigator.clipboard.writeText(value);
     let clearsInSeconds = 0;
     try {
@@ -142,7 +142,7 @@ const env: PopupEnv = {
     } catch {
       // Clearing is best effort; copying already succeeded.
     }
-    env.toast(clearsInSeconds > 0 ? t('copiedClears', { seconds: clearsInSeconds }) : t('copied'));
+    env.toast(copiedToast(kind, clearsInSeconds));
   },
   get supportsShowEntry() {
     return !!session?.features?.some(feature => feature === 'showEntry' || feature === 'show-entry');
@@ -219,6 +219,12 @@ const env: PopupEnv = {
     }, 250);
   },
 };
+
+/** "Password copied · clears in 30 s": the toast names what was copied. */
+function copiedToast(kind: 'password' | 'username' | 'code' | 'notes', clearsInSeconds: number): string {
+  const key = ({ password: 'passwordCopied', username: 'usernameCopied', code: 'codeCopied', notes: 'notesCopied' } as const)[kind];
+  return clearsInSeconds > 0 ? t(`${key}Clears`, { seconds: clearsInSeconds }) : t(key);
+}
 
 /** Rows-shaped placeholders while the first answer from Qafl is on its way. */
 function loadingSkeleton(): HTMLElement {
@@ -425,7 +431,7 @@ function render(): void {
           render();
           searchInput.focus();
         } catch {
-          env.toast(t('error'), true);
+          env.toast(t('saveError'), true);
         }
       },
       onCancel: () => {
@@ -470,7 +476,7 @@ function render(): void {
       onSiteOption: (option, on) => void setSiteOption(option, on),
     });
   } else {
-    listEl.append(homeError ? el('div', 'state-card', el('p', 'state-loading', t('error'))) : loadingSkeleton());
+    listEl.append(homeError ? el('div', 'state-card', el('p', 'state-loading', t('loadError'))) : loadingSkeleton());
   }
 
   if (card) listEl.prepend(card);
@@ -506,7 +512,7 @@ async function runSearch(needle: string): Promise<void> {
     selected = 0;
     render();
   } catch {
-    if (mine === searchSequence) env.toast(t('error'), true);
+    if (mine === searchSequence) env.toast(t('searchError'), true);
   }
 }
 
@@ -533,7 +539,7 @@ function copySelected(field: 'username' | 'password' | 'totp'): void {
   const entry = detailEntry ?? flatRows()[selected];
   if (!entry) return;
   if (field === 'totp' && !entry.hasTotp) return;
-  void env.copyField(entry, field).catch(() => env.toast(t('error'), true));
+  void env.copyField(entry, field).catch(() => env.toast(t('copyError'), true));
 }
 
 document.addEventListener('keydown', (event: KeyboardEvent) => {
@@ -696,7 +702,7 @@ async function setSiteOption(option: SiteOption, on: boolean): Promise<void> {
     settings = await request('setSettings', { patch: { [key]: next } });
     env.toast(t('siteOptionSaved'));
   } catch {
-    env.toast(t('error'), true);
+    env.toast(t('settingError'), true);
     render();
   }
 }
@@ -852,7 +858,7 @@ lockButton?.addEventListener('click', async () => {
     await afterSessionChange();
     env.toast(t('vaultLocked'));
   } catch {
-    env.toast(t('error'), true);
+    env.toast(t('lockError'), true);
   }
 });
 settingsTab.addEventListener('click', () => {

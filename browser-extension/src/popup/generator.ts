@@ -116,7 +116,7 @@ export function renderGenerator(
         bitsLabel.textContent = env.t('genStrength', { bits: Math.round(result.strengthBits) });
       })
       .catch(() => {
-        if (mine === sequence) env.toast(env.t('error'), true);
+        if (mine === sequence) env.toast(env.t('generateError'), true);
       });
   };
 
@@ -218,9 +218,9 @@ export function renderGenerator(
   copy.id = 'gen-copy';
   copy.addEventListener('click', async () => {
     try {
-      await env.copyText(current);
+      await env.copyText(current, 'password');
     } catch {
-      env.toast(env.t('error'), true);
+      env.toast(env.t('copyError'), true);
     }
   });
   const fill = el('button', 'gen-fill', env.t('genFill'));

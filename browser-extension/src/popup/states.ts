@@ -48,7 +48,7 @@ export function renderState(container: HTMLElement, session: SessionState, env: 
     const retry = el('button', 'primary state-action', env.t('tryAgain'));
     retry.type = 'button';
     retry.id = 'state-action';
-    retry.addEventListener('click', () => void env.refreshSession().catch(() => env.toast(env.t('error'), true)));
+    retry.addEventListener('click', () => void env.refreshSession().catch(() => env.toast(env.t('connectError'), true)));
     const steps = el(
       'ol',
       'state-steps',
@@ -67,7 +67,7 @@ export function renderState(container: HTMLElement, session: SessionState, env: 
     const connect = el('button', 'primary state-action', env.t('connect'));
     connect.type = 'button';
     connect.id = 'state-action';
-    connect.addEventListener('click', () => void env.connect().catch(() => env.toast(env.t('error'), true)));
+    connect.addEventListener('click', () => void env.connect().catch(() => env.toast(env.t('connectError'), true)));
     container.append(
       el('div', 'state-card', el('h2', 'state-title', env.t('connectBrowserTo', { database })), connect),
     );
@@ -78,7 +78,7 @@ export function renderState(container: HTMLElement, session: SessionState, env: 
     const unlock = el('button', 'primary state-action', env.t('unlockQafl'));
     unlock.type = 'button';
     unlock.id = 'state-action';
-    unlock.addEventListener('click', () => void env.unlock().catch(() => env.toast(env.t('error'), true)));
+    unlock.addEventListener('click', () => void env.unlock().catch(() => env.toast(env.t('unlockError'), true)));
     const glyph = el('span', 'state-glyph', icon('lock', 26));
     container.append(
       el('div', 'state-card', glyph, el('h2', 'state-title', env.t('lockedTitle')), unlock),

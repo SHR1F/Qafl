@@ -60,7 +60,7 @@ function actionButton(
   button.addEventListener('click', event => {
     event.stopPropagation();
     if (!event.isTrusted) return;
-    void env.copyField(entry, field).catch(() => env.toast(env.t('error'), true));
+    void env.copyField(entry, field).catch(() => env.toast(env.t('copyError'), true));
   });
   return button;
 }

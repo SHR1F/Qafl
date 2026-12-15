@@ -239,7 +239,7 @@ async function render(draft: SaveDraft): Promise<void> {
     dismiss.addEventListener('click', close);
 
     const moreWrap = node('span', 'more-wrap');
-    const more = node('button', 'ghost icon-button more-button', '⋯');
+    const more = node('button', 'ghost icon-button more-button', icon('more', 16));
     more.type = 'button';
     more.setAttribute('aria-label', t(language, 'more'));
     more.title = t(language, 'more');
