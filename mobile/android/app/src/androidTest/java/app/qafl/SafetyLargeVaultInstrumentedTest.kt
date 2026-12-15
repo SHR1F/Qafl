@@ -18,8 +18,10 @@
 package app.qafl
 
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.net.Uri
 import android.util.Log
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -113,6 +115,14 @@ class SafetyLargeVaultInstrumentedTest {
         openLargeVault()
         walkEveryCheck("portrait")
         compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        // The rotation recreates the activity; idle can come before the new window is composed.
+        compose.waitUntil(10_000) {
+            var landscape = false
+            compose.activityRule.scenario.onActivity {
+                landscape = it.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            }
+            landscape && runCatching { compose.onAllNodes(isRoot()).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+        }
         compose.waitForIdle()
         walkEveryCheck("landscape")
         compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
