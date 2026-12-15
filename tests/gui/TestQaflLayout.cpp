@@ -1174,7 +1174,7 @@ private slots:
         const auto expectedTile = [](const Entry* entry, const QWidget* host, int size) {
             return letterTile(letters(entry->title()), letterTileHue(entry->title()), size, host->devicePixelRatioF());
         };
-        QCOMPARE(label->size(), cards ? QSize(56, 56) : QSize(24, 24));
+        QCOMPARE(label->size(), cards ? QSize(64, 64) : QSize(24, 24));
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
         QCOMPARE(listIcon(sample).toImage(), expectedTile(sample, view, ColumnTileSize).toImage());
         QCOMPARE(listIcon(sample, QIcon::Selected).toImage(), listIcon(sample).toImage());
@@ -1304,7 +1304,7 @@ private slots:
         QCOMPARE(custom->iconUuid(), customUuid);
 
         setListStyle(cards ? ListStyle::Columns : ListStyle::Cards);
-        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(56, 56));
+        QTRY_COMPARE(label->size(), cards ? QSize(24, 24) : QSize(64, 64));
         QTRY_COMPARE(label->pixmap().toImage(), expectedTile(sample, label, label->width()).toImage());
 
         // Tiles continue to follow the Qafl palette when the built-in icon style is Classic.
@@ -3019,7 +3019,7 @@ private slots:
         QVERIFY(edit->property("qaflSecondaryButton").toBool());
 
         // 3. Title block (56 px icon, Title type) and bordered fields card (>= 44 px rows).
-        QCOMPARE(icon->size(), QSize(56, 56));
+        QCOMPARE(icon->size(), QSize(64, 64));
         QCOMPARE(title->font().weight(), QFont::DemiBold);
         QVERIFY(title->font().pointSizeF() > Qafl::Type::body().pointSizeF());
         QVERIFY(fieldsCard->isVisible());
@@ -3783,7 +3783,7 @@ private slots:
         QVERIFY(subtitleDomain->text().contains(QStringLiteral("cedar.example")));
         // H1: the sample sits at the vault root, so there is no folder chip.
         QVERIFY(!preview->findChild<QWidget*>("qaflFolderChip"));
-        QCOMPARE(preview->findChild<QLabel*>(QStringLiteral("entryIcon"))->size(), QSize(56, 56));
+        QCOMPARE(preview->findChild<QLabel*>(QStringLiteral("entryIcon"))->size(), QSize(64, 64));
 
         // Context chips carry one chip per tag (no overflow cap).
         QCOMPARE(preview->findChildren<QLabel*>(QStringLiteral("qaflMetaTagChip")).size(), 2);
@@ -3901,7 +3901,7 @@ private slots:
         QCOMPARE(domainLabel->accessibleName(), QStringLiteral("Open cedar.example"));
         QCOMPARE(userLabel->cursor().shape(), Qt::PointingHandCursor);
         QCOMPARE(domainLabel->cursor().shape(), Qt::PointingHandCursor);
-        QCOMPARE(icon->size(), QSize(Qafl::Metrics::s(56), Qafl::Metrics::s(56)));
+        QCOMPARE(icon->size(), QSize(Qafl::Metrics::s(64), Qafl::Metrics::s(64)));
 
         // The star sits in the identity row, vertically centred on the tile.
         QVERIFY(!topBar->findChild<QWidget*>("qaflFavoriteButton"));

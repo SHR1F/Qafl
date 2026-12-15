@@ -1075,7 +1075,10 @@ namespace Qafl::Layout
                 m_ui->entryUrlLabel->setLayoutDirection(Qt::LeftToRight);
                 m_ui->entryTitleLabel->setLayoutDirection(hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
                 if (auto* totpValue = m_totpRow->findChild<QLabel*>(QStringLiteral("qaflTotpValue"))) {
-                    totpValue->setAlignment(Qt::AlignVCenter | leading);
+                    // The code reads LTR but sits on the UI's leading side.
+                    totpValue->setAlignment(Qt::AlignVCenter | Qt::AlignAbsolute
+                                            | (m_preview->layoutDirection() == Qt::RightToLeft ? Qt::AlignRight
+                                                                                                 : Qt::AlignLeft));
                 }
             } else {
                 m_ui->entryUsernameLabel->unsetLayoutDirection();

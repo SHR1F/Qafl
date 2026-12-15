@@ -20065,4 +20065,15 @@ Replace it with the encrypted copy from %3?</source>
         <translation>المجلد التالي</translation>
     </message>
 </context>
+<context>
+    <name>Qafl::Layout</name>
+    <message>
+        <source>Select an item</source>
+        <translation>اختر عنصرًا</translation>
+    </message>
+    <message>
+        <source>Select an item or press %1</source>
+        <translation>اختر عنصرًا أو اضغط %1</translation>
+    </message>
+</context>
 </TS>

@@ -276,6 +276,19 @@ namespace Qafl::Layout
             m_cardsBody = new QVBoxLayout(m_cardsContainer);
             m_cardsBody->setContentsMargins(
                 Metrics::s(Metrics::Space6), Metrics::s(14), Metrics::s(Metrics::Space6), Metrics::s(18));
+            // Polish guide D: the item pane's content is centred and at most 720 px wide, so a wide
+            // window does not stretch fields into long lines. Wider panes get even side margins.
+            new WidgetObserver(m_cardsContainer, [this](QEvent::Type event) {
+                if (event != QEvent::Resize && event != QEvent::Show) {
+                    return;
+                }
+                const int base = Metrics::s(Metrics::Space6);
+                const int extra = qMax(0, m_cardsContainer->width() - Metrics::s(720) - base * 2) / 2;
+                const auto margins = m_cardsBody->contentsMargins();
+                if (margins.left() != base + extra || margins.right() != base + extra) {
+                    m_cardsBody->setContentsMargins(base + extra, margins.top(), base + extra, margins.bottom());
+                }
+            });
             m_cardsBody->setSpacing(0);
 
             // Identity row (tile, title/subtitle, favourite) above the context chips.
@@ -1195,14 +1208,6 @@ namespace Qafl::Layout
                 for (auto* row : {m_usernameRow, m_passwordRow, m_websiteBlock, m_totpRow, m_noTotpRow, m_noPasswordRow, m_passkeyRow}) {
                     if (row) {
                         row->setMinimumHeight(rowH);
-                    }
-                }
-                if (m_active) {
-                    if (auto* totpProgress = m_preview->findChild<QWidget*>(QStringLiteral("entryTotpProgress"))) {
-                        totpProgress->setFixedSize(Metrics::s(16), Metrics::s(16));
-                    }
-                    if (auto* totpValue = m_preview->findChild<QLabel*>(QStringLiteral("qaflTotpValue"))) {
-                        Type::apply(totpValue, Type::sectionHeading);
                     }
                 }
                 updatePasswordActionChips();

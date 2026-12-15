@@ -130,7 +130,7 @@ namespace Qafl::Layout
             if (!locked && entry) {
                 setEntryPreviewIcon(ui->entryIcon, entry);
             }
-            const int tile = Metrics::s(56);
+            const int tile = Metrics::s(64);
             if (ui->entryIcon->width() == tile && ui->entryIcon->height() == tile) {
                 applyTileMask(ui->entryIcon);
             } else {
@@ -266,6 +266,81 @@ namespace Qafl::Layout
                 card->showEditor(editor);
             }
         }
+    }
+
+    namespace
+    {
+        // The item pane's "nothing chosen" state: the real logo, large and faint, and one line of help.
+        class EmptyPreviewPage final : public QWidget
+        {
+        public:
+            explicit EmptyPreviewPage(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflEmptyPreview"));
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+                installThemeRefresh(this, [this] { update(); });
+            }
+
+            QString message() const
+            {
+                const auto* action = window() ? window()->findChild<QAction*>(QStringLiteral("actionEntryNew")) : nullptr;
+                const QString shortcut = action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
+                return shortcut.isEmpty() ? QCoreApplication::translate("Qafl::Layout", "Select an item")
+                                          : QCoreApplication::translate("Qafl::Layout", "Select an item or press %1")
+                                                .arg(shortcut);
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setRenderHint(QPainter::SmoothPixmapTransform);
+                const int side = qMin(Metrics::s(160), qMin(width(), height()) / 2);
+                const int gap = Metrics::s(Metrics::Space4);
+                const QFont font = Type::body();
+                const QFontMetrics metrics(font);
+                const int blockHeight = side + gap + metrics.height();
+                const int top = (height() - blockHeight) / 2;
+                const QRect logo((width() - side) / 2, top, side, side);
+                if (side > 0) {
+                    painter.setOpacity(0.08);
+                    icons()->applicationIcon().paint(&painter, logo);
+                    painter.setOpacity(1.0);
+                }
+                painter.setFont(font);
+                painter.setPen(QColor(current().textSecondary));
+                const QRect textRect(Metrics::s(Metrics::Space4),
+                                     logo.bottom() + gap,
+                                     width() - Metrics::s(Metrics::Space4) * 2,
+                                     metrics.height());
+                painter.drawText(textRect,
+                                 Qt::AlignHCenter | Qt::AlignVCenter,
+                                 metrics.elidedText(message(), Qt::ElideRight, textRect.width()));
+            }
+        };
+    } // namespace
+
+    bool showEmptyPreview(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
+    {
+        if (!isActive() || !preview || !ui || Settings::listStyle() != Settings::ListStyle::Cards) {
+            return false;
+        }
+        // An empty list shows its own empty state; the pane would only repeat it.
+        auto* database = databaseWidget(preview);
+        if (!database || !database->entryView() || Cards::entryCount(database->entryView()) == 0) {
+            return false;
+        }
+        auto* page = ui->stackedWidget->findChild<EmptyPreviewPage*>(QStringLiteral("qaflEmptyPreview"),
+                                                                     Qt::FindDirectChildrenOnly);
+        if (!page) {
+            page = new EmptyPreviewPage(ui->stackedWidget);
+            ui->stackedWidget->addWidget(page);
+        }
+        ui->stackedWidget->setCurrentWidget(page);
+        page->update();
+        return true;
     }
 
     bool hideFolderPreview(const EntryPreviewWidget* preview)

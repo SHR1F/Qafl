@@ -246,8 +246,9 @@ namespace Qafl::Layout
                 m_ui->entryTabWidget->setCurrentIndex(0);
             }
             m_ui->groupTabWidget->setDocumentMode(cards);
-            m_ui->entryIcon->setFixedSize(cards ? Metrics::s(56) : Metrics::s(24),
-                                          cards ? Metrics::s(56) : Metrics::s(24));
+            // Spec 1.6: a 64 px item tile and a 24 px title head the item pane.
+            m_ui->entryIcon->setFixedSize(cards ? Metrics::s(64) : Metrics::s(24),
+                                          cards ? Metrics::s(64) : Metrics::s(24));
             m_ui->groupIcon->setFixedSize(cards ? Metrics::s(32) : Metrics::s(24),
                                           cards ? Metrics::s(32) : Metrics::s(24));
 
@@ -356,13 +357,9 @@ namespace Qafl::Layout
                 m_ui->gridLayout->addWidget(m_cardsContainer, 0, 0, 1, m_ui->gridLayout->columnCount());
                 m_cardsContainer->show();
 
+                // TotpPreview owns the code's mono type and its countdown ring size; do not override
+                // them here (the override shrank the ring until it hid the seconds).
                 m_totp->setActive(true);
-                if (auto* totpValue = m_preview->findChild<QLabel*>(QStringLiteral("qaflTotpValue"))) {
-                    Type::apply(totpValue, Type::sectionHeading);
-                }
-                if (auto* totpProgress = m_preview->findChild<QWidget*>(QStringLiteral("entryTotpProgress"))) {
-                    totpProgress->setFixedSize(Metrics::s(16), Metrics::s(16));
-                }
                 if (auto* totpCopy = m_preview->findChild<QToolButton*>(QStringLiteral("qaflCopyTotp"))) {
                     totpCopy->setToolButtonStyle(Qt::ToolButtonIconOnly);
                     totpCopy->setFixedSize(Metrics::s(28), Metrics::s(28));
@@ -607,7 +604,7 @@ namespace Qafl::Layout
 
         void PreviewCard::applyTypography(bool cards)
         {
-            Type::apply(m_ui->entryTitleLabel, Type::title);
+            Type::apply(m_ui->entryTitleLabel, cards ? Type::detailTitle : Type::title);
             Type::apply(m_ui->entryPasswordLabel, cards ? Type::fieldValueMono : Type::mono);
             Type::apply(m_ui->entryUsernameLabel, cards ? Type::fieldValue : Type::body);
             Type::apply(m_ui->entryUrlLabel, cards ? Type::fieldValue : Type::body);

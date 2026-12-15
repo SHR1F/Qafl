@@ -69,8 +69,9 @@ namespace Qafl::SafetySummary
             Q_DECLARE_TR_FUNCTIONS(Qafl::SafetySummary)
         };
 
-        constexpr int DotSize = 8;
         constexpr int DotCell = 16;
+        constexpr qreal RingSize = 10.0;
+        constexpr qreal RingStroke = 2.0;
 
         // The vault root owns the index. Releasing the vault on lock or close destroys the root and its index.
         class ReuseIndex final : public QObject
@@ -608,19 +609,37 @@ namespace Qafl::SafetySummary
             update();
         }
 
+        // Spec 1.6: strength reads as a small ring that fills with the strength (a quarter for
+        // weak, half for fair, full for strong), drawn from 12 o'clock.
+        void setFraction(qreal fraction)
+        {
+            m_fraction = qBound<qreal>(0.0, fraction, 1.0);
+            update();
+        }
+
     protected:
         void paintEvent(QPaintEvent*) override
         {
             QPainter painter(this);
             painter.setRenderHint(QPainter::Antialiasing);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(m_color);
-            const QRectF dot((width() - DotSize) / 2.0, (height() - DotSize) / 2.0, DotSize, DotSize);
-            painter.drawEllipse(dot);
+            const qreal stroke = Metrics::sf(RingStroke);
+            const qreal side = Metrics::sf(RingSize);
+            const QRectF ring = QRectF((width() - side) / 2.0, (height() - side) / 2.0, side, side)
+                                    .adjusted(stroke / 2, stroke / 2, -stroke / 2, -stroke / 2);
+            painter.setBrush(Qt::NoBrush);
+            painter.setPen(QPen(QColor(current().borderSubtle), stroke));
+            painter.drawEllipse(ring);
+            painter.setPen(QPen(m_color, stroke, Qt::SolidLine, Qt::FlatCap));
+            if (m_fraction >= 1.0) {
+                painter.drawEllipse(ring);
+            } else {
+                painter.drawArc(ring, 90 * 16, -qRound(m_fraction * 360.0 * 16.0));
+            }
         }
 
     private:
         QColor m_color;
+        qreal m_fraction = 1.0;
     };
 
 
@@ -652,6 +671,10 @@ namespace Qafl::SafetySummary
             m_label->setText(strength.text);
             setTextColor(m_label, colors.textSecondary);
             m_dot->setColor(dotColor(strength.tone, colors));
+            m_dot->setFraction(strength.tone == Tone::Bad         ? 0.25
+                               : strength.tone == Tone::Attention ? 0.5
+                               : strength.tone == Tone::Good      ? 1.0
+                                                                  : 0.75);
             setVisible(visible);
         }
 

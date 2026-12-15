@@ -108,6 +108,9 @@ namespace Qafl::Layout
     // True when the item pane should close instead of showing a folder's KeePassXC details
     // (no item chosen and no multi-item selection). Folder details are a classic-theme view.
     bool hideFolderPreview(const EntryPreviewWidget* preview);
+    // Spec 2.1: with nothing chosen the item pane stays and shows a quiet empty state.
+    // Returns false when the pane should hide instead (classic layout, rows view).
+    bool showEmptyPreview(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui);
     void setEntryPreviewIcon(QLabel* label, const Entry* entry);
     void setEntryPreviewTitle(EntryPreviewWidget* preview,
                               ElidedLabel* label,

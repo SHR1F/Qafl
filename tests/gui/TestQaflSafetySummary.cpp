@@ -394,8 +394,10 @@ private slots:
                                   : (tone == int(Tone::Attention) ? colors.warningIcon : colors.danger);
         QCOMPARE(badge->palette().color(QPalette::WindowText), QColor(colors.textSecondary));
         QVERIFY(badge->styleSheet().isEmpty());
+        // A small ring filled from 12 o'clock: the top of the ring always carries the strength colour.
         const auto paintedDot = dot->grab().toImage();
-        QCOMPARE(paintedDot.pixelColor(paintedDot.width() / 2, paintedDot.height() / 2), QColor(dotColor));
+        const int ringTop = (paintedDot.height() - 10) / 2 + 1;
+        QCOMPARE(paintedDot.pixelColor(paintedDot.width() / 2, ringTop), QColor(dotColor));
         int instances = 0;
         for (auto item : preview->findChildren<QLabel*>()) {
             instances += item->text() == label ? 1 : 0;
