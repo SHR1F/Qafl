@@ -87,7 +87,7 @@ export interface MenuSession {
 }
 
 const REQUEST_TYPES = new Set<string>([
-  'getSession', 'connect', 'unlock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
+  'getSession', 'connect', 'unlock', 'lock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
   'fillTab', 'fillGenerated', 'openInQafl', 'openAndFill', 'generate', 'groups', 'saveLogin', 'neverSave',
   'getSettings', 'setSettings', 'menuLogins', 'siteReport', 'saveTargets',
 ]);
@@ -333,6 +333,8 @@ async function handleRequest(
       return deps.session.associate();
     case 'unlock':
       return deps.session.unlock();
+    case 'lock':
+      return deps.session.lock();
     case 'popupHome': {
       const tabId = intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER);
       if (tabId === undefined) throw new Error('Invalid tabId');

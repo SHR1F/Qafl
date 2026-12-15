@@ -11,18 +11,28 @@
 </head>
 <body>
   <header id="popup-header">
-    <input id="popup-search" type="search" autocomplete="off" spellcheck="false">
-    <span id="popup-status" role="img"><span class="status-dot"></span></span>
+    <div class="header-bar">
+      <span id="vault-name" class="vault-name"></span>
+      <span id="popup-status" role="img"><span class="status-dot"></span></span>
+      <div class="view-switch" role="tablist">
+        <button id="tab-vault" type="button" role="tab"></button>
+        <button id="tab-generator" type="button" role="tab"></button>
+      </div>
+      <button id="lock-vault" type="button" class="ghost icon-button" hidden></button>
+    </div>
+    <div class="search-row">
+      <input id="popup-search" type="search" autocomplete="off" spellcheck="false">
+    </div>
   </header>
   <main id="popup-body">
     <div id="popup-list"></div>
     <section id="popup-detail" hidden></section>
   </main>
   <div id="popup-hints" hidden></div>
-  <footer id="popup-footer" role="tablist" aria-label="Qafl">
-    <button id="tab-vault" type="button" role="tab"></button>
-    <button id="tab-generator" type="button" role="tab"></button>
-    <button id="tab-settings" type="button" role="tab"></button>
+  <footer id="popup-footer">
+    <button id="new-item" type="button" class="footer-action"></button>
+    <span class="footer-sep" aria-hidden="true"></span>
+    <button id="tab-settings" type="button" class="footer-action"></button>
   </footer>
   <div id="popup-toast" role="status" aria-live="polite" hidden></div>
 </body>

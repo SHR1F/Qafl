@@ -30,6 +30,7 @@ import {
   clampIndex,
   domainOf,
   el,
+  icon,
   mark,
   moveIndex,
   type PopupEnv,
@@ -64,6 +65,10 @@ const toastEl = document.querySelector<HTMLElement>('#popup-toast')!;
 const vaultTab = document.querySelector<HTMLButtonElement>('#tab-vault')!;
 const generatorTab = document.querySelector<HTMLButtonElement>('#tab-generator')!;
 const settingsTab = document.querySelector<HTMLButtonElement>('#tab-settings')!;
+const newItemButton = document.querySelector<HTMLButtonElement>('#new-item');
+const lockButton = document.querySelector<HTMLButtonElement>('#lock-vault');
+const vaultNameEl = document.querySelector<HTMLElement>('#vault-name');
+const searchRow = document.querySelector<HTMLElement>('.search-row');
 
 // Settings → Language decides (Automatic follows the browser); changing it
 // re-labels this popup at once.
@@ -215,6 +220,19 @@ const env: PopupEnv = {
   },
 };
 
+/** Rows-shaped placeholders while the first answer from Qafl is on its way. */
+function loadingSkeleton(): HTMLElement {
+  const rows = el('div', 'skeleton-rows');
+  rows.setAttribute('role', 'status');
+  rows.setAttribute('aria-busy', 'true');
+  rows.setAttribute('aria-label', t('loading'));
+  for (let i = 0; i < 3; i++) {
+    rows.append(el('div', 'skeleton-row', el('span', 'skeleton-tile'),
+      el('span', 'skeleton-lines', el('span', 'skeleton-line'), el('span', 'skeleton-line short'))));
+  }
+  return rows;
+}
+
 function clearMounted(): void {
   mounted?.destroy();
   mounted = undefined;
@@ -301,6 +319,14 @@ function updateStatus(): void {
   statusEl.title = label;
   statusEl.setAttribute('aria-label', label);
   searchInput.disabled = !isUnlocked();
+  // The open vault's name (the first database), and a lock button while it is open.
+  const databases = session?.connection.kind === 'unlocked' ? session.connection.databases : [];
+  if (vaultNameEl) {
+    vaultNameEl.textContent = databases[0] ?? 'Qafl';
+    vaultNameEl.title = databases.join(', ');
+  }
+  if (lockButton) lockButton.hidden = !isUnlocked();
+  if (newItemButton) newItemButton.disabled = !isUnlocked();
 }
 
 function updateHints(): void {
@@ -322,6 +348,7 @@ function render(): void {
   vaultTab.classList.toggle('active', currentTab === 'vault');
   generatorTab.classList.toggle('active', currentTab === 'generator');
 
+  if (searchRow) searchRow.hidden = currentTab === 'generator';
   if (currentTab === 'generator') {
     clearMounted();
     detailCleanup?.();
@@ -363,7 +390,7 @@ function render(): void {
   listEl.replaceChildren();
 
   if (!session) {
-    listEl.append(el('div', 'state-card', el('p', 'state-loading', t('loading'))));
+    listEl.append(loadingSkeleton());
     updateHints();
     return;
   }
@@ -443,7 +470,7 @@ function render(): void {
       onSiteOption: (option, on) => void setSiteOption(option, on),
     });
   } else {
-    listEl.append(el('div', 'state-card', el('p', 'state-loading', homeError ? t('error') : t('loading'))));
+    listEl.append(homeError ? el('div', 'state-card', el('p', 'state-loading', t('error'))) : loadingSkeleton());
   }
 
   if (card) listEl.prepend(card);
@@ -712,7 +739,13 @@ function paintChrome(): void {
   searchInput.setAttribute('aria-controls', 'popup-list');
   vaultTab.textContent = t('vault');
   generatorTab.textContent = t('generator');
-  settingsTab.textContent = t('settings');
+  settingsTab.replaceChildren(icon('settings', 16), el('span', '', t('settings')));
+  if (newItemButton) newItemButton.replaceChildren(icon('plus', 16), el('span', '', t('newItem')));
+  if (lockButton) {
+    lockButton.replaceChildren(icon('lock', 16));
+    lockButton.setAttribute('aria-label', t('lockVault'));
+    lockButton.title = t('lockVault');
+  }
   const chip = (key: string, label: string) =>
     el('span', 'hint-chip', el('kbd', '', key), ` ${label}`);
   hintsEl.replaceChildren(
@@ -740,7 +773,7 @@ async function consumePopupView(): Promise<'vault' | 'generator' | undefined> {
 
 async function boot(): Promise<void> {
   try { performance.mark('qafl:popup-boot-start'); } catch {}
-  headerEl.prepend(mark(24));
+  headerEl.querySelector('.header-bar')?.prepend(mark(20)) ?? headerEl.prepend(mark(20));
   paintChrome();
   // Paint the shell immediately on open; never hold a blank popup on IPC.
   if (currentTab === 'vault') render();
@@ -803,6 +836,25 @@ searchInput.addEventListener('focus', updateHints);
 searchInput.addEventListener('blur', updateHints);
 vaultTab.addEventListener('click', () => switchTab('vault'));
 generatorTab.addEventListener('click', () => switchTab('generator'));
+newItemButton?.addEventListener('click', () => {
+  if (!isUnlocked()) return;
+  currentTab = 'vault';
+  detailEntry = null;
+  const site = home?.site ?? domainOf(tabUrl);
+  saveData = { site, url: tabUrl, title: site, username: '', password: '' };
+  showSave = true;
+  render();
+  document.querySelector<HTMLElement>('#save-username, .save-form input')?.focus();
+});
+lockButton?.addEventListener('click', async () => {
+  try {
+    session = await request('lock', {});
+    await afterSessionChange();
+    env.toast(t('vaultLocked'));
+  } catch {
+    env.toast(t('error'), true);
+  }
+});
 settingsTab.addEventListener('click', () => {
   if (typeof chrome.runtime?.openOptionsPage === 'function') void chrome.runtime.openOptionsPage();
   else void chrome.tabs?.create({ url: chrome.runtime.getURL('options.html') });

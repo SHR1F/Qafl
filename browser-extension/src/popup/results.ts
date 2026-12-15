@@ -99,6 +99,16 @@ export function rowElement(
   if (entry.hasTotp) {
     actions.append(actionButton(env, entry, 'totp', env.t('copyCode'), true));
   }
+  // Fill: the row's main action, shown with the copy buttons on hover (Enter does the same).
+  const fill = el('button', 'row-action row-fill', env.t('fillAction'));
+  fill.type = 'button';
+  fill.tabIndex = -1;
+  fill.addEventListener('click', event => {
+    event.stopPropagation();
+    if (!event.isTrusted) return;
+    void env.fillEntry(entry, 'login').catch(() => env.toast(env.t('fillError'), true));
+  });
+  actions.append(fill);
 
   row.append(tile(displayTitle), text, actions);
   row.addEventListener('click', () => {

@@ -28,9 +28,9 @@ beforeAll(async () => {
 });
 
 describe('popup home sections', () => {
-  it('shows For site, Favorites, and hides the empty Recently used section', () => {
+  it('shows Suggestions for the site, Favorites, and hides the empty Recently used section', () => {
     const headings = [...document.querySelectorAll('.section-title')].map(h => h.textContent);
-    expect(headings).toEqual(['For example.com', 'Favorites']);
+    expect(headings).toEqual(['Suggestions for example.com', 'Favorites']);
     expect(document.body.textContent).not.toContain('Recently used');
   });
 

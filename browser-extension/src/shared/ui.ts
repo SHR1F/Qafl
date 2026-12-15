@@ -38,6 +38,7 @@ const iconPaths = {
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   eyeOff: 'M3 3l18 18M10 5.2a10.5 10.5 0 0 1 2-.2c6 0 10 7 10 7a17 17 0 0 1-3 3.7M6 7a17 17 0 0 0-4 5s4 7 10 7a9 9 0 0 0 4-.9',
   x: 'm6 6 12 12M18 6 6 18',
+  plus: 'M12 5v14M5 12h14',
 } as const;
 
 export type IconName = keyof typeof iconPaths;

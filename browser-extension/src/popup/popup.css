@@ -3,7 +3,9 @@
   --lattice-l1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23000'%3E%3Crect x='15.33' width='1.33' height='32'/%3E%3Crect y='15.33' width='32' height='1.33'/%3E%3Ccircle cx='16' cy='16' r='2.6'/%3E%3Cellipse cx='16' cy='0' rx='1.7' ry='4.2'/%3E%3Cellipse cx='16' cy='32' rx='1.7' ry='4.2'/%3E%3Cellipse cx='0' cy='16' rx='4.2' ry='1.7'/%3E%3Cellipse cx='32' cy='16' rx='4.2' ry='1.7'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-html, body { width: 380px; height: 560px; margin: 0; overflow: hidden; }
+/* 360 px wide; as tall as its content, up to 560 px (spec §3.3). */
+html, body { width: 360px; margin: 0; overflow: hidden; }
+body { min-height: 240px; max-height: 560px; }
 body {
   background: var(--bg-window); color: var(--text-primary);
   font-family: var(--font-sans); font-size: var(--text-md); line-height: 1.4;
@@ -11,15 +13,31 @@ body {
 }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Header: mark, search filling the rest, vault status dot. */
+/* Header: the 20 px mark, the vault's name, its status, Vault | Generator, Lock; then search. */
 #popup-header {
-  height: 56px; flex: none; display: flex; align-items: center; gap: 8px;
-  padding: 0 12px; background: var(--bg-shell); border-bottom: 1px solid var(--border-subtle);
+  flex: none; display: grid; gap: 8px; padding: 10px 12px;
+  background: var(--bg-shell); border-bottom: 1px solid var(--border-subtle);
 }
-#popup-header > svg { flex: none; }
+.header-bar { display: flex; align-items: center; gap: 8px; min-height: var(--control-h); }
+.header-bar > svg { flex: none; border-radius: var(--radius-xs); }
+.vault-name {
+  flex: 1; min-width: 0; font-weight: 600; font-size: var(--text-heading);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.view-switch {
+  flex: none; display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--bg-control);
+}
+.view-switch button {
+  min-height: 26px; padding: 0 10px; border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--text-secondary); font-weight: 600; font-size: var(--text-sm); cursor: pointer;
+  transition: background-color 90ms linear, color 90ms linear;
+}
+.view-switch button.active { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-control); }
+#lock-vault { flex: none; width: var(--control-h); height: var(--control-h); }
+.search-row[hidden] { display: none; }
 #popup-search {
-  flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--border-input);
-  border-radius: var(--radius); background: var(--bg-surface); color: var(--text-primary);
+  width: 100%; box-sizing: border-box; height: 36px; padding: 0 14px; border: 1px solid var(--border-input);
+  border-radius: var(--radius-pill); background: var(--bg-surface); color: var(--text-primary);
 }
 #popup-search::placeholder { color: var(--text-placeholder); }
 /* One 2 px accent ring made of the border and a 1 px shadow, not a ring around a border. */
@@ -43,8 +61,9 @@ body {
 .v-spacer { flex: none; }
 
 .row {
-  height: 52px; flex: none; display: flex; align-items: center; gap: 9px; padding: 0 8px;
+  height: var(--row-h-menu); flex: none; display: flex; align-items: center; gap: 10px; padding: 0 8px;
   background: transparent; border-radius: var(--radius); cursor: pointer;
+  transition: background-color 80ms linear;
 }
 .row:hover { background: var(--bg-control); }
 .row[data-selected="true"] { background: var(--accent-subtle); box-shadow: inset 3px 0 0 var(--accent); }
@@ -52,14 +71,14 @@ body {
 .row[data-selected="true"] .row-caption { color: var(--text-selected-secondary); }
 
 .tile {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; clip-path: var(--tile-shape);
+  display: grid; place-items: center; flex: none; width: var(--tile-md); height: var(--tile-md); clip-path: var(--tile-shape);
   font-weight: 600; font-size: var(--text-heading); background: var(--tile-bg, var(--bg-control)); color: var(--tile-fg, var(--text-primary));
 }
 .tile-large { width: 48px; height: 48px; font-size: var(--text-xl); }
 
 .row-text { flex: 1; min-width: 0; display: grid; }
-.row-title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.row-caption { color: var(--text-secondary); font-size: var(--text-sm); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: isolate; }
+.row-title { font-weight: 600; font-size: var(--text-row); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row-caption { color: var(--text-secondary); font-size: var(--text-md); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; unicode-bidi: isolate; }
 .row-caption.expired { color: var(--warning); }
 .row-actions { display: flex; gap: 2px; flex: none; opacity: 0; visibility: hidden; transition: opacity var(--motion); }
 .row:hover .row-actions, .row[data-selected="true"] .row-actions, .row:focus-within .row-actions {
@@ -70,6 +89,11 @@ body {
   padding: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); border: 0; cursor: pointer;
 }
 .row-action:hover { background: var(--bg-control); color: var(--text-primary); }
+.row-fill {
+  width: auto; padding: 0 10px; margin-inline-start: 2px; font-weight: 600; font-size: var(--text-sm);
+  color: var(--accent-subtle-text); background: var(--bg-surface);
+}
+.row-fill:hover { background: var(--accent); color: var(--accent-on); }
 .row-action svg { flex: none; }
 /* The code action holds its countdown ring beside the copy icon. */
 .row-action:has(svg.ring) { width: auto; padding: 0 6px; gap: 4px; }
@@ -131,7 +155,7 @@ svg.ring .ring-arc { stroke: var(--accent); }
 /* Detail view: slides in from the trailing side over 160 ms. */
 .detail {
   --motion: 160ms cubic-bezier(0.22, 1, 0.36, 1);
-  position: absolute; inset: 0; overflow-y: auto; background: var(--bg-window);
+  position: relative; background: var(--bg-window);
   padding: 12px; animation: detail-in var(--motion);
 }
 .detail-rtl { animation-name: detail-in-rtl; }
@@ -210,15 +234,33 @@ svg.ring .ring-arc { stroke: var(--accent); }
   font-family: var(--font-mono); font-size: var(--text-xs); background: var(--bg-control); border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xs); padding: 1px 4px; color: var(--text-primary);
 }
+/* Footer: two halves of one bar ("+ New item" | "Settings"), split by a hairline. */
 #popup-footer {
-  height: 44px; flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr;
-  background: var(--bg-shell); border-top: 1px solid var(--border-subtle); padding: 0 6px; gap: 2px;
+  height: 44px; flex: none; display: flex; align-items: stretch;
+  background: var(--bg-shell); border-top: 1px solid var(--border-subtle);
 }
-#popup-footer button {
+#popup-footer .footer-action {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   background: transparent; border: 0; border-radius: 0; color: var(--text-secondary);
-  font-weight: 600; cursor: pointer; min-height: var(--row-h); box-shadow: inset 0 2px 0 transparent;
+  font-weight: 600; cursor: pointer; transition: background-color 80ms linear;
 }
-#popup-footer button.active { color: var(--accent-subtle-text); box-shadow: inset 0 2px 0 var(--accent); }
+#popup-footer .footer-action:hover { background: var(--bg-control); color: var(--text-primary); }
+#popup-footer #new-item { color: var(--accent-subtle-text); }
+#popup-footer .footer-action:disabled { opacity: .55; cursor: default; }
+.footer-sep { flex: none; width: 1px; margin: 8px 0; background: var(--border-subtle); }
+
+/* Loading: the shapes of real rows, not a spinner on a blank popup (polish rule 11). */
+.skeleton-rows { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: var(--radius-lg); background: var(--bg-surface); border: 1px solid var(--border-subtle); }
+.skeleton-row { display: flex; align-items: center; gap: 10px; height: var(--row-h-menu); padding: 0 8px; }
+.skeleton-tile { flex: none; width: var(--tile-md); height: var(--tile-md); border-radius: var(--radius); background: var(--bg-control); }
+.skeleton-lines { flex: 1; display: grid; gap: 6px; }
+.skeleton-line { height: 10px; border-radius: var(--radius-pill); background: var(--bg-control); }
+.skeleton-line.short { width: 55%; }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-row { animation: skeleton-pulse 1.2s ease-in-out infinite alternate; }
+}
+@keyframes skeleton-pulse { from { opacity: 1; } to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .row, .view-switch button, #popup-footer .footer-action { transition: none; } }
 
 #popup-toast {
   position: absolute; inset-inline: 12px; bottom: 54px; z-index: 2; padding: 8px 12px;
