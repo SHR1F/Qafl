@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Android</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+body{margin:0;background:#E7ECEA}
+*{box-sizing:border-box}
+.board{width:1720px;padding:56px 64px 64px;font-family:Roboto,"Segoe UI",system-ui,sans-serif;color:#17201D}
+.row{display:flex;gap:56px}
+.cap{font-size:15px;color:#4D5A55;margin:18px 4px 0;font-weight:500}
+.dev{width:368px;height:796px;border-radius:44px;background:#0E1412;padding:8px;box-shadow:0 30px 60px -30px rgba(14,40,32,.45)}
+.scr{width:352px;height:780px;border-radius:37px;background:#F4F7F6;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.bar{height:28px;flex-shrink:0}
+.top{display:flex;align-items:center;justify-content:space-between;padding:8px 20px 14px}
+.h1{font-size:28px;font-weight:700;letter-spacing:-.3px;margin:0}
+.ib{width:40px;height:40px;border-radius:20px;border:0;background:transparent;display:flex;align-items:center;justify-content:center}
+.card{background:#fff;border-radius:22px;margin:0 14px 12px;padding:6px 0;box-shadow:0 1px 2px rgba(16,40,32,.06),0 0 0 1px rgba(16,40,32,.04)}
+.ch{display:flex;align-items:center;gap:12px;padding:12px 16px 6px}
+.badge{width:34px;height:34px;border-radius:17px;background:#DDF1EA;display:flex;align-items:center;justify-content:center}
+.ct{font-size:16px;font-weight:700;flex:1}
+.it{display:flex;align-items:center;gap:14px;padding:10px 16px}
+.ico{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex-shrink:0}
+.t{font-size:16px;font-weight:500;line-height:20px}
+.s{font-size:13.5px;color:#5E6B66;line-height:18px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:84px;background:#EAF0EE;display:flex;justify-content:space-around;padding-top:12px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;font-weight:500;color:#4D5A55;width:72px}
+.pill{width:60px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.on{color:#0B5E4A}.on .pill{background:#BFE6D8}
+.fab{position:absolute;right:16px;bottom:100px;height:56px;border-radius:18px;background:#0B7F63;color:#fff;border:0;display:flex;align-items:center;gap:10px;padding:0 20px 0 16px;font:500 16px Roboto;box-shadow:0 8px 18px -6px rgba(11,127,99,.55)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+</style></head><body><div class="board">
+<div style="display:flex;align-items:baseline;gap:18px;margin-bottom:36px"><h1 style="margin:0;font-size:40px;font-weight:700;letter-spacing:-.6px">Qafl for Android</h1><span style="font-size:18px;color:#4D5A55">Redesign, December 2026</span></div>
+<div class="row">
+
+<!-- UNLOCK -->
+<div><div class="dev"><div class="scr" style="background:#F4F7F6">
+<div class="bar"></div>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:92px 24px 0">
+<svg width="88" height="88" viewBox="0 0 256 256" role="img" aria-label="Qafl"><rect width="256" height="256" rx="58" fill="#0B7F63"/><g transform="translate(128 134) scale(0.86) translate(-128 -134)"><circle cx="166" cy="104" r="28" fill="none" stroke="#fff" stroke-width="26"/><path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round"/><circle cx="140" cy="44" r="16" fill="#fff"/><circle cx="184" cy="44" r="16" fill="#fff"/></g></svg>
+<div style="font-size:26px;font-weight:700;margin-top:28px;letter-spacing:-.3px">Unlock Qafl</div>
+<div style="font-size:15px;color:#5E6B66;margin-top:6px">Personal · 642 items</div>
+<div style="align-self:stretch;margin-top:44px;height:60px;border-radius:18px;background:#fff;box-shadow:0 0 0 2px #0B7F63;display:flex;align-items:center;padding:0 6px 0 18px">
+<span style="flex:1;font-size:20px;letter-spacing:4px;color:#17201D">••••••••••</span>
+<span style="width:48px;height:48px;border-radius:14px;background:#0B7F63;color:#fff;display:flex;align-items:center;justify-content:center"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+</div>
+<div style="align-self:flex-start;margin:10px 4px 0;font-size:13px;color:#5E6B66">Master password</div>
+<div style="margin-top:40px;display:flex;flex-direction:column;align-items:center;gap:10px;color:#0B7F63">
+<span style="width:64px;height:64px;border-radius:32px;background:#DDF1EA;display:flex;align-items:center;justify-content:center"><svg class="i" viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/></svg></span>
+<span style="font-size:14.5px;font-weight:500">Use fingerprint</span></div>
+</div>
+</div></div><div class="cap">Unlock · keyboard opens at once</div></div>
+
+<!-- HOME -->
+<div><div class="dev"><div class="scr">
+<div class="bar"></div>
+<div class="top"><h2 class="h1">Home</h2><div style="display:flex;gap:6px;align-items:center"><button class="ib" aria-label="Customise"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button><span style="width:40px;height:40px;border-radius:20px;background:#0B7F63;color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center">SA</span></div></div>
+<div style="margin:0 14px 14px;height:52px;border-radius:26px;background:#E3EAE7;display:flex;align-items:center;gap:12px;padding:0 18px;color:#4D5A55;font-size:16px"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search 642 items</div>
+<div class="card" style="padding:0;display:flex;align-items:center;gap:14px;padding:14px 16px">
+<svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="#E3EAE7" stroke-width="5"/><circle cx="22" cy="22" r="18" fill="none" stroke="#0B7F63" stroke-width="5" stroke-linecap="round" stroke-dasharray="93 113" transform="rotate(-90 22 22)"/></svg>
+<div style="flex:1"><div class="t">Safety 82 · Good</div><div class="s">17 items need attention</div></div><svg class="i" viewBox="0 0 24 24" style="color:#5E6B66"><path d="m9 6 6 6-6 6"/></svg></div>
+<div class="card">
+<div class="ch"><span class="badge"><svg class="i" viewBox="0 0 24 24" style="color:#0B7F63;width:18px;height:18px"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></span><span class="ct">Favourites</span><svg class="i" viewBox="0 0 24 24" style="color:#0B7F63"><path d="m6 15 6-6 6 6"/></svg></div>
+<div class="it"><span class="ico" style="background:#FDE7E4;color:#C0392B">M</span><div><div class="t">Mail</div><div class="s">sara@example.com</div></div></div>
+<div class="it"><span class="ico" style="background:#E1F0E8;color:#1F7A4C">B</span><div><div class="t">Bank of Riyadh</div><div class="s">sara.ahmed</div></div></div>
+</div>
+<div class="card">
+<div class="ch"><span class="badge"><svg class="i" viewBox="0 0 24 24" style="color:#0B7F63;width:18px;height:18px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="ct">Recently used</span><span style="font-size:14px;font-weight:500;color:#0B7F63">See all</span></div>
+<div class="it"><span class="ico" style="background:#E2E9F4;color:#2F5597">G</span><div><div class="t">GitHub</div><div class="s">sara.ahmed</div></div></div>
+</div>
+<button class="fab"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M12 5v14M5 12h14"/></svg>New item</button>
+<div class="nav">
+<div class="tab on"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</div>
+<div class="tab"><span class="pill"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Items</div>
+<div class="tab"><span class="pill"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>Search</div>
+<div class="tab"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>Safety</div>
+</div>
+</div></div><div class="cap">Home · sections you can fold and reorder</div></div>
+
+<!-- SAFETY -->
+<div><div class="dev"><div class="scr">
+<div class="bar"></div>
+<div class="top"><h2 class="h1">Safety</h2><button class="ib" aria-label="Filter"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button></div>
+<div class="card" style="padding:22px 20px 20px;display:flex;flex-direction:column;align-items:center">
+<svg width="168" height="168" viewBox="0 0 168 168" role="img" aria-label="Score 82"><circle cx="84" cy="84" r="70" fill="none" stroke="#E3EAE7" stroke-width="14"/><circle cx="84" cy="84" r="70" fill="none" stroke="#0B7F63" stroke-width="14" stroke-linecap="round" stroke-dasharray="361 440" transform="rotate(-90 84 84)"/><text x="84" y="88" text-anchor="middle" font-family="Roboto, Segoe UI, Arial, sans-serif" font-size="46" font-weight="700" fill="#17201D">82</text><text x="84" y="114" text-anchor="middle" font-family="Roboto, Segoe UI, Arial, sans-serif" font-size="13" font-weight="500" fill="#0B7F63" letter-spacing="1.5">GOOD</text></svg>
+<div style="font-size:14px;line-height:20px;color:#5E6B66;text-align:center;margin-top:12px">Checked on this phone. Nothing about your items leaves it.</div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 14px">
+<div style="background:#fff;border-radius:20px;padding:16px;box-shadow:0 0 0 1px rgba(16,40,32,.05)"><div style="font-size:34px;font-weight:700;color:#B42318;line-height:38px">12</div><div style="font-size:15px;font-weight:700;margin-top:4px">Reused</div><div class="s" style="margin-top:2px">Same password on several sites</div><div style="font-size:14px;font-weight:500;color:#0B7F63;margin-top:12px">Show items</div></div>
+<div style="background:#fff;border-radius:20px;padding:16px;box-shadow:0 0 0 1px rgba(16,40,32,.05)"><div style="font-size:34px;font-weight:700;color:#9A5B00;line-height:38px">5</div><div style="font-size:15px;font-weight:700;margin-top:4px">Weak</div><div class="s" style="margin-top:2px">Short or easy to guess</div><div style="font-size:14px;font-weight:500;color:#0B7F63;margin-top:12px">Show items</div></div>
+<div style="grid-column:span 2;background:#fff;border-radius:20px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 0 0 1px rgba(16,40,32,.05)"><span class="badge"><svg class="i" viewBox="0 0 24 24" style="color:#0B7F63;width:18px;height:18px"><path d="m5 12 5 5 9-10"/></svg></span><div style="flex:1"><div style="font-size:15px;font-weight:700">Old passwords</div><div class="s">None older than a year</div></div></div>
+</div>
+<div class="nav">
+<div class="tab"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</div>
+<div class="tab"><span class="pill"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Items</div>
+<div class="tab"><span class="pill"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>Search</div>
+<div class="tab on"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>Safety</div>
+</div>
+</div></div><div class="cap">Safety · shows at once, checks in the background</div></div>
+
+<!-- ITEM -->
+<div><div class="dev"><div class="scr">
+<div class="bar"></div>
+<div class="top" style="padding:4px 12px 4px 8px"><button class="ib" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><div style="display:flex;gap:4px;align-items:center"><button style="height:40px;border:0;border-radius:20px;background:#0B7F63;color:#fff;font:500 15px Roboto;padding:0 22px">Edit</button><button class="ib" aria-label="More"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div></div>
+<div style="display:flex;align-items:center;gap:16px;padding:14px 22px 22px"><span class="ico" style="width:64px;height:64px;border-radius:18px;font-size:28px;background:#E2E9F4;color:#2F5597">G</span><div><div style="font-size:26px;font-weight:700;letter-spacing:-.3px">GitHub</div><div class="s" style="font-size:14px">Login · work</div></div></div>
+<div class="card" style="padding:0">
+<div style="padding:14px 18px;border-bottom:1px solid #EDF1EF"><div class="s" style="font-size:13px;font-weight:500;color:#0B7F63">username</div><div style="font-size:17px;margin-top:3px">sara.ahmed</div></div>
+<div style="padding:14px 18px;border-bottom:1px solid #EDF1EF;display:flex;align-items:center"><div style="flex:1"><div class="s" style="font-size:13px;font-weight:500;color:#0B7F63">password</div><div style="font-size:20px;margin-top:3px;letter-spacing:3px">•••••••••••</div></div><span style="font-size:13px;font-weight:500;color:#1F7A4C;background:#E1F0E8;border-radius:12px;padding:4px 10px">Strong</span></div>
+<div style="padding:14px 18px;display:flex;align-items:center"><div style="flex:1"><div class="s" style="font-size:13px;font-weight:500;color:#0B7F63">one-time code</div><div style="font-size:26px;margin-top:2px;letter-spacing:3px;font-weight:500">482 913</div></div><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="13" fill="none" stroke="#E3EAE7" stroke-width="4"/><circle cx="17" cy="17" r="13" fill="none" stroke="#0B7F63" stroke-width="4" stroke-linecap="round" stroke-dasharray="49 82" transform="rotate(-90 17 17)"/><text x="17" y="21" text-anchor="middle" font-family="Roboto, Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#0B5E4A">18</text></svg></div>
+</div>
+<div style="padding:10px 32px 0;display:flex;flex-direction:column;gap:18px">
+<div><div class="s" style="font-size:13px;font-weight:500;color:#0B7F63">website</div><div style="font-size:17px;margin-top:3px">github.com</div></div>
+<div><div class="s" style="font-size:13px;font-weight:500;color:#0B7F63">tags</div><div style="display:flex;gap:8px;margin-top:8px"><span style="font-size:14px;padding:6px 14px;border-radius:16px;background:#E3EAE7">work</span><span style="font-size:14px;padding:6px 14px;border-radius:16px;background:#E3EAE7">dev</span></div></div>
+</div>
+<div style="position:absolute;left:14px;right:14px;bottom:22px;height:54px;border-radius:16px;background:#17201D;color:#fff;font-size:15px;display:flex;align-items:center;gap:12px;padding:0 18px"><svg class="i" viewBox="0 0 24 24" style="color:#7FD8B8"><path d="m5 12 5 5 9-10"/></svg>Password copied<span style="margin-left:auto;color:#A9B7B1;font-size:14px">clears in 30 s</span></div>
+</div></div><div class="cap">Item · tap a field to copy it</div></div>
+
+</div></div></body></html>
