@@ -7,6 +7,7 @@
 #include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/qafl/shell/QaflLinks.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
@@ -461,7 +462,8 @@ namespace Qafl::Menus
                 painter.setRenderHint(QPainter::Antialiasing);
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(QColor(current().bgSurfaceAlt));
-                painter.drawRoundedRect(rect(), Radius, Radius);
+                const qreal radius = Metrics::sf(Radius);
+                painter.drawRoundedRect(rect(), radius, radius);
             }
 
         private:
@@ -547,11 +549,13 @@ namespace Qafl::Menus
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();
+                const qreal radius = Metrics::sf(Radius);
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
-                painter.setPen(QPen(QColor(colors.accent), 2));
+                painter.setPen(Qt::NoPen);
                 painter.setBrush(QColor(colors.bgElevated));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(1, 1, -1, -1), Radius - 1, Radius - 1);
+                painter.drawRoundedRect(QRectF(rect()), radius, radius);
+                Painter::drawFocusRing(painter, QRectF(rect()), radius);
             }
 
             void changeEvent(QEvent* event) override
@@ -591,6 +595,10 @@ namespace Qafl::Menus
                 menu->installEventFilter(this);
                 connect(menu, &QMenu::aboutToShow, this, &MenuState::prepare);
                 connect(menu, &QMenu::aboutToHide, this, &MenuState::resetPopup);
+                connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, [this] {
+                    QEvent styleChange(QEvent::StyleChange);
+                    QCoreApplication::sendEvent(m_menu, &styleChange);
+                });
             }
 
             void installSections(const Structure& structure, DatabaseTabWidget* tabs)
@@ -1102,9 +1110,12 @@ namespace Qafl::Menus
             painter->setPen(QPen(color, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             const qreal direction = rtl ? -1 : 1;
             const QPolygonF points = check
-                ? QPolygonF{center + QPointF(-5, 0), center + QPointF(-1.5, 3.5), center + QPointF(5, -3.5)}
-                : QPolygonF{center + QPointF(-2 * direction, -4), center + QPointF(2 * direction, 0),
-                            center + QPointF(-2 * direction, 4)};
+                ? QPolygonF{center + QPointF(Metrics::sf(-5), 0),
+                            center + QPointF(Metrics::sf(-1.5), Metrics::sf(3.5)),
+                            center + QPointF(Metrics::sf(5), Metrics::sf(-3.5))}
+                : QPolygonF{center + QPointF(Metrics::sf(-2) * direction, Metrics::sf(-4)),
+                            center + QPointF(Metrics::sf(2) * direction, 0),
+                            center + QPointF(Metrics::sf(-2) * direction, Metrics::sf(4))};
             painter->drawPolyline(points);
         }
 
@@ -1114,13 +1125,13 @@ namespace Qafl::Menus
             int pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override
             {
                 if (metric == PM_MenuHMargin || metric == PM_MenuVMargin) {
-                    return Padding;
+                    return Metrics::s(Padding);
                 }
                 if (metric == PM_MenuPanelWidth) {
                     return 1;
                 }
                 if (metric == PM_SmallIconSize) {
-                    return IconSize;
+                    return Metrics::s(IconSize);
                 }
                 return QCommonStyle::pixelMetric(metric, option, widget);
             }
@@ -1214,8 +1225,9 @@ namespace Qafl::Menus
                     const QPointF center = QRectF(option->rect).center();
                     const qreal dir = option->state.testFlag(State_DownArrow) ? 1.0 : -1.0;
                     painter->setPen(QPen(QColor(colors.textSecondary), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                    painter->drawPolyline(QPolygonF{center + QPointF(-4, -2 * dir), center + QPointF(0, 2 * dir),
-                                                    center + QPointF(4, -2 * dir)});
+                    painter->drawPolyline(QPolygonF{center + QPointF(Metrics::sf(-4), Metrics::sf(-2) * dir),
+                                                    center + QPointF(0, Metrics::sf(2) * dir),
+                                                    center + QPointF(Metrics::sf(4), Metrics::sf(-2) * dir)});
                     painter->restore();
                     return;
                 }
@@ -1242,8 +1254,9 @@ namespace Qafl::Menus
                 painter->setRenderHint(QPainter::Antialiasing);
                 if (item->menuItemType == QStyleOptionMenuItem::Separator) {
                     if (item->text.isEmpty() && item->icon.isNull()) {
-                        painter->fillRect(QRect(rect.x() + 6, rect.center().y(), rect.width() - 12, 1),
-                                          QColor(colors.borderStrong));
+                        painter->fillRect(
+                            QRect(rect.x() + Metrics::s(6), rect.center().y(), rect.width() - Metrics::s(12), 1),
+                            QColor(colors.borderStrong));
                     } else {
                         painter->setPen(QColor(colors.textSecondary));
                         drawLabel(painter,
@@ -1264,18 +1277,18 @@ namespace Qafl::Menus
                                               : destructive(action) ? colors.danger : colors.textPrimary);
                 if (enabled && item->state.testFlag(State_Selected)) {
                     const QRectF pill = QRectF(rect).adjusted(0, 1, 0, -1);
+                    const qreal radius = Metrics::sf(Radius);
                     painter->setPen(Qt::NoPen);
                     painter->setBrush(QColor(colors.bgControlHover));
-                    painter->drawRoundedRect(pill, Radius, Radius);
-                    if (menuState && menuState->keyboard()) {
-                        painter->setBrush(Qt::NoBrush);
-                        painter->setPen(QPen(QColor(colors.accent), 2));
-                        painter->drawRoundedRect(pill.adjusted(1, 1, -1, -1), Radius - 1, Radius - 1);
+                    painter->drawRoundedRect(pill, radius, radius);
+                    if (menuState && (menuState->keyboard() || Settings::alwaysShowFocusRings())) {
+                        Painter::drawFocusRing(*painter, pill, radius);
                     }
                 }
 
-                const QRect iconRect = visual(QRect(rect.x() + 12,
-                                                   rect.y() + (rect.height() - IconSize) / 2, IconSize, IconSize));
+                const int iconSide = Metrics::s(IconSize);
+                const QRect iconRect = visual(QRect(rect.x() + Metrics::s(12),
+                                                    rect.y() + (rect.height() - iconSide) / 2, iconSide, iconSide));
                 const bool moreMenuAction = menu && menu->objectName() == QLatin1String("qaflMoreMenu") && action;
                 const bool overflowMenuAction =
                     menu && menu->objectName() == QLatin1String("qaflMoreOverflowMenu") && action;
@@ -1304,8 +1317,9 @@ namespace Qafl::Menus
                     }
                 }
                 const auto secondary = QColor(enabled ? colors.textSecondary : colors.textDisabled);
+                const int arrowCol = Metrics::s(ArrowColumn);
                 if (item->menuItemType == QStyleOptionMenuItem::SubMenu) {
-                    drawGlyph(painter, visual(QRect(rect.right() - 25, rect.y(), ArrowColumn, rect.height())),
+                    drawGlyph(painter, visual(QRect(rect.right() - Metrics::s(25), rect.y(), arrowCol, rect.height())),
                               secondary, false, rtl);
                 }
 
@@ -1313,7 +1327,7 @@ namespace Qafl::Menus
                 const auto font = Type::caption();
                 const auto shortcutWidth = qMax(item->reservedShortcutWidth,
                                                 QFontMetrics(font).horizontalAdvance(shortcut));
-                const auto shortcutEnd = rect.right() - 12 - ArrowColumn;
+                const auto shortcutEnd = rect.right() - Metrics::s(12) - arrowCol;
                 if (!shortcut.isEmpty()) {
                     painter->setPen(secondary);
                     painter->setFont(font);
@@ -1324,7 +1338,7 @@ namespace Qafl::Menus
                                           | (rtl ? Qt::AlignLeft : Qt::AlignRight) | Qt::TextForceLeftToRight,
                                       shortcut);
                 }
-                const auto labelStart = rect.x() + 10 + IconColumn;
+                const auto labelStart = rect.x() + Metrics::s(10) + Metrics::s(IconColumn);
                 auto label = menuLabel(action, withoutShortcut(item->text), menu);
                 if (!styleHint(SH_UnderlineShortcut, item, menu, nullptr)) {
                     label.mnemonic = -1;

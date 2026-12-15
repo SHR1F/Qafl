@@ -81,7 +81,8 @@ namespace Qafl::Dialogs
                     QPainter painter(this);
                     painter.setRenderHint(QPainter::Antialiasing);
                     painter.setPen(QPen(QColor(current().brass), 1.5));
-                    painter.drawRoundedRect(QRectF(1, 1, 74, 74), Metrics::sf(19.25), Metrics::sf(19.25));
+                    painter.drawRoundedRect(
+                        QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0), Metrics::sf(19.25), Metrics::sf(19.25));
                 }
                 QLabel::paintEvent(event);
             }
@@ -366,9 +367,6 @@ namespace Qafl::Dialogs
 
         const auto t = current();
         auto* background = new QWidget;
-        auto palette = background->palette();
-        palette.setColor(QPalette::Window, QColor(t.bgWindow));
-        background->setPalette(palette);
         background->setAutoFillBackground(true);
         scroll->setWidget(background);
 
@@ -386,8 +384,12 @@ namespace Qafl::Dialogs
 
         const bool rtl = about->layoutDirection() == Qt::RightToLeft;
         const auto leading = (rtl ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignAbsolute;
-        const auto direction = rtl ? "rtl" : "ltr";
-        const auto accent = QColor(t.accent).name();
+        const auto direction = QString::fromLatin1(rtl ? "rtl" : "ltr");
+        const auto setLabelColor = [](QLabel* label, QRgb color) {
+            auto pal = label->palette();
+            pal.setColor(QPalette::WindowText, QColor(color));
+            label->setPalette(pal);
+        };
         const auto addLabel = [&](const char* name, const QString& text, Type::Style style, QRgb color) {
             auto* label = new QLabel(text, column);
             label->setObjectName(name);
@@ -400,8 +402,8 @@ namespace Qafl::Dialogs
             content->addWidget(label);
             return label;
         };
-        const auto setRichText = [&](QLabel* label, QString text) {
-            text.replace("<a href=", QStringLiteral("<a style=\"color:%1;\" href=").arg(accent));
+        const auto applyRichText = [direction](QLabel* label, QString text, const QString& accentHex) {
+            text.replace("<a href=", QStringLiteral("<a style=\"color:%1;\" href=").arg(accentHex));
             label->setTextFormat(Qt::RichText);
             label->setText(QStringLiteral("<div dir=\"%1\">%2</div>").arg(direction, text));
         };
@@ -411,11 +413,7 @@ namespace Qafl::Dialogs
         };
 
         auto* title = addLabel("qaflAboutTitle", {}, Type::title, t.textPrimary);
-        setAboutFont(title, Qafl::Type::title, t.textPrimary);
-        auto titleText = AboutText::tr("Qafl · قفل").toHtmlEscaped();
-        titleText.replace(QStringLiteral("·"),
-                          QStringLiteral("<span style=\"color:%1\">·</span>").arg(QColor(t.textSecondary).name()));
-        setRichText(title, titleText);
+        const QString titleRaw = AboutText::tr("Qafl · قفل").toHtmlEscaped();
         title->setAlignment(Qt::AlignCenter);
 
         auto version = QStringLiteral(QAFL_VERSION_DISPLAY);
@@ -443,23 +441,12 @@ namespace Qafl::Dialogs
         storyRow->addStretch();
         content->addLayout(storyRow);
 
-        content->addSpacing(4);
+        content->addSpacing(Metrics::s(Metrics::Space1));
         auto* divider = new QWidget(column);
         divider->setFixedHeight(1);
         divider->setAutoFillBackground(true);
-        const auto syncDivider = [divider] {
-            if (!isActive()) {
-                divider->setPalette(QPalette());
-                return;
-            }
-            auto pal = divider->palette();
-            pal.setColor(QPalette::Window, QColor(current().borderSubtle));
-            divider->setPalette(pal);
-        };
-        syncDivider();
-        installThemeRefresh(divider, syncDivider);
         content->addWidget(divider);
-        content->addSpacing(4);
+        content->addSpacing(Metrics::s(Metrics::Space1));
 
         auto* credit = addLabel("qaflAboutCredit", {}, Type::caption, t.textPrimary);
         const auto attribution =
@@ -469,7 +456,7 @@ namespace Qafl::Dialogs
         const auto license =
             AboutText::tr("Copyright © KeePassXC Team and Qafl contributors. Free software under the "
                           "<a href=\"https://www.gnu.org/licenses/\">GNU GPL v2 or v3</a>.");
-        setRichText(credit, attribution + QStringLiteral("<br><br>") + license);
+        const QString creditRaw = attribution + QStringLiteral("<br><br>") + license;
         credit->setAlignment(leading | Qt::AlignVCenter);
         enableLinks(credit);
 
@@ -482,20 +469,58 @@ namespace Qafl::Dialogs
             link(qaflIssues, AboutText::tr("Report a problem")),
             link("https://keepassxc.org/donate", AboutText::tr("Support KeePassXC (upstream)")),
         };
-        setRichText(links, destinations.join(QStringLiteral("&nbsp; · &nbsp;")));
+        const QString linksRaw = destinations.join(QStringLiteral("&nbsp; · &nbsp;"));
         links->setAlignment(Qt::AlignCenter);
         enableLinks(links);
 
-        content->addSpacing(8);
+        content->addSpacing(Metrics::s(Metrics::Space2));
+        QList<QLabel*> upstreamLabels;
         for (const auto* name : {"label_8", "maintainers", "label_7"}) {
-            auto* label = page->findChild<QLabel*>(name);
-            label->setParent(column);
-            label->setWordWrap(true);
-            label->setAlignment(leading | Qt::AlignVCenter);
-            setAboutFont(label, Type::caption, t.textSecondary);
-            content->addWidget(label);
-            label->show();
+            if (auto* label = page->findChild<QLabel*>(name)) {
+                label->setParent(column);
+                label->setWordWrap(true);
+                label->setAlignment(leading | Qt::AlignVCenter);
+                setAboutFont(label, Type::caption, t.textSecondary);
+                content->addWidget(label);
+                label->show();
+                upstreamLabels.append(label);
+            }
         }
+
+        const auto syncAboutTheme = [=] {
+            if (!isActive()) {
+                background->setPalette(QPalette());
+                divider->setPalette(QPalette());
+                return;
+            }
+            const auto colors = current();
+            const QString accentHex = QColor(colors.accent).name();
+            auto bgPal = background->palette();
+            bgPal.setColor(QPalette::Window, QColor(colors.bgWindow));
+            background->setPalette(bgPal);
+
+            auto divPal = divider->palette();
+            divPal.setColor(QPalette::Window, QColor(colors.borderSubtle));
+            divider->setPalette(divPal);
+
+            setLabelColor(title, colors.textPrimary);
+            QString titleHtml = titleRaw;
+            titleHtml.replace(QStringLiteral("·"),
+                              QStringLiteral("<span style=\"color:%1\">·</span>").arg(QColor(colors.textSecondary).name()));
+            applyRichText(title, titleHtml, accentHex);
+
+            setLabelColor(caption, colors.textSecondary);
+            setLabelColor(story, colors.textPrimary);
+            setLabelColor(credit, colors.textPrimary);
+            applyRichText(credit, creditRaw, accentHex);
+            setLabelColor(links, colors.accent);
+            applyRichText(links, linksRaw, accentHex);
+            for (auto* label : upstreamLabels) {
+                setLabelColor(label, colors.textSecondary);
+            }
+        };
+        syncAboutTheme();
+        installThemeRefresh(background, syncAboutTheme);
         if (auto* buttons = about->findChild<QDialogButtonBox*>("buttonBox")) {
             if (auto* close = buttons->button(QDialogButtonBox::Close)) {
                 close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
@@ -517,8 +542,8 @@ namespace Qafl::Dialogs
         auto meter = generator->findChild<QProgressBar*>("entropyProgressBar");
         auto fieldLayout = generator->findChild<QGridLayout*>("passwordFieldLayout");
         auto stats = generator->findChild<QHBoxLayout*>("passwordStrengthTextLayout");
-        fieldLayout->setHorizontalSpacing(8);
-        fieldLayout->setVerticalSpacing(8);
+        fieldLayout->setHorizontalSpacing(Metrics::s(Metrics::Space2));
+        fieldLayout->setVerticalSpacing(Metrics::s(Metrics::Space2));
         fieldLayout->setColumnStretch(0, 1);
         fieldLayout->removeWidget(meter);
         fieldLayout->addWidget(meter, 1, 0, 1, 3);

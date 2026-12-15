@@ -143,9 +143,21 @@ namespace Qafl::Type
     void applyApplicationFont(QFont& font)
     {
 #ifdef Q_OS_WIN
-        static const auto systemFamilies = QStringList{QApplication::font("QMessageBox").family()};
+        static const auto classicFamilies = QStringList{QApplication::font("QMessageBox").family()};
+        static const auto systemFamilies = [] {
+            QStringList list{QStringLiteral("Segoe UI Variable Text"), QStringLiteral("Segoe UI Variable")};
+            const auto fallback = QApplication::font("QMessageBox").family();
+            if (!fallback.isEmpty() && !list.contains(fallback)) {
+                list.append(fallback);
+            }
+            if (!list.contains(QStringLiteral("Segoe UI"))) {
+                list.append(QStringLiteral("Segoe UI"));
+            }
+            return list;
+        }();
 #else
-        static const auto systemFamilies = QApplication::font().families();
+        static const auto classicFamilies = QApplication::font().families();
+        static const auto systemFamilies = classicFamilies;
 #endif
         if (useBundledFonts()) {
             ensureBundledFontsLoaded();
@@ -159,8 +171,10 @@ namespace Qafl::Type
                               QStringLiteral("Nirmala UI"),
                               QStringLiteral("Leelawadee UI"),
                               QStringLiteral("Segoe UI")});
-        } else {
+        } else if (isActive()) {
             font.setFamilies(systemFamilies);
+        } else {
+            font.setFamilies(classicFamilies);
         }
     }
 

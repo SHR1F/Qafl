@@ -489,21 +489,12 @@ namespace Qafl::TypeCards
             QPainterPath clip;
             clip.addRoundedRect(bounds, Radius, Radius);
 
-            // Deep teal-obsidian gradient (--bank-grad)
+            // Deep teal-obsidian gradient from centralized payment card tokens
+            const auto cardTokens = paymentCardTokens(isDark(), isHighContrast());
             QLinearGradient grad(bounds.topLeft(), bounds.bottomRight());
-            if (isHighContrast()) {
-                grad.setColorAt(0.0, QColor(0x0B2420));
-                grad.setColorAt(0.55, QColor(0x0D1E1E));
-                grad.setColorAt(1.0, QColor(0x132624));
-            } else if (isDark()) {
-                grad.setColorAt(0.0, QColor(0x0D352E));
-                grad.setColorAt(0.52, QColor(0x102629));
-                grad.setColorAt(1.0, QColor(0x1E2E2B));
-            } else {
-                grad.setColorAt(0.0, QColor(0x0A594C));
-                grad.setColorAt(0.52, QColor(0x0D3A35));
-                grad.setColorAt(1.0, QColor(0x162B2B));
-            }
+            grad.setColorAt(0.0, QColor(cardTokens.gradStart));
+            grad.setColorAt(0.55, QColor(cardTokens.gradMid));
+            grad.setColorAt(1.0, QColor(cardTokens.gradEnd));
 
             painter.save();
             painter.setClipPath(clip);
@@ -513,15 +504,22 @@ namespace Qafl::TypeCards
             const QPointF glowCenter = isRightToLeft() ? QPointF(bounds.left() + 24.0, bounds.top() + 24.0)
                                                        : QPointF(bounds.right() - 24.0, bounds.top() + 24.0);
             QRadialGradient glow(glowCenter, 130.0);
-            glow.setColorAt(0.0, QColor(44, 201, 160, isDark() ? 56 : 46));
-            glow.setColorAt(1.0, QColor(44, 201, 160, 0));
+            QColor glowStart(cardTokens.glow);
+            glowStart.setAlpha(cardTokens.glowAlpha);
+            QColor glowEnd(cardTokens.glow);
+            glowEnd.setAlpha(0);
+            glow.setColorAt(0.0, glowStart);
+            glow.setColorAt(1.0, glowEnd);
             painter.fillRect(bounds, glow);
             painter.restore();
 
             const auto colors = current();
             painter.setBrush(Qt::NoBrush);
-            painter.setPen(isHighContrast() ? QPen(QColor(colors.borderStrong), 1.5)
-                                            : QPen(QColor(44, 201, 160, 68), 1.0));
+            QColor borderColor(isHighContrast() ? colors.borderStrong : cardTokens.border);
+            if (!isHighContrast()) {
+                borderColor.setAlpha(cardTokens.borderAlpha);
+            }
+            painter.setPen(QPen(borderColor, isHighContrast() ? 1.5 : 1.0));
             painter.drawRoundedRect(bounds, Radius, Radius);
 
             const auto visual = [this](const QRect& logical) {
@@ -533,21 +531,26 @@ namespace Qafl::TypeCards
             // Metallic EMV chip
             const QRect chipRect = visual(QRect(Metrics::s(22), Metrics::s(20), Metrics::s(38), Metrics::s(28)));
             QLinearGradient chipGrad(chipRect.topLeft(), chipRect.bottomRight());
-            chipGrad.setColorAt(0.0, QColor(0xE7CE94));
-            chipGrad.setColorAt(1.0, QColor(0xB5924A));
-            painter.setPen(QPen(QColor(92, 68, 22, 110), 1.0));
+            chipGrad.setColorAt(0.0, QColor(cardTokens.chipStart));
+            chipGrad.setColorAt(1.0, QColor(cardTokens.chipEnd));
+            QColor chipOutline(cardTokens.chipLine);
+            chipOutline.setAlpha(110);
+            painter.setPen(QPen(chipOutline, 1.0));
             painter.setBrush(chipGrad);
             painter.drawRoundedRect(
                 QRectF(chipRect), Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
             painter.setBrush(Qt::NoBrush);
-            painter.setPen(QPen(QColor(92, 68, 22, 95), 0.9));
+            QColor chipGroove(cardTokens.chipLine);
+            chipGroove.setAlpha(95);
+            painter.setPen(QPen(chipGroove, 0.9));
             painter.drawLine(chipRect.left() + 12, chipRect.top() + 2, chipRect.left() + 12, chipRect.bottom() - 2);
             painter.drawLine(chipRect.right() - 12, chipRect.top() + 2, chipRect.right() - 12, chipRect.bottom() - 2);
             painter.drawLine(chipRect.left() + 2, chipRect.center().y(), chipRect.right() - 2, chipRect.center().y());
 
             // Network badge
-            const QColor inkPrimary(0xF7FFFB);
-            const QColor inkMuted = isHighContrast() ? QColor(0xD8EFEA) : QColor(214, 236, 231, 190);
+            const QColor inkPrimary(cardTokens.inkPrimary);
+            QColor inkMuted(cardTokens.inkMuted);
+            inkMuted.setAlpha(cardTokens.inkMutedAlpha);
             if (!m_network.isEmpty()) {
                 painter.setFont(Type::keycapMono());
                 painter.setPen(inkPrimary);
@@ -629,7 +632,7 @@ namespace Qafl::TypeCards
             QPainter painter(this);
             painter.setRenderHint(QPainter::Antialiasing);
             const auto colors = current();
-            painter.setBrush(QColor(0xFFFFFF));
+            painter.setBrush(QColor(colors.logoPlate));
             painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
             painter.drawRoundedRect(
                 QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(12.0), Metrics::sf(12.0));

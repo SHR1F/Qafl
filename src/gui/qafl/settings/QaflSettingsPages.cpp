@@ -263,17 +263,10 @@ namespace Qafl::SettingsPages
                                   QStyle::visualAlignment(item.direction, Qt::AlignLeading | Qt::AlignVCenter),
                                   item.fontMetrics.elidedText(item.text, Qt::ElideRight, textRect.width()));
 
-                const bool showFocus =
-                    (item.state & QStyle::State_HasFocus)
-                    && ((item.state & QStyle::State_KeyboardFocusChange) || Settings::alwaysShowFocusRings());
-                if (showFocus) {
-                    painter->setRenderHint(QPainter::Antialiasing);
-                    painter->setPen(QPen(QColor(t.accent), focusRingWidth(1.0)));
-                    painter->setBrush(Qt::NoBrush);
-                    const int extraInset = isHighContrast() ? 1 : 0;
-                    painter->drawRoundedRect(item.rect.adjusted(4, 1 + extraInset, -5, -2 - extraInset),
-                                             Metrics::sf(Metrics::RadiusControl),
-                                             Metrics::sf(Metrics::RadiusControl));
+                if (Painter::shouldDrawFocusRing(&item)) {
+                    const QRectF focusRect =
+                        QRectF(item.rect).adjusted(Metrics::sf(4.0), 1.0, Metrics::sf(-4.0), -1.0);
+                    Painter::drawFocusRing(*painter, focusRect, Metrics::sf(Metrics::RadiusControl));
                 }
                 painter->restore();
             }
@@ -340,7 +333,7 @@ namespace Qafl::SettingsPages
                 if (m_pillOnly) {
                     m_check->setProperty("qaflToggleOnly", true);
                     m_check->setAttribute(Qt::WA_Hover, true);
-                    m_check->setFixedSize(Metrics::s(44), Metrics::s(28));
+                    m_check->setFixedSize(Metrics::s(Metrics::ToggleWidthBase), Metrics::s(Metrics::ToggleHeightBase));
                     m_check->installEventFilter(this);
                 }
                 m_check->setProperty("qaflToggleProgress", m_check->isChecked() ? 1.0 : 0.0);
@@ -402,7 +395,7 @@ namespace Qafl::SettingsPages
                     new ToggleSwitchAnimator(check, pillOnly);
                 } else if (pillOnly) {
                     check->setProperty("qaflToggleOnly", true);
-                    check->setFixedSize(Metrics::s(44), Metrics::s(28));
+                    check->setFixedSize(Metrics::s(Metrics::ToggleWidthBase), Metrics::s(Metrics::ToggleHeightBase));
                 }
                 if (pillOnly) {
                     check->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);

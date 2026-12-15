@@ -247,8 +247,8 @@ namespace Qafl::Settings
 
     FontMode fontMode()
     {
-        return store().value(QLatin1String(FontModeKey)).toString() == QLatin1String("system") ? FontMode::System
-                                                                                           : FontMode::Qafl;
+        return store().value(QLatin1String(FontModeKey)).toString() == QLatin1String("qafl") ? FontMode::Qafl
+                                                                                             : FontMode::System;
     }
 
     void setFontMode(FontMode mode)

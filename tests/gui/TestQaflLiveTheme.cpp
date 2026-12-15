@@ -24,6 +24,7 @@
 #include "core/Metadata.h"
 #include "core/Totp.h"
 #include "crypto/Crypto.h"
+#include "gui/AboutDialog.h"
 #include "gui/Application.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
@@ -49,6 +50,7 @@
 #include <QLocale>
 #include <QMenu>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -351,6 +353,39 @@ private slots:
         QCOMPARE(config()->get(Config::GUI_ApplicationTheme).toString(), QStringLiteral("light"));
         QVERIFY(actionLight->isChecked());
         QVERIFY(!Qafl::isDark());
+    }
+
+    void testAboutDialogAndWarningCalloutLiveTheme()
+    {
+        Qafl::applyThemeMode(QStringLiteral("light"));
+        QCoreApplication::processEvents();
+
+        AboutDialog about(m_window.get());
+        about.show();
+        QCoreApplication::processEvents();
+        auto* aboutScroll = about.findChild<QScrollArea*>(QStringLiteral("qaflAboutScroll"));
+        QVERIFY(aboutScroll && aboutScroll->widget());
+        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgWindow));
+
+        QFrame callout(m_window.get());
+        callout.setProperty("qaflSettingsCallout", QStringLiteral("warning"));
+        callout.setGeometry(40, 120, 260, 48);
+        callout.show();
+        QCoreApplication::processEvents();
+        QCOMPARE(callout.palette().color(QPalette::AlternateBase), QColor(Qafl::current().bannerWarning));
+        QVERIFY(callout.palette().color(QPalette::AlternateBase) != QColor(Qafl::current().accentSubtle));
+
+        Qafl::applyThemeMode(QStringLiteral("dark"));
+        QCoreApplication::processEvents();
+        QVERIFY(Qafl::isDark());
+        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgWindow));
+        QCOMPARE(callout.palette().color(QPalette::AlternateBase), QColor(Qafl::current().bannerWarning));
+        QVERIFY(callout.palette().color(QPalette::AlternateBase) != QColor(Qafl::current().accentSubtle));
+
+        Qafl::applyThemeMode(QStringLiteral("light"));
+        QCoreApplication::processEvents();
+        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgWindow));
+        QCOMPARE(callout.palette().color(QPalette::AlternateBase), QColor(Qafl::current().bannerWarning));
     }
 
     void cleanupTestCase()

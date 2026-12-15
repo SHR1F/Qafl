@@ -32,10 +32,10 @@ QRadioButton:disabled {
 QCheckBox[qaflToggleOnly="true"] {
     spacing: 0px;
     color: transparent;
-    min-width: 44px;
-    max-width: 44px;
-    min-height: 28px;
-    max-height: 28px;
+    min-width: 48px;
+    max-width: 48px;
+    min-height: 32px;
+    max-height: 32px;
 }
 
 QToolTip {
@@ -251,7 +251,7 @@ QPlainTextEdit#downloadCommandInput {
     padding: 3px;
 }
 QPlainTextEdit#downloadCommandInput:focus {
-    border: 2px solid palette(highlight);
+    border: ${focus.width}px solid palette(highlight);
     padding: 2px;
 }
 QFrame[qaflNote="info"] {
@@ -500,7 +500,7 @@ QFrame[qaflSettingsCallout="info"] {
     border-radius: 8px;
 }
 QFrame[qaflSettingsCallout="warning"] {
-    background: palette(bright-text);
+    background: palette(alternate-base);
     border: 1px solid palette(mid);
     border-radius: 8px;
 }

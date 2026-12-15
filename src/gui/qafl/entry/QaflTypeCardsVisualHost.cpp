@@ -327,7 +327,8 @@ namespace Qafl::TypeCards
         m_wifiQrCaption->setTextFormat(Qt::PlainText);
         m_wifiQrCaption->setAlignment(Qt::AlignCenter);
         Type::apply(m_wifiQrCaption, Type::captionStrong);
-        applyLabelColor(m_wifiQrCaption, 0x1B1814);
+        applyLabelColor(m_wifiQrCaption,
+                        isHighContrast() ? HighContrastLightTokens.textPrimary : WarmLightTokens.textPrimary);
         plateLayout->addWidget(m_wifiQrCaption);
 
         m_wifiQrPlate->hide();

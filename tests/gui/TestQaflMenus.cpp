@@ -583,7 +583,39 @@ private slots:
         const QRect right(pixels.center().x() + 1, pixels.y(), pixels.width() / 2, pixels.height());
         const QRect left(pixels.x(), pixels.y(), pixels.width() / 2, pixels.height());
         const auto textColor = Qafl::current().textSecondary;
-        QVERIFY(countPixels(shot, right, textColor) > countPixels(shot, left, textColor));
+        QCOMPARE(countPixels(shot, right, textColor) > countPixels(shot, left, textColor), true);
+    }
+
+    void zoomScaling()
+    {
+        auto restore = qScopeGuard([] {
+            Qafl::Settings::setUiZoomPercent(Qafl::Settings::DefaultUiZoomPercent);
+            QCoreApplication::processEvents();
+        });
+        QMenu menu;
+        auto* action = menu.addAction(QStringLiteral("Zoomed item"));
+        action->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+Z")));
+        action->setShortcutVisibleInContextMenu(true);
+
+        Qafl::Settings::setUiZoomPercent(100);
+        QCoreApplication::processEvents();
+        menu.popup(QPoint(20, 20));
+        const int margin100 = menu.style()->pixelMetric(QStyle::PM_MenuHMargin, nullptr, &menu);
+        const int icon100 = menu.style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, &menu);
+        const int height100 = menu.actionGeometry(action).height();
+        menu.hide();
+
+        Qafl::Settings::setUiZoomPercent(150);
+        QCoreApplication::processEvents();
+        menu.popup(QPoint(20, 20));
+        const int margin150 = menu.style()->pixelMetric(QStyle::PM_MenuHMargin, nullptr, &menu);
+        const int icon150 = menu.style()->pixelMetric(QStyle::PM_SmallIconSize, nullptr, &menu);
+        const int height150 = menu.actionGeometry(action).height();
+        menu.hide();
+
+        QVERIFY(margin150 > margin100);
+        QVERIFY(icon150 > icon100);
+        QVERIFY(height150 > height100);
     }
 
     void arabicPlurals_data()
