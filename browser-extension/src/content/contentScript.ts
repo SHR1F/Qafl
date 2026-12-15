@@ -211,8 +211,8 @@ function start() {
   }
 
   /** The account this page shows on its sign-in step ('' when it shows none). */
-  function currentAccount(): string {
-    for (const scope of scanner.snapshot?.scopes ?? []) {
+  function currentAccount(snapshot: ScanSnapshot | undefined = scanner.snapshot): string {
+    for (const scope of snapshot?.scopes ?? []) {
       if (scope.intent !== 'login' && scope.intent !== 'otp') continue;
       const account = shownAccount(scope.scope, scope.fields);
       if (account) return account;
@@ -222,7 +222,7 @@ function start() {
 
   function reportAccount(snapshot: ScanSnapshot): void {
     if (snapshot.intent !== 'login' && snapshot.intent !== 'otp' && sentAccount === undefined) return;
-    const account = currentAccount();
+    const account = currentAccount(snapshot);
     if (account === sentAccount) return;
     sentAccount = account;
     sendPageEvent({ type: 'pageAccount', url: location.href, account });
@@ -258,7 +258,7 @@ function start() {
     const stepKey = `${snapshot.intent}:${snapshot.kinds.join(',')}`;
     if (stepKey !== lastEmittedStep) {
       lastEmittedStep = stepKey;
-      const account = currentAccount();
+      const account = currentAccount(snapshot);
       sendPageEvent({
         type: 'fieldsDetected', intent: snapshot.intent, kinds: snapshot.kinds,
         ...(account ? { account } : {}),

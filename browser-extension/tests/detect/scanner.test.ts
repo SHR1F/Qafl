@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageScanner } from '../../src/content/detect/scanner';
 import type { ScanSnapshot } from '../../src/content/detect/scanner';
+import { shownAccount } from '../../src/content/detect/account';
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -119,6 +120,37 @@ describe('page scanner', () => {
     const median = durations[4];
     expect(median, `median batch ${median.toFixed(2)} ms, runs ${durations.map(d => d.toFixed(2)).join(', ')}`)
       .toBeLessThan(4);
+    scanner.stop();
+  });
+
+  it('the callback sees its own scan: the account printed on step two is read from the new step', async () => {
+    document.body.innerHTML = `<main>
+      <form id="email-form"><label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username"><button type="submit">Next</button></form>
+      <form id="password-form" hidden><div class="account-chip" id="chip"></div>
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password">
+        <button type="submit">Sign in</button></form></main>`;
+    const accounts: string[] = [];
+    let scanner!: PageScanner;
+    const harness = manualScanner(() => {
+      // As the content script does: read the scanner's current snapshot.
+      let account = '';
+      for (const scope of scanner.snapshot?.scopes ?? []) {
+        if (scope.intent === 'login') account ||= shownAccount(scope.scope, scope.fields);
+      }
+      accounts.push(account);
+    });
+    scanner = harness.scanner;
+    scanner.start();
+    const chip = document.getElementById('chip')!;
+    chip.textContent = 'shefo.work@qafl.test';
+    chip.setAttribute('data-email', 'shefo.work@qafl.test');
+    document.getElementById('email-form')!.hidden = true;
+    document.getElementById('password-form')!.hidden = false;
+    await tick();
+    while (harness.pending.length) harness.pending.shift()!();
+    expect(accounts.at(-1)).toBe('shefo.work@qafl.test');
     scanner.stop();
   });
 });

@@ -167,8 +167,11 @@ export class PageScanner {
     const started = performance.now();
     const snapshot = this.recomputeDirty();
     this.lastBatchMs = performance.now() - started;
-    if (!sameSnapshot(this.last, snapshot)) this.onScan(snapshot);
+    // Store first: the callback reads `snapshot` (the account on this step,
+    // the scope to fill) and must see this scan, not the step before it.
+    const changed = !sameSnapshot(this.last, snapshot);
     this.last = snapshot;
+    if (changed) this.onScan(snapshot);
     return snapshot;
   }
 
