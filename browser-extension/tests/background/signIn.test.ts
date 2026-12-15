@@ -165,8 +165,25 @@ describe('SignInSessions', () => {
     };
     const store = new SignInSessions(area, () => now);
     await store.picked(7, step1, 'g-work', 'shefo.work@gmail.com');
-    const keys = Object.keys(Object.values(written[0])[0] as object).sort();
+    // The site's last-used item: only its id.
+    expect(written[0]).toEqual({ 'lastused:google.com': 'g-work' });
+    const keys = Object.keys(Object.values(written[1])[0] as object).sort();
     expect(keys).toEqual(['expiresAt', 'identifier', 'pickedUsername', 'pickedUuid', 'site', 'startedAt', 'tabId']);
+  });
+
+  it('remembers the login last used on a site and lists it first, tagged, in a new tab', async () => {
+    const store = new SignInSessions(undefined, () => now);
+    await store.picked(7, step1, 'g-home', 'shefo.home@gmail.com');
+    const hints = await store.hints(9, 'https://accounts.google.com/');
+    expect(hints).toEqual({ lastUsedUuid: 'g-home' });
+    const entries = [
+      login('g-work', 'shefo.work@gmail.com'),
+      login('g-home', 'shefo.home@gmail.com'),
+    ];
+    const match = resolveAccount(entries, hints);
+    expect(match.mode).toBe('open');
+    expect(match.lastUsed).toBe('g-home');
+    expect(match.matches.map(entry => entry.uuid)).toEqual(['g-home', 'g-work']);
   });
 });
 

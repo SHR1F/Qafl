@@ -23,6 +23,9 @@
   --control-h: 32px;  /* buttons and fields */
   --control-h-lg: 36px; /* the main action of a card or bar */
   --row-h: 44px;      /* a login row: the touch target */
+  --row-h-menu: 52px; /* a login row in the in-field menu and popup (polish §E) */
+  --tile-md: 36px;    /* the letter tile on those rows */
+  --text-row: 14.5px; /* a login row's title in the menu and popup */
 }
 
 /* Identity C (DESIGN.md section 18): warm sand (light) and night teal (dark).
@@ -59,6 +62,7 @@
   --pw-symbol: #A34F00;
   --shadow-control: 0 1px 2px rgba(16, 40, 32, 0.08);
   --shadow-popover: 0 8px 24px rgba(14, 40, 32, 0.16);
+  --shadow-menu: 0 12px 32px -12px rgba(14, 40, 32, 0.35), 0 0 0 1px rgba(14, 40, 32, 0.08);
   --lattice: color-mix(in srgb, var(--accent) 14%, transparent);
   /* Letter tiles: lagoon, blue, indigo, violet, pink, red, orange, green. */
   --tile-0-bg: #CBE6EE; --tile-0-fg: #0F5566;
@@ -103,6 +107,7 @@
   --pw-symbol: #F2C14E;
   --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.30);
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --shadow-menu: 0 12px 32px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
   --lattice: color-mix(in srgb, var(--accent) 20%, transparent);
   --tile-0-bg: #1D4A5A; --tile-0-fg: #B9E6F5;
   --tile-1-bg: #1F3B55; --tile-1-fg: #B2D9FD;

@@ -14,6 +14,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 const svgNS = 'http://www.w3.org/2000/svg';
+
+/** The logo tile's teal (DESIGN.md §13). Also the focus ring of UI drawn inside web pages. */
+export const BRAND_TEAL = '#0B7F63';
 const iconPaths = {
   lock: 'M6 11V7a6 6 0 0 1 12 0v4M4 11h16v10H4z',
   unlock: 'M6 11V7a6 6 0 0 1 11-3M4 11h16v10H4z',
@@ -76,7 +79,7 @@ export function crest(size = 16): SVGSVGElement {
     shape('circle', { cx: small ? '139' : '140', cy: '44', r: small ? '19' : '16', fill: '#FFFFFF' }),
     shape('circle', { cx: small ? '185' : '184', cy: '44', r: small ? '19' : '16', fill: '#FFFFFF' }),
   );
-  svg.append(shape('rect', { width: '256', height: '256', rx: small ? '56' : '58', fill: '#0B7F63' }), letter);
+  svg.append(shape('rect', { width: '256', height: '256', rx: small ? '56' : '58', fill: BRAND_TEAL }), letter);
   return svg;
 }
 

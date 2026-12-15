@@ -17,7 +17,7 @@ import { request } from '../shared/contract';
 import type {
   AccountMatch, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState,
 } from '../shared/contract';
-import { avatar } from '../shared/ui';
+import { avatar, icon } from '../shared/ui';
 import { tokenizePassword } from '../shared/generator';
 import { t } from './strings';
 import type { MenuLanguage } from './strings';
@@ -202,6 +202,9 @@ function status(message: string): void {
   reportHeight();
 }
 
+/** The uuid of the login last picked on this site, tagged "Last used here". */
+let lastUsedUuid: string | undefined;
+
 function loginRow(entry: EntrySummary, register = true): HTMLElement {
   const row = node('button', 'row entry-row');
   row.type = 'button';
@@ -209,9 +212,13 @@ function loginRow(entry: EntrySummary, register = true): HTMLElement {
   row.setAttribute('aria-selected', 'false');
   const host = hostOf(entry);
   const caption = [entry.username, host].filter(Boolean).join(' · ');
-  row.append(avatar(entry.title || entry.username), node('span', 'row-info',
+  const info = node('span', 'row-info',
     node('strong', '', entry.title || entry.username),
-    node('small', 'tech', caption)));
+    node('small', 'tech', caption));
+  row.append(avatar(entry.title || entry.username), info);
+  if (entry.uuid === lastUsedUuid) row.append(node('small', 'last-used-tag', t(language, 'lastUsedHere')));
+  // Shown on the row that Enter fills (CSS, on the active row only).
+  row.append(node('kbd', 'fill-hint', t(language, 'fillHint')));
   row.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
   row.dataset.uuid = entry.uuid;
   if (register) selectables.push({ element: row, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
@@ -397,6 +404,49 @@ function searchBox(siteEntries: EntrySummary[]): HTMLElement {
   return wrap;
 }
 
+/** The site's own label above its logins: "FOR EXAMPLE.COM" (open mode only). */
+function siteLabel(match: AccountMatch): HTMLElement | undefined {
+  const host = pageHost();
+  if (match.mode !== 'open' || !match.matches.length || !host) return undefined;
+  return withHosts(node('p', 'section-label'), t(language, 'forSite', { site: host }), [host]);
+}
+
+const footerEl = (() => {
+  const footer = node('div', 'menu-footer');
+  footer.hidden = true;
+  document.querySelector('#menu')?.append(footer);
+  return footer;
+})();
+
+async function openQafl(): Promise<void> {
+  try {
+    await chrome.action.openPopup();
+    closeMenu();
+  } catch {
+    status(t(language, 'openQaflFailed'));
+  }
+}
+
+/** Two halves of one bar: "Open Qafl" | "Generate password" (new-password fields) or "Search all logins". */
+function footerActions(): HTMLElement[] {
+  const open = node('button', 'footer-action', t(language, 'openQaflAction'));
+  open.type = 'button';
+  open.addEventListener('click', () => void openQafl());
+  const second = node('button', 'footer-action',
+    t(language, kind === 'newPassword' ? 'generatePassword' : 'searchAll'));
+  second.type = 'button';
+  second.addEventListener('click', () => {
+    if (kind === 'newPassword') {
+      document.querySelector<HTMLButtonElement>('.generated-row .regenerate')?.click();
+      selected = selectables.findIndex(item => item.element.classList.contains('generated-row'));
+      paintSelection();
+    } else {
+      searchInput?.focus();
+    }
+  });
+  return [open, node('span', 'footer-sep'), second];
+}
+
 function divider(): HTMLElement {
   return node('div', 'divider');
 }
@@ -432,7 +482,7 @@ async function renderGenerated(prefetched?: string): Promise<void> {
   regenerate.type = 'button';
   regenerate.setAttribute('aria-label', t(language, 'generateAnother'));
   regenerate.title = t(language, 'generateAnother');
-  regenerate.append(document.createTextNode('↻'));
+  regenerate.append(icon('refresh', 16));
   regenerate.addEventListener('click', async () => {
     try {
       generated = (await request('generate', { options: generatorOptions })).password;
@@ -559,6 +609,8 @@ async function load(afterUnlock?: boolean): Promise<void> {
   selectables = [];
   selected = -1;
   entriesEl.replaceChildren();
+  footerEl.hidden = true;
+  footerEl.replaceChildren();
   statusEl.textContent = '';
   document.querySelector('.cross-notice')?.remove();
   const notice = crossNotice();
@@ -595,7 +647,8 @@ async function load(afterUnlock?: boolean): Promise<void> {
       if ('__err' in loginsResult) throw loginsResult.__err;
       const match = loginsResult;
       if (kind === 'newPassword') await renderGenerated(genResult?.password).catch(() => {});
-      const header = accountHeader(match);
+      lastUsedUuid = match.mode === 'open' ? match.lastUsed : undefined;
+      const header = accountHeader(match) ?? siteLabel(match);
       if (header) entriesEl.append(header);
       const offered = match.mode === 'open' ? match.matches.slice(0, 5) : match.matches;
       if (!offered.length && match.mode !== 'none') {
@@ -603,10 +656,17 @@ async function load(afterUnlock?: boolean): Promise<void> {
       } else {
         for (const entry of offered) entriesEl.append(loginRow(entry));
       }
+      // Step two of a sign-in: the one account being signed in to is already chosen,
+      // so ↓ then Enter (or one click) fills it. Nothing is filled until then.
+      if (match.mode === 'exact' && offered.length === 1 && kind !== 'newPassword') {
+        selected = selectables.findIndex(item => item.element.dataset.uuid === offered[0].uuid);
+      }
       if (match.mode === 'none') entriesEl.append(node('p', 'empty save-later', t(language, 'saveAfterSignIn')));
       if (match.mode !== 'open' && match.others.length) entriesEl.append(otherAccountsRow(match.others));
       entriesEl.append(divider());
       entriesEl.append(searchBox([...match.matches, ...match.others]));
+      footerEl.replaceChildren(...footerActions());
+      footerEl.hidden = false;
       const sole = afterUnlock !== undefined && kind !== 'newPassword' ? soleLogin(match) : undefined;
       if (sole) selectEntry(sole.uuid, afterUnlock === true);
     }

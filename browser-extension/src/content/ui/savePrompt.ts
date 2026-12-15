@@ -15,6 +15,7 @@
 
 import type { SaveDraft } from '../../shared/contract';
 import { extensionUrl, frameData, frameOrigin, messageFromFrame, notifyBackground, randomToken } from './frames';
+import { MENU_SHADOW } from './layer';
 import { languageOf, t } from './strings';
 
 /**
@@ -55,7 +56,7 @@ export function showSavePrompt(draft: SaveDraft): void {
     'overflow: hidden',
     'z-index: 2147483647 !important',
     'pointer-events: auto',
-    'box-shadow: 0 12px 34px rgba(0,0,0,0.22), 0 2px 8px rgba(0,0,0,0.14)',
+    'box-shadow: ' + MENU_SHADOW,
   ].join('; ');
   iframe.style.width = PROMPT_WIDTH + 'px';
   iframe.style.height = '160px';
@@ -99,8 +100,8 @@ function position(): void {
   if (!prompt) return;
   const view = document.defaultView;
   if (!view) return;
-  const rtl = getComputedStyle(document.documentElement).direction === 'rtl'
-    || document.documentElement.dir === 'rtl';
+  // The card's corner follows the extension's language, never the page's.
+  const rtl = languageOf(document) === 'ar';
   const width = Math.min(PROMPT_WIDTH, view.innerWidth - 32);
   const height = Math.min(prompt.height, view.innerHeight - 32);
   prompt.iframe.style.width = width + 'px';

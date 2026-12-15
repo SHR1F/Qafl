@@ -14,6 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { describe, expect, it } from 'vitest';
+import { MENU_SHADOW } from '../src/content/ui/layer';
 
 /**
  * Every colour pair the extension draws text or controls with, checked
@@ -120,3 +121,10 @@ describe('system UI font', () => {
     expect(css).toMatch(/--font-mono:[^;]*ui-monospace/);
   });
 });
+
+describe('menu elevation', () => {
+  it('the in-page menu and save card use the light --shadow-menu token, the one copy kept in layer.ts', () => {
+    expect(theme('light')['--shadow-menu'] ?? css.match(/--shadow-menu:\s*([^;]+);/)?.[1]).toBe(MENU_SHADOW);
+  });
+});
+

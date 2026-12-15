@@ -14,6 +14,15 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
+ * The soft shadow and 1 px ring under the inline menu and the save card
+ * (polish guide §E). They are drawn on the page's own iframe element, where
+ * the extension's stylesheets do not reach, so this is the one copy of the
+ * --shadow-menu token from shared/tokens.css (tests/tokens.test.ts keeps
+ * the two equal).
+ */
+export const MENU_SHADOW = '0 12px 32px -12px rgba(14, 40, 32, 0.35), 0 0 0 1px rgba(14, 40, 32, 0.08)';
+
+/**
  * Where the field icon and the inline menu are attached. A field inside a
  * modal <dialog> or an open popover sits in the browser's top layer, which
  * paints above every z-index; UI attached to <html> would be drawn under

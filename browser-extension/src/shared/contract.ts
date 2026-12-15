@@ -62,6 +62,8 @@ export interface AccountMatch {
   basis?: 'picked' | 'page' | 'typed';
   /** The account name, for "No saved password for ...". */
   identifier?: string;
+  /** In "open" mode: the item last picked on this site, listed first ("Last used here"). */
+  lastUsed?: string;
   matches: EntrySummary[];
   others: EntrySummary[];
 }

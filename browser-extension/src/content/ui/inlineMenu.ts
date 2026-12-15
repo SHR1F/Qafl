@@ -16,20 +16,28 @@
 import type { FieldKind } from '../../shared/contract';
 import { liveInput } from '../fill';
 import { extensionUrl, frameData, frameOrigin, messageFromFrame, notifyBackground, randomToken } from './frames';
-import { overlayParent } from './layer';
+import { MENU_SHADOW, overlayParent } from './layer';
 import { languageOf, t } from './strings';
 import { authorizeMenuClick } from './visibility';
 import type { MenuGate } from './visibility';
 
 /**
- * The inline menu iframe (320 px wide), hung under the anchor field and
- * flipped above it when there is no room below. The iframe asks the
+ * The inline menu iframe, as wide as its field (280 to 360 px), hung 6 px
+ * under the field and flipped above it when there is no room below. The iframe asks the
  * background for its own data; selection comes back here by postMessage,
  * passes the visibility + 300 ms click-delay gate, and only then goes to
  * the background as `menuSelect`, which answers with a `fill` event.
  */
 
-const MENU_WIDTH = 320;
+/** Width limits from the spec (§3.1): the field's own width, clamped. */
+export const MENU_MIN_WIDTH = 280;
+export const MENU_MAX_WIDTH = 360;
+
+/** The menu's width for a field `fieldWidth` px wide in a `viewport` px wide window. */
+export function menuWidth(fieldWidth: number, viewport: number): number {
+  const wanted = Math.min(MENU_MAX_WIDTH, Math.max(MENU_MIN_WIDTH, Math.round(fieldWidth)));
+  return Math.max(0, Math.min(wanted, viewport - 16));
+}
 
 export interface InlineMenuHooks {
   /**
@@ -110,9 +118,9 @@ export function openInlineMenu(
     'overflow: hidden',
     'z-index: 2147483647 !important',
     'pointer-events: auto',
-    'box-shadow: 0 12px 34px rgba(0,0,0,0.22), 0 2px 8px rgba(0,0,0,0.14)',
+    'box-shadow: ' + MENU_SHADOW,
   ].join('; ');
-  iframe.style.width = MENU_WIDTH + 'px';
+  iframe.style.width = menuWidth(anchor.getBoundingClientRect().width, view.innerWidth) + 'px';
   iframe.style.height = '120px';
 
   const menu: OpenMenu = {
@@ -198,9 +206,9 @@ function position(): void {
     closeInlineMenu();
     return;
   }
-  const computed = view.getComputedStyle(anchor);
-  const rtl = computed.direction === 'rtl' || anchor.closest('[dir="rtl"]') !== null;
-  const width = Math.min(MENU_WIDTH, view.innerWidth - 16);
+  // The menu follows the extension's language (Settings → Language), never the page's.
+  const rtl = languageOf(doc) === 'ar';
+  const width = menuWidth(rect.width, view.innerWidth);
   const height = Math.min(menu.height, view.innerHeight - 16);
   iframe.style.width = width + 'px';
   iframe.style.height = height + 'px';
@@ -218,8 +226,11 @@ function trackIntersection(menu: OpenMenu): void {
   const report = (entries: IntersectionObserverEntry[]) => {
     for (const entry of entries) {
       if (entry.target === menu.iframe) {
-        menu.intersectionVisible = (entry as IntersectionObserverEntry & { isVisible?: boolean }).isVisible
+        const visible = (entry as IntersectionObserverEntry & { isVisible?: boolean }).isVisible
           ?? entry.isIntersecting;
+        // Covered, then uncovered: the 300 ms a person needs to see the menu starts again.
+        if (visible && menu.intersectionVisible === false) menu.visibleAt = Date.now();
+        menu.intersectionVisible = visible;
       }
     }
   };
