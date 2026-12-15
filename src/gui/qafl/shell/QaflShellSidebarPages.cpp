@@ -785,7 +785,9 @@ namespace Qafl::Shell
                 }
             }
             if (!m_categoriesHeader->isHidden()) {
-                sequence.insert(pos++, m_categoriesHeader);
+                if ((m_categoriesHeader->focusPolicy() & Qt::TabFocus) != 0) {
+                    sequence.insert(pos++, m_categoriesHeader);
+                }
                 if (!m_categoriesContainer->isHidden()) {
                     for (auto* btn : m_categoryButtons) {
                         if (!btn->isHidden()) {

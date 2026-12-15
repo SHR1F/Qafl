@@ -828,6 +828,20 @@ namespace Qafl::Layout
                             };
                             walkLayout(walkLayout, widget->layout());
                         };
+                        // The header actions keep their established order (Favorite, then Fill and the
+                        // other actions); every other visible control follows in layout order.
+                        for (const char* name : {"qaflClipboardCountdown",
+                                                 "qaflFavoriteButton",
+                                                 "qaflFillButton",
+                                                 "qaflOpenSiteButton",
+                                                 "qaflEditButton",
+                                                 "qaflRestoreButton",
+                                                 "qaflItemMoreButton"}) {
+                            auto* w = preview->findChild<QWidget*>(QLatin1String(name));
+                            if (w && !w->isHidden() && (w->focusPolicy() & Qt::TabFocus) != 0 && !sequence.contains(w)) {
+                                sequence.insert(insertAt++, w);
+                            }
+                        }
                         appendFocusable(appendFocusable, detailsBody);
                         if (auto* groupTabs = preview->findChild<QWidget*>(QStringLiteral("groupTabWidget"));
                             groupTabs && !groupTabs->isHidden() && !sequence.contains(groupTabs)) {
