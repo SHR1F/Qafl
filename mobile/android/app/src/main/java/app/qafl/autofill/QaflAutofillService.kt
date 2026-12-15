@@ -376,7 +376,8 @@ class QaflAutofillService : AutofillService() {
         const val FILL_REQUEST_CODE = 0x100
 
         /** Items offered directly when the keyboard doesn't say how many fit. */
-        const val MAX_ITEMS = 5
+        // Up to three accounts, then "Open Qafl" (spec §1.8): more is noise in a keyboard strip.
+        const val MAX_ITEMS = 3
         const val ITEM_PREFIX = "item:"
         const val CODE_PREFIX = "code:"
         const val GENERATED_ID = "generated"

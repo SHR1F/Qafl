@@ -17,6 +17,9 @@
 
 package app.qafl.ui
 
+import app.qafl.ui.screens.QaflListSheet
+import app.qafl.ui.screens.folderPickerItems
+import app.qafl.ui.screens.historyItems
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -288,8 +291,11 @@ fun QaflAppUi(controller: AppController) {
                 onCancel = { controller.sheet = null },
             )
         }
-        is Sheet.Folders -> QaflSheet(onDismiss = { controller.sheet = null }) {
-            app.qafl.ui.screens.FolderPickerContent(controller.folderChoices(), null) { id -> controller.pickFolder(sheet.itemId, id) }
+        is Sheet.Folders -> {
+            val folders = remember(sheet) { controller.folderChoices() }
+            QaflListSheet(onDismiss = { controller.sheet = null }) {
+                folderPickerItems(folders, null) { id -> controller.pickFolder(sheet.itemId, id) }
+            }
         }
         is Sheet.ScanResult -> QaflSheet(onDismiss = controller::cancelScan) {
             app.qafl.ui.screens.ScanResultContent(
@@ -315,8 +321,8 @@ fun QaflAppUi(controller: AppController) {
             }
             app.qafl.ui.screens.CustomiseVaultContent(layout, controller::changeVaultLayout)
         }
-        is Sheet.History -> QaflSheet(onDismiss = { controller.sheet = null }) {
-            app.qafl.ui.screens.HistoryContent(sheet.rows) { i -> controller.copyHistory(sheet.itemId, i) }
+        is Sheet.History -> QaflListSheet(onDismiss = { controller.sheet = null }) {
+            historyItems(sheet.rows) { i -> controller.copyHistory(sheet.itemId, i) }
         }
     }
 }

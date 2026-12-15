@@ -111,6 +111,35 @@ fun QaflSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit
     }
 }
 
+/**
+ * A sheet whose body is a lazy list, for lists that can grow without limit (folders, password
+ * history): only the rows on screen are composed.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QaflListSheet(onDismiss: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.sheet,
+        scrimColor = c.scrim,
+        shape = RoundedCornerShape(topStart = m.radiusSheet, topEnd = m.radiusSheet),
+        dragHandle = { SheetHandle() },
+    ) {
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.navigationBarsPadding().testTag(SHEET_BODY_TAG),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = m.sheetHorizontal,
+                end = m.sheetHorizontal,
+                bottom = m.sheetBottom,
+            ),
+            content = content,
+        )
+    }
+}
+
 const val SHEET_BODY_TAG = "qafl-sheet-body"
 
 @Composable

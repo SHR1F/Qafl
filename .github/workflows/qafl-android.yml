@@ -222,6 +222,8 @@ jobs:
           ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
           echo "Speed budgets (MOBILE.md section 10, emulator allowance 2x):"
           "$adb" logcat -d -s QaflSpeed:I | grep "QaflSpeed" || true
+          echo "Frame times while scrolling (JankStats; software-rendered emulator, report only):"
+          "$adb" logcat -d -s QaflJank:I | grep "QaflJank" || true
 
       # Cold start, reported rather than enforced: this is a debug build on a
       # software-rendered emulator, so it says little about a real phone.

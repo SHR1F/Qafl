@@ -49,8 +49,8 @@ class QaflSheetScrollTest {
         var picked: String? = null
         compose.setContent {
             QaflTheme {
-                QaflSheet(onDismiss = {}) {
-                    FolderPickerContent(folders, null) { picked = it }
+                QaflListSheet(onDismiss = {}) {
+                    folderPickerItems(folders, null) { picked = it }
                 }
             }
         }
@@ -65,8 +65,8 @@ class QaflSheetScrollTest {
         var copied = -1
         compose.setContent {
             QaflTheme {
-                QaflSheet(onDismiss = {}) {
-                    HistoryContent(rows) { copied = it }
+                QaflListSheet(onDismiss = {}) {
+                    historyItems(rows) { copied = it }
                 }
             }
         }
