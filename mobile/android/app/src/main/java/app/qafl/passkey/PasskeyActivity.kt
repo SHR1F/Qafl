@@ -122,7 +122,7 @@ class PasskeyActivity : FragmentActivity() {
                         biometricReady = selected?.let { unlocker.biometricReady(it) } == true,
                     ),
                     onDismiss = { finish() },
-                    onPassword = { bytes -> selected?.let { unlocker.password(it, bytes) } },
+                    onPassword = { bytes -> selected?.let { unlocker.password(it, bytes) } ?: bytes.fill(0) },
                     onBiometric = { selected?.let { unlocker.biometric(it, getString(R.string.biometric_unlock_title)) } },
                     onChoose = { id -> state = state.copy(chosen = id) },
                     onSave = ::save,

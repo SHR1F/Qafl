@@ -219,7 +219,7 @@ fun DeleteContent(title: String, toRecycleBin: Boolean, onDelete: () -> Unit, on
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.delete), style = Qafl.type.actionStrong, color = c.screen)
+            Text(stringResource(R.string.delete), style = Qafl.type.actionStrong, color = c.onDanger)
         }
     }
 }

@@ -92,6 +92,42 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
 
     fun readOfflineCopy(uri: String): ByteArray? = offlineCopy(uri).takeIf { it.exists() }?.readBytes()
 
+    fun hasOfflineCopy(uri: String): Boolean = offlineCopy(uri).exists()
+
+    /**
+     * Caches the last successfully read encrypted vault bytes in the offline directory so
+     * unlock can fall back to them if the cloud provider is later unreachable. Never
+     * overwrites an offline copy that holds unsynced local edits.
+     */
+    fun cacheReadCopy(uri: String, bytes: ByteArray) {
+        if (hasPendingEdits(uri)) return
+        runCatching { writeAtomic(offlineCopy(uri), bytes) }
+    }
+
+    /** Moves any cached offline copy and pending-edits marker when a vault is relinked to [newUri]. */
+    fun migrate(oldUri: String, newUri: String) {
+        if (oldUri == newUri) return
+        val oldCopy = offlineCopy(oldUri)
+        val newCopy = offlineCopy(newUri)
+        val oldPending = pendingMarker(oldUri)
+        val newPending = pendingMarker(newUri)
+        val oldHasPending = oldPending.exists()
+        if (oldCopy.exists() && (!newCopy.exists() || oldHasPending)) {
+            runCatching {
+                writeAtomic(newCopy, oldCopy.readBytes())
+                oldCopy.delete()
+            }
+        } else if (oldCopy.exists()) {
+            oldCopy.delete()
+        }
+        if (oldHasPending) {
+            runCatching {
+                newPending.writeText("1")
+                oldPending.delete()
+            }
+        }
+    }
+
     fun forget(uri: String) {
         offlineCopy(uri).delete()
         pendingMarker(uri).delete()

@@ -17,16 +17,21 @@
 
 package app.qafl
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
@@ -51,15 +56,30 @@ import javax.crypto.Cipher
  */
 class MainActivity : FragmentActivity(), Host {
     private lateinit var controller: AppController
+    private var relinkingUri: String? = null
 
-    private val openVault = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) controller.onVaultFilePicked(uri)
+    private val openVault = registerForActivityResult(OpenPersistableDocument()) { result ->
+        if (result != null) controller.onVaultFilePicked(result.first, result.second)
+    }
+    private val relinkVault = registerForActivityResult(OpenPersistableDocument()) { result ->
+        val oldUri = relinkingUri
+        relinkingUri = null
+        if (result == null) return@registerForActivityResult
+        if (oldUri != null) {
+            controller.onVaultRelinked(oldUri, result.first, result.second)
+        } else {
+            controller.onVaultFilePicked(result.first, result.second)
+        }
     }
     private val openKeyFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) controller.onKeyFilePicked(uri)
     }
-    private val createVault = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        controller.onCreateFilePicked(uri)
+    private val createVault = registerForActivityResult(CreatePersistableDocument()) { result ->
+        if (result != null) {
+            controller.onCreateFilePicked(result.first, result.second)
+        } else {
+            controller.onCreateFilePicked(null)
+        }
     }
     private val exportVault = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         controller.onExportPicked(uri)
@@ -73,6 +93,7 @@ class MainActivity : FragmentActivity(), Host {
         val app = application as QaflApplication
         controller = app.controller
         controller.host = this
+        relinkingUri = savedInstanceState?.getString(STATE_RELINKING_URI)
         applySecureFlag(!app.graph.settings.value.allowScreenshots)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -104,6 +125,11 @@ class MainActivity : FragmentActivity(), Host {
         controller.onShortcut(intent.action)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        relinkingUri?.let { outState.putString(STATE_RELINKING_URI, it) }
+    }
+
     override fun onDestroy() {
         if (controller.host === this) controller.host = null
         super.onDestroy()
@@ -117,7 +143,13 @@ class MainActivity : FragmentActivity(), Host {
         }
     }
 
-    override fun pickVaultFile() = openVault.launch(arrayOf("*/*"))
+    override fun pickVaultFile() = openVault.launch(null)
+
+    override fun relinkVaultFile(currentUri: String) {
+        relinkingUri = currentUri
+        val initial = Uri.parse(currentUri).takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }
+        relinkVault.launch(initial)
+    }
 
     override fun pickKeyFile() = openKeyFile.launch(arrayOf("*/*"))
 
@@ -188,5 +220,56 @@ class MainActivity : FragmentActivity(), Host {
                 controller.toast.show(getString(R.string.autofill_settings_missing))
             }
         }
+    }
+
+    private companion object {
+        const val STATE_RELINKING_URI = "app.qafl.RELINKING_URI"
+    }
+}
+
+/**
+ * Opens a vault file via SAF, explicitly requesting a persistable read/write URI grant
+ * and optionally hinting the previous document URI via [DocumentsContract.EXTRA_INITIAL_URI].
+ */
+internal class OpenPersistableDocument : ActivityResultContract<Uri?, Pair<Uri, Int>?>() {
+    override fun createIntent(context: Context, input: Uri?): Intent =
+        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            if (input != null && input.scheme == ContentResolver.SCHEME_CONTENT) {
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, input)
+            }
+        }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Pair<Uri, Int>? {
+        if (resultCode != Activity.RESULT_OK || intent == null) return null
+        val uri = intent.data ?: return null
+        return uri to intent.flags
+    }
+}
+
+/** Creates a new vault file via SAF, requesting a persistable read/write URI grant. */
+internal class CreatePersistableDocument : ActivityResultContract<String, Pair<Uri, Int>?>() {
+    override fun createIntent(context: Context, input: String): Intent =
+        Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, input)
+            addFlags(
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Pair<Uri, Int>? {
+        if (resultCode != Activity.RESULT_OK || intent == null) return null
+        val uri = intent.data ?: return null
+        return uri to intent.flags
     }
 }

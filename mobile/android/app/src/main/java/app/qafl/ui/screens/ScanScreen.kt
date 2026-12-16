@@ -214,11 +214,14 @@ private fun CameraPreview(onText: (ByteArray) -> Unit) {
     val view = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val done = remember { AtomicBoolean(false) }
     DisposableEffect(owner) {
+        val disposed = AtomicBoolean(false)
         val executor = Executors.newSingleThreadExecutor()
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         future.addListener({
+            if (disposed.get()) return@addListener
             val p = runCatching { future.get() }.getOrNull() ?: return@addListener
+            if (disposed.get()) return@addListener
             provider = p
             val preview = Preview.Builder().build()
             preview.setSurfaceProvider(view.surfaceProvider)
@@ -227,15 +230,17 @@ private fun CameraPreview(onText: (ByteArray) -> Unit) {
                 .build()
             analysis.setAnalyzer(executor) { image ->
                 try {
-                    if (!done.get()) {
+                    if (!done.get() && !disposed.get()) {
                         val plane = image.planes[0]
                         val buffer = plane.buffer
                         val bytes = ByteArray(buffer.remaining())
                         buffer.get(bytes)
                         val text = QrDecoder.decodeLuminance(bytes, image.width, image.height, plane.rowStride)
                         bytes.fill(0)
-                        if (text != null && done.compareAndSet(false, true)) {
-                            ContextCompat.getMainExecutor(context).execute { onText(text) }
+                        if (text != null && !disposed.get() && done.compareAndSet(false, true)) {
+                            ContextCompat.getMainExecutor(context).execute {
+                                if (!disposed.get()) onText(text) else text.fill(0)
+                            }
                         }
                     }
                 } finally {
@@ -248,6 +253,7 @@ private fun CameraPreview(onText: (ByteArray) -> Unit) {
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            disposed.set(true)
             provider?.unbindAll()
             executor.shutdown()
         }

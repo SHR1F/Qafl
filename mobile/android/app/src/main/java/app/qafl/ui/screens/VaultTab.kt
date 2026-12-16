@@ -275,8 +275,8 @@ private fun VaultTitle(state: VaultTabState, actions: VaultTabActions) {
         Box(
             Modifier
                 .size(m.minTouchTarget)
-                .focusRing(m.minTouchTarget / 2)
-                .clip(CircleShape)
+                .focusRing(m.radiusIconButton)
+                .clip(RoundedCornerShape(m.radiusIconButton))
                 .clickable(role = Role.Button, onClickLabel = switchLabel, onClick = actions.onSwitchVault)
                 .semantics { contentDescription = switchLabel },
             contentAlignment = Alignment.Center,

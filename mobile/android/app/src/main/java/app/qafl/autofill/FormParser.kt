@@ -148,7 +148,9 @@ object FormParser {
 
     private fun isNewPassword(node: FieldNode<*>): Boolean {
         if (hints(node).any { it.contains("new") }) return true
-        if (node.html["autocomplete"]?.contains("new-password") == true) return true
+        val auto = node.html["autocomplete"]?.lowercase(Locale.ROOT).orEmpty()
+        if ("current-password" in auto) return false
+        if ("new-password" in auto) return true
         val w = words(node)
         return NEW_PASSWORD_WORDS.any { it in w }
     }

@@ -51,6 +51,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,6 +68,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.data.VaultRef
@@ -366,30 +369,32 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
             GhostIconButton(QaflIcons.Close, stringResource(R.string.close), c.text, onClose, size = m.iconBar)
             Text(label, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(start = m.space4))
         }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(top = m.space24),
-            horizontalArrangement = Arrangement.spacedBy(m.space14, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(m.space18),
-        ) {
-            chars.chunked(4).forEachIndexed { g, group ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row {
-                        for (ch in group) {
-                            val color = when {
-                                ch.all { it.isDigit() } -> c.tintText
-                                ch.all { it.isLetter() } -> c.text
-                                else -> c.attentionText
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = m.space24),
+                horizontalArrangement = Arrangement.spacedBy(m.space14, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(m.space18),
+            ) {
+                chars.chunked(4).forEachIndexed { g, group ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row {
+                            for (ch in group) {
+                                val color = when {
+                                    ch.all { it.isDigit() } -> c.tintText
+                                    ch.all { it.isLetter() } -> c.text
+                                    else -> c.attentionText
+                                }
+                                Text(
+                                    ch,
+                                    style = Qafl.type.secretLarge,
+                                    color = color,
+                                    modifier = Modifier.width(m.largeTypeCharWidth),
+                                    textAlign = TextAlign.Center,
+                                )
                             }
-                            Text(
-                                ch,
-                                style = Qafl.type.secretLarge,
-                                color = color,
-                                modifier = Modifier.width(m.largeTypeCharWidth),
-                                textAlign = TextAlign.Center,
-                            )
                         }
+                        Text((g * 4 + 1).toString(), style = Qafl.type.caption, color = c.textSecondary)
                     }
-                    Text((g * 4 + 1).toString(), style = Qafl.type.caption, color = c.textSecondary)
                 }
             }
         }

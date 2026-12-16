@@ -62,7 +62,8 @@ class QaflCredentialService : CredentialProviderService() {
             callback.onError(CreateCredentialUnknownException("Qafl only saves passkeys"))
             return
         }
-        val vaultName = (graph.session.open.value?.ref ?: graph.session.selected.value)?.name ?: getString(R.string.app_name)
+        val vaultName = (graph.session.open.value?.ref ?: graph.session.selected.value ?: graph.session.knownVaults().firstOrNull())?.name
+            ?: getString(R.string.app_name)
         val entry = CreateEntry.Builder(vaultName, pending(PasskeyActivity.ACTION_CREATE, null, CREATE_CODE))
             .setDescription(getString(R.string.passkey_provider_name))
             .build()
@@ -81,7 +82,7 @@ class QaflCredentialService : CredentialProviderService() {
         }
         val open = graph.session.open.value
         if (open == null) {
-            if (graph.session.selected.value == null) {
+            if (graph.session.selected.value == null && graph.session.knownVaults().isEmpty()) {
                 callback.onResult(BeginGetCredentialResponse.Builder().build())
                 return
             }
