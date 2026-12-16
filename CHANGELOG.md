@@ -3,6 +3,25 @@
 All notable changes to Qafl are listed here. Full release notes with download verification steps live in
 [`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-16
+
+Feature release. [Release notes](docs/releases/v1.7.0.md)
+
+### Added
+- Extension 2.4: a two-pane popup with the item next to the list, a clear locked state that unlocks through the desktop app, and the generator in the header.
+- Android: Settings > About > Get updates (Obtainium or the releases page), with no network permission.
+- Android: "Find this file again" on the unlock screen when a cloud provider has dropped access.
+
+### Changed
+- Desktop: the Browser Access Request window is gone; denied logins are still never sent. Its two settings were removed.
+- Extension: the connection to the desktop app stays open and skips round trips when Qafl is already unlocked.
+- Android: cloud vaults retry while the provider wakes up, then fall back to the encrypted copy from the last unlock.
+
+### Fixed
+- Android: Google Drive vaults lost access after every app update.
+- Android: the Vault top bar clipped the logo's corners; autofill treated current-password fields as new and could fill sign-up forms; overlapping saves; damaged Keystore keys.
+- Extension: two logos in the popup; the fill-login shortcut used a stale unlocked state; a duplicate disconnected event.
+
 ## [1.6.0] - 2026-12-15
 
 Feature release. [Release notes](docs/releases/v1.6.0.md)
