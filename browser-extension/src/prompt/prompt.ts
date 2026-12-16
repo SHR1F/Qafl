@@ -31,12 +31,14 @@ import { loadSettings } from '../shared/settings';
 
 const params = new URLSearchParams(location.hash.replace(/^#/, ''));
 const token = params.get('token') ?? '';
+const paramLang = params.get('lang');
 // Settings → Language (Automatic follows the browser); never the page's language.
-let language: PromptLanguage = resolveLanguage('auto');
+let language: PromptLanguage = paramLang === 'en' || paramLang === 'ar' ? paramLang : resolveLanguage('auto');
 let lastDraft: SaveDraft | undefined;
 
 const root = document.querySelector<HTMLElement>('#prompt')!;
 let rendered = false;
+let renderSeq = 0;
 
 const parentOrigin = () => location.ancestorOrigins?.[0] ?? '*';
 
@@ -79,9 +81,33 @@ function labelled(label: string, control: HTMLElement): HTMLElement {
   return node('label', 'field', label, control);
 }
 
+function withLtrTokens(element: HTMLElement, text: string, tokens: string[]): HTMLElement {
+  const names = tokens.filter(Boolean);
+  let rest = text;
+  while (rest) {
+    let at = -1;
+    let found = '';
+    for (const name of names) {
+      const index = rest.indexOf(name);
+      if (index >= 0 && (at < 0 || index < at)) { at = index; found = name; }
+    }
+    if (at < 0) {
+      element.append(rest);
+      break;
+    }
+    if (at > 0) element.append(rest.slice(0, at));
+    const bdi = node('bdi', 'tech', found);
+    bdi.dir = 'ltr';
+    element.append(bdi);
+    rest = rest.slice(at + found.length);
+  }
+  return element;
+}
+
 function secretLabel(label: string, value: string, readOnly = false): { labelEl: HTMLElement; input: HTMLInputElement } {
   const input = node('input', 'tech');
   input.type = 'password';
+  input.dir = 'ltr';
   input.value = value;
   input.readOnly = readOnly;
   input.autocomplete = 'off';
@@ -141,11 +167,12 @@ function saveTargetField(draft: SaveDraft, list: SaveTarget[]): HTMLElement | un
 }
 
 async function render(draft: SaveDraft): Promise<void> {
+  const seq = ++renderSeq;
   rendered = true;
   targets ??= request('saveTargets', {}).catch(() => []);
   const answer = await targets;
+  if (seq !== renderSeq) return;
   const list = Array.isArray(answer) ? answer : [];
-  root.replaceChildren();
   const targetField = saveTargetField(draft, list);
   const heading = node('h2', 'prompt-heading');
   // The Qafl mark tells the person this card is Qafl's, not the page's.
@@ -161,16 +188,21 @@ async function render(draft: SaveDraft): Promise<void> {
     const chosen = list.find(target => target.uuid === draft.updateUuid);
     // A generated password kept before the account was typed: add the account.
     const addingAccount = !!chosen && !chosen.username && !!draft.username;
-    heading.textContent = addingAccount
-      ? t(language, 'addAccount', { username: draft.username, site: draft.site })
-      : t(language, 'updateForUser', { username: chosen?.username || draft.username });
+    const displayUser = chosen?.username || draft.username;
+    withLtrTokens(
+      heading,
+      addingAccount
+        ? t(language, 'addAccount', { username: draft.username, site: draft.site })
+        : t(language, 'updateForUser', { username: displayUser }),
+      [displayUser, draft.site],
+    );
     let oldPassword = '';
     try {
       oldPassword = (await request('secrets', { uuid: draft.updateUuid, fields: ['password'] })).password ?? '';
     } catch {
       oldPassword = '';
     }
-    if (!rendered) return;
+    if (seq !== renderSeq) return;
     const samePassword = oldPassword === draft.password;
     const oldField = secretLabel(t(language, 'currentPassword'), oldPassword, true);
     const newField = secretLabel(t(language, samePassword ? 'password' : 'newPassword'), draft.password);
@@ -178,10 +210,11 @@ async function render(draft: SaveDraft): Promise<void> {
     saveButton.type = 'button';
     notify = async () => {
       // A login chosen by hand keeps its own username; only the password changes.
-      await request('saveLogin', {
+      const res = await request('saveLogin', {
         draft: { ...draft, username: chosen?.username || draft.username, password: newField.input.value },
         title: chosen?.title || draft.site,
       });
+      if (!res.saved) throw new Error('Save refused');
     };
     const dismiss = node('button', 'ghost', t(language, 'notNow'));
     dismiss.type = 'button';
@@ -189,11 +222,12 @@ async function render(draft: SaveDraft): Promise<void> {
     actions.append(saveButton, dismiss);
     // The same password twice tells the person nothing: show it once.
     const passwords = samePassword ? [newField.labelEl] : [oldField.labelEl, newField.labelEl];
-    root.append(header, ...(targetField ? [targetField] : []), ...passwords, actions, statusEl);
+    root.replaceChildren(header, ...(targetField ? [targetField] : []), ...passwords, actions, statusEl);
   } else {
-    heading.textContent = t(language, 'saveForSite', { site: draft.site });
+    withLtrTokens(heading, t(language, 'saveForSite', { site: draft.site }), [draft.site]);
     const username = node('input', 'tech');
     username.type = 'text';
+    username.dir = 'ltr';
     username.value = draft.username;
     username.autocomplete = 'off';
     username.spellcheck = false;
@@ -214,7 +248,7 @@ async function render(draft: SaveDraft): Promise<void> {
     } catch {
       groups = [];
     }
-    if (!rendered) return;
+    if (seq !== renderSeq) return;
     for (const group of groups) {
       const option = node('option', '', group.path || group.name);
       option.value = group.uuid;
@@ -228,11 +262,12 @@ async function render(draft: SaveDraft): Promise<void> {
     saveButton = node('button', 'primary', t(language, 'save'));
     saveButton.type = 'button';
     notify = async () => {
-      await request('saveLogin', {
+      const res = await request('saveLogin', {
         draft: { ...draft, username: username.value, password: password.input.value },
         title: title.value,
         groupUuid: folderSelect.value || undefined,
       });
+      if (!res.saved) throw new Error('Save refused');
     };
     const dismiss = node('button', 'ghost', t(language, 'notNow'));
     dismiss.type = 'button';
@@ -270,7 +305,7 @@ async function render(draft: SaveDraft): Promise<void> {
     const fields = [labelled(t(language, 'username'), username), password.labelEl];
     if (groups.length) fields.push(labelled(t(language, 'folder'), folderSelect));
     fields.push(labelled(t(language, 'title'), title));
-    root.append(header, ...(targetField ? [targetField] : []), ...fields, actions, statusEl);
+    root.replaceChildren(header, ...(targetField ? [targetField] : []), ...fields, actions, statusEl);
   }
 
   saveButton.addEventListener('click', async () => {
@@ -315,12 +350,15 @@ document.addEventListener('keydown', event => {
   }
 });
 
+applyAppearance();
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(reportHeight).observe(document.body);
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyAppearance);
 void loadSettings().catch(() => undefined).then(stored => {
-  language = resolveLanguage(stored?.language);
+  const nextLang = resolveLanguage(stored?.language);
+  const changed = nextLang !== language;
+  language = nextLang;
   applyAppearance();
-  if (lastDraft) void render(lastDraft).catch(() => status(t(language, 'error')));
+  if (changed && lastDraft) void render(lastDraft).catch(() => status(t(language, 'error')));
   postToParent({ type: 'qafl:prompt-ready' });
   reportHeight();
   watchLanguage(next => {

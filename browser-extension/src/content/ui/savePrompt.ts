@@ -37,14 +37,16 @@ interface OpenPrompt {
 let open: OpenPrompt | undefined;
 
 export function showSavePrompt(draft: SaveDraft): void {
-  closePrompt();
+  // Replacing an open prompt must not send promptDone, which would race and clear the new draft.
+  closeSavePrompt({ notify: false });
   const doc = document;
   const view = doc.defaultView;
   if (!view) return;
   const token = randomToken();
+  const lang = languageOf(doc);
   const iframe = doc.createElement('iframe');
-  iframe.title = t(languageOf(doc), 'menuTitle');
-  iframe.src = extensionUrl('prompt.html', { token });
+  iframe.title = t(lang, 'menuTitle');
+  iframe.src = extensionUrl('prompt.html', { token, lang });
   iframe.style.cssText = [
     'position: fixed !important',
     'inset: auto',
@@ -72,7 +74,7 @@ export function showSavePrompt(draft: SaveDraft): void {
   position();
 }
 
-function closePrompt(): void {
+export function closeSavePrompt(options: { notify?: boolean } = {}): void {
   const prompt = open;
   if (!prompt) return;
   open = undefined;
@@ -80,7 +82,7 @@ function closePrompt(): void {
   document.defaultView?.removeEventListener('resize', position);
   window.removeEventListener('message', onMessage);
   prompt.iframe.remove();
-  notifyBackground({ type: 'promptDone', token: prompt.token });
+  if (options.notify !== false) notifyBackground({ type: 'promptDone', token: prompt.token });
 }
 
 function sendDraft(prompt: OpenPrompt): void {
@@ -102,12 +104,12 @@ function position(): void {
   if (!view) return;
   // The card's corner follows the extension's language, never the page's.
   const rtl = languageOf(document) === 'ar';
-  const width = Math.min(PROMPT_WIDTH, view.innerWidth - 32);
-  const height = Math.min(prompt.height, view.innerHeight - 32);
+  const width = Math.max(0, Math.min(PROMPT_WIDTH, view.innerWidth - 32));
+  const height = Math.max(0, Math.min(prompt.height, view.innerHeight - 32));
   prompt.iframe.style.width = width + 'px';
   prompt.iframe.style.height = height + 'px';
   prompt.iframe.style.top = '16px';
-  prompt.iframe.style.left = (rtl ? 16 : view.innerWidth - width - 16) + 'px';
+  prompt.iframe.style.left = Math.max(16, rtl ? 16 : view.innerWidth - width - 16) + 'px';
 }
 
 function onMessage(event: MessageEvent): void {
@@ -125,6 +127,6 @@ function onMessage(event: MessageEvent): void {
       position();
     }
   } else if (data.type === 'qafl:prompt-close') {
-    closePrompt();
+    closeSavePrompt();
   }
 }

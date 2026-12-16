@@ -268,17 +268,9 @@ namespace Qafl::SettingsPages
 
                 auto permissions = addSection(page, Text::tr("Permissions"), "qaflSectionBrowserPermissions");
                 addRow(permissions,
-                       "alwaysAllowAccess",
-                       Text::tr("Never ask before giving a login"),
-                       Text::tr("Skip the confirmation when a browser asks for a login. Less safe."));
-                addRow(permissions,
                        "alwaysAllowUpdate",
                        Text::tr("Never ask before updating a login"),
                        Text::tr("Save a changed password from the browser without asking. Less safe."));
-                addRow(permissions,
-                       "httpAuthPermission",
-                       Text::tr("Fill sign-in pop-ups without asking"),
-                       Text::tr("For the browser's own sign-in boxes (HTTP Basic Auth)."));
                 addRow(permissions,
                        "allowGetDatabaseEntriesRequest",
                        Text::tr("Let a browser list all items"),

@@ -57,13 +57,13 @@ function unlockedFake(overrides: Partial<Record<string, Handler>> = {}): FakeNat
 }
 
 describe('session transitions and protocol negotiation', () => {
-  it('connects lazily: no native call until first use', async () => {
+  it('connects lazily: no native call until first use (paired skips get-databasehash)', async () => {
     const fake = unlockedFake();
     const { session } = makeSession(fake, pairing);
     expect(fake.calls).toEqual([]);
     const state = await session.refresh();
     expect(state.connection).toEqual({ kind: 'unlocked', databases: ['Vault'] });
-    expect(fake.actions()).toEqual(['get-databasehash', 'test-associate', 'qafl-capabilities']);
+    expect(fake.actions()).toEqual(['test-associate', 'qafl-capabilities']);
   });
 
   it('protocol 2 when capabilities answers, with version and compat', async () => {
@@ -120,7 +120,7 @@ describe('session transitions and protocol negotiation', () => {
 
   it('locked when the desktop reports database not opened', async () => {
     const fake = unlockedFake({
-      'get-databasehash': () => {
+      'test-associate': () => {
         throw new NativeError(1);
       },
     });
@@ -131,7 +131,7 @@ describe('session transitions and protocol negotiation', () => {
 
   it('disconnected noHost when the host is missing, hostError otherwise', async () => {
     const missing = unlockedFake({
-      'get-databasehash': () => {
+      'test-associate': () => {
         throw new Error('Specified native messaging host not found');
       },
     });
@@ -139,7 +139,7 @@ describe('session transitions and protocol negotiation', () => {
     expect((await first.session.init()).connection).toEqual({ kind: 'disconnected', reason: 'noHost' });
 
     const broken = unlockedFake({
-      'get-databasehash': () => {
+      'test-associate': () => {
         throw new Error('socket exploded');
       },
     });
@@ -203,40 +203,140 @@ describe('associate and unlock', () => {
     expect(associateCall?.triggerUnlock).toBe(true);
   });
 
-  it('unlock triggers the desktop unlock screen and polls until unlocked', async () => {
-    const fake = new FakeNative();
-    let locked = true;
-    let probes = 0;
-    fake.handlers.set('get-databasehash', (_fields, triggerUnlock) => {
-      if (triggerUnlock) return { hash: 'hash', version: '1.2.1' };
-      probes++;
-      if (probes <= 2) throw new NativeError(1);
-      return { hash: 'hash', version: '1.2.1' };
-    });
-    fake.handlers.set('test-associate', () => ({ id: 'pair', hash: 'hash' }));
-    fake.handlers.set('qafl-capabilities', () => {
-      locked = false;
-      throw new NativeError(9);
-    });
-    const { session, delay } = makeSession(fake, pairing);
-    const state = await session.unlock();
-    expect(state.connection.kind).toBe('unlocked');
-    expect(fake.calls[0]).toMatchObject({ action: 'get-databasehash', triggerUnlock: true });
-    expect(delay).toHaveBeenCalledWith(1000);
-    expect(locked).toBe(false);
+  it('unlock triggers the desktop unlock screen and resolves on database-unlocked push without polling', async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = new FakeNative();
+      let unlocked = false;
+      fake.handlers.set('get-databasehash', (_fields, triggerUnlock) => {
+        expect(triggerUnlock).toBe(true);
+        throw new NativeError(1);
+      });
+      fake.handlers.set('test-associate', () => {
+        if (!unlocked) throw new NativeError(1);
+        return { id: 'pair', hash: 'hash', version: '1.2.1' };
+      });
+      fake.handlers.set('qafl-capabilities', () => {
+        throw new NativeError(9);
+      });
+      const { session } = makeSession(fake, pairing);
+      const unlocking = session.unlock();
+      // Let get-databasehash settle; unlock must NOT poll on a 1 s timer.
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(fake.actions()).toEqual(['get-databasehash']);
+      unlocked = true;
+      fake.event?.('database-unlocked');
+      const state = await unlocking;
+      expect(state.connection.kind).toBe('unlocked');
+      expect(fake.actions()).toEqual(['get-databasehash', 'test-associate', 'qafl-capabilities']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('unlock gives up after the polling budget', async () => {
+  it('unlock times out cleanly without polling if no push arrives', async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = new FakeNative();
+      fake.handlers.set('get-databasehash', () => {
+        throw new NativeError(1);
+      });
+      fake.handlers.set('test-associate', () => {
+        throw new NativeError(1);
+      });
+      const session = new Session({
+        createClient: onEvent => {
+          fake.event = onEvent;
+          return fake;
+        },
+        loadPairing: async () => pairing,
+        savePairing: async () => {},
+        unlockTimeoutMs: 60_000,
+      });
+      await session.init();
+      fake.calls = [];
+      const unlocking = session.unlock();
+      await vi.advanceTimersByTimeAsync(60_000);
+      const state = await unlocking;
+      expect(state.connection).toEqual({ kind: 'locked' });
+      expect(fake.actions()).toEqual(['get-databasehash']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('unlock fails immediately on transport error instead of waiting for timeout', async () => {
     const fake = new FakeNative();
-    fake.handlers.set('get-databasehash', (_fields, triggerUnlock) => {
-      if (triggerUnlock) return { hash: 'hash' };
-      throw new NativeError(1);
+    fake.handlers.set('get-databasehash', () => {
+      throw new Error('Native port disconnected');
     });
-    const { session, delay } = makeSession(fake, pairing);
+    const { session } = makeSession(fake, pairing);
     const state = await session.unlock();
-    expect(state.connection).toEqual({ kind: 'locked' });
-    expect(delay.mock.calls.length).toBe(60);
-    expect(delay).toHaveBeenCalledWith(1000);
+    expect(state.connection).toEqual({ kind: 'disconnected', reason: 'hostError' });
+  });
+
+  it('database-unlocked during vault switch revalidates without flashing locked', async () => {
+    const fake = unlockedFake();
+    const kinds: string[] = [];
+    const session = new Session({
+      createClient: onEvent => {
+        fake.event = onEvent;
+        return fake;
+      },
+      loadPairing: async () => pairing,
+      savePairing: async () => {},
+      onChanged: state => kinds.push(state.connection.kind),
+    });
+    await session.init();
+    kinds.length = 0;
+    fake.event?.('database-unlocked');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(kinds).not.toContain('locked');
+    expect(session.getState().connection.kind).toBe('unlocked');
+  });
+
+  it('recovers from transient loadPairing failure and transport error during RPC', async () => {
+    let failLoad = true;
+    let failSearchOnce = true;
+    const fake = unlockedFake({
+      'qafl-search': () => {
+        if (failSearchOnce) {
+          failSearchOnce = false;
+          throw new Error('Native port disconnected');
+        }
+        return { entries: [] };
+      },
+    });
+    const session = new Session({
+      createClient: onEvent => {
+        fake.event = onEvent;
+        return fake;
+      },
+      loadPairing: async () => {
+        if (failLoad) {
+          failLoad = false;
+          throw new Error('storage busy');
+        }
+        return pairing;
+      },
+      savePairing: async () => {},
+    });
+    await expect(session.init()).rejects.toThrow('storage busy');
+    expect((await session.init()).connection.kind).toBe('unlocked');
+    await expect(session.search('a', 5)).resolves.toEqual([]);
+  });
+
+  it('clears stale desktopVersion and clipboard timeout on disconnect', async () => {
+    const fake = unlockedFake({
+      'qafl-capabilities': () => ({ protocol: 2, appVersion: '1.2.1', clipboardClearSeconds: 10 }),
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    expect(session.getState().desktopVersion).toBe('1.2.1');
+    expect(session.clipboardClearSeconds).toBe(10);
+    fake.event?.('disconnected');
+    expect(session.getState().desktopVersion).toBeUndefined();
+    expect(session.clipboardClearSeconds).toBe(30);
   });
 });
 
@@ -380,7 +480,7 @@ describe('vault data operations', () => {
 
   it('operations refuse while locked', async () => {
     const fake = unlockedFake({
-      'get-databasehash': () => {
+      'test-associate': () => {
         throw new NativeError(1);
       },
     });

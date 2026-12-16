@@ -141,4 +141,33 @@ describe('fillTab', () => {
       type: 'fillGenerated', password: 'Generated-1!',
     });
   });
+
+  it('fillFrameDetailed refuses and fetches no secrets if top-frame tab navigated to another site', async () => {
+    const { filler, sendToFrame, entrySecrets } = setup('https://evil.example/phish');
+    const outcome = await filler.fillFrameDetailed(42, 0, 'https://app.example/sign-in', 'u1', 'login');
+    expect(outcome.filled).toBe(false);
+    expect(entrySecrets).not.toHaveBeenCalled();
+    expect(sendToFrame).not.toHaveBeenCalled();
+  });
+
+  it('FrameRegistry: forgetTab during async hydrate does not resurrect stale frames', async () => {
+    let resolveGet!: (val: Record<string, unknown>) => void;
+    const area = {
+      get: () => new Promise<Record<string, unknown>>(resolve => { resolveGet = resolve; }),
+      set: vi.fn(async () => {}),
+      remove: vi.fn(async () => {}),
+    };
+    const frames = new FrameRegistry(area);
+    const hydrating = frames.hydrate(42);
+    frames.forgetTab(42);
+    resolveGet({
+      'frames:42': [{
+        tabId: 42, frameId: 5, url: 'https://app.example/old', origin: 'https://app.example',
+        intent: 'login', kinds: ['password'], ts: 1,
+      }],
+    });
+    await hydrating;
+    expect(frames.hasLoginFrame(42)).toBe(false);
+    expect(frames.candidates(42, 'https://app.example/', 'login').map(f => f.frameId)).toEqual([0]);
+  });
 });

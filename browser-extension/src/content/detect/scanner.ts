@@ -95,6 +95,7 @@ const VISUAL_EVENTS = ['transitionend', 'transitioncancel', 'animationend', 'ani
 export class PageScanner {
   private observer?: MutationObserver;
   private timer?: ReturnType<typeof setTimeout>;
+  private started = false;
   private scheduled = false;
   private dirtyScopes = new Set<ParentNode>();
   private needsFullScan = true;
@@ -122,12 +123,13 @@ export class PageScanner {
   }
 
   start(): void {
-    if (this.observer) return;
+    if (this.started) return;
+    this.started = true;
     this.scanNow(true);
     for (const eventName of VISUAL_EVENTS) {
       this.root.addEventListener(eventName, this.onVisualEnd, true);
     }
-    if (typeof MutationObserver === 'undefined') return;
+    if (typeof MutationObserver === 'undefined' || !this.root.documentElement) return;
     this.observer = new MutationObserver(mutations => this.onMutations(mutations));
     this.observer.observe(this.root.documentElement, {
       childList: true, subtree: true, attributes: true, characterData: true,
@@ -135,6 +137,7 @@ export class PageScanner {
   }
 
   stop(): void {
+    this.started = false;
     this.observer?.disconnect();
     this.observer = undefined;
     if (this.timer !== undefined) {
@@ -144,6 +147,7 @@ export class PageScanner {
     for (const eventName of VISUAL_EVENTS) {
       this.root.removeEventListener(eventName, this.onVisualEnd, true);
     }
+    this.dirtyScopes.clear();
     this.scheduled = false;
   }
 
@@ -176,14 +180,24 @@ export class PageScanner {
   }
 
   private schedule(): void {
-    if (this.scheduled) return;
+    if (!this.started || this.scheduled) return;
     this.scheduled = true;
     if (this.options.scheduleIdle) {
-      this.options.scheduleIdle(() => this.flushBatch());
+      this.options.scheduleIdle(() => {
+        if (!this.started) {
+          this.scheduled = false;
+          return;
+        }
+        this.flushBatch();
+      });
       return;
     }
     this.timer = setTimeout(() => {
       this.timer = undefined;
+      if (!this.started) {
+        this.scheduled = false;
+        return;
+      }
       this.flushBatch();
     }, 0);
   }
@@ -223,8 +237,9 @@ export class PageScanner {
       return;
     }
     if (!(node instanceof Element)) return;
-    for (const input of collectInputs(node)) this.dirtyScopes.add(scopeFor(input));
-    if (collectInputs(node).length === 0 && node.querySelector?.('input')) this.needsFullScan = true;
+    const inputs = collectInputs(node);
+    for (const input of inputs) this.dirtyScopes.add(scopeFor(input));
+    if (inputs.length === 0 && node.querySelector?.('input')) this.needsFullScan = true;
   }
 
   private recomputeDirty(): ScanSnapshot {

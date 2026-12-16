@@ -22,11 +22,14 @@ import { base64, isObject, newKeyPair } from '../protocol/crypto';
 import type { JsonObject } from '../protocol/crypto';
 import { NativeError } from '../protocol/nativeClient';
 import type { NativeEvent } from '../protocol/nativeClient';
+import type { KeyValueArea } from './sessionStore';
 
 /** The part of the native client the session uses (see protocol/nativeClient.ts). */
 export interface NativeClientLike {
   request(action: string, fields?: JsonObject, triggerUnlock?: boolean): Promise<JsonObject>;
   disconnect(): void;
+  warm?(): Promise<void>;
+  isConnected?(): boolean;
 }
 
 export interface Pairing {
@@ -43,16 +46,39 @@ export interface SaveCandidate {
   title?: string;
 }
 
+export const SESSION_CACHE_KEY = 'session:facts';
+
+/** Non-secret session facts cached in chrome.storage.session across worker restarts. */
+export interface CachedSessionFacts {
+  connected: boolean;
+  connection: Connection;
+  dbHash?: string;
+  associationId?: string;
+  vaultName?: string;
+  desktopVersion?: string;
+  protocol: 1 | 2;
+  features: string[];
+  clipboardClearSeconds: number;
+  capabilitiesVersion?: string;
+  updatedAt: number;
+}
+
 export interface SessionDeps {
   createClient(onEvent: (event: NativeEvent) => void): NativeClientLike;
   loadPairing(): Promise<Pairing | undefined>;
   savePairing(pairing?: Pairing): Promise<void>;
+  /** Session storage area for non-secret connection facts (chrome.storage.session). */
+  sessionCache?: KeyValueArea;
   onChanged?(state: SessionState): void;
-  /** Wait between unlock polls (injectable for tests). */
+  /** Maximum time to wait for a database-unlocked push during unlock(). */
+  unlockTimeoutMs?: number;
+  /** Retained for compatibility with older tests; unlock is push-driven. */
   delay?(ms: number): Promise<void>;
 }
 
 const DEFAULT_CLIPBOARD_SECONDS = 30;
+const DEFAULT_UNLOCK_TIMEOUT_MS = 60_000;
+const SUMMARY_CACHE_TTL_MS = 5_000;
 // Optional clipboard-timeout fields a protocol-2 desktop may report in its
 // qafl-capabilities reply; the spec fixes only protocol/appVersion/features,
 // so several spellings are accepted and 30 s is the default.
@@ -63,6 +89,53 @@ const CLIPBOARD_TIMEOUT_FIELDS = [
 
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+function parseConnection(value: unknown): Connection | undefined {
+  if (!isObject(value) || typeof value.kind !== 'string') return undefined;
+  switch (value.kind) {
+    case 'locked':
+      return { kind: 'locked' };
+    case 'unassociated':
+      return typeof value.databaseName === 'string'
+        ? { kind: 'unassociated', databaseName: value.databaseName }
+        : { kind: 'unassociated' };
+    case 'unlocked':
+      if (!Array.isArray(value.databases) || !value.databases.every(d => typeof d === 'string')) return undefined;
+      return { kind: 'unlocked', databases: [...value.databases] };
+    case 'disconnected':
+      if (value.reason !== 'noHost' && value.reason !== 'hostError') return undefined;
+      return { kind: 'disconnected', reason: value.reason };
+    default:
+      return undefined;
+  }
+}
+
+function parseCachedFacts(raw: unknown): CachedSessionFacts | undefined {
+  if (!isObject(raw) || typeof raw.connected !== 'boolean') return undefined;
+  const connection = parseConnection(raw.connection);
+  if (!connection) return undefined;
+  const protocol: 1 | 2 = raw.protocol === 2 ? 2 : 1;
+  const features = Array.isArray(raw.features)
+    ? raw.features.filter((f): f is string => typeof f === 'string')
+    : [];
+  const rawClip = Number(raw.clipboardClearSeconds);
+  const clipboardClearSeconds = Number.isFinite(rawClip) && rawClip >= 0 && rawClip <= 600
+    ? Math.trunc(rawClip) : DEFAULT_CLIPBOARD_SECONDS;
+  return {
+    connected: raw.connected,
+    connection,
+    ...(typeof raw.dbHash === 'string' && raw.dbHash ? { dbHash: raw.dbHash } : {}),
+    ...(typeof raw.associationId === 'string' && raw.associationId ? { associationId: raw.associationId } : {}),
+    ...(typeof raw.vaultName === 'string' && raw.vaultName ? { vaultName: raw.vaultName } : {}),
+    ...(typeof raw.desktopVersion === 'string' && raw.desktopVersion ? { desktopVersion: raw.desktopVersion } : {}),
+    protocol,
+    features,
+    clipboardClearSeconds,
+    ...(typeof raw.capabilitiesVersion === 'string' && raw.capabilitiesVersion
+      ? { capabilitiesVersion: raw.capabilitiesVersion } : {}),
+    updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
+  };
 }
 
 function parseSummary(value: unknown): EntrySummary | undefined {
@@ -116,13 +189,12 @@ function flattenGroups(nodes: unknown, ancestors: string[], out: Group[]): Group
   return out;
 }
 
-const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-
 /**
- * Connection and vault session over the native client: lazy connect,
- * pairing, protocol negotiation (qafl-capabilities with protocol-1
- * fallback), unlock polling, and the vault data operations. Summaries
- * (never secrets) are cached by uuid; secrets are fetched per request.
+ * Connection and vault session over the native client: single-flight connect,
+ * pairing, protocol negotiation (qafl-capabilities with protocol-1 fallback),
+ * non-secret session caching across MV3 worker restarts, push-driven lock and
+ * unlock handling, and the vault data operations. Summaries (never secrets)
+ * are cached in memory; secrets are fetched per request.
  */
 export class Session {
   /** Desktop clipboard-clear timeout in seconds; 0 means never clear. */
@@ -131,16 +203,27 @@ export class Session {
   private client?: NativeClientLike;
   private pairing?: Pairing;
   private pairingLoaded?: Promise<void>;
+  private cacheHydrated?: Promise<void>;
   private tail: Promise<unknown> = Promise.resolve();
   private epoch = 0;
+  private liveVerified = false;
   private protocol: 1 | 2 = 1;
   private capabilitiesTried = false;
+  private capabilitiesVersion?: string;
+  private hasAppVersion = false;
   private features: string[] = [];
   private desktopVersion?: string;
   private connection: Connection = { kind: 'disconnected', reason: 'noHost' };
   private state: SessionState = this.buildState();
   private summaries = new Map<string, EntrySummary>();
   private siteUrls = new Map<string, string>();
+  private homeAllCache?: { entries: EntrySummary[]; fetchedAt: number };
+  private siteCache = new Map<string, { entries: EntrySummary[]; fetchedAt: number }>();
+  private homeRefreshing = false;
+  private siteRefreshing = new Set<string>();
+  private refreshing?: { epoch: number; promise: Promise<SessionState> };
+  private unlocking?: Promise<SessionState>;
+  private unlockWaiters = new Set<(event: 'database-unlocked' | 'disconnected') => void>();
 
   constructor(private readonly deps: SessionDeps) {}
 
@@ -154,9 +237,66 @@ export class Session {
     return structuredClone(this.state);
   }
 
-  /** Probe the desktop (hash, then association) and update the state. */
+  /**
+   * Fast session read for popup / UI startup.
+   * - If already live-verified and unlocked: returns immediately (0 ms).
+   * - If freshly woken: hydrates non-secret facts from chrome.storage.session,
+   *   answers immediately when a connected state was cached, and verifies in the background.
+   * - If locked: answers immediately and triggers a background refresh.
+   * - If disconnected / unassociated: probes the desktop (single-flight).
+   */
+  async getSession(): Promise<SessionState> {
+    if (this.liveVerified && this.connection.kind === 'unlocked') {
+      return this.getState();
+    }
+    await this.hydrateCacheOnce();
+    if (this.liveVerified && this.connection.kind === 'unlocked') {
+      return this.getState();
+    }
+    if (this.connection.kind === 'unlocked' || this.connection.kind === 'locked') {
+      void this.refresh().catch(() => {});
+      return this.getState();
+    }
+    return this.refresh();
+  }
+
+  /**
+   * Pre-warm the native connection and (when unlocked on protocol 2) the
+   * non-secret home/site summary caches without triggering an unlock dialog.
+   */
+  async warm(url?: string): Promise<SessionState> {
+    let state: SessionState;
+    if (this.liveVerified && this.connection.kind === 'unlocked') {
+      state = this.getState();
+    } else {
+      state = await this.refresh();
+    }
+    if (this.liveVerified && state.connection.kind === 'unlocked') {
+      if (this.protocol === 2 && !this.isFresh(this.homeAllCache)) {
+        void this.refreshHomeCache();
+      }
+      if (url && !this.isFresh(this.siteCache.get(url))) {
+        void this.refreshSiteCache(url);
+      }
+    }
+    return state;
+  }
+
+  /** Single-flight probe of the desktop and update of session state. */
   refresh(): Promise<SessionState> {
-    return this.enqueue(() => this.probe());
+    if (this.refreshing && this.refreshing.epoch === this.epoch) {
+      return this.refreshing.promise;
+    }
+    const epoch = this.epoch;
+    const entry: { epoch: number; promise: Promise<SessionState> } = {
+      epoch,
+      promise: Promise.resolve(this.getState()),
+    };
+    entry.promise = this.enqueue(() => this.probe(epoch)).finally(() => {
+      if (this.refreshing === entry) this.refreshing = undefined;
+    });
+    this.refreshing = entry;
+    return entry.promise;
   }
 
   /** Run associate; the desktop shows its own confirmation. */
@@ -166,7 +306,14 @@ export class Session {
       let epoch = this.epoch;
       try {
         const client = this.ensureClient();
-        const hashReply = await client.request('get-databasehash', {}, true);
+        const ignoreUnlockPush = () => {};
+        this.unlockWaiters.add(ignoreUnlockPush);
+        let hashReply: JsonObject;
+        try {
+          hashReply = await client.request('get-databasehash', {}, true);
+        } finally {
+          this.unlockWaiters.delete(ignoreUnlockPush);
+        }
         this.noteVersion(hashReply);
         // Unlocking the vault to get here may have invalidated the session;
         // pair against the fresh epoch from this point on.
@@ -189,8 +336,12 @@ export class Session {
         await this.deps.savePairing(pairing);
         this.pairing = pairing;
         this.assertEpoch(epoch);
+        const assocVersion = typeof reply.version === 'string' && reply.version ? reply.version : undefined;
+        this.liveVerified = true;
+        this.capabilitiesTried = false;
+        this.capabilitiesVersion = undefined;
         this.setConnection({ kind: 'unlocked', databases: [pairing.vaultName] });
-        await this.ensureCapabilities(epoch);
+        await this.ensureCapabilities(epoch, assocVersion);
       } catch (error) {
         if (epoch === this.epoch) this.handleError(error);
       }
@@ -200,31 +351,60 @@ export class Session {
 
   /**
    * Ask the desktop to show its unlock screen (get-databasehash with
-   * triggerUnlock), then poll every second for at most 60 s.
+   * triggerUnlock), then wait for its database-unlocked push notification
+   * rather than polling.
    */
   unlock(): Promise<SessionState> {
-    return this.enqueue(async () => {
+    if (this.unlocking) return this.unlocking;
+    const pending: Promise<SessionState> = this.enqueue(async () => {
       await this.loadPairingOnce();
-      const delay = this.deps.delay ?? sleep;
+      let alreadyUnlocked = false;
+      let unlockedDuringTrigger = false;
+      const onEarlyPush = (event: 'database-unlocked' | 'disconnected') => {
+        if (event === 'database-unlocked') unlockedDuringTrigger = true;
+      };
+      this.unlockWaiters.add(onEarlyPush);
       try {
         this.noteVersion(await this.ensureClient().request('get-databasehash', {}, true));
+        alreadyUnlocked = true;
       } catch (error) {
-        // A locked vault answers code 1 here; keep polling for the unlock.
-        if (error instanceof NativeError && error.code !== 1) {
+        // A locked vault answers code 1 while showing the unlock dialog.
+        // Any other error (including transport failure) fails immediately.
+        if (!(error instanceof NativeError && error.code === 1)) {
           this.handleError(error);
           return this.getState();
         }
+      } finally {
+        this.unlockWaiters.delete(onEarlyPush);
       }
-      for (let attempt = 0; attempt < 60; attempt++) {
-        // A database-unlocked notification bumps the epoch mid-poll; the
-        // next iteration probes under the fresh epoch.
+
+      if (alreadyUnlocked || unlockedDuringTrigger) {
         const state = await this.probe(this.epoch);
-        if (state.connection.kind === 'unlocked' || state.connection.kind === 'unassociated') return state;
-        if (state.connection.kind === 'disconnected') return state;
-        await delay(1000);
+        if (state.connection.kind === 'unlocked' || state.connection.kind === 'unassociated'
+          || state.connection.kind === 'disconnected') {
+          return state;
+        }
+      }
+
+      const timeoutMs = this.deps.unlockTimeoutMs ?? DEFAULT_UNLOCK_TIMEOUT_MS;
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        const event = await this.waitForUnlockEvent(remaining);
+        if (!event || event === 'disconnected') return this.getState();
+        const state = await this.probe(this.epoch);
+        if (state.connection.kind === 'unlocked' || state.connection.kind === 'unassociated'
+          || state.connection.kind === 'disconnected') {
+          return state;
+        }
       }
       return this.getState();
+    }).finally(() => {
+      if (this.unlocking === pending) this.unlocking = undefined;
     });
+    this.unlocking = pending;
+    return pending;
   }
 
   /**
@@ -247,19 +427,21 @@ export class Session {
   async search(query: string, limit: number): Promise<EntrySummary[]> {
     await this.ensureUnlocked();
     if (this.protocol !== 2) return []; // protocol-1 fallback: site logins only
-    const epoch = this.epoch;
-    const reply = await this.call('qafl-search', {
+    const clampedLimit = Math.min(50, Math.max(1, Math.trunc(limit) || 1));
+    const reply = await this.call('qafl-search', () => ({
       query,
-      limit: Math.min(50, Math.max(1, Math.trunc(limit) || 1)),
+      limit: clampedLimit,
       keys: this.associationKeys(),
-    });
-    this.assertEpoch(epoch);
+    }));
     if (!Array.isArray(reply.entries)) throw new Error('Invalid search reply');
     const entries = reply.entries.flatMap(entry => {
       const summary = parseSummary(entry);
       return summary ? [summary] : [];
     });
     this.remember(entries);
+    if (query === '' && clampedLimit >= 50) {
+      this.homeAllCache = { entries: entries.map(e => ({ ...e })), fetchedAt: Date.now() };
+    }
     return entries;
   }
 
@@ -279,39 +461,60 @@ export class Session {
       ...(login.skipAutoSubmit ? { skipAutoSubmit: true } : {}),
     }));
     this.remember(entries, url);
+    this.siteCache.set(url, { entries: entries.map(e => ({ ...e })), fetchedAt: Date.now() });
     return entries;
+  }
+
+  /**
+   * Site logins for interactive menus: serves warm non-secret summaries
+   * immediately when fresh and revalidates in the background.
+   */
+  async siteLoginsCached(url: string): Promise<EntrySummary[]> {
+    if (this.liveVerified && this.connection.kind === 'unlocked') {
+      const cached = this.siteCache.get(url);
+      if (this.isFresh(cached)) {
+        void this.refreshSiteCache(url);
+        return cached.entries.map(e => ({ ...e }));
+      }
+    }
+    return this.siteLogins(url);
   }
 
   async popupHome(url?: string): Promise<PopupHome> {
     const site = url ? registrableDomain(url) || undefined : undefined;
-    if (this.state.connection.kind === 'unlocked' && this.protocol === 2) {
-      // Already unlocked on protocol 2: fetch site logins and vault summary in parallel.
-      const [forSite, all] = await Promise.all([
-        url ? this.siteLogins(url).catch(() => []) : Promise.resolve([]),
-        this.search('', 50).catch(() => []),
-      ]);
+    if (!this.liveVerified || this.connection.kind !== 'unlocked') {
+      await this.ensureUnlocked().catch(() => {});
+    }
+    if (this.liveVerified && this.state.connection.kind === 'unlocked' && this.protocol === 2) {
+      const cachedSite = url ? this.siteCache.get(url) : undefined;
+      const siteHit = Boolean(url && this.isFresh(cachedSite));
+      const homeHit = this.isFresh(this.homeAllCache);
+
+      const forSitePromise = !url
+        ? Promise.resolve<EntrySummary[]>([])
+        : siteHit
+          ? Promise.resolve(cachedSite!.entries.map(e => ({ ...e })))
+          : this.siteLogins(url).catch(() => []);
+      const allPromise = homeHit
+        ? Promise.resolve(this.homeAllCache!.entries.map(e => ({ ...e })))
+        : this.search('', 50).catch(() => []);
+
+      if (siteHit && url) void this.refreshSiteCache(url);
+      if (homeHit) void this.refreshHomeCache();
+
+      const [forSite, all] = await Promise.all([forSitePromise, allPromise]);
       const favorites = all.filter(entry => entry.favorite).slice(0, 5);
       const recent = all.filter(entry => !entry.favorite).slice(0, 5);
       return { site, forSite, favorites, recent };
     }
-    const forSite = url ? await this.siteLogins(url).catch(() => []) : [];
-    let favorites: EntrySummary[] = [];
-    let recent: EntrySummary[] = [];
-    if (this.state.connection.kind === 'unlocked' && this.protocol === 2) {
-      // An empty protocol-2 query returns favourites, then recently used.
-      const all = await this.search('', 50).catch(() => []);
-      favorites = all.filter(entry => entry.favorite).slice(0, 5);
-      recent = all.filter(entry => !entry.favorite).slice(0, 5);
-    }
-    return { site, forSite, favorites, recent };
+    const forSite = url && this.connection.kind === 'unlocked' ? await this.siteLogins(url).catch(() => []) : [];
+    return { site, forSite, favorites: [], recent: [] };
   }
 
   async entrySecrets(uuid: string, fields: SecretField[]): Promise<EntrySecrets> {
     await this.ensureUnlocked();
-    const epoch = this.epoch;
     if (this.protocol === 2) {
-      const reply = await this.call('qafl-entry', { uuid, fields, keys: this.associationKeys() });
-      this.assertEpoch(epoch);
+      const reply = await this.call('qafl-entry', () => ({ uuid, fields, keys: this.associationKeys() }));
       if (reply.uuid !== undefined && reply.uuid !== uuid) throw new Error('Invalid entry reply');
       const secrets: EntrySecrets = { uuid };
       for (const field of fields) {
@@ -331,6 +534,7 @@ export class Session {
     if (!url) throw new Error('Item is not available for this site');
     const raw = (await this.rawLogins(url)).find(login => login.uuid === uuid);
     if (!raw) throw new Error('Item is not available for this site');
+    const epoch = this.epoch;
     const secrets: EntrySecrets = { uuid };
     if (fields.includes('username')) secrets.username = raw.username;
     if (fields.includes('password')) secrets.password = raw.password;
@@ -356,9 +560,7 @@ export class Session {
 
   async groups(): Promise<Group[]> {
     await this.ensureUnlocked();
-    const epoch = this.epoch;
     const reply = await this.call('get-database-groups', {});
-    this.assertEpoch(epoch);
     return flattenGroups(reply.groups, [], []);
   }
 
@@ -371,24 +573,26 @@ export class Session {
     groupUuid?: string;
   }): Promise<void> {
     await this.ensureUnlocked();
-    const epoch = this.epoch;
-    const fields: JsonObject = {
-      url: input.url,
-      login: input.username,
-      password: input.password,
-      id: this.pairing?.id,
-      title: input.title,
-      downloadFavicon: 'false',
-    };
-    if (input.uuid) fields.uuid = input.uuid;
-    if (input.groupUuid) {
-      fields.groupUuid = input.groupUuid;
-      // The desktop looks the group up by uuid when a group is named.
-      fields.group = input.groupUuid;
-    }
-    const reply = await this.call('set-login', fields);
-    this.assertEpoch(epoch);
+    const reply = await this.call('set-login', () => {
+      const fields: JsonObject = {
+        url: input.url,
+        login: input.username,
+        password: input.password,
+        id: this.pairing?.id,
+        title: input.title,
+        downloadFavicon: 'false',
+      };
+      if (input.uuid) fields.uuid = input.uuid;
+      if (input.groupUuid) {
+        fields.groupUuid = input.groupUuid;
+        // The desktop looks the group up by uuid when a group is named.
+        fields.group = input.groupUuid;
+      }
+      return fields;
+    });
     if (reply.error !== 'success') throw new Error('Desktop could not save the login');
+    this.homeAllCache = undefined;
+    this.siteCache.clear();
   }
 
   /** Existing logins (with passwords) for the save pipeline's exact-match check. Internal only. */
@@ -404,9 +608,7 @@ export class Session {
    */
   async showEntry(uuid: string): Promise<void> {
     await this.ensureUnlocked();
-    const epoch = this.epoch;
     await this.call('qafl-show-entry', { uuid });
-    this.assertEpoch(epoch);
   }
 
   /** Cached summary for a uuid from earlier listings, when known. */
@@ -416,6 +618,34 @@ export class Session {
   }
 
   // -------------------------------------------------------------------------
+
+  private isFresh(entry: { fetchedAt: number } | undefined): entry is { entries: EntrySummary[]; fetchedAt: number } {
+    return !!entry && Date.now() - entry.fetchedAt < SUMMARY_CACHE_TTL_MS;
+  }
+
+  private async refreshHomeCache(): Promise<void> {
+    if (this.homeRefreshing || !this.liveVerified || this.connection.kind !== 'unlocked' || this.protocol !== 2) return;
+    this.homeRefreshing = true;
+    try {
+      await this.search('', 50);
+    } catch {
+      // State transitions (e.g. lock/disconnect) are already applied by call().
+    } finally {
+      this.homeRefreshing = false;
+    }
+  }
+
+  private async refreshSiteCache(url: string): Promise<void> {
+    if (this.siteRefreshing.has(url) || !this.liveVerified || this.connection.kind !== 'unlocked') return;
+    this.siteRefreshing.add(url);
+    try {
+      await this.siteLogins(url);
+    } catch {
+      // State transitions (e.g. lock/disconnect) are already applied by call().
+    } finally {
+      this.siteRefreshing.delete(url);
+    }
+  }
 
   private buildState(): SessionState {
     const state: SessionState = {
@@ -430,9 +660,53 @@ export class Session {
 
   private setState(): void {
     const next = this.buildState();
-    if (JSON.stringify(next) === JSON.stringify(this.state)) return;
+    const changed = JSON.stringify(next) !== JSON.stringify(this.state);
     this.state = next;
+    this.persistCache();
+    if (!changed) return;
     this.deps.onChanged?.(this.getState());
+  }
+
+  private persistCache(): void {
+    if (!this.deps.sessionCache) return;
+    const connected = this.connection.kind === 'unlocked' || this.connection.kind === 'locked';
+    const facts: CachedSessionFacts = {
+      connected,
+      connection: structuredClone(this.connection),
+      ...(this.pairing?.dbHash ? { dbHash: this.pairing.dbHash } : {}),
+      ...(this.pairing?.id ? { associationId: this.pairing.id } : {}),
+      ...(this.pairing?.vaultName ? { vaultName: this.pairing.vaultName } : {}),
+      ...(this.desktopVersion ? { desktopVersion: this.desktopVersion } : {}),
+      protocol: this.protocol,
+      features: [...this.features],
+      clipboardClearSeconds: this.clipboardClearSeconds,
+      ...(this.capabilitiesVersion ? { capabilitiesVersion: this.capabilitiesVersion } : {}),
+      updatedAt: Date.now(),
+    };
+    void this.deps.sessionCache.set({ [SESSION_CACHE_KEY]: facts }).catch(() => {});
+  }
+
+  private hydrateCacheOnce(): Promise<void> {
+    if (!this.deps.sessionCache) return Promise.resolve();
+    if (!this.cacheHydrated) {
+      const loading: Promise<void> = this.deps.sessionCache.get(SESSION_CACHE_KEY).then(data => {
+        if (this.liveVerified || this.epoch > 0) return;
+        const cached = parseCachedFacts(data[SESSION_CACHE_KEY]);
+        if (!cached) return;
+        this.connection = cached.connection;
+        this.protocol = cached.protocol;
+        this.features = cached.features;
+        this.clipboardClearSeconds = cached.clipboardClearSeconds;
+        this.desktopVersion = cached.desktopVersion;
+        this.capabilitiesVersion = cached.capabilitiesVersion;
+        this.hasAppVersion = Boolean(cached.desktopVersion && cached.desktopVersion !== cached.capabilitiesVersion);
+        this.state = this.buildState();
+      }).catch(() => {
+        if (this.cacheHydrated === loading) this.cacheHydrated = undefined;
+      });
+      this.cacheHydrated = loading;
+    }
+    return this.cacheHydrated;
   }
 
   private setConnection(connection: Connection): void {
@@ -440,24 +714,64 @@ export class Session {
     this.setState();
   }
 
-  private invalidate(connection: Connection): void {
-    this.epoch++;
-    this.protocol = 1;
-    this.capabilitiesTried = false;
-    this.features = [];
+  private clearDataCaches(): void {
     this.summaries.clear();
     this.siteUrls.clear();
+    this.homeAllCache = undefined;
+    this.siteCache.clear();
+  }
+
+  private invalidate(connection: Connection): void {
+    this.epoch++;
+    this.liveVerified = false;
+    this.capabilitiesTried = false;
+    this.clearDataCaches();
+    if (connection.kind === 'disconnected' || connection.kind === 'unassociated') {
+      this.protocol = 1;
+      this.features = [];
+      this.capabilitiesVersion = undefined;
+      this.hasAppVersion = false;
+      this.clipboardClearSeconds = DEFAULT_CLIPBOARD_SECONDS;
+      if (connection.kind === 'disconnected') this.desktopVersion = undefined;
+    }
     this.setConnection(connection);
+  }
+
+  private notifyUnlockWaiters(event: 'database-unlocked' | 'disconnected'): void {
+    const waiters = [...this.unlockWaiters];
+    this.unlockWaiters.clear();
+    for (const waiter of waiters) waiter(event);
+  }
+
+  private waitForUnlockEvent(timeoutMs: number): Promise<'database-unlocked' | 'disconnected' | undefined> {
+    return new Promise(resolve => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const onEvent = (event: 'database-unlocked' | 'disconnected'): void => finish(event);
+      const finish = (event: 'database-unlocked' | 'disconnected' | undefined): void => {
+        if (timer !== undefined) clearTimeout(timer);
+        this.unlockWaiters.delete(onEvent);
+        resolve(event);
+      };
+      timer = setTimeout(() => finish(undefined), timeoutMs);
+      this.unlockWaiters.add(onEvent);
+    });
   }
 
   private handleNativeEvent(event: NativeEvent): void {
     if (event === 'database-unlocked') {
-      // A database switch uses the same notification; revalidate the pairing.
-      this.invalidate({ kind: 'locked' });
-      void this.refresh();
+      const waiting = this.unlockWaiters.size > 0;
+      this.notifyUnlockWaiters('database-unlocked');
+      // A database switch uses the same notification; clear caches and revalidate
+      // without flashing a bogus 'locked' state when already unlocked.
+      this.epoch++;
+      this.liveVerified = false;
+      this.capabilitiesTried = false;
+      this.clearDataCaches();
+      if (!waiting) void this.refresh().catch(() => {});
     } else if (event === 'database-locked') {
       this.invalidate({ kind: 'locked' });
     } else {
+      this.notifyUnlockWaiters('disconnected');
       this.invalidate({ kind: 'disconnected', reason: 'hostError' });
     }
   }
@@ -468,9 +782,15 @@ export class Session {
   }
 
   private loadPairingOnce(): Promise<void> {
-    this.pairingLoaded ??= this.deps.loadPairing().then(pairing => {
-      this.pairing = pairing;
-    });
+    if (!this.pairingLoaded) {
+      const loading: Promise<void> = this.deps.loadPairing().then(pairing => {
+        this.pairing = pairing;
+      }).catch(error => {
+        if (this.pairingLoaded === loading) this.pairingLoaded = undefined;
+        throw error;
+      });
+      this.pairingLoaded = loading;
+    }
     return this.pairingLoaded;
   }
 
@@ -493,57 +813,82 @@ export class Session {
   }
 
   private noteVersion(reply: JsonObject): void {
-    const version = typeof reply.appVersion === 'string' && reply.appVersion ? reply.appVersion
-      : typeof reply.version === 'string' && reply.version ? reply.version : undefined;
-    if (version && version !== this.desktopVersion) {
-      this.desktopVersion = version;
+    const appVersion = typeof reply.appVersion === 'string' && reply.appVersion ? reply.appVersion : undefined;
+    const protoVersion = typeof reply.version === 'string' && reply.version ? reply.version : undefined;
+    if (appVersion) {
+      this.hasAppVersion = true;
+      if (appVersion !== this.desktopVersion) {
+        this.desktopVersion = appVersion;
+        this.setState();
+      }
+      return;
+    }
+    if (protoVersion && !this.hasAppVersion && protoVersion !== this.desktopVersion) {
+      this.desktopVersion = protoVersion;
       this.setState();
     }
   }
 
   private async probe(capturedEpoch?: number): Promise<SessionState> {
-    await this.loadPairingOnce();
     const epoch = capturedEpoch ?? this.epoch;
     try {
       const client = this.ensureClient();
-      // When already unlocked and paired, test-associate alone validates the
-      // open database, association, hash and version in one native round-trip.
-      if (this.connection.kind !== 'unlocked' || !this.pairing) {
+      // Overlap local storage reads (pairing + cached facts) with host spawn + key exchange.
+      const [, , warmError] = await Promise.all([
+        this.loadPairingOnce(),
+        this.hydrateCacheOnce(),
+        client.warm ? client.warm().then(() => undefined, error => error) : Promise.resolve(undefined),
+      ]);
+      if (epoch !== this.epoch) return this.getState();
+      if (warmError !== undefined) throw warmError;
+      if (!this.pairing) {
+        // No stored pairing yet: check if the desktop is reachable and unlocked.
         this.noteVersion(await client.request('get-databasehash'));
         if (epoch !== this.epoch) return this.getState();
-      }
-      if (!this.pairing) {
+        this.liveVerified = false;
         this.setConnection({ kind: 'unassociated' });
         return this.getState();
       }
       const pairing = this.pairing;
+      // When paired, test-associate validates open database (error 1 if locked),
+      // association (error 8 if unpaired), hash, and version in a single round-trip.
       const reply = await client.request('test-associate', { id: pairing.id, key: pairing.idKey });
+      const assocVersion = typeof reply.version === 'string' && reply.version ? reply.version : undefined;
       this.noteVersion(reply);
       if (epoch !== this.epoch) return this.getState();
       if (reply.id !== pairing.id || typeof reply.hash !== 'string' || !reply.hash) throw new NativeError(8);
-      if (reply.hash !== pairing.dbHash) {
-        const updated = { ...pairing, dbHash: reply.hash };
+      const nextVaultName = asString(reply.name) || pairing.vaultName || pairing.id;
+      if (reply.hash !== pairing.dbHash || nextVaultName !== pairing.vaultName) {
+        const updated = { ...pairing, dbHash: reply.hash, vaultName: nextVaultName };
         await this.deps.savePairing(updated);
         this.pairing = updated;
         if (epoch !== this.epoch) return this.getState();
       }
+      this.liveVerified = true;
       this.setConnection({ kind: 'unlocked', databases: [this.pairing.vaultName || this.pairing.id] });
-      await this.ensureCapabilities(epoch);
+      await this.ensureCapabilities(epoch, assocVersion);
     } catch (error) {
       if (epoch === this.epoch) this.handleError(error);
     }
     return this.getState();
   }
 
-  /** Protocol 2 when the desktop answers qafl-capabilities, else protocol 1. Once per connection. */
-  private async ensureCapabilities(epoch: number): Promise<void> {
+  /** Protocol 2 when the desktop answers qafl-capabilities, else protocol 1. Cached per desktop version. */
+  private async ensureCapabilities(epoch: number, assocVersion?: string): Promise<void> {
     if (this.capabilitiesTried) return;
+    const versionKey = assocVersion ?? this.desktopVersion;
+    if (versionKey && this.capabilitiesVersion === versionKey) {
+      this.capabilitiesTried = true;
+      return;
+    }
     this.capabilitiesTried = true;
     try {
       const reply = await this.ensureClient().request('qafl-capabilities');
       this.noteVersion(reply);
       if (Array.isArray(reply.features)) {
         this.features = reply.features.filter((feature): feature is string => typeof feature === 'string');
+      } else {
+        this.features = [];
       }
       for (const field of CLIPBOARD_TIMEOUT_FIELDS) {
         const seconds = Number(reply[field]);
@@ -552,31 +897,37 @@ export class Session {
           break;
         }
       }
-      if (reply.protocol === 2) this.protocol = 2;
+      this.protocol = reply.protocol === 2 ? 2 : 1;
+      this.capabilitiesVersion = assocVersion ?? this.desktopVersion;
       if (epoch === this.epoch) this.setState();
     } catch (error) {
       // Any failure (including an incorrect-action error from a protocol-1
       // desktop) keeps protocol 1; a locked vault is handled by the caller.
       if (error instanceof NativeError && error.code === 1) throw error;
+      this.protocol = 1;
+      this.features = [];
+      this.capabilitiesVersion = assocVersion ?? this.desktopVersion;
+      if (epoch === this.epoch) this.setState();
     }
   }
 
   private async ensureUnlocked(): Promise<void> {
     await this.loadPairingOnce();
-    if (this.connection.kind !== 'unlocked') await this.refresh();
-    if (this.connection.kind === 'unlocked') return;
+    if (!this.liveVerified || this.connection.kind !== 'unlocked') {
+      await this.refresh();
+    }
+    if (this.liveVerified && this.connection.kind === 'unlocked') return;
     if (this.connection.kind === 'locked') throw new Error('Vault is locked');
     if (this.connection.kind === 'unassociated') throw new Error('Browser is not connected to Qafl');
     throw new Error('Desktop is not reachable');
   }
 
-  /** Native call with error-code mapping into session state. */
   /** Relays a WebAuthn call to the desktop; null when it declines or answers something else. */
   async passkey(
     action: 'passkeys-get' | 'passkeys-register', origin: string, publicKey: Record<string, unknown>,
   ): Promise<Record<string, unknown> | null> {
     await this.ensureUnlocked();
-    const reply = await this.call(action, { origin, publicKey, keys: this.associationKeys() } as JsonObject);
+    const reply = await this.call(action, () => ({ origin, publicKey, keys: this.associationKeys() }) as JsonObject);
     const response = reply.response;
     return response && typeof response === 'object' && !Array.isArray(response)
       && (response as Record<string, unknown>).type === 'public-key' ? response as Record<string, unknown> : null;
@@ -587,34 +938,55 @@ export class Session {
     return this.pairing ? [{ id: this.pairing.id, key: this.pairing.idKey }] : [];
   }
 
-  private async call(action: string, fields: JsonObject): Promise<JsonObject> {
-    try {
-      return await this.ensureClient().request(action, fields);
-    } catch (error) {
-      this.handleCallError(error);
-      throw error;
+  /** Native call with single-reconnect recovery on transport/session-reset errors and state mapping. */
+  private async call(action: string, fields: JsonObject | (() => JsonObject)): Promise<JsonObject> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const epoch = this.epoch;
+      const payload = typeof fields === 'function' ? fields() : fields;
+      let reply: JsonObject;
+      try {
+        reply = await this.ensureClient().request(action, payload);
+      } catch (error) {
+        const isSessionReset = error instanceof NativeError && (error.code === 3 || error.code === 4);
+        const isTransport = !(error instanceof NativeError) || isSessionReset;
+        if (attempt === 0 && isTransport && !(error instanceof Error && /not found/i.test(error.message))) {
+          this.handleError(error);
+          const state = await this.refresh();
+          if (state.connection.kind === 'unlocked') continue;
+          throw error;
+        }
+        this.handleCallError(error);
+        throw error;
+      }
+      this.assertEpoch(epoch);
+      return reply;
     }
+    throw new Error('Desktop is not reachable');
   }
 
   private handleCallError(error: unknown): void {
-    if (error instanceof NativeError && (error.code === 1 || error.code === 8)) this.handleError(error);
+    if (error instanceof NativeError) {
+      if (error.code === 1 || error.code === 8 || error.code === 3 || error.code === 4) {
+        this.handleError(error);
+      }
+    } else {
+      this.handleError(error);
+    }
   }
 
   private async rawLogins(url: string): Promise<RawLogin[]> {
     await this.ensureUnlocked();
-    const epoch = this.epoch;
     let reply: JsonObject;
     try {
-      reply = await this.call('get-logins', {
+      reply = await this.call('get-logins', () => ({
         url,
         httpAuth: 'false',
         keys: this.associationKeys(),
-      });
+      }));
     } catch (error) {
       if (error instanceof NativeError && error.code === 15) return []; // no logins for this site
       throw error;
     }
-    this.assertEpoch(epoch);
     if (!Array.isArray(reply.entries)) throw new Error('Invalid login list');
     return reply.entries.flatMap(entry => {
       const login = parseRawLogin(entry);

@@ -25,12 +25,19 @@
 #include <QListView>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScopeGuard>
 #include <QTableView>
 #include <QTest>
 #include <QToolBar>
 
 #include "browser/BrowserService.h"
+#include "browser/BrowserSettings.h"
 #include "config-keepassx-tests.h"
+#include "core/CustomData.h"
+#include "core/Database.h"
+#include "core/Entry.h"
+#include "core/Group.h"
+#include "core/Metadata.h"
 #include "crypto/Crypto.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/FileDialog.h"
@@ -305,6 +312,81 @@ void TestGuiBrowser::testAccessConfirmDialogRejection()
     // Check that the access confirm dialog no longer exists
     auto browserAccessControlDialog = m_dbWidget->findChild<BrowserAccessControlDialog*>();
     QCOMPARE(browserAccessControlDialog, nullptr);
+}
+
+void TestGuiBrowser::testFindEntriesAllowsUnknownAndExcludesDenied()
+{
+    const bool prevAlwaysAllow = browserSettings()->alwaysAllowAccess();
+    const bool prevHttpAuth = browserSettings()->httpAuthPermission();
+    const bool prevSearchAll = browserSettings()->searchInAllDatabases();
+    const bool prevBestMatch = browserSettings()->bestMatchOnly();
+    const auto restoreSettings = qScopeGuard([&] {
+        browserSettings()->setAlwaysAllowAccess(prevAlwaysAllow);
+        browserSettings()->setHttpAuthPermission(prevHttpAuth);
+        browserSettings()->setSearchInAllDatabases(prevSearchAll);
+        browserSettings()->setBestMatchOnly(prevBestMatch);
+    });
+
+    browserSettings()->setAlwaysAllowAccess(false);
+    browserSettings()->setHttpAuthPermission(false);
+    browserSettings()->setSearchInAllDatabases(false);
+    browserSettings()->setBestMatchOnly(false);
+    QCOMPARE(browserSettings()->alwaysAllowAccess(), false);
+
+    // Ensure BrowserService is initialized and points at the opened database even when run solo.
+    browserService()->activeDatabaseChanged(m_dbWidget);
+
+    const QString keyId = QStringLiteral("qafl-test-browser-id");
+    const QString keyVal = QStringLiteral("qafl-test-browser-key");
+    m_db->metadata()->customData()->set(CustomData::getKeyWithPrefix(CustomData::BrowserKeyPrefix, keyId), keyVal);
+
+    const QString siteUrl = QStringLiteral("https://no-prompt-check.example/login");
+    const QString siteHost = QStringLiteral("no-prompt-check.example");
+
+    auto* unknownEntry = new Entry();
+    unknownEntry->setGroup(m_db->rootGroup());
+    unknownEntry->beginUpdate();
+    unknownEntry->setUuid(QUuid::createUuid());
+    unknownEntry->setTitle(QStringLiteral("Unknown Access Entry"));
+    unknownEntry->setUrl(siteUrl);
+    unknownEntry->setUsername(QStringLiteral("alice"));
+    unknownEntry->setPassword(QStringLiteral("secret-1"));
+    unknownEntry->endUpdate();
+
+    auto* deniedEntry = new Entry();
+    deniedEntry->setGroup(m_db->rootGroup());
+    deniedEntry->beginUpdate();
+    deniedEntry->setUuid(QUuid::createUuid());
+    deniedEntry->setTitle(QStringLiteral("Denied Access Entry"));
+    deniedEntry->setUrl(siteUrl);
+    deniedEntry->setUsername(QStringLiteral("bob"));
+    deniedEntry->setPassword(QStringLiteral("secret-2"));
+    deniedEntry->endUpdate();
+    browserService()->denyEntry(deniedEntry, siteHost, QString(), QString());
+
+    const StringPairList keyList{{keyId, keyVal}};
+
+    // Regular login lookup: Unknown access is allowed without any dialog; Denied remains excluded.
+    EntryParameters params;
+    params.siteUrl = siteUrl;
+    params.formUrl = siteUrl;
+    params.httpAuth = false;
+
+    bool entriesFound = false;
+    const QJsonArray entries = browserService()->findEntries(params, keyList, &entriesFound);
+    QVERIFY(entriesFound);
+    QCOMPARE(entries.size(), 1);
+    QCOMPARE(entries.at(0).toObject().value(QStringLiteral("uuid")).toString(), unknownEntry->uuidToHex());
+    QCOMPARE(m_dbWidget->findChild<BrowserAccessControlDialog*>(), nullptr);
+
+    // HTTP Basic Auth lookup: Unknown access is allowed without confirmation; Denied remains excluded.
+    params.httpAuth = true;
+    entriesFound = false;
+    const QJsonArray httpAuthEntries = browserService()->findEntries(params, keyList, &entriesFound);
+    QVERIFY(entriesFound);
+    QCOMPARE(httpAuthEntries.size(), 1);
+    QCOMPARE(httpAuthEntries.at(0).toObject().value(QStringLiteral("uuid")).toString(), unknownEntry->uuidToHex());
+    QCOMPARE(m_dbWidget->findChild<BrowserAccessControlDialog*>(), nullptr);
 }
 
 void TestGuiBrowser::triggerAction(const QString& name)

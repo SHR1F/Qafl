@@ -15,7 +15,7 @@
 
 import { request } from '../shared/contract';
 import type {
-  AccountMatch, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState,
+  AccountMatch, BackgroundEvent, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState,
 } from '../shared/contract';
 import { avatar, icon } from '../shared/ui';
 import { tokenizePassword } from '../shared/generator';
@@ -55,6 +55,9 @@ interface Selectable {
 let selectables: Selectable[] = [];
 let selected = -1;
 let otpTimer: ReturnType<typeof setInterval> | undefined;
+let loadSeq = 0;
+let lastSessionKind: SessionState['connection']['kind'] | undefined;
+let unlockingInMenu = false;
 
 const parentOrigin = () => location.ancestorOrigins?.[0] ?? '*';
 
@@ -181,7 +184,9 @@ function withHosts(element: HTMLElement, text: string, hosts: string[]): HTMLEle
       break;
     }
     if (at > 0) element.append(rest.slice(0, at));
-    element.append(node('bdi', 'host tech', found));
+    const bdi = node('bdi', 'host tech', found);
+    bdi.dir = 'ltr';
+    element.append(bdi);
     rest = rest.slice(at + found.length);
   }
   return element;
@@ -205,16 +210,27 @@ function status(message: string): void {
 /** The uuid of the login last picked on this site, tagged "Last used here". */
 let lastUsedUuid: string | undefined;
 
+function captionNode(username: string, host: string): HTMLElement {
+  const small = node('small', 'tech');
+  const parts = [username, host].filter(Boolean);
+  parts.forEach((part, index) => {
+    if (index > 0) small.append(' · ');
+    const bdi = node('bdi', '', part);
+    bdi.dir = 'ltr';
+    small.append(bdi);
+  });
+  return small;
+}
+
 function loginRow(entry: EntrySummary, register = true): HTMLElement {
   const row = node('button', 'row entry-row');
   row.type = 'button';
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
   const host = hostOf(entry);
-  const caption = [entry.username, host].filter(Boolean).join(' · ');
   const info = node('span', 'row-info',
     node('strong', '', entry.title || entry.username),
-    node('small', 'tech', caption));
+    captionNode(entry.username, host));
   row.append(avatar(entry.title || entry.username), info);
   if (entry.uuid === lastUsedUuid) row.append(node('small', 'last-used-tag', t(language, 'lastUsedHere')));
   // Shown on the row that Enter fills (CSS, on the active row only).
@@ -325,10 +341,9 @@ function resultRow(entry: EntrySummary, forSite: boolean): HTMLElement {
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
   const host = hostOf(entry);
-  const caption = [entry.username, host].filter(Boolean).join(' · ');
   row.append(avatar(entry.title || entry.username), node('span', 'row-info',
     node('strong', '', entry.title || entry.username),
-    node('small', 'tech', caption)));
+    captionNode(entry.username, host)));
   if (!forSite) row.append(node('small', 'other-site-tag', t(language, 'otherSite')));
   const activate = (isTrusted: boolean) => (forSite ? selectEntry(entry.uuid, isTrusted) : confirmOtherSite(entry));
   row.addEventListener('click', event => activate(event.isTrusted));
@@ -458,6 +473,7 @@ const generatorOptions: GeneratorOptions = {
 
 function passwordPreview(password: string): HTMLElement {
   const preview = node('span', 'password-preview tech');
+  preview.dir = 'ltr';
   for (const character of password.slice(0, 5)) {
     const part = tokenizePassword(character)[0];
     preview.append(node('span', part.kind, character));
@@ -466,8 +482,9 @@ function passwordPreview(password: string): HTMLElement {
   return preview;
 }
 
-async function renderGenerated(prefetched?: string): Promise<void> {
+async function renderGenerated(seq: number, prefetched?: string): Promise<void> {
   let generated = prefetched ?? (await request('generate', { options: generatorOptions })).password;
+  if (seq !== loadSeq) return;
   const row = node('div', 'row generated-row');
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
@@ -502,7 +519,7 @@ function groupCode(code: string): string {
   return digits.length > 3 ? digits.replace(/(.{3})(?=.)/g, '$1 ') : digits;
 }
 
-async function renderOtp(entries: EntrySummary[]): Promise<boolean> {
+async function renderOtp(seq: number, entries: EntrySummary[]): Promise<boolean> {
   const entry = entries.find(item => item.hasTotp);
   if (!entry) return false;
   let secrets: EntrySecrets;
@@ -511,17 +528,19 @@ async function renderOtp(entries: EntrySummary[]): Promise<boolean> {
   } catch {
     return false;
   }
-  if (!secrets.totp) return false;
+  if (seq !== loadSeq || !secrets.totp) return false;
 
   const period = secrets.totpPeriod && secrets.totpPeriod > 0 ? secrets.totpPeriod : 30;
   let remaining = typeof secrets.totpRemaining === 'number' && secrets.totpRemaining > 0
     ? secrets.totpRemaining : period;
   let expiresAt = Date.now() + remaining * 1000;
+  let refreshing = false;
 
   const box = node('div', 'otp-box');
   box.setAttribute('role', 'option');
   box.setAttribute('aria-selected', 'false');
   const code = node('div', 'otp-code tech', groupCode(secrets.totp));
+  code.dir = 'ltr';
   const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   ring.setAttribute('viewBox', '0 0 36 36');
   ring.classList.add('otp-ring');
@@ -543,23 +562,34 @@ async function renderOtp(entries: EntrySummary[]): Promise<boolean> {
   entriesEl.append(box);
 
   const paint = () => {
+    if (seq !== loadSeq) {
+      clearInterval(otpTimer);
+      otpTimer = undefined;
+      return;
+    }
     remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
     arc.style.strokeDashoffset = String(circumference * (1 - remaining / period));
     code.title = t(language, 'codeRefreshes', { seconds: remaining });
-    if (remaining <= 0) {
+    if (remaining <= 0 && !refreshing) {
+      refreshing = true;
       void (async () => {
         try {
           const fresh = await request('secrets', { uuid: entry.uuid, fields: ['totp'] });
+          if (seq !== loadSeq) return;
           if (fresh.totp) {
             code.textContent = groupCode(fresh.totp);
             const freshPeriod = fresh.totpPeriod && fresh.totpPeriod > 0 ? fresh.totpPeriod : period;
             const freshRemaining = typeof fresh.totpRemaining === 'number' && fresh.totpRemaining > 0
               ? fresh.totpRemaining : freshPeriod;
             expiresAt = Date.now() + freshRemaining * 1000;
+          } else {
+            expiresAt = Date.now() + 1000;
           }
         } catch {
           // Keep showing the last code until the next tick retries.
           expiresAt = Date.now() + 1000;
+        } finally {
+          refreshing = false;
         }
       })();
     }
@@ -575,6 +605,7 @@ async function renderLocked(): Promise<void> {
   row.type = 'button';
   row.append(t(language, 'unlockToFill'));
   const unlockThenFill = async (isTrusted: boolean) => {
+    unlockingInMenu = true;
     try {
       await request('unlock', {});
       // "Unlock Qafl to fill": once unlocked, carry on with the fill the
@@ -582,6 +613,8 @@ async function renderLocked(): Promise<void> {
       await load(isTrusted);
     } catch {
       status(t(language, 'error'));
+    } finally {
+      unlockingInMenu = false;
     }
   };
   row.addEventListener('click', event => void unlockThenFill(event.isTrusted));
@@ -601,8 +634,11 @@ function soleLogin(match: AccountMatch): EntrySummary | undefined {
 
 /** `afterUnlock`: set when the person just unlocked from this menu (with that click's trust). */
 async function load(afterUnlock?: boolean): Promise<void> {
+  const seq = ++loadSeq;
   clearInterval(otpTimer);
+  otpTimer = undefined;
   clearTimeout(searchTimer);
+  searchTimer = undefined;
   searchSeq += 1;
   resultsEl = undefined;
   searchInput = undefined;
@@ -626,6 +662,8 @@ async function load(afterUnlock?: boolean): Promise<void> {
       : Promise.resolve(undefined);
 
     const session: SessionState = await sessionPromise;
+    if (seq !== loadSeq) return;
+    lastSessionKind = session.connection.kind;
     if (session.connection.kind === 'locked') {
       await renderLocked();
     } else if (session.connection.kind !== 'unlocked') {
@@ -633,9 +671,12 @@ async function load(afterUnlock?: boolean): Promise<void> {
         session.connection.kind === 'disconnected' ? 'connectDesktop' : 'unavailable')));
     } else if (kind === 'otp') {
       const loginsResult = await loginsPromise;
+      if (seq !== loadSeq) return;
       if ('__err' in loginsResult) throw loginsResult.__err;
       const match = loginsResult;
-      if (!(await renderOtp(match.matches))) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
+      const renderedOtp = await renderOtp(seq, match.matches);
+      if (seq !== loadSeq) return;
+      if (!renderedOtp) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
       else if (afterUnlock !== undefined) {
         const withCode = match.matches.filter(item => item.hasTotp);
         if (withCode.length === 1) selectEntry(withCode[0].uuid, afterUnlock);
@@ -644,9 +685,13 @@ async function load(afterUnlock?: boolean): Promise<void> {
       // Only the account being signed in to, when one is known; the site's
       // other logins wait behind "Other accounts" and are never first.
       const [loginsResult, genResult] = await Promise.all([loginsPromise, genPromise]);
+      if (seq !== loadSeq) return;
       if ('__err' in loginsResult) throw loginsResult.__err;
       const match = loginsResult;
-      if (kind === 'newPassword') await renderGenerated(genResult?.password).catch(() => {});
+      if (kind === 'newPassword') {
+        await renderGenerated(seq, genResult?.password).catch(() => {});
+        if (seq !== loadSeq) return;
+      }
       lastUsedUuid = match.mode === 'open' ? match.lastUsed : undefined;
       const header = accountHeader(match) ?? siteLabel(match);
       if (header) entriesEl.append(header);
@@ -670,9 +715,18 @@ async function load(afterUnlock?: boolean): Promise<void> {
       const sole = afterUnlock !== undefined && kind !== 'newPassword' ? soleLogin(match) : undefined;
       if (sole) selectEntry(sole.uuid, afterUnlock === true);
     }
-  } catch {
-    entriesEl.replaceChildren(node('p', 'empty', t(language, 'error')));
+  } catch (error) {
+    if (seq !== loadSeq) return;
+    if (error instanceof Error && /locked/i.test(error.message)) {
+      lastSessionKind = 'locked';
+      entriesEl.replaceChildren();
+      selectables = [];
+      await renderLocked();
+    } else {
+      entriesEl.replaceChildren(node('p', 'empty', t(language, 'error')));
+    }
   }
+  if (seq !== loadSeq) return;
   paintSelection();
   reportHeight();
   try { performance.mark('qafl:menu-rows-ready'); } catch {}
@@ -707,6 +761,20 @@ if (paramLang === 'en' || paramLang === 'ar') {
     }, language);
   });
 }
+
+window.addEventListener('pagehide', () => {
+  loadSeq += 1;
+  clearInterval(otpTimer);
+  otpTimer = undefined;
+  clearTimeout(searchTimer);
+  searchTimer = undefined;
+});
+
+chrome.runtime?.onMessage?.addListener((message: BackgroundEvent) => {
+  if (message?.type !== 'sessionChanged' || !token || unlockingInMenu) return;
+  if (message.session.connection.kind === lastSessionKind) return;
+  void load();
+});
 
 window.addEventListener('message', event => {
   const data = event.data as { type?: unknown; token?: unknown } | null;

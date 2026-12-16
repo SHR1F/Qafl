@@ -17,13 +17,15 @@ import { isObject } from '../protocol/crypto';
 import { NativeClient } from '../protocol/nativeClient';
 import type { BackgroundEvent, SessionState } from '../shared/contract';
 import {
-  armBackgroundTimer, armOffscreenClear, clipboardTarget, offscreenCopy,
+  armBackgroundTimer, armOffscreenClear, clearIfHashMatches, clearPendingClipboardClear,
+  clipboardTarget, navigatorClipboardPort, offscreenClearNow, offscreenCopy,
+  reconcilePendingClipboardClear, recordPendingClipboardClear,
 } from '../shared/clipboard';
 import { loadSettings, saveSettings } from '../shared/settings';
-import { Filler, FrameRegistry } from './fill';
+import { Filler, FrameRegistry, originOf } from './fill';
 import { SavePipeline } from './savePipeline';
 import type { SessionStorageLike } from './savePipeline';
-import { commandLogin, handleMessage } from './router';
+import { commandLogin, handleMessage, webUrl } from './router';
 import type { MenuSession, RouterDeps } from './router';
 import { PersistedMap, sessionArea } from './sessionStore';
 import { Session } from './session';
@@ -83,7 +85,8 @@ function draftStorage(): SessionStorageLike {
   };
 }
 
-const signIns = new SignInSessions(sessionArea());
+const sessionStoreArea = sessionArea();
+const signIns = new SignInSessions(sessionStoreArea);
 
 function broadcastSession(state: SessionState): void {
   // Locking (or losing) the vault ends every sign-in in progress.
@@ -123,11 +126,12 @@ const session = new Session({
   createClient: onEvent => new NativeClient(onEvent),
   loadPairing,
   savePairing,
+  sessionCache: sessionStoreArea,
   onChanged: broadcastSession,
 });
 
-const frames = new FrameRegistry(sessionArea());
-const menuSessions = new PersistedMap<MenuSession>('menu:', sessionArea());
+const frames = new FrameRegistry(sessionStoreArea);
+const menuSessions = new PersistedMap<MenuSession>('menu:', sessionStoreArea);
 
 const filler = new Filler({
   session,
@@ -140,7 +144,7 @@ const autoSignIn = new AutoSignIn({
   getSettings: () => loadSettings(),
   fillFrame: (tabId, frameId, frameUrl, uuid, kind, submit) =>
     filler.fillFrameDetailed(tabId, frameId, frameUrl, uuid, kind, submit),
-  area: sessionArea(),
+  area: sessionStoreArea,
 });
 
 const pipeline = new SavePipeline({
@@ -149,6 +153,8 @@ const pipeline = new SavePipeline({
   storage: draftStorage(),
   sendToTopFrame: (tabId, draft) => chrome.tabs.sendMessage(tabId, { type: 'saveDraft', draft }, { frameId: 0 }),
 });
+
+const clearTarget = clipboardTarget();
 
 const routerDeps: RouterDeps = {
   openTab: async url => (await chrome.tabs.create({ url, active: true })).id,
@@ -159,37 +165,74 @@ const routerDeps: RouterDeps = {
   getSettings: () => loadSettings(),
   setSettings: patch => saveSettings(patch),
   getTab: tabId => chrome.tabs.get(tabId),
-  clipboardTarget: clipboardTarget(),
+  clipboardTarget: clearTarget,
   writeViaOffscreen: offscreenCopy,
   writeDirect: value => navigator.clipboard.writeText(value),
-  armBackgroundClear: (hash, delayMs) => armBackgroundTimer(hash, delayMs),
+  armBackgroundClear: (hash, delayMs) => armBackgroundTimer(
+    hash, delayMs, undefined, undefined, clearedHash => void clearPendingClipboardClear(sessionStoreArea, clearedHash),
+  ),
   armOffscreen: armOffscreenClear,
+  recordClipboardClear: (hash, delayMs) => void recordPendingClipboardClear(sessionStoreArea, hash, delayMs),
+  clearClipboardRecord: hash => void clearPendingClipboardClear(sessionStoreArea, hash),
   menuSessions,
   signIns,
   autoSignIn,
   onLoginCount: (tabId, url, count) => void toolbar.loginCount(tabId, url, count).catch(() => {}),
 };
 
+function reconcileClipboard(): void {
+  void reconcilePendingClipboardClear({
+    storage: sessionStoreArea,
+    target: clearTarget,
+    armOffscreen: armOffscreenClear,
+    clearViaOffscreen: offscreenClearNow,
+    armBackgroundClear: (hash, delayMs) => armBackgroundTimer(
+      hash, delayMs, undefined, undefined, clearedHash => void clearPendingClipboardClear(sessionStoreArea, clearedHash),
+    ),
+    clearDirect: hash => clearIfHashMatches(hash, navigatorClipboardPort()),
+  }).catch(() => {});
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  // Messages targeted at the offscreen clipboard document are handled there, never here.
+  if (isObject(message) && message.target === 'offscreen') return false;
   void handleMessage(message, sender, routerDeps).then(result => {
     respond(result ?? { ok: false, error: 'Request rejected' });
   }, () => respond({ ok: false, error: 'Request failed' }));
   return true;
 });
 
-chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if (change.status === 'loading' || change.url) {
+const tabOrigins = new Map<number, string>();
+
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  if (change.status === 'loading') {
     void pipeline.onNavigation(tabId).catch(() => {});
     frames.forgetTab(tabId);
+    void signIns.pageLoaded(tabId).catch(() => {});
+  } else if (change.url) {
+    void pipeline.onNavigation(tabId).catch(() => {});
+    const nextOrigin = originOf(change.url);
+    const prevOrigin = tabOrigins.get(tabId);
+    if (prevOrigin && nextOrigin && prevOrigin !== nextOrigin) frames.forgetTab(tabId);
   }
   if (change.url) {
+    const nextOrigin = originOf(change.url);
+    if (nextOrigin) tabOrigins.set(tabId, nextOrigin);
     void signIns.navigated(tabId, change.url).catch(() => {});
     void autoSignIn.navigated(tabId, change.url).catch(() => {});
+    void toolbar.navigated(tabId, change.url).catch(() => {});
   }
-  if (change.url) void toolbar.navigated(tabId, change.url).catch(() => {});
+  if (change.status === 'complete') {
+    void pipeline.onTabComplete(tabId).catch(() => {});
+    const tabUrl = tab?.url ? webUrl(tab.url)?.href : undefined;
+    void frames.hydrate(tabId).then(() => {
+      if (frames.hasLoginFrame(tabId)) void session.warm?.(tabUrl)?.catch(() => {});
+    }).catch(() => {});
+  }
 });
 
 chrome.tabs.onRemoved.addListener(tabId => {
+  tabOrigins.delete(tabId);
   toolbar.forget(tabId);
   frames.forgetTab(tabId);
   void pipeline.forgetTab(tabId).catch(() => {});
@@ -200,15 +243,23 @@ chrome.tabs.onRemoved.addListener(tabId => {
 async function fillBestLogin(): Promise<void> {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   if (tab?.id === undefined || !tab.url) return;
-  if (session.getState().connection.kind === 'locked') {
+  let current = await (typeof session.getSession === 'function'
+    ? session.getSession()
+    : session.refresh()).catch(() => session.getState());
+  let uuid: string | undefined;
+  if (current.connection.kind === 'unlocked') {
+    uuid = await commandLogin(routerDeps, tab.id, tab.url);
+    if (!uuid) current = session.getState();
+  }
+  if (current.connection.kind === 'locked') {
     // The shortcut on a locked vault: unlock in the desktop, then carry on,
     // but only if the same page is still in front.
     const state = await session.unlock().catch(() => undefined);
     if (state?.connection.kind !== 'unlocked') return;
     const [front] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if (front?.id !== tab.id || front.url !== tab.url) return;
+    uuid = await commandLogin(routerDeps, tab.id, tab.url);
   }
-  const uuid = await commandLogin(routerDeps, tab.id, tab.url);
   if (!uuid) return;
   const summary = session.summaryFor(uuid);
   const submit = await autoSignIn.allowed(tab.url, summary);
@@ -235,5 +286,13 @@ chrome.commands?.onCommand.addListener(command => {
   // _execute_action is handled by the browser, which opens the action popup.
 });
 
-// The session connects lazily: the first request, page event or command
-// loads the pairing and probes the desktop.
+// Warm the native connection on browser startup / extension install and
+// reconcile any pending clipboard-clear deadline when the service worker wakes.
+chrome.runtime.onStartup?.addListener(() => {
+  reconcileClipboard();
+  void session.warm?.()?.catch(() => {});
+});
+chrome.runtime.onInstalled?.addListener(() => {
+  void session.warm?.()?.catch(() => {});
+});
+reconcileClipboard();

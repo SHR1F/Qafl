@@ -137,6 +137,7 @@ function makeSession(mock: ReturnType<typeof desktop>, stored: { pairing?: Pairi
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -219,12 +220,84 @@ describe('native host and session state (real NativeClient, fake transport)', ()
       disconnect: () => {},
       postMessage: () => {},
     } as unknown as chrome.runtime.Port;
+    const events: string[] = [];
     const connect = (host: string) => host === NATIVE_HOST ? missing : mock.connect(host);
-    const client = new NativeClient(() => {}, connect);
+    const client = new NativeClient(event => events.push(event), connect);
     await client.request('get-databasehash');
     expect(mock.attemptedHosts).toEqual([LEGACY_NATIVE_HOST]);
+    // Falling back from a missing primary host must not emit a spurious disconnected event.
+    expect(events).toEqual([]);
     mock.sessions[0].drop();
     await client.request('get-databasehash');
     expect(mock.attemptedHosts).toEqual([LEGACY_NATIVE_HOST, LEGACY_NATIVE_HOST]);
+  });
+
+  it('does not misclassify an exited host as missing or spawn the legacy host', async () => {
+    vi.useFakeTimers();
+    const hosts: string[] = [];
+    vi.stubGlobal('chrome', { runtime: { lastError: { message: 'Native host has exited.' } } });
+    const exited = {
+      onMessage: { addListener: () => {} },
+      onDisconnect: { addListener: (listener: () => void) => { queueMicrotask(listener); } },
+      disconnect: () => {},
+      postMessage: () => {},
+    } as unknown as chrome.runtime.Port;
+    const client = new NativeClient(() => {}, host => {
+      hosts.push(host);
+      return exited;
+    }, { reconnectBackoffMs: 25 });
+    const pending = client.request('get-databasehash');
+    const assertion = expect(pending).rejects.toThrow('Native port disconnected');
+    await vi.advanceTimersByTimeAsync(100);
+    await assertion;
+    // Never falls back to LEGACY_NATIVE_HOST when primary host existed and exited.
+    expect(hosts).toEqual([NATIVE_HOST, NATIVE_HOST]);
+  });
+
+  it('times out a hung handshake in 5 s and settles postMessage errors without wedging the queue', async () => {
+    vi.useFakeTimers();
+    const hung = {
+      onMessage: { addListener: () => {} },
+      onDisconnect: { addListener: () => {} },
+      disconnect: vi.fn(),
+      postMessage: () => {},
+    } as unknown as chrome.runtime.Port;
+    const client = new NativeClient(() => {}, () => hung, { reconnectBackoffMs: 0 });
+    const pending = client.request('get-databasehash');
+    const assertion = expect(pending).rejects.toThrow('Native request timed out');
+    await vi.advanceTimersByTimeAsync(10_500);
+    await assertion;
+
+    // A port whose postMessage throws settles immediately and leaves the queue usable.
+    const mock = desktop();
+    let failFirst = true;
+    const throwingPort = {
+      onMessage: { addListener: () => {} },
+      onDisconnect: { addListener: () => {} },
+      disconnect: () => {},
+      postMessage: () => { throw new Error('Port already closed'); },
+    } as unknown as chrome.runtime.Port;
+    const client2 = new NativeClient(() => {}, host => {
+      if (failFirst) {
+        failFirst = false;
+        return throwingPort;
+      }
+      return mock.connect(host);
+    }, { reconnectBackoffMs: 10 });
+    const recovered = client2.request('get-databasehash');
+    await vi.advanceTimersByTimeAsync(50);
+    await expect(recovered).resolves.toMatchObject({ hash: 'hash' });
+  });
+
+  it('resets the session and reconnects once on NativeError(3) after a desktop restart', async () => {
+    vi.useFakeTimers();
+    const mock = desktop();
+    const client = new NativeClient(() => {}, mock.connect, { reconnectBackoffMs: 20 });
+    await client.request('get-databasehash');
+    mock.sessions[0].fail('get-databasehash', 3);
+    const pending = client.request('get-databasehash');
+    await vi.advanceTimersByTimeAsync(50);
+    await expect(pending).resolves.toMatchObject({ hash: 'hash' });
+    expect(mock.sessions).toHaveLength(2);
   });
 });

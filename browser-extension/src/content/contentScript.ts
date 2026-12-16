@@ -17,6 +17,7 @@ import type {
   BackgroundEvent, FieldKind, PageEvent, SaveDraft, Settings,
 } from '../shared/contract';
 import { loadSettings } from '../shared/settings';
+import { registrableDomain } from '../shared/psl';
 import { shownAccount } from './detect/account';
 import { describePage } from './detect/describe';
 import {
@@ -31,7 +32,7 @@ import { GestureTracker, fillFields, liveInput, refillRedrawn, verifyFill } from
 import { executePress, planSubmit, waitUntilReady } from './autoSubmit';
 import type { FillTarget } from './fill';
 import { startPasskeyRelay } from './passkeyRelay';
-import { attachFieldIcon, closeInlineMenu, isInlineMenuOpen, openInlineMenu, showSavePrompt } from './ui/index';
+import { attachFieldIcon, closeInlineMenu, closeSavePrompt, isInlineMenuOpen, openInlineMenu, showSavePrompt } from './ui/index';
 import { setUiLanguage } from './ui/strings';
 import { resolveLanguage } from '../shared/language';
 
@@ -59,10 +60,9 @@ function hostOfOrigin(origin: string): string {
   }
 }
 
-/** Registrable-domain approximation for per-site settings keys. */
+/** Registrable domain (via PSL) for per-site settings keys. */
 function siteKey(hostname: string): string {
-  const parts = hostname.split('.').filter(Boolean);
-  return parts.length > 2 ? parts.slice(-2).join('.') : hostname;
+  return registrableDomain(hostname) || hostname;
 }
 
 const ancestorOrigins = Array.from(location.ancestorOrigins ?? []);
@@ -199,7 +199,9 @@ function start() {
       return Promise.resolve(0);
     }
     const request = Promise.resolve(reply).then(value => {
-      const count = (value as { ok?: boolean; value?: { count?: unknown } } | undefined)?.value?.count;
+      const parsed = value as { ok?: boolean; value?: { count?: unknown; unavailable?: unknown } } | undefined;
+      if (!parsed?.ok || parsed.value?.unavailable === true) return 0;
+      const count = parsed.value?.count;
       const total = typeof count === 'number' && Number.isFinite(count) ? count : 0;
       matchesCache.set(url, { at: Date.now(), count: total });
       return total;
@@ -558,7 +560,8 @@ function start() {
     quietMenu(1000);
     if (stuck && message.type === 'fillGenerated') {
       // The account the new password is for, so it can be kept right away.
-      const account = (fields.username?.value ?? '').trim().slice(0, 256);
+      const usernameField = fields.username ? (liveInput(fields.username) ?? fields.username) : undefined;
+      const account = (usernameField?.value ?? '').trim().slice(0, 256);
       // A form with the current password too changes an existing login.
       const change = !!fields.password && fields.newPasswords.length > 0;
       return { reply: { filled: true, ...(account ? { account } : {}), ...(change ? { change } : {}) } };
@@ -570,7 +573,12 @@ function start() {
   chrome.runtime.onMessage.addListener((message: BackgroundEvent, sender, sendResponse) => {
     if (sender.id !== chrome.runtime.id || sender.tab || !message) return;
     if (message.type === 'sessionChanged') {
+      matchesCache.clear();
+      matchesInFlight.clear();
       refreshSettings();
+      if (message.session.connection.kind === 'unlocked' && scanner.snapshot && scanner.snapshot.intent !== 'ignore') {
+        void matchesFor(location.href);
+      }
       return;
     }
     if (message.type === 'saveDraft') {
@@ -608,6 +616,7 @@ function start() {
   window.addEventListener('pageshow', () => {
     passkeyPromptActive = false;
     refreshSettings();
+    scanner.start();
     scanner.scanNow();
   });
 
@@ -617,6 +626,7 @@ function start() {
     outcomeWatch?.cancel();
     outcomeWatch = undefined;
     closeInlineMenu();
+    closeSavePrompt({ notify: false });
     for (const attached of icons.values()) attached.detach();
     icons.clear();
     gestures.clear();
