@@ -19,7 +19,7 @@ Built on KeePassXC. Your vault is a standard KDBX 4 file that stays on your devi
 <br />
 
 <div align="center">
-  <img src="docs/screenshots/desktop/main-dark.png" alt="Qafl for Windows in the dark theme: sidebar, item list and item details" width="100%" />
+  <img src="docs/screenshots/desktop/main-dark.png" alt="Qafl for Windows in the dark theme: sidebar, item list, and an item with its one-time code" width="100%" />
 </div>
 
 ## What is Qafl?
@@ -49,22 +49,28 @@ Qafl is an independent fork of [KeePassXC](https://keepassxc.org/). It is not af
 | Light · English | العربية · right to left |
 | :---: | :---: |
 | ![Qafl for Windows in the light theme](docs/screenshots/desktop/main-light.png) | ![Qafl for Windows in Arabic, right to left](docs/screenshots/desktop/main-arabic.png) |
-| **Home · dark** | **Settings · light** |
-| ![Qafl Home in the dark theme with what needs attention](docs/screenshots/desktop/home-dark.png) | ![Qafl Settings with search and grouped pages](docs/screenshots/desktop/settings-light.png) |
+
+<div align="center">
+  <img src="docs/screenshots/desktop/home-dark.png" alt="Qafl Home in the dark theme: what needs attention and recently used items" width="100%" />
+</div>
 
 ## Browser extension
 
 - **The right account, every time.** When you type or pick an account on a sign-in page, the next step offers only that account's password. If none is saved, it says so instead of offering another account.
 - **One click signs you in.** Pick a login and Qafl fills each step and presses Continue and Sign in, once per step. It stops for CAPTCHAs, passkeys, sign-up and payment pages. You can turn it off for all sites or for one.
 - **Menu in the field:** your best matches first, full keyboard control, and search across the whole vault.
-- **Popup:** suggestions for this site, search, favorites, recently used, open and fill, options for this site, and the password generator.
+- **A two-pane popup:** your logins on the left and the selected one on the right, with copy buttons, its one-time code and Open and fill. Search, the generator and a new item sit in the header.
+- **No access prompts.** Once the extension is connected, the Windows app never stops you with an "allow access?" window. Logins you mark as denied are still never sent.
+- **Locked? It says so.** When Qafl is locked, the popup tells you and unlocks through the Windows app.
 - **Save and update:** after a successful sign-in, choose which login to update or save a new one. A suggested strong password is saved right away.
 - **One-time codes and passkeys** from your vault, on the page that asks for them.
 - **Your language:** Automatic, English or العربية in Settings. The page's language never decides.
 
-| Popup | Menu: only the account you are signing in to | Popup in Arabic |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/extension/popup-dark.png" alt="Qafl extension popup, dark" width="260" /> | <img src="docs/screenshots/extension/menu-account-light.png" alt="Qafl menu offering only the account being signed in to" width="300" /> | <img src="docs/screenshots/extension/popup-arabic.png" alt="Qafl extension popup in Arabic" width="260" /> |
+| Popup · dark | Popup · Arabic |
+| :---: | :---: |
+| <img src="docs/screenshots/extension/popup-dark.png" alt="Qafl extension popup in the dark theme: logins on the left, the selected login with its one-time code on the right" width="420" /> | <img src="docs/screenshots/extension/popup-arabic.png" alt="Qafl extension popup in Arabic, right to left" width="420" /> |
+| **Menu: only the account you are signing in to** | **Locked: unlock in the Windows app** |
+| <img src="docs/screenshots/extension/menu-account-light.png" alt="Qafl menu offering only the account being signed in to" width="320" /> | <img src="docs/screenshots/extension/popup-locked-light.png" alt="Qafl extension popup when Qafl is locked" width="420" /> |
 
 ## Android app
 
@@ -72,7 +78,8 @@ Qafl is an independent fork of [KeePassXC](https://keepassxc.org/). It is not af
 - **Autofill on the keyboard:** up to five matching accounts, best first, always with a way into Qafl. Two-step sign-ins remember the account from the first page, and the one-time code is copied after a fill.
 - **Safety Check and one-time codes** in their own tabs, built for vaults with hundreds of items.
 - **Shortcuts:** long-press the app icon for search, new item and generator, or add the Qafl tile to Quick Settings.
-- **No network access at all.** The app doesn't ask for the internet permission. It opens your vault file wherever you keep it, such as a synced folder.
+- **No network access at all.** The app doesn't ask for the internet permission. It opens your vault file wherever you keep it, such as Google Drive or a synced folder, and keeps access to it across app updates.
+- **Updates without the internet permission:** **Settings › About › Get updates** adds Qafl to [Obtainium](https://github.com/ImranR98/Obtainium), which tells you about new releases, or opens the releases page.
 
 | Vault | Safety Check | Unlock in Arabic | Autofill in Arabic |
 | :---: | :---: | :---: | :---: |
@@ -90,14 +97,14 @@ Everything is on the [**Releases page**](https://github.com/SHR1F/Qafl/releases/
 **Browser extension (Chrome, Edge, Brave)**
 1. Download `Qafl-Browser-<version>-chromium.zip` and unzip it to a folder you'll keep.
 2. Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, choose **Load unpacked** and pick that folder.
-3. In the Qafl Windows app, open **Settings › Browser & passkeys** and turn on your browser. Then click **Connect** in the extension's popup.
+3. In the Qafl Windows app, open **Settings › Autofill & browser** and turn on your browser. Then click **Connect** in the extension's popup.
 
 **Firefox:** until the extension is on addons.mozilla.org, `Qafl-Browser-<version>-firefox.zip` loads only as a temporary add-on from `about:debugging`, and Firefox removes it when it restarts.
 
 **Android 9 or later**
 1. On your phone, download `Qafl-Android-<version>.apk` and open it. Allow your browser to install apps when Android asks, then tap **Install**.
 2. Open your vault file from wherever it lives, for example a synced folder.
-3. To update, install the newer APK over the old one. [How to check that the APK is genuine](docs/security/ANDROID_APK.md).
+3. To update, install the newer APK over the old one, or let [Obtainium](https://github.com/ImranR98/Obtainium) do it (**Settings › About › Get updates**). [How to check that the APK is genuine](docs/security/ANDROID_APK.md).
 
 ## Security in plain words
 
