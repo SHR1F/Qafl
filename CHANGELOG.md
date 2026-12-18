@@ -3,6 +3,13 @@
 All notable changes to Qafl are listed here. Full release notes with download verification steps live in
 [`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.7.1] - 2026-12-18
+
+Bug-fix release. [Release notes](docs/releases/v1.7.1.md)
+
+### Fixed
+- Windows: Qafl reported Windows Hello as not set up on PCs that have it, locking the unlock policy to Strict and disabling Hello unlock.
+
 ## [1.7.0] - 2026-12-16
 
 Feature release. [Release notes](docs/releases/v1.7.0.md)
