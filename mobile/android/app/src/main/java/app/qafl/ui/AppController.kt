@@ -61,6 +61,7 @@ import java.io.IOException
 import java.text.CollationKey
 import java.text.Collator
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -152,6 +153,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     private val permissionLostCache = mutableStateMapOf<String, Boolean>()
     private var unlockInfoJob: Job? = null
     private var unlockJob: Job? = null
+    private val unlockGeneration = AtomicLong(0L)
 
     // Settings checks loaded off the main thread.
     var biometricAvailable by mutableStateOf(false)
@@ -368,8 +370,11 @@ class AppController(private val context: Context, val graph: AppGraph) {
         clearUnlock()
     }
 
-    private fun clearUnlock() {
-        unlockJob?.cancel()
+    private fun clearUnlock(cancelActive: Boolean = true) {
+        unlockGeneration.incrementAndGet()
+        if (cancelActive) {
+            unlockJob?.cancel()
+        }
         unlockJob = null
         unlockError = null
         unlockErrorCount = 0
@@ -497,8 +502,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
             unlockErrorCount++
             return
         }
+        val promptGeneration = unlockGeneration.get()
+        val selectedAtPrompt = session.selected.value?.uri
         activeHost.promptBiometric(cipher, BiometricPurpose.Unlock) { approved ->
-            if (approved == null || unlockWorking) return@promptBiometric
+            val selectedNow = session.selected.value?.uri
+            val switchedDuringPrompt = selectedNow != selectedAtPrompt && selectedNow != ref.uri
+            if (approved == null || unlockWorking || unlockGeneration.get() != promptGeneration || switchedDuringPrompt) {
+                return@promptBiometric
+            }
             // Show progress the moment the fingerprint is accepted.
             unlockWorking = true
             val raw = try {
@@ -511,6 +522,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
                 unlockErrorCount++
                 return@promptBiometric
             }
+            val attempt = unlockGeneration.incrementAndGet()
             unlockJob?.cancel()
             unlockJob = scope.launch {
                 try {
@@ -519,11 +531,16 @@ class AppController(private val context: Context, val graph: AppGraph) {
                         graph.biometric.delete(ref.uri)
                         biometricReadyCache[ref.uri] = false
                     }
-                    if (session.selected.value == null || session.selected.value?.uri == ref.uri) {
+                    val currentSelected = session.selected.value?.uri
+                    val switchedDuringUnlock = currentSelected != selectedNow && currentSelected != ref.uri
+                    if (unlockGeneration.get() == attempt && !switchedDuringUnlock) {
                         handle(result, ref, viaPassword = false, usedKeyFile = ref.usesKeyFile)
                     }
                 } finally {
-                    unlockWorking = false
+                    if (unlockGeneration.get() == attempt) {
+                        unlockWorking = false
+                        unlockJob = null
+                    }
                 }
             }
         }
@@ -538,15 +555,22 @@ class AppController(private val context: Context, val graph: AppGraph) {
         unlockError = null
         val key = keyFile?.copyOf()
         val usedKeyFile = key != null
+        val selectedAtStart = session.selected.value?.uri
+        val attempt = unlockGeneration.incrementAndGet()
         unlockJob?.cancel()
         unlockJob = scope.launch {
             try {
                 val result = session.unlockWithPassword(ref, password.takeIf { it.isNotEmpty() }, key)
-                if (session.selected.value == null || session.selected.value?.uri == ref.uri) {
+                val selectedNow = session.selected.value?.uri
+                val switchedDuringUnlock = selectedNow != selectedAtStart && selectedNow != ref.uri
+                if (unlockGeneration.get() == attempt && !switchedDuringUnlock) {
                     handle(result, ref, viaPassword = true, usedKeyFile = usedKeyFile)
                 }
             } finally {
-                unlockWorking = false
+                if (unlockGeneration.get() == attempt) {
+                    unlockWorking = false
+                    unlockJob = null
+                }
             }
         }
     }
@@ -567,7 +591,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         if (session.open.value?.banner != app.qafl.data.VaultBanner.OfflineCopy) {
             permissionLostCache[ref.uri] = false
         }
-        clearUnlock()
+        clearUnlock(cancelActive = false)
         droppedEdit?.let { title ->
             droppedEdit = null
             toast.show(context.getString(R.string.toast_edit_dropped, title), isError = true)

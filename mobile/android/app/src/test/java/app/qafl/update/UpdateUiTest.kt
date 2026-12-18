@@ -91,7 +91,9 @@ class UpdateUiTest {
         compose.setContent {
             QaflTheme { QaflNavBar(Tab.Vault, settingsBadge = true) {} }
         }
-        compose.onNodeWithTag(SETTINGS_TAB_BADGE_TAG).assertIsDisplayed()
+        // The dot sits inside the Settings tab's selectable Column (mergeDescendants = true),
+        // and TestTag intentionally never merges upward, so inspect the unmerged semantics tree.
+        compose.onNodeWithTag(SETTINGS_TAB_BADGE_TAG, useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -99,7 +101,7 @@ class UpdateUiTest {
         compose.setContent {
             QaflTheme { QaflNavBar(Tab.Vault, settingsBadge = false) {} }
         }
-        compose.onNodeWithTag(SETTINGS_TAB_BADGE_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(SETTINGS_TAB_BADGE_TAG, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
