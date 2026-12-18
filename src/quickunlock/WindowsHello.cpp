@@ -41,6 +41,7 @@
 
 #include <atomic>
 #include <type_traits>
+#include <cstddef>
 #include <cstring>
 #include <memory>
 #include <vector>
@@ -131,6 +132,9 @@ namespace QaflWinRtAbi
         HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IAsyncOp<TResult>* This, HSTRING* className);
         HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IAsyncOp<TResult>* This, TrustLevel* trustLevel);
         HRESULT(STDMETHODCALLTYPE* put_Completed)(IAsyncOp<TResult>* This, IAsyncOpCompletedHandler<TResult>* handler);
+        // IAsyncOperation<T> has get_Completed between put_Completed and GetResults. Without this slot,
+        // "GetResults" called get_Completed, which wrote a handler pointer into the result.
+        HRESULT(STDMETHODCALLTYPE* get_Completed)(IAsyncOp<TResult>* This, IAsyncOpCompletedHandler<TResult>** handler);
         HRESULT(STDMETHODCALLTYPE* GetResults)(IAsyncOp<TResult>* This, TResult* result);
     };
 
@@ -138,6 +142,9 @@ namespace QaflWinRtAbi
     {
         const IAsyncOpVtbl<TResult>* lpVtbl;
     };
+    // IUnknown (3) + IInspectable (3) + put_Completed + get_Completed come before GetResults.
+    static_assert(offsetof(IAsyncOpVtbl<int>, GetResults) == 8 * sizeof(void*),
+                  "IAsyncOperation<T>::GetResults must be vtable slot 8");
 
     struct IBuffer;
     struct IBufferVtbl
