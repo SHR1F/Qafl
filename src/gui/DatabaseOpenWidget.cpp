@@ -76,13 +76,25 @@ namespace
     {
         const QString trimmed = err.trimmed();
         if (trimmed.isEmpty()) {
+#if defined(Q_OS_MACOS)
+            return DatabaseOpenWidget::tr("Touch ID didn't work. Enter your master password instead.");
+#elif defined(Q_OS_WIN)
             return DatabaseOpenWidget::tr("Windows Hello didn't work. Enter your master password instead.");
+#else
+            return DatabaseOpenWidget::tr("Quick Unlock didn't work. Enter your master password instead.");
+#endif
         }
         if (trimmed.contains(QLatin1String("master password"), Qt::CaseInsensitive)) {
             return trimmed;
         }
         const QString clean = trimmed.endsWith(QLatin1Char('.')) ? trimmed : trimmed + QLatin1Char('.');
+#if defined(Q_OS_MACOS)
+        return DatabaseOpenWidget::tr("Touch ID didn't work: %1 Enter your master password instead.").arg(clean);
+#elif defined(Q_OS_WIN)
         return DatabaseOpenWidget::tr("Windows Hello didn't work: %1 Enter your master password instead.").arg(clean);
+#else
+        return DatabaseOpenWidget::tr("Quick Unlock didn't work: %1 Enter your master password instead.").arg(clean);
+#endif
     }
 } // namespace
 
@@ -169,7 +181,24 @@ DatabaseOpenWidget::DatabaseOpenWidget(QWidget* parent)
     m_ui->resetQuickUnlockButton->setShortcut(Qt::Key_Escape);
     connect(&m_openWatcher, &QFutureWatcher<OpenResult>::finished, this, &DatabaseOpenWidget::onDatabaseOpenFinished);
     connect(&Qafl::Settings::changes(), &Qafl::Settings::Changes::unlockPresetChanged, this, [this] {
+        if (Qafl::isActive() && Qafl::Settings::unlockPreset() == Qafl::Settings::UnlockPreset::Strict) {
+            ++m_loadGeneration;
+            if (m_awaitingQuickUnlock && !m_openWatcher.isRunning()) {
+                m_awaitingQuickUnlock = false;
+                setUserInteractionLock(false);
+            }
+        }
         toggleQuickUnlockScreen();
+    });
+    connect(config(), &Config::changed, this, [this](Config::ConfigKey key) {
+        if (key == Config::Security_QuickUnlock && !config()->get(Config::Security_QuickUnlock).toBool()) {
+            ++m_loadGeneration;
+            if (m_awaitingQuickUnlock && !m_openWatcher.isRunning()) {
+                m_awaitingQuickUnlock = false;
+                setUserInteractionLock(false);
+            }
+            toggleQuickUnlockScreen();
+        }
     });
     if (Qafl::isActive()) Qafl::Onboarding::installUnlock(this, *m_ui); // QAFL-HOOK: arrange the existing unlock controls
 }
@@ -272,6 +301,13 @@ bool DatabaseOpenWidget::event(QEvent* event)
 
         ret = true;
     } else if (type == QEvent::Hide || type == QEvent::WindowDeactivate) {
+        // If auto-prompt was suppressed after a manual lock, leaving/minimizing re-arms it
+        // so returning to the window later offers Quick Unlock once.
+        if (m_suppressAutoPromptUntilDeactivate) {
+            m_suppressAutoPromptUntilDeactivate = false;
+            m_helloAutoPromptedForLoad = false;
+        }
+
         // Schedule form clearing if we are hidden
         if (!m_hideTimer.isActive()) {
             m_hideTimer.start();
@@ -297,7 +333,10 @@ void DatabaseOpenWidget::showMessage(const QString& text, MessageWidget::Message
     m_ui->messageWidget->showMessage(text, type, autoHideTimeout);
 }
 
-void DatabaseOpenWidget::load(const QString& filename, bool deferCloudDownload, const QUuid& knownPublicUuid)
+void DatabaseOpenWidget::load(const QString& filename,
+                              bool deferCloudDownload,
+                              const QUuid& knownPublicUuid,
+                              bool suppressAutoPrompt)
 {
     ++m_loadGeneration;
     if (!knownPublicUuid.isNull()) {
@@ -307,7 +346,8 @@ void DatabaseOpenWidget::load(const QString& filename, bool deferCloudDownload, 
     }
     m_publicHeadersLoaded = false;
     m_deferCloudDownload = deferCloudDownload;
-    m_helloAutoPromptedForLoad = false;
+    m_helloAutoPromptedForLoad = suppressAutoPrompt;
+    m_suppressAutoPromptUntilDeactivate = suppressAutoPrompt;
     m_pendingUnlockKey.clear();
     m_pendingUnlockBlockQuickUnlock = false;
     m_pendingUnlockFromQuickUnlock = false;
@@ -743,9 +783,16 @@ void DatabaseOpenWidget::handleOpenResult(const OpenResult& result)
             setUserInteractionLock(false);
             m_retryUnlockWithEmptyPassword = false;
             refreshQuickUnlockUi();
-            m_ui->messageWidget->showMessage(
-                tr("Windows Hello couldn't unlock this vault. Enter your master password instead."),
-                MessageWidget::MessageType::Error);
+#if defined(Q_OS_MACOS)
+            const QString fallbackMsg = tr("Touch ID couldn't unlock this vault. Enter your master password instead.");
+#elif defined(Q_OS_WIN)
+            const QString fallbackMsg =
+                tr("Windows Hello couldn't unlock this vault. Enter your master password instead.");
+#else
+            const QString fallbackMsg =
+                tr("Quick Unlock couldn't unlock this vault. Enter your master password instead.");
+#endif
+            m_ui->messageWidget->showMessage(fallbackMsg, MessageWidget::MessageType::Error);
             if (m_ui->editPassword->isVisible()) {
                 m_ui->editPassword->setFocus();
             }
@@ -1036,6 +1083,12 @@ bool DatabaseOpenWidget::shouldOfferQuickUnlockSetup() const
     return m_shouldOfferQuickUnlockSetup;
 }
 
+void DatabaseOpenWidget::suppressAutoPromptForCurrentLoad(bool rearmOnDeactivate)
+{
+    m_helloAutoPromptedForLoad = true;
+    m_suppressAutoPromptUntilDeactivate = rearmOnDeactivate;
+}
+
 void DatabaseOpenWidget::refreshQuickUnlockUi()
 {
     if (!Qafl::isActive()) {
@@ -1062,7 +1115,13 @@ void DatabaseOpenWidget::refreshQuickUnlockUi()
             needsRefresh = false;
         }
         if (needsRefresh) {
+#if defined(Q_OS_MACOS)
+            hint = tr("Enter your master password to refresh Touch ID");
+#elif defined(Q_OS_WIN)
             hint = tr("Enter your master password to refresh Windows Hello");
+#else
+            hint = tr("Enter your master password to refresh Quick Unlock");
+#endif
         }
     }
     Qafl::Onboarding::setUnlockQuickUnlockState(*m_ui, helloReady, hint);
@@ -1135,6 +1194,7 @@ void DatabaseOpenWidget::startAsyncQuickUnlock()
     }
 
     m_helloAutoPromptedForLoad = true;
+    m_suppressAutoPromptUntilDeactivate = false;
     m_awaitingQuickUnlock = true;
     setUserInteractionLock(true);
     m_ui->messageWidget->hide();
@@ -1144,8 +1204,16 @@ void DatabaseOpenWidget::startAsyncQuickUnlock()
     const QString vaultName = (!m_db.isNull() && !m_db->publicName().isEmpty())
                                   ? m_db->publicName()
                                   : QFileInfo(m_filename).completeBaseName();
+#if defined(Q_OS_MACOS)
+    const QString prompt = vaultName.isEmpty() ? tr("Unlock Qafl with Touch ID")
+                                               : tr("Unlock %1 with Touch ID").arg(vaultName);
+#elif defined(Q_OS_WIN)
     const QString prompt = vaultName.isEmpty() ? tr("Unlock Qafl with Windows Hello")
                                                : tr("Unlock %1 with Windows Hello").arg(vaultName);
+#else
+    const QString prompt = vaultName.isEmpty() ? tr("Unlock Qafl with Quick Unlock")
+                                               : tr("Unlock %1 with Quick Unlock").arg(vaultName);
+#endif
 
     QPointer<DatabaseOpenWidget> self(this);
     auto onQuickUnlockDone = [self, generation, uuid](QuickUnlockInterface::Outcome outcome,

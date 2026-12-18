@@ -47,7 +47,10 @@ class DatabaseOpenWidget : public DialogyWidget
 public:
     explicit DatabaseOpenWidget(QWidget* parent = nullptr);
     ~DatabaseOpenWidget() override;
-    void load(const QString& filename, bool deferCloudDownload = false, const QUuid& knownPublicUuid = QUuid());
+    void load(const QString& filename,
+              bool deferCloudDownload = false,
+              const QUuid& knownPublicUuid = QUuid(),
+              bool suppressAutoPrompt = false);
     QString filename();
     void clearForms();
     void enterKey(const QString& pw, const QString& keyFile);
@@ -63,6 +66,7 @@ public:
     bool isOnQuickUnlockScreen() const;
     bool isQuickUnlockPromptActive() const;
     bool shouldOfferQuickUnlockSetup() const;
+    void suppressAutoPromptForCurrentLoad(bool rearmOnDeactivate = false);
     void maybeAutoPromptQuickUnlock();
     void toggleQuickUnlockScreen();
     void triggerQuickUnlock();
@@ -125,6 +129,7 @@ private:
     bool m_shouldOfferQuickUnlockSetup = false;
     bool m_deferCloudDownload = false;
     bool m_helloAutoPromptedForLoad = false;
+    bool m_suppressAutoPromptUntilDeactivate = false;
     bool m_awaitingQuickUnlock = false;
     bool m_pollingHardwareKey = false;
     bool m_hasPolledHardwareKey = false;

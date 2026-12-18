@@ -346,6 +346,7 @@ private:
     QPointer<QAction> m_helloSetupAction;
     bool m_enrollingHello = false;
     quint64 m_helloEnrollGeneration = 0;
+    QUuid m_pendingEnrollUuid;
     QPointer<EntryPreviewWidget> m_previewView;
     QPointer<QSplitter> m_previewSplitter;
     QPointer<QLabel> m_searchingLabel;

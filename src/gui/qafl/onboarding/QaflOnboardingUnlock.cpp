@@ -393,6 +393,9 @@ namespace Qafl
                 if (m_usePasswordLink) {
                     connect(m_usePasswordLink, &QPushButton::clicked, this, [this] {
                         m_passwordChosen = true;
+                        if (m_page) {
+                            m_page->suppressAutoPromptForCurrentLoad(false);
+                        }
                         applyMode();
                         if (m_edit) {
                             m_edit->setFocus();

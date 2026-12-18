@@ -21,13 +21,19 @@
 #include "QuickUnlockInterface.h"
 
 #include <QByteArray>
+#include <QByteArrayView>
+#include <QSet>
 #include <QString>
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <utility>
+
+struct WindowsHelloLifecycle;
 
 class WindowsHello final : public QuickUnlockInterface
 {
@@ -67,7 +73,7 @@ public:
     // consent through the signer instead.
     using ConsentOutcomeProvider = ConsentProvider;
 
-    WindowsHello() = default;
+    WindowsHello();
     ~WindowsHello() override;
 
     bool isAvailable() const override;
@@ -98,6 +104,7 @@ public:
     void setAvailabilityProviderForTesting(AvailabilityProvider provider);
     void setConsentProviderForTesting(ConsentProvider provider);
     void setSignerForTesting(Signer signer);
+    void setAsyncSignerForTesting(bool asyncMode);
     QString sealedFilePathForTesting(const QUuid& dbUuid) const;
 
 private:
@@ -129,15 +136,14 @@ private:
 
     QByteArray deriveSessionEntropy(const QUuid& dbUuid, const SessionIdentity& session) const;
     QByteArray deriveSessionTag(const QByteArray& entropy) const;
-    QByteArray deriveWrappingKey(const QByteArray& signature, const QUuid& dbUuid) const;
-    bool readBlob(const QUuid& dbUuid, BlobHeader& out) const;
+    bool parseBlob(const QByteArray& raw, const QString& path, BlobHeader& out) const;
     LookupState inspectSealedKey(const QUuid& dbUuid, BlobHeader* outHeader = nullptr) const;
     bool finishSealWithSignature(const QUuid& dbUuid,
                                  const SessionIdentity& session,
                                  qint64 nowEpoch,
                                  const QByteArray& challenge,
                                  const QByteArray& nonce,
-                                 const QByteArray& key,
+                                 QByteArrayView key,
                                  const SignResult& sig,
                                  QString& errorOut,
                                  Outcome& outcomeOut) const;
@@ -156,24 +162,17 @@ private:
                                          qint64 masterUnlockEpoch,
                                          const QByteArray& sessionTag,
                                          const QByteArray& challenge);
-    bool encryptWithWrappingKey(const QByteArray& wrappingKey,
-                                const QByteArray& associatedData,
-                                const QByteArray& nonce,
-                                const QByteArray& plaintext,
-                                QByteArray& ciphertextOut) const;
-    bool decryptWithWrappingKey(const QByteArray& wrappingKey,
-                                const QByteArray& associatedData,
-                                const QByteArray& nonce,
-                                const QByteArray& ciphertext,
-                                QByteArray& plaintextOut) const;
     SignResult signChallenge(const QByteArray& challenge, bool allowCreate = true, quintptr parentWindowId = 0) const;
     void secureDeleteFile(const QString& path) const;
+    bool ensureDeliveryGuard() const;
 
     mutable QString m_error;
     mutable Outcome m_lastOutcome = Outcome::Success;
     mutable bool m_availabilityCacheValid = false;
     mutable bool m_cachedAvailable = false;
     mutable qint64 m_availabilityCachedAt = 0;
+    mutable std::mutex m_legacyMutex;
+    mutable QSet<QUuid> m_legacyRefreshPending;
 
     QString m_storageDirOverride;
     SessionProvider m_sessionProvider;
@@ -181,7 +180,9 @@ private:
     AvailabilityProvider m_availabilityProvider;
     ConsentProvider m_consentProvider;
     Signer m_signer;
-    std::shared_ptr<std::atomic<bool>> m_alive = std::make_shared<std::atomic<bool>>(true);
+    bool m_asyncSignerMode = false;
+    std::atomic<uint64_t> m_resetGeneration{0};
+    std::shared_ptr<WindowsHelloLifecycle> m_lifecycle;
 
     Q_DISABLE_COPY(WindowsHello)
 };

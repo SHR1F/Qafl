@@ -22,6 +22,7 @@
 #include "crypto/kdf/AesKdf.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
+#include "gui/DatabaseOpenDialog.h"
 #include "gui/DatabaseOpenWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MessageWidget.h"
@@ -33,6 +34,7 @@
 #include "keys/PasswordKey.h"
 #include "quickunlock/QuickUnlockInterface.h"
 #include "quickunlock/WindowsHello.h"
+#include "quickunlock/WindowsHelloWinRt_p.h"
 
 #include <QAction>
 #include <QApplication>
@@ -40,6 +42,7 @@
 #include <QCryptographicHash>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
@@ -51,10 +54,17 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <QToolButton>
 #include <QtEndian>
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <memory>
+#include <mutex>
 #include <stdexcept>
+#include <thread>
 
 namespace
 {
@@ -147,6 +157,7 @@ namespace
 
     void clearMockHello(WindowsHello& hello)
     {
+        hello.setAsyncSignerForTesting(false);
         hello.setStorageDirForTesting({});
         hello.setAvailabilityProviderForTesting({});
         hello.setSessionProviderForTesting({});
@@ -154,6 +165,295 @@ namespace
         hello.setConsentProviderForTesting({});
         hello.setSignerForTesting({});
     }
+
+    MessageWidget* findMainMessageWidget(DatabaseWidget& dbWidget, DatabaseOpenWidget* openWidget)
+    {
+        const auto widgets = dbWidget.findChildren<MessageWidget*>();
+        for (MessageWidget* w : widgets) {
+            if (!w || !w->objectName().isEmpty()) {
+                continue;
+            }
+            if (openWidget && openWidget->isAncestorOf(w)) {
+                continue;
+            }
+            return w;
+        }
+        return nullptr;
+    }
+
+    struct AsyncSignerGate
+    {
+        std::mutex mutex;
+        std::condition_variable cv;
+        int enteredCount = 0;
+        bool release = false;
+
+        bool waitForEntered(int expected = 1, int timeoutMs = 5000)
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            return cv.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] { return enteredCount >= expected; });
+        }
+
+        void open()
+        {
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                release = true;
+            }
+            cv.notify_all();
+        }
+
+        void waitUntilReleased()
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            ++enteredCount;
+            cv.notify_all();
+            cv.wait_for(lock, std::chrono::seconds(10), [&] { return release; });
+        }
+    };
+
+    // Minimal fake COM object + fake WinRT IAsyncOperation<FakeComResult*> for testing
+    // ComPtr, ComAsyncCompletedHandler, waitForAsyncOpBlocking, and waitForAsyncOpComPtr.
+    struct FakeComResult;
+    struct FakeComResultVtbl
+    {
+        HRESULT(STDMETHODCALLTYPE* QueryInterface)(FakeComResult* This, REFIID riid, void** ppvObject);
+        ULONG(STDMETHODCALLTYPE* AddRef)(FakeComResult* This);
+        ULONG(STDMETHODCALLTYPE* Release)(FakeComResult* This);
+    };
+    struct FakeComResult
+    {
+        const FakeComResultVtbl* lpVtbl;
+        std::atomic<ULONG> refCount{1};
+        std::atomic<int>* liveCounter = nullptr;
+        int value = 0;
+
+        static HRESULT STDMETHODCALLTYPE qi(FakeComResult* self, REFIID riid, void** ppv)
+        {
+            if (!ppv) {
+                return E_POINTER;
+            }
+            if (IsEqualGUID(riid, IID_IUnknown)) {
+                *ppv = self;
+                addRef(self);
+                return S_OK;
+            }
+            *ppv = nullptr;
+            return E_NOINTERFACE;
+        }
+        static ULONG STDMETHODCALLTYPE addRef(FakeComResult* self)
+        {
+            return self->refCount.fetch_add(1, std::memory_order_relaxed) + 1;
+        }
+        static ULONG STDMETHODCALLTYPE release(FakeComResult* self)
+        {
+            const ULONG rem = self->refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
+            if (rem == 0) {
+                if (self->liveCounter) {
+                    self->liveCounter->fetch_sub(1, std::memory_order_acq_rel);
+                }
+                delete self;
+            }
+            return rem;
+        }
+        static const FakeComResultVtbl& vtbl()
+        {
+            static const FakeComResultVtbl v{&qi, &addRef, &release};
+            return v;
+        }
+        FakeComResult(std::atomic<int>* counter, int val)
+            : lpVtbl(&vtbl())
+            , liveCounter(counter)
+            , value(val)
+        {
+            if (liveCounter) {
+                liveCounter->fetch_add(1, std::memory_order_acq_rel);
+            }
+        }
+    };
+
+    struct FakeAsyncOp
+    {
+        QaflWinRtAbi::IAsyncOp<FakeComResult*> opIface;
+        QaflWinRtAbi::IAsyncInfoC infoIface;
+        std::atomic<ULONG> refCount{1};
+        std::atomic<int>* liveOpCounter = nullptr;
+        std::atomic<int>* liveResultCounter = nullptr;
+        std::atomic<int> cancelCount{0};
+        std::mutex mutex;
+        QaflWinRtAbi::IAsyncOpCompletedHandler<FakeComResult*>* handler = nullptr;
+        bool syncCompleteInPut = false;
+        AsyncStatus completeStatus = AsyncStatus::Completed;
+        HRESULT errorCode = S_OK;
+        HRESULT putHr = S_OK;
+        int resultValue = 42;
+
+        static FakeAsyncOp* fromOp(QaflWinRtAbi::IAsyncOp<FakeComResult*>* p)
+        {
+            return reinterpret_cast<FakeAsyncOp*>(reinterpret_cast<char*>(p) - offsetof(FakeAsyncOp, opIface));
+        }
+        static FakeAsyncOp* fromInfo(QaflWinRtAbi::IAsyncInfoC* p)
+        {
+            return reinterpret_cast<FakeAsyncOp*>(reinterpret_cast<char*>(p) - offsetof(FakeAsyncOp, infoIface));
+        }
+
+        ULONG addRefImpl()
+        {
+            return refCount.fetch_add(1, std::memory_order_relaxed) + 1;
+        }
+        ULONG releaseImpl()
+        {
+            const ULONG rem = refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
+            if (rem == 0) {
+                QaflWinRtAbi::IAsyncOpCompletedHandler<FakeComResult*>* h = nullptr;
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    h = handler;
+                    handler = nullptr;
+                }
+                if (h) {
+                    h->Release();
+                }
+                if (liveOpCounter) {
+                    liveOpCounter->fetch_sub(1, std::memory_order_acq_rel);
+                }
+                delete this;
+            }
+            return rem;
+        }
+        HRESULT qiImpl(REFIID riid, void** ppv)
+        {
+            if (!ppv) {
+                return E_POINTER;
+            }
+            if (IsEqualGUID(riid, IID_IUnknown)) {
+                *ppv = &opIface;
+                addRefImpl();
+                return S_OK;
+            }
+            if (IsEqualGUID(riid, QaflWinRtAbi::kIidAsyncInfo)) {
+                *ppv = &infoIface;
+                addRefImpl();
+                return S_OK;
+            }
+            *ppv = nullptr;
+            return E_NOINTERFACE;
+        }
+
+        void fireCompleted(AsyncStatus status)
+        {
+            QaflWinRtAbi::IAsyncOpCompletedHandler<FakeComResult*>* h = nullptr;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                h = handler;
+                handler = nullptr;
+            }
+            if (h) {
+                h->Invoke(&opIface, status);
+                h->Release();
+            }
+        }
+
+        static HRESULT STDMETHODCALLTYPE opQI(QaflWinRtAbi::IAsyncOp<FakeComResult*>* p, REFIID r, void** ppv)
+        {
+            return fromOp(p)->qiImpl(r, ppv);
+        }
+        static ULONG STDMETHODCALLTYPE opAddRef(QaflWinRtAbi::IAsyncOp<FakeComResult*>* p)
+        {
+            return fromOp(p)->addRefImpl();
+        }
+        static ULONG STDMETHODCALLTYPE opRelease(QaflWinRtAbi::IAsyncOp<FakeComResult*>* p)
+        {
+            return fromOp(p)->releaseImpl();
+        }
+        static HRESULT STDMETHODCALLTYPE opPutCompleted(
+            QaflWinRtAbi::IAsyncOp<FakeComResult*>* p, QaflWinRtAbi::IAsyncOpCompletedHandler<FakeComResult*>* h)
+        {
+            auto* self = fromOp(p);
+            if (FAILED(self->putHr)) {
+                return self->putHr;
+            }
+            if (h) {
+                h->AddRef();
+            }
+            {
+                std::lock_guard<std::mutex> lock(self->mutex);
+                if (self->handler) {
+                    self->handler->Release();
+                }
+                self->handler = h;
+            }
+            if (self->syncCompleteInPut) {
+                self->fireCompleted(self->completeStatus);
+            }
+            return S_OK;
+        }
+        static HRESULT STDMETHODCALLTYPE opGetCompleted(
+            QaflWinRtAbi::IAsyncOp<FakeComResult*>* p, QaflWinRtAbi::IAsyncOpCompletedHandler<FakeComResult*>** out)
+        {
+            auto* self = fromOp(p);
+            std::lock_guard<std::mutex> lock(self->mutex);
+            if (self->handler) {
+                self->handler->AddRef();
+            }
+            *out = self->handler;
+            return S_OK;
+        }
+        static HRESULT STDMETHODCALLTYPE opGetResults(QaflWinRtAbi::IAsyncOp<FakeComResult*>* p, FakeComResult** out)
+        {
+            auto* self = fromOp(p);
+            *out = new FakeComResult(self->liveResultCounter, self->resultValue);
+            return S_OK;
+        }
+
+        static HRESULT STDMETHODCALLTYPE infoQI(QaflWinRtAbi::IAsyncInfoC* p, REFIID r, void** ppv)
+        {
+            return fromInfo(p)->qiImpl(r, ppv);
+        }
+        static ULONG STDMETHODCALLTYPE infoAddRef(QaflWinRtAbi::IAsyncInfoC* p)
+        {
+            return fromInfo(p)->addRefImpl();
+        }
+        static ULONG STDMETHODCALLTYPE infoRelease(QaflWinRtAbi::IAsyncInfoC* p)
+        {
+            return fromInfo(p)->releaseImpl();
+        }
+        static HRESULT STDMETHODCALLTYPE infoGetErrorCode(QaflWinRtAbi::IAsyncInfoC* p, HRESULT* out)
+        {
+            *out = fromInfo(p)->errorCode;
+            return S_OK;
+        }
+        static HRESULT STDMETHODCALLTYPE infoCancel(QaflWinRtAbi::IAsyncInfoC* p)
+        {
+            fromInfo(p)->cancelCount.fetch_add(1, std::memory_order_acq_rel);
+            return S_OK;
+        }
+
+        static const QaflWinRtAbi::IAsyncOpVtbl<FakeComResult*>& opVtbl()
+        {
+            static const QaflWinRtAbi::IAsyncOpVtbl<FakeComResult*> v{
+                &opQI, &opAddRef, &opRelease, nullptr, nullptr, nullptr, &opPutCompleted, &opGetCompleted, &opGetResults};
+            return v;
+        }
+        static const QaflWinRtAbi::IAsyncInfoCVtbl& infoVtbl()
+        {
+            static const QaflWinRtAbi::IAsyncInfoCVtbl v{
+                &infoQI, &infoAddRef, &infoRelease, nullptr, nullptr, nullptr, nullptr, nullptr, &infoGetErrorCode,
+                &infoCancel, nullptr};
+            return v;
+        }
+
+        FakeAsyncOp(std::atomic<int>* opCounter, std::atomic<int>* resCounter)
+            : opIface{&opVtbl()}
+            , infoIface{&infoVtbl()}
+            , liveOpCounter(opCounter)
+            , liveResultCounter(resCounter)
+        {
+            if (liveOpCounter) {
+                liveOpCounter->fetch_add(1, std::memory_order_acq_rel);
+            }
+        }
+    };
 } // namespace
 
 class TestQaflWindowsHello : public QObject
@@ -277,9 +577,9 @@ private slots:
         QVERIFY(!hello.hasKey(dbUuid));
         QVERIFY(hello.needsMasterPasswordRefresh(dbUuid));
 
-        // Attacker edits the stored master-unlock epoch (offset 12..19) to forge a fresh
-        // timestamp, then corrupts one ciphertext byte. Unlike the old DPAPI format there
-        // is no inner epoch to cross-check, so the wipe trigger here is the GCM failure.
+        // Attacker edits ONLY the stored master-unlock epoch (offset 12..19) to forge a fresh
+        // timestamp. Because masterUnlockEpoch is bound into the AES-GCM associated data, forging
+        // the outer epoch alone must fail GCM authentication and wipe the tampered blob.
         {
             QFile f(blobPath);
             QVERIFY(f.open(QIODevice::ReadWrite));
@@ -287,12 +587,6 @@ private slots:
             char forged[8];
             qToLittleEndian<qint64>(now - 10, reinterpret_cast<uchar*>(forged));
             QCOMPARE(f.write(forged, sizeof(forged)), qint64(sizeof(forged)));
-            QVERIFY(f.seek(f.size() - 20));
-            char b = 0;
-            QCOMPARE(f.read(&b, 1), qint64(1));
-            const char flipped = char(b ^ char(0xFF));
-            QVERIFY(f.seek(f.size() - 20));
-            QCOMPARE(f.write(&flipped, 1), qint64(1));
         }
 
         // Unsealing MUST fail cleanly and wipe the tampered file.
@@ -966,26 +1260,83 @@ private slots:
         }
         QVERIFY(QFileInfo::exists(blobPath));
 
-        // hasKey triggers the legacy check (secure-delete). needsMasterPasswordRefresh
-        // must be checked on a freshly written legacy blob, before hasKey wipes it.
-        QVERIFY(hello.needsMasterPasswordRefresh(dbUuid));
+        // Production order: DatabaseOpenWidget::refreshQuickUnlockUi() calls hasKey() FIRST
+        // (which secure-deletes the legacy blob), and THEN calls needsMasterPasswordRefresh().
+        // The refresh hint must still report true after hasKey() wiped the legacy file.
         QVERIFY(!hello.hasKey(dbUuid));
         QVERIFY(!QFileInfo::exists(blobPath)); // secure-deleted on inspect
+        QVERIFY(hello.needsMasterPasswordRefresh(dbUuid));
 
         QByteArray recovered;
         QVERIFY(!hello.getKey(dbUuid, recovered));
         QVERIFY(recovered.isEmpty());
         QVERIFY(!QFileInfo::exists(blobPath));
 
-        // One normal password unlock re-enrolls automatically with the new format.
+        // Verify DatabaseOpenWidget actually displays the refresh hint when loading a vault
+        // with a legacy QAFLWH01 blob on disk.
+        {
+            const QString vaultPath = dir.filePath(QStringLiteral("legacy-ui-vault.kdbx"));
+            auto db = QSharedPointer<Database>::create();
+            auto kdf = QSharedPointer<AesKdf>::create();
+            kdf->setRounds(10);
+            QVERIFY(db->changeKdf(kdf));
+            auto key = QSharedPointer<CompositeKey>::create();
+            key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("legacy-ui-pass")));
+            QVERIFY(db->setKey(key, false, false));
+            const QUuid uiUuid = db->publicUuid();
+            QString saveErr;
+            QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &saveErr), qPrintable(saveErr));
+
+            auto* globalHello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+            QVERIFY(globalHello);
+            const auto cleanup = qScopeGuard([globalHello] { clearMockHello(*globalHello); });
+            configureMockHello(*globalHello, dir.filePath(QStringLiteral("legacy-ui-store")), &session, &now);
+            const QString uiBlobPath = globalHello->sealedFilePathForTesting(uiUuid);
+            QDir().mkpath(QFileInfo(uiBlobPath).absolutePath());
+            {
+                QFile f(uiBlobPath);
+                QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+                QByteArray legacy;
+                legacy.append("QAFLWH01", 8);
+                legacy.append(QByteArray(64, char(0xCD)));
+                QCOMPARE(f.write(legacy), qint64(legacy.size()));
+            }
+
+            DatabaseOpenWidget openWidget;
+            openWidget.load(vaultPath);
+            auto* helloBtn = openWidget.findChild<QToolButton*>(QStringLiteral("qaflUnlockHelloButton"));
+            auto* helloHint = openWidget.findChild<QLabel*>(QStringLiteral("qaflUnlockHelloHint"));
+            QVERIFY(helloBtn && helloHint);
+            QVERIFY(!helloBtn->isVisibleTo(&openWidget));
+            QVERIFY(helloHint->isVisibleTo(&openWidget));
+            QVERIFY(helloHint->text().contains(QStringLiteral("master password"), Qt::CaseInsensitive));
+            QVERIFY(!QFileInfo::exists(uiBlobPath));
+        }
+
+        // One normal password unlock re-enrolls cleanly with the new format and clears the hint.
         const QByteArray secretKey = QByteArrayLiteral("REENROLLED_AFTER_LEGACY_WIPE");
         QVERIFY(hello.setKey(dbUuid, secretKey));
         QVERIFY(hello.hasKey(dbUuid));
+        QVERIFY(!hello.needsMasterPasswordRefresh(dbUuid));
         QVERIFY(hello.getKey(dbUuid, recovered));
         QCOMPARE(recovered, secretKey);
         QFile f(blobPath);
         QVERIFY(f.open(QIODevice::ReadOnly));
         QVERIFY(f.readAll().startsWith(QByteArrayLiteral("QHW2HB02")));
+
+        // Verify reset() also clears a pending legacy-refresh state.
+        {
+            const QUuid resetUuid = QUuid::createUuid();
+            const QString resetBlob = hello.sealedFilePathForTesting(resetUuid);
+            QFile rf(resetBlob);
+            QVERIFY(rf.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            rf.write(QByteArrayLiteral("QAFLWH01") + QByteArray(32, char(0xEF)));
+            rf.close();
+            QVERIFY(!hello.hasKey(resetUuid));
+            QVERIFY(hello.needsMasterPasswordRefresh(resetUuid));
+            hello.reset(resetUuid);
+            QVERIFY(!hello.needsMasterPasswordRefresh(resetUuid));
+        }
     }
 
     void helloSetupCancelKeepsVaultOpen()
@@ -1082,11 +1433,17 @@ private slots:
             unlockBtn->click();
             QTRY_VERIFY(!dbWidget.isLocked());
 
-            // Clicking setup when signer throws leaves vault open and shows fallback message.
+            // Clicking setup when signer throws leaves vault open, hides setup banner, and shows fallback message.
+            auto* setupBanner = dbWidget.findChild<MessageWidget*>(QStringLiteral("qaflHelloSetupBanner"));
+            auto* mainMsg = findMainMessageWidget(dbWidget, openWidget);
+            QVERIFY(setupBanner && mainMsg);
             setupAction->trigger();
             QCoreApplication::processEvents();
             QVERIFY(!dbWidget.isLocked());
             QVERIFY(!hello->hasKey(dbUuid));
+            QVERIFY(!setupBanner->isVisibleTo(&dbWidget));
+            QVERIFY(mainMsg->isVisibleTo(&dbWidget));
+            QVERIFY(mainMsg->text().contains(QStringLiteral("master password"), Qt::CaseInsensitive));
         }
 
         // 2. Custom injected QuickUnlockInterface whose enroll and unlock both throw.
@@ -1133,12 +1490,18 @@ private slots:
         auto* openMsg = openWidget->findChild<MessageWidget*>(QStringLiteral("messageWidget"));
         QVERIFY(edit && unlockBtn && setupAction && openMsg);
 
+        auto* setupBanner2 = dbWidget.findChild<MessageWidget*>(QStringLiteral("qaflHelloSetupBanner"));
+        auto* mainMsg2 = findMainMessageWidget(dbWidget, openWidget);
+        QVERIFY(setupBanner2 && mainMsg2);
         edit->setText(QStringLiteral("survivor-pass"));
         unlockBtn->click();
         QTRY_VERIFY(!dbWidget.isLocked());
         setupAction->trigger();
         QCoreApplication::processEvents();
         QVERIFY(!dbWidget.isLocked());
+        QVERIFY(!setupBanner2->isVisibleTo(&dbWidget));
+        QVERIFY(mainMsg2->isVisibleTo(&dbWidget));
+        QVERIFY(mainMsg2->text().contains(QStringLiteral("master password"), Qt::CaseInsensitive));
 
         // Unlocking when requestKeyAsync throws falls back to master password and still opens the vault.
         throwingBackend.pretendHasKey = true;
@@ -1283,6 +1646,727 @@ private slots:
         QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Balanced);
         QVERIFY(config()->get(Config::Security_QuickUnlock).toBool());
         QVERIFY(presetBalanced->isChecked());
+
+        // Clicking preset segment buttons directly keeps UnlockPreset, Security_QuickUnlock,
+        // the checkbox, and stored keys in sync.
+        QVERIFY(hello->setKey(dbUuid, QByteArrayLiteral("SEGMENT_TEST_KEY")));
+        QVERIFY(hello->hasKey(dbUuid));
+
+        presetStrict->click();
+        QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Strict);
+        QVERIFY(!config()->get(Config::Security_QuickUnlock).toBool());
+        QVERIFY(!quickCheck->isChecked());
+        QVERIFY(presetStrict->isChecked());
+        QVERIFY(!hello->hasKey(dbUuid));
+
+        presetConvenient->click();
+        QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Convenient);
+        QVERIFY(config()->get(Config::Security_QuickUnlock).toBool());
+        QVERIFY(quickCheck->isChecked());
+        QVERIFY(presetConvenient->isChecked());
+
+        presetBalanced->click();
+        QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Balanced);
+        QVERIFY(config()->get(Config::Security_QuickUnlock).toBool());
+        QVERIFY(quickCheck->isChecked());
+        QVERIFY(presetBalanced->isChecked());
+    }
+
+    void cleanKdbx4RemainsUnmodifiedOnCancelledOrFailedHelloSetup()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("clean-kdbx4-setup.kdbx"));
+
+        // Create a KDBX 4 vault WITHOUT KPXC_PUBLIC_UUID.
+        {
+            auto seed = QSharedPointer<Database>::create();
+            auto kdf = QSharedPointer<AesKdf>::create();
+            kdf->setRounds(1);
+            QVERIFY(seed->changeKdf(kdf));
+            auto key = QSharedPointer<CompositeKey>::create();
+            key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("clean-kdbx4-pass")));
+            QVERIFY(seed->setKey(key, false, false));
+            QString saveErr;
+            QVERIFY2(seed->saveAs(vaultPath, Database::Atomic, {}, &saveErr), qPrintable(saveErr));
+            QVERIFY(!seed->publicCustomData().contains(QStringLiteral("KPXC_PUBLIC_UUID")));
+        }
+
+        auto session = makeSession(0xc001, 133800000000000030ULL, QByteArrayLiteral("S-1-5-5-0-c001"));
+        qint64 now = 1770000000;
+        auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+        QVERIFY(hello);
+        const auto cleanup = qScopeGuard([hello] {
+            clearMockHello(*hello);
+            config()->set(Config::AutoSaveOnExit, true);
+        });
+        configureMockHello(*hello, dir.filePath(QStringLiteral("hello-clean")), &session, &now);
+        config()->set(Config::AutoSaveOnExit, false);
+
+        DatabaseWidget dbWidget(vaultPath);
+        auto* openWidget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+        auto* setupBanner = dbWidget.findChild<MessageWidget*>(QStringLiteral("qaflHelloSetupBanner"));
+        auto* setupAction = dbWidget.findChild<QAction*>(QStringLiteral("qaflHelloSetupAction"));
+        QVERIFY(openWidget && setupBanner && setupAction);
+        auto* edit = openWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        auto* unlockBtn =
+            openWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+        QVERIFY(edit && unlockBtn);
+
+        // 1. Cancel setup -> vault stays clean and KPXC_PUBLIC_UUID is NOT inserted.
+        hello->setSignerForTesting(makeCancelingSigner());
+        dbWidget.switchToOpenDatabase();
+        edit->setText(QStringLiteral("clean-kdbx4-pass"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+        QTRY_VERIFY(setupBanner->isVisibleTo(&dbWidget));
+        QVERIFY(!dbWidget.database()->isModified());
+
+        setupAction->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(!dbWidget.database()->isModified());
+        QVERIFY(!dbWidget.database()->publicCustomData().contains(QStringLiteral("KPXC_PUBLIC_UUID")));
+        // Lock succeeds without popping a "Save changes?" modal because the vault is still clean.
+        QVERIFY(dbWidget.lock());
+        QVERIFY(dbWidget.isLocked());
+
+        // 2. Failing setup -> vault STILL stays clean and KPXC_PUBLIC_UUID is NOT inserted.
+        hello->setSignerForTesting([](const QByteArray&) {
+            WindowsHello::SignResult r;
+            r.ok = false;
+            r.error = QStringLiteral("Simulated Hello error");
+            return r;
+        });
+        edit->setText(QStringLiteral("clean-kdbx4-pass"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+        QTRY_VERIFY(setupBanner->isVisibleTo(&dbWidget));
+        setupAction->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(!dbWidget.database()->isModified());
+        QVERIFY(!dbWidget.database()->publicCustomData().contains(QStringLiteral("KPXC_PUBLIC_UUID")));
+        QVERIFY(dbWidget.lock());
+
+        // 3. Succeeding setup -> inserts KPXC_PUBLIC_UUID, marks modified, and stores sealed key.
+        hello->setSignerForTesting(makeDeterministicSigner());
+        edit->setText(QStringLiteral("clean-kdbx4-pass"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+        QTRY_VERIFY(setupBanner->isVisibleTo(&dbWidget));
+        setupAction->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(dbWidget.database()->isModified());
+        QVERIFY(dbWidget.database()->publicCustomData().contains(QStringLiteral("KPXC_PUBLIC_UUID")));
+        const QUuid persistedUuid = DatabaseOpenWidget::existingPublicUuid(dbWidget.database().data());
+        QVERIFY(!persistedUuid.isNull());
+        QVERIFY(hello->hasKey(persistedUuid));
+    }
+
+    void lockOnVisibleWindowSuppressesAutoPromptAndUsePasswordWorks()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("visible-lock-vault.kdbx"));
+
+        auto db = QSharedPointer<Database>::create();
+        auto kdf = QSharedPointer<AesKdf>::create();
+        kdf->setRounds(10);
+        QVERIFY(db->changeKdf(kdf));
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("visible-lock-pass")));
+        QVERIFY(db->setKey(key, false, false));
+        const QUuid dbUuid = db->publicUuid();
+        QString saveErr;
+        QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &saveErr), qPrintable(saveErr));
+
+        auto session = makeSession(0xc002, 133800000000000031ULL, QByteArrayLiteral("S-1-5-5-0-c002"));
+        qint64 now = 1770000000;
+        int signCalls = 0;
+
+        auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+        QVERIFY(hello);
+        const auto cleanup = qScopeGuard([hello] { clearMockHello(*hello); });
+        configureMockHello(*hello, dir.filePath(QStringLiteral("hello-visible-lock")), &session, &now);
+        hello->setSignerForTesting([&signCalls](const QByteArray& challenge) {
+            ++signCalls;
+            return deterministicFakeSign(challenge);
+        });
+        QVERIFY(hello->setKey(dbUuid, key->serialize()));
+        signCalls = 0;
+
+        DatabaseWidget dbWidget(vaultPath);
+        auto* openWidget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+        QVERIFY(openWidget);
+        auto* edit = openWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        auto* unlockBtn =
+            openWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+        auto* usePassword = openWidget->findChild<QPushButton*>(QStringLiteral("qaflUnlockUsePassword"));
+        auto* moreLink = openWidget->findChild<QPushButton*>(QStringLiteral("qaflUnlockMore"));
+        QVERIFY(edit && unlockBtn && usePassword && moreLink);
+
+        // Unlock first so we can lock while the window is shown and active.
+        dbWidget.performUnlockDatabase(QStringLiteral("visible-lock-pass"));
+        QVERIFY(!dbWidget.isLocked());
+        dbWidget.show();
+        dbWidget.activateWindow();
+        QApplication::processEvents();
+
+        // Locking on a visible active window must NOT auto-prompt Windows Hello after 80ms!
+        QVERIFY(dbWidget.lock());
+        QVERIFY(dbWidget.isLocked());
+        QTest::qWait(160);
+        QCOMPARE(signCalls, 0);
+        QVERIFY(dbWidget.isLocked());
+        QTRY_VERIFY(usePassword->isVisibleTo(openWidget));
+        QVERIFY(!edit->isVisibleTo(openWidget));
+        QVERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
+
+        // Clicking "Use password instead" directly from Hello-primary mode reveals the password
+        // field and unlocks without invoking Windows Hello.
+        usePassword->click();
+        QApplication::processEvents();
+        QVERIFY(edit->isVisibleTo(openWidget));
+        QVERIFY(moreLink->isVisibleTo(openWidget));
+        QVERIFY(!usePassword->isVisibleTo(openWidget));
+        QVERIFY(!unlockBtn->text().contains(QStringLiteral("Windows Hello")));
+        edit->setText(QStringLiteral("visible-lock-pass"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+        QCOMPARE(signCalls, 0);
+
+        // Locking again lands calmly on Hello-primary; manual click unlocks via Windows Hello.
+        QVERIFY(dbWidget.lock());
+        QTest::qWait(160);
+        QCOMPARE(signCalls, 0);
+        QTRY_VERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+        QCOMPARE(signCalls, 1);
+
+        // Verify leaving & returning to the locked window re-arms auto-prompt when active.
+        QVERIFY(dbWidget.lock());
+        QTest::qWait(120);
+        QCOMPARE(signCalls, 1);
+        QEvent deactivateEvt(QEvent::WindowDeactivate);
+        QApplication::sendEvent(openWidget, &deactivateEvt);
+        if (dbWidget.isActiveWindow()) {
+            QEvent activateEvt(QEvent::WindowActivate);
+            QApplication::sendEvent(openWidget, &activateEvt);
+            QTRY_VERIFY(!dbWidget.isLocked());
+            QCOMPARE(signCalls, 2);
+        }
+        dbWidget.hide();
+    }
+
+    void databaseOpenDialogPropagatesHelloSetupBanner()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("dialog-unlock-vault.kdbx"));
+
+        auto db = QSharedPointer<Database>::create();
+        auto kdf = QSharedPointer<AesKdf>::create();
+        kdf->setRounds(10);
+        QVERIFY(db->changeKdf(kdf));
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("dialog-unlock-pass")));
+        QVERIFY(db->setKey(key, false, false));
+        QString saveErr;
+        QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &saveErr), qPrintable(saveErr));
+
+        auto session = makeSession(0xc003, 133800000000000032ULL, QByteArrayLiteral("S-1-5-5-0-c003"));
+        qint64 now = 1770000000;
+        auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+        QVERIFY(hello);
+        const auto cleanup = qScopeGuard([hello] { clearMockHello(*hello); });
+        configureMockHello(*hello, dir.filePath(QStringLiteral("hello-dialog")), &session, &now);
+
+        DatabaseWidget dbWidget(vaultPath);
+        QVERIFY(dbWidget.isLocked());
+        auto* setupBanner = dbWidget.findChild<MessageWidget*>(QStringLiteral("qaflHelloSetupBanner"));
+        QVERIFY(setupBanner);
+        QVERIFY(!setupBanner->isVisibleTo(&dbWidget));
+
+        DatabaseOpenDialog openDialog;
+        openDialog.addDatabaseTab(&dbWidget);
+        openDialog.setActiveDatabaseTab(&dbWidget);
+        auto* dialogOpenWidget = openDialog.findChild<DatabaseOpenWidget*>();
+        QVERIFY(dialogOpenWidget);
+        auto* edit = dialogOpenWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        auto* unlockBtn =
+            dialogOpenWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+        QVERIFY(edit && unlockBtn);
+
+        edit->setText(QStringLiteral("dialog-unlock-pass"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+        QTRY_VERIFY(setupBanner->isVisibleTo(&dbWidget));
+        QVERIFY(setupBanner->text().contains(QStringLiteral("Windows Hello")));
+    }
+
+    void asyncWorkerPipelineRacesAndLifecycle()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("async-race-vault.kdbx"));
+
+        QUuid vaultUuid;
+        QByteArray vaultKeyBytes;
+        {
+            auto db = QSharedPointer<Database>::create();
+            auto kdf = QSharedPointer<AesKdf>::create();
+            kdf->setRounds(10);
+            QVERIFY(db->changeKdf(kdf));
+            auto key = QSharedPointer<CompositeKey>::create();
+            key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("async-race-pass")));
+            QVERIFY(db->setKey(key, false, false));
+            vaultUuid = db->publicUuid();
+            vaultKeyBytes = key->serialize();
+            QString saveErr;
+            QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &saveErr), qPrintable(saveErr));
+        }
+
+        auto session = makeSession(0xd001, 133800000000000040ULL, QByteArrayLiteral("S-1-5-5-0-d001"));
+        qint64 now = 1770000000;
+
+        // (a) Async worker round-trip: signer runs off GUI thread, callback delivers on GUI thread.
+        {
+            WindowsHello hello;
+            configureMockHello(hello, dir.filePath(QStringLiteral("async-rt")), &session, &now);
+            hello.setAsyncSignerForTesting(true);
+            QThread* guiThread = QCoreApplication::instance()->thread();
+            std::atomic<bool> signerOffGui{false};
+            hello.setSignerForTesting([guiThread, &signerOffGui](const QByteArray& challenge) {
+                signerOffGui.store(QThread::currentThread() != guiThread, std::memory_order_release);
+                return deterministicFakeSign(challenge);
+            });
+
+            bool setDone = false;
+            QuickUnlockInterface::Outcome setOutcome = QuickUnlockInterface::Outcome::Error;
+            bool setCallbackOnGui = false;
+            hello.setKeyAsync(vaultUuid, vaultKeyBytes, 0, [&](QuickUnlockInterface::Outcome o, const QString&) {
+                setCallbackOnGui = (QThread::currentThread() == guiThread);
+                setOutcome = o;
+                setDone = true;
+            });
+            QTRY_VERIFY(setDone);
+            QVERIFY(signerOffGui.load(std::memory_order_acquire));
+            QVERIFY(setCallbackOnGui);
+            QCOMPARE(setOutcome, QuickUnlockInterface::Outcome::Success);
+            QVERIFY(hello.hasKey(vaultUuid));
+
+            signerOffGui.store(false, std::memory_order_release);
+            bool getDone = false;
+            QuickUnlockInterface::Outcome getOutcome = QuickUnlockInterface::Outcome::Error;
+            QByteArray recovered;
+            bool getCallbackOnGui = false;
+            hello.requestKeyAsync(vaultUuid,
+                                  0,
+                                  {},
+                                  [&](QuickUnlockInterface::Outcome o, const QByteArray& k, const QString&) {
+                                      getCallbackOnGui = (QThread::currentThread() == guiThread);
+                                      getOutcome = o;
+                                      recovered = k;
+                                      getDone = true;
+                                  });
+            QTRY_VERIFY(getDone);
+            QVERIFY(signerOffGui.load(std::memory_order_acquire));
+            QVERIFY(getCallbackOnGui);
+            QCOMPARE(getOutcome, QuickUnlockInterface::Outcome::Success);
+            QCOMPARE(recovered, vaultKeyBytes);
+        }
+
+        // (b) Destroying WindowsHello mid-flight drops delivery cleanly without UAF or disk write.
+        {
+            const QUuid ephemeralUuid = QUuid::createUuid();
+            const QString storeDir = dir.filePath(QStringLiteral("async-destroy-hello"));
+            auto gate = std::make_shared<AsyncSignerGate>();
+            auto callbackInvoked = std::make_shared<std::atomic<bool>>(false);
+            QString blobPath;
+
+            {
+                auto hello = std::make_unique<WindowsHello>();
+                configureMockHello(*hello, storeDir, &session, &now);
+                hello->setAsyncSignerForTesting(true);
+                blobPath = hello->sealedFilePathForTesting(ephemeralUuid);
+                hello->setSignerForTesting([gate](const QByteArray& challenge) {
+                    gate->waitUntilReleased();
+                    return deterministicFakeSign(challenge);
+                });
+                hello->setKeyAsync(ephemeralUuid,
+                                   vaultKeyBytes,
+                                   0,
+                                   [callbackInvoked](QuickUnlockInterface::Outcome, const QString&) {
+                                       callbackInvoked->store(true, std::memory_order_release);
+                                   });
+                QVERIFY(gate->waitForEntered());
+                // Destroy WindowsHello while worker is still inside signer!
+                hello.reset();
+            }
+            gate->open();
+            QTest::qWait(80);
+            QVERIFY(!callbackInvoked->load(std::memory_order_acquire));
+            QVERIFY(!QFileInfo::exists(blobPath));
+        }
+
+        // (c) Destroying DatabaseWidget mid-enrollment leaves no blob and never crashes.
+        {
+            auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+            QVERIFY(hello);
+            const auto cleanup = qScopeGuard([hello] { clearMockHello(*hello); });
+            configureMockHello(*hello, dir.filePath(QStringLiteral("async-destroy-widget")), &session, &now);
+            hello->setAsyncSignerForTesting(true);
+            auto gate = std::make_shared<AsyncSignerGate>();
+            hello->setSignerForTesting([gate](const QByteArray& challenge) {
+                gate->waitUntilReleased();
+                return deterministicFakeSign(challenge);
+            });
+
+            auto dbWidget = std::make_unique<DatabaseWidget>(vaultPath);
+            auto* openWidget = dbWidget->findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+            auto* setupAction = dbWidget->findChild<QAction*>(QStringLiteral("qaflHelloSetupAction"));
+            QVERIFY(openWidget && setupAction);
+            auto* edit = openWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+            auto* unlockBtn =
+                openWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+            dbWidget->switchToOpenDatabase();
+            edit->setText(QStringLiteral("async-race-pass"));
+            unlockBtn->click();
+            QTRY_VERIFY(!dbWidget->isLocked());
+
+            setupAction->trigger();
+            QVERIFY(gate->waitForEntered());
+            dbWidget.reset(); // Destroy widget while Hello worker is in flight.
+            gate->open();
+            QTest::qWait(80);
+            QVERIFY(!hello->hasKey(vaultUuid));
+            QVERIFY(!QFileInfo::exists(hello->sealedFilePathForTesting(vaultUuid)));
+        }
+
+        // (d) Locking vault mid-enrollment + double-clicking setup while in flight.
+        {
+            auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+            QVERIFY(hello);
+            const auto cleanup = qScopeGuard([hello] { clearMockHello(*hello); });
+            configureMockHello(*hello, dir.filePath(QStringLiteral("async-lock-mid-enroll")), &session, &now);
+            hello->setAsyncSignerForTesting(true);
+            auto gate = std::make_shared<AsyncSignerGate>();
+            std::atomic<int> signCalls{0};
+            hello->setSignerForTesting([gate, &signCalls](const QByteArray& challenge) {
+                signCalls.fetch_add(1, std::memory_order_acq_rel);
+                gate->waitUntilReleased();
+                return deterministicFakeSign(challenge);
+            });
+
+            DatabaseWidget dbWidget(vaultPath);
+            auto* openWidget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+            auto* setupAction = dbWidget.findChild<QAction*>(QStringLiteral("qaflHelloSetupAction"));
+            QVERIFY(openWidget && setupAction);
+            auto* edit = openWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+            auto* unlockBtn =
+                openWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+            dbWidget.switchToOpenDatabase();
+            edit->setText(QStringLiteral("async-race-pass"));
+            unlockBtn->click();
+            QTRY_VERIFY(!dbWidget.isLocked());
+
+            setupAction->trigger();
+            QVERIFY(gate->waitForEntered());
+            // Double-click / re-trigger while enrollment is in flight must be ignored.
+            QVERIFY(!setupAction->isEnabled());
+            setupAction->trigger();
+            QCOMPARE(signCalls.load(std::memory_order_acquire), 1);
+
+            // Lock while enrollment is in flight -> cancels enrollment and prevents blob write.
+            QVERIFY(dbWidget.lock());
+            gate->open();
+            QTest::qWait(80);
+            QVERIFY(dbWidget.isLocked());
+            QCOMPARE(signCalls.load(std::memory_order_acquire), 1);
+            QVERIFY(!hello->hasKey(vaultUuid));
+            QVERIFY(!QFileInfo::exists(hello->sealedFilePathForTesting(vaultUuid)));
+        }
+
+        // (e) Switching to Strict mid-enrollment aborts and writes nothing to disk.
+        {
+            auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+            QVERIFY(hello);
+            const auto cleanup = qScopeGuard([hello] {
+                clearMockHello(*hello);
+                config()->set(Config::Security_QuickUnlock, true);
+                Qafl::Settings::setUnlockPreset(Qafl::Settings::UnlockPreset::Balanced);
+            });
+            configureMockHello(*hello, dir.filePath(QStringLiteral("async-strict-enroll")), &session, &now);
+            hello->setAsyncSignerForTesting(true);
+            auto gate = std::make_shared<AsyncSignerGate>();
+            hello->setSignerForTesting([gate](const QByteArray& challenge) {
+                gate->waitUntilReleased();
+                return deterministicFakeSign(challenge);
+            });
+
+            bool done = false;
+            QuickUnlockInterface::Outcome outcome = QuickUnlockInterface::Outcome::Success;
+            hello->setKeyAsync(vaultUuid, vaultKeyBytes, 0, [&](QuickUnlockInterface::Outcome o, const QString&) {
+                outcome = o;
+                done = true;
+            });
+            QVERIFY(gate->waitForEntered());
+            Qafl::Settings::setUnlockPreset(Qafl::Settings::UnlockPreset::Strict);
+            gate->open();
+            QTRY_VERIFY(done);
+            QCOMPARE(outcome, QuickUnlockInterface::Outcome::Unavailable);
+            QVERIFY(!QFileInfo::exists(hello->sealedFilePathForTesting(vaultUuid)));
+        }
+
+        // (f) Switching to Strict or calling reset(uuid) mid-unlock aborts without decrypting.
+        {
+            auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+            QVERIFY(hello);
+            const auto cleanup = qScopeGuard([hello] {
+                clearMockHello(*hello);
+                config()->set(Config::Security_QuickUnlock, true);
+                Qafl::Settings::setUnlockPreset(Qafl::Settings::UnlockPreset::Balanced);
+            });
+            configureMockHello(*hello, dir.filePath(QStringLiteral("async-strict-unlock")), &session, &now);
+            QVERIFY(hello->setKey(vaultUuid, vaultKeyBytes));
+
+            // Subcase 1: reset(uuid) mid-requestKeyAsync.
+            auto gate1 = std::make_shared<AsyncSignerGate>();
+            hello->setAsyncSignerForTesting(true);
+            hello->setSignerForTesting([gate1](const QByteArray& challenge) {
+                gate1->waitUntilReleased();
+                return deterministicFakeSign(challenge);
+            });
+            bool done1 = false;
+            QuickUnlockInterface::Outcome outcome1 = QuickUnlockInterface::Outcome::Success;
+            QByteArray key1;
+            hello->requestKeyAsync(vaultUuid,
+                                   0,
+                                   {},
+                                   [&](QuickUnlockInterface::Outcome o, const QByteArray& k, const QString&) {
+                                       outcome1 = o;
+                                       key1 = k;
+                                       done1 = true;
+                                   });
+            QVERIFY(gate1->waitForEntered());
+            hello->reset(vaultUuid);
+            gate1->open();
+            QTRY_VERIFY(done1);
+            QCOMPARE(outcome1, QuickUnlockInterface::Outcome::Unavailable);
+            QVERIFY(key1.isEmpty());
+
+            // Subcase 2: switch to Strict mid-unlock in DatabaseOpenWidget.
+            hello->setAsyncSignerForTesting(false);
+            hello->setSignerForTesting(makeDeterministicSigner());
+            QVERIFY(hello->setKey(vaultUuid, vaultKeyBytes));
+
+            auto gate2 = std::make_shared<AsyncSignerGate>();
+            hello->setAsyncSignerForTesting(true);
+            hello->setSignerForTesting([gate2](const QByteArray& challenge) {
+                gate2->waitUntilReleased();
+                return deterministicFakeSign(challenge);
+            });
+
+            DatabaseWidget dbWidget(vaultPath);
+            auto* openWidget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+            QVERIFY(openWidget);
+            dbWidget.switchToOpenDatabase();
+            QVERIFY(openWidget->canPerformQuickUnlock());
+
+            openWidget->triggerQuickUnlock();
+            QVERIFY(gate2->waitForEntered());
+            QVERIFY(openWidget->isQuickUnlockPromptActive());
+
+            Qafl::Settings::setUnlockPreset(Qafl::Settings::UnlockPreset::Strict);
+            QVERIFY(!openWidget->unlockingDatabase()); // UI immediately unlocked for master password
+            gate2->open();
+            QTest::qWait(80);
+            QVERIFY(dbWidget.isLocked());
+            QVERIFY(!hello->hasKey(vaultUuid));
+        }
+
+        // (g) Off-GUI-thread setKey()/getKey() fall back safely without touching GUI QEventLoop.
+        {
+            WindowsHello hello;
+            configureMockHello(hello, dir.filePath(QStringLiteral("off-gui-thread")), &session, &now);
+            hello.setAsyncSignerForTesting(true);
+            hello.setConsentProviderForTesting({});
+            bool setOk = false;
+            bool getOk = false;
+            QByteArray recovered;
+            std::thread worker([&] {
+                setOk = hello.setKey(vaultUuid, vaultKeyBytes);
+                getOk = hello.getKey(vaultUuid, recovered);
+            });
+            worker.join();
+            QVERIFY(setOk);
+            QVERIFY(getOk);
+            QCOMPARE(recovered, vaultKeyBytes);
+        }
+    }
+
+    void winRtAsyncWaiterAndComRefCounts()
+    {
+        using namespace QaflWinRtAbi;
+
+        const GUID kFakeHandlerIid = {0x11111111, 0x2222, 0x3333, {0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb}};
+        std::atomic<int> liveOps{0};
+        std::atomic<int> liveResults{0};
+
+        // (a) ComPtr self-reset guard must not double-Release or destroy the object.
+        {
+            auto* raw = new FakeComResult(&liveResults, 7);
+            ComPtr<FakeComResult> ptr(raw);
+            QCOMPARE(liveResults.load(), 1);
+            ptr.reset(raw);
+            QCOMPARE(liveResults.load(), 1);
+            QCOMPARE(ptr.get(), raw);
+            ptr.reset();
+            QCOMPARE(liveResults.load(), 0);
+        }
+
+        // (b) Synchronous completion inside put_Completed.
+        {
+            auto* fakeOp = new FakeAsyncOp(&liveOps, &liveResults);
+            fakeOp->syncCompleteInPut = true;
+            fakeOp->completeStatus = AsyncStatus::Completed;
+            fakeOp->resultValue = 101;
+            ComPtr<IAsyncOp<FakeComResult*>> opGuard(&fakeOp->opIface);
+
+            ComPtr<FakeComResult> result;
+            HRESULT errCode = E_FAIL;
+            const AsyncWaitStatus st =
+                waitForAsyncOpComPtr(opGuard.get(), kFakeHandlerIid, 2000, result, nullptr, &errCode);
+            QCOMPARE(st, AsyncWaitStatus::Completed);
+            QCOMPARE(errCode, S_OK);
+            QVERIFY(result);
+            QCOMPARE(result->value, 101);
+            result.reset();
+            opGuard.reset();
+            QCOMPARE(liveOps.load(), 0);
+            QCOMPARE(liveResults.load(), 0);
+        }
+
+        // (c) Asynchronous completion from another thread.
+        {
+            auto* fakeOp = new FakeAsyncOp(&liveOps, &liveResults);
+            fakeOp->resultValue = 202;
+            ComPtr<IAsyncOp<FakeComResult*>> opGuard(&fakeOp->opIface);
+            fakeOp->addRefImpl(); // worker thread holds ref until fireCompleted finishes
+            std::thread completer([fakeOp] {
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                fakeOp->fireCompleted(AsyncStatus::Completed);
+                fakeOp->releaseImpl();
+            });
+
+            ComPtr<FakeComResult> result;
+            const AsyncWaitStatus st = waitForAsyncOpComPtr(opGuard.get(), kFakeHandlerIid, 2000, result);
+            completer.join();
+            QCOMPARE(st, AsyncWaitStatus::Completed);
+            QVERIFY(result);
+            QCOMPARE(result->value, 202);
+            result.reset();
+            opGuard.reset();
+            QCOMPARE(liveOps.load(), 0);
+            QCOMPARE(liveResults.load(), 0);
+        }
+
+        // (d) AsyncStatus::Canceled.
+        {
+            auto* fakeOp = new FakeAsyncOp(&liveOps, &liveResults);
+            fakeOp->syncCompleteInPut = true;
+            fakeOp->completeStatus = AsyncStatus::Canceled;
+            ComPtr<IAsyncOp<FakeComResult*>> opGuard(&fakeOp->opIface);
+
+            ComPtr<FakeComResult> result;
+            const AsyncWaitStatus st = waitForAsyncOpComPtr(opGuard.get(), kFakeHandlerIid, 2000, result);
+            QCOMPARE(st, AsyncWaitStatus::Canceled);
+            QVERIFY(!result);
+            opGuard.reset();
+            QCOMPARE(liveOps.load(), 0);
+            QCOMPARE(liveResults.load(), 0);
+        }
+
+        // (e) AsyncStatus::Error extracts IAsyncInfo::get_ErrorCode for selective window fallback.
+        {
+            auto* fakeOp = new FakeAsyncOp(&liveOps, &liveResults);
+            fakeOp->syncCompleteInPut = true;
+            fakeOp->completeStatus = AsyncStatus::Error;
+            fakeOp->errorCode = E_INVALIDARG;
+            ComPtr<IAsyncOp<FakeComResult*>> opGuard(&fakeOp->opIface);
+
+            ComPtr<FakeComResult> result;
+            HRESULT errCode = S_OK;
+            const AsyncWaitStatus st =
+                waitForAsyncOpComPtr(opGuard.get(), kFakeHandlerIid, 2000, result, nullptr, &errCode);
+            QCOMPARE(st, AsyncWaitStatus::Error);
+            QCOMPARE(errCode, E_INVALIDARG);
+            QVERIFY(isWindowInteropFallbackError(errCode));
+            QVERIFY(!isWindowInteropFallbackError(E_FAIL));
+            QVERIFY(!result);
+            opGuard.reset();
+            QCOMPARE(liveOps.load(), 0);
+            QCOMPARE(liveResults.load(), 0);
+        }
+
+        // (f) Timeout followed by late Invoke: cancels op, drops late COM result without leak.
+        {
+            auto* fakeOp = new FakeAsyncOp(&liveOps, &liveResults);
+            fakeOp->resultValue = 303;
+            ComPtr<IAsyncOp<FakeComResult*>> opGuard(&fakeOp->opIface);
+
+            ComPtr<FakeComResult> result;
+            const AsyncWaitStatus st = waitForAsyncOpComPtr(opGuard.get(), kFakeHandlerIid, 30, result);
+            QCOMPARE(st, AsyncWaitStatus::TimedOut);
+            QCOMPARE(fakeOp->cancelCount.load(), 1);
+            QVERIFY(!result);
+
+            // Late Invoke arrives after timeout: must NOT crash or leak FakeComResult.
+            fakeOp->fireCompleted(AsyncStatus::Completed);
+            opGuard.reset();
+            QCOMPARE(liveOps.load(), 0);
+            QCOMPARE(liveResults.load(), 0);
+        }
+
+        // (g) External CancelToken wakes wait immediately and invokes IAsyncInfo::Cancel().
+        {
+            auto* fakeOp = new FakeAsyncOp(&liveOps, &liveResults);
+            ComPtr<IAsyncOp<FakeComResult*>> opGuard(&fakeOp->opIface);
+            CancelToken token;
+            std::thread canceler([&token] {
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                token.cancel();
+            });
+
+            ComPtr<FakeComResult> result;
+            const AsyncWaitStatus st =
+                waitForAsyncOpComPtr(opGuard.get(), kFakeHandlerIid, 5000, result, token.event);
+            canceler.join();
+            QCOMPARE(st, AsyncWaitStatus::Canceled);
+            QCOMPARE(fakeOp->cancelCount.load(), 1);
+            QVERIFY(!result);
+
+            fakeOp->fireCompleted(AsyncStatus::Completed);
+            opGuard.reset();
+            QCOMPARE(liveOps.load(), 0);
+            QCOMPARE(liveResults.load(), 0);
+        }
+
+        // (h) Throwing callback inside ComAsyncCompletedHandler::Invoke is caught and returns E_FAIL.
+        {
+            auto* handler = new ComAsyncCompletedHandler<FakeComResult*>(
+                kFakeHandlerIid, [](IAsyncOp<FakeComResult*>*, AsyncStatus) {
+                    throw std::runtime_error("simulated handler exception");
+                });
+            void* qiOut = nullptr;
+            QCOMPARE(handler->QueryInterface(kFakeHandlerIid, &qiOut), S_OK);
+            QVERIFY(qiOut != nullptr);
+            static_cast<IUnknown*>(qiOut)->Release();
+
+            const HRESULT hr = handler->Invoke(nullptr, AsyncStatus::Completed);
+            QCOMPARE(hr, E_FAIL);
+            QCOMPARE(handler->Release(), ULONG(0));
+        }
     }
 };
 

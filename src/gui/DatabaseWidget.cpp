@@ -328,6 +328,7 @@ DatabaseWidget::DatabaseWidget(const QString& filePath, QWidget* parent)
 
 DatabaseWidget::~DatabaseWidget()
 {
+    dismissQuickUnlockSetup();
 #ifdef KPXC_FEATURE_NETWORK
     detachCloudSync(); // QAFL-HOOK: stop background sync before clearing database
 #endif
@@ -2644,7 +2645,7 @@ bool DatabaseWidget::lock()
     const QUuid lockedUuid = DatabaseOpenWidget::existingPublicUuid(m_db.data());
     endSearch();
     clearAllWidgets();
-    m_databaseOpenWidget->load(m_db->filePath(), true, lockedUuid);
+    m_databaseOpenWidget->load(m_db->filePath(), true, lockedUuid, true);
     setCurrentWidget(m_databaseOpenWidget);
 
     auto newDb = QSharedPointer<Database>::create(m_db->filePath());
@@ -3197,7 +3198,16 @@ void DatabaseWidget::hideMessage()
 void DatabaseWidget::dismissQuickUnlockSetup()
 {
     ++m_helloEnrollGeneration;
+    const bool wasEnrolling = m_enrollingHello;
+    const QUuid pendingUuid = m_pendingEnrollUuid;
     m_enrollingHello = false;
+    m_pendingEnrollUuid = QUuid();
+    if (wasEnrolling && !pendingUuid.isNull()) {
+        try {
+            getQuickUnlock()->reset(pendingUuid);
+        } catch (...) {
+        }
+    }
     if (m_helloSetupAction) {
         m_helloSetupAction->setEnabled(true);
     }
@@ -3258,21 +3268,26 @@ void DatabaseWidget::startQuickUnlockSetup()
         return;
     }
 
-    const QUuid uuid = m_db->publicUuid();
+    QUuid uuid = DatabaseOpenWidget::existingPublicUuid(m_db.data());
+    bool needsPersistPublicUuid = false;
     if (uuid.isNull()) {
-        dismissQuickUnlockSetup();
-        return;
-    }
-    if (m_databaseOpenWidget) {
-        m_databaseOpenWidget->setLastPublicUuid(uuid);
+        if (m_db->formatVersion() >= KeePass2::FILE_VERSION_4) {
+            // Generate a candidate public UUID locally so cancelling or failing enrollment
+            // never mutates or dirties a clean KDBX 4 vault.
+            uuid = QUuid::createUuid();
+            needsPersistPublicUuid = true;
+        } else {
+            dismissQuickUnlockSetup();
+            return;
+        }
     }
 
     QByteArray keyData = m_db->key()->serialize();
     const auto scrubKeyData = qScopeGuard([&keyData] {
-        if (!keyData.isEmpty()) {
+        if (!keyData.isEmpty() && keyData.isDetached()) {
             Botan::secure_scrub_memory(keyData.data(), static_cast<size_t>(keyData.size()));
-            keyData.clear();
         }
+        keyData.clear();
     });
     if (keyData.isEmpty()) {
         dismissQuickUnlockSetup();
@@ -3280,6 +3295,7 @@ void DatabaseWidget::startQuickUnlockSetup()
     }
 
     m_enrollingHello = true;
+    m_pendingEnrollUuid = uuid;
     const quint64 generation = ++m_helloEnrollGeneration;
     if (m_helloSetupAction) {
         m_helloSetupAction->setEnabled(false);
@@ -3296,31 +3312,56 @@ void DatabaseWidget::startQuickUnlockSetup()
 
     const quintptr parentWinId = window() ? static_cast<quintptr>(window()->winId()) : 0;
     QPointer<DatabaseWidget> self(this);
-    auto onEnrollDone = [self, generation](QuickUnlockInterface::Outcome outcome, const QString& err) {
-        if (!self || self->m_helloEnrollGeneration != generation) {
+    const QWeakPointer<Database> weakDb = m_db.toWeakRef();
+    auto onEnrollDone = [self, weakDb, generation, uuid, needsPersistPublicUuid](
+                            QuickUnlockInterface::Outcome outcome, const QString& err) {
+        auto targetDb = weakDb.toStrongRef();
+        if (!self || self->m_helloEnrollGeneration != generation || self->isLocked() || !targetDb
+            || self->m_db != targetDb) {
+            if (outcome == QuickUnlockInterface::Outcome::Success) {
+                try {
+                    getQuickUnlock()->reset(uuid);
+                } catch (...) {
+                }
+            }
             return;
         }
         self->m_enrollingHello = false;
+        self->m_pendingEnrollUuid = QUuid();
         if (self->m_helloSetupAction) {
             self->m_helloSetupAction->setEnabled(true);
         }
         if (self->m_helloSetupBanner) {
             self->m_helloSetupBanner->hideMessage();
         }
-        if (self->isLocked()) {
-            return;
-        }
         if (outcome == QuickUnlockInterface::Outcome::Success) {
+            if (needsPersistPublicUuid) {
+                if (!self->m_db->publicCustomData().contains(QStringLiteral("KPXC_PUBLIC_UUID"))) {
+                    self->m_db->publicCustomData().insert(QStringLiteral("KPXC_PUBLIC_UUID"), uuid.toRfc4122());
+                    self->m_db->markAsModified();
+                } else if (DatabaseOpenWidget::existingPublicUuid(self->m_db.data()) != uuid) {
+                    try {
+                        getQuickUnlock()->reset(uuid);
+                    } catch (...) {
+                    }
+                    outcome = QuickUnlockInterface::Outcome::Error;
+                }
+            }
+            if (outcome == QuickUnlockInterface::Outcome::Success) {
+                if (self->m_databaseOpenWidget) {
+                    self->m_databaseOpenWidget->setLastPublicUuid(uuid);
+                }
 #if defined(Q_OS_MACOS)
-            const QString readyMsg = tr("Touch ID is set up. Next time you can unlock with your fingerprint.");
+                const QString readyMsg = tr("Touch ID is set up. Next time you can unlock with your fingerprint.");
 #elif defined(Q_OS_WIN)
-            const QString readyMsg =
-                tr("Windows Hello is set up. Next time you can unlock with your face, fingerprint or PIN.");
+                const QString readyMsg =
+                    tr("Windows Hello is set up. Next time you can unlock with your face, fingerprint or PIN.");
 #else
-            const QString readyMsg = tr("Quick Unlock is set up.");
+                const QString readyMsg = tr("Quick Unlock is set up.");
 #endif
-            self->showMessage(readyMsg, MessageWidget::Positive, true, MessageWidget::DefaultAutoHideTimeout);
-            return;
+                self->showMessage(readyMsg, MessageWidget::Positive, true, MessageWidget::DefaultAutoHideTimeout);
+                return;
+            }
         }
         if (outcome == QuickUnlockInterface::Outcome::UserCanceled) {
             // Cancelled: keep the vault open with zero error banner.
