@@ -103,6 +103,7 @@ class VaultSession(
 ) {
     val saver = VaultSaver(context, files)
     private val saveMutex = Mutex()
+    private val knownLock = Any()
     private val _open = MutableStateFlow<OpenVault?>(null)
     val open: StateFlow<OpenVault?> = _open.asStateFlow()
 
@@ -120,10 +121,12 @@ class VaultSession(
     init {
         io.launch {
             val list = files.known()
-            if (!_knownLoaded.value) {
-                _known.value = list
-                if (_selected.value == null) _selected.value = list.firstOrNull()
-                _knownLoaded.value = true
+            synchronized(knownLock) {
+                if (!_knownLoaded.value) {
+                    _known.value = list
+                    if (_selected.value == null) _selected.value = list.firstOrNull()
+                    _knownLoaded.value = true
+                }
             }
         }
     }
@@ -220,7 +223,6 @@ class VaultSession(
             }
             if (previous != null && previous.vault !== vault) {
                 previous.vault.lock()
-                previous.vault.destroy()
             }
             // Edits saved only on this phone last time: merge them in and sync now.
             // save() already launches Safety, so skip the trailing launchSafety() when synced.
@@ -272,7 +274,13 @@ class VaultSession(
     suspend fun save(): SaveOutcome? = withContext(Dispatchers.IO) {
         saveMutex.withLock {
             val current = _open.value ?: return@withLock null
-            val outcome = saver.save(current.ref.uri, current.vault, current.fingerprint, allowedKdfMemoryMib())
+            val outcome = try {
+                saver.save(current.ref.uri, current.vault, current.fingerprint, allowedKdfMemoryMib())
+            } catch (e: QaflException.Locked) {
+                return@withLock null
+            } catch (e: IllegalStateException) {
+                return@withLock null
+            }
             val latest = _open.value ?: return@withLock outcome
             if (latest.vault !== current.vault) return@withLock outcome
             val items = runCatching { latest.vault.items() }.getOrDefault(latest.items)
@@ -363,7 +371,6 @@ class VaultSession(
         val current = _open.getAndUpdate { null } ?: return
         clipboard.clearNow()
         current.vault.lock()
-        current.vault.destroy()
     }
 
     /**
@@ -404,19 +411,27 @@ class VaultSession(
     fun forget(ref: VaultRef) {
         if (_open.value?.ref?.uri == ref.uri) lock()
         files.forget(ref.uri)
+        saver.forget(ref.uri)
         val remaining = files.known()
-        _known.value = remaining
-        _knownLoaded.value = true
-        _selected.value = remaining.firstOrNull()
+        synchronized(knownLock) {
+            _known.value = remaining
+            _knownLoaded.value = true
+            _selected.value = remaining.firstOrNull()
+        }
     }
 
     fun adopt(ref: VaultRef) {
-        _known.value = upsertKnown(_known.value, ref)
-        _knownLoaded.value = true
-        _selected.value = ref
+        synchronized(knownLock) {
+            _known.value = upsertKnown(_known.value, ref)
+            _knownLoaded.value = true
+            _selected.value = ref
+        }
         io.launch {
             files.remember(ref)
-            _known.value = files.known()
+            val updated = files.known()
+            synchronized(knownLock) {
+                _known.value = updated
+            }
         }
     }
 }

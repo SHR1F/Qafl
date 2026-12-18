@@ -335,6 +335,13 @@ fun QaflAppUi(controller: AppController) {
 private fun MainTabs(controller: AppController, open: OpenVault, known: List<VaultRef>) {
     val graph = controller.graph
     val settings by graph.settings.collectAsState()
+    val updateState by graph.updater.state.collectAsState()
+    val manualCheckStatus by graph.updater.manualCheckStatus.collectAsState()
+    val hasUpdateBadge = when (val u = updateState) {
+        is app.qafl.update.UpdateState.Idle -> false
+        is app.qafl.update.UpdateState.Failed -> u.release != null
+        else -> true
+    }
     val context = LocalContext.current
     val locales = LocalConfiguration.current.locales
     val locale = if (locales.isEmpty) Locale.getDefault() else locales[0]
@@ -432,6 +439,8 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                                 showPasskeys = android.os.Build.VERSION.SDK_INT >= 34,
                                 showLanguage = android.os.Build.VERSION.SDK_INT >= 33,
                                 language = appLanguageName(context),
+                                updateState = updateState,
+                                manualCheckStatus = manualCheckStatus,
                             ),
                             actions = SettingsActions(
                                 onChange = controller::changeSettings,
@@ -446,6 +455,11 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                                 onExport = controller::exportVault,
                                 onHowTo = { controller.push(Route.HowTo) },
                                 onLanguage = { controller.host?.openAppLanguageSettings() },
+                                onCheckUpdates = controller::checkForUpdates,
+                                onStartUpdate = controller::startUpdate,
+                                onCancelUpdate = controller::cancelUpdate,
+                                onWhatsNew = controller::openUpdateReleasePage,
+                                onAllowInstalls = controller::openUnknownAppSourcesSettings,
                             ),
                             bottomPadding = 0.dp,
                         )
@@ -453,7 +467,7 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                 }
             }
         }
-        QaflNavBar(controller.tab) { controller.tab = it }
+        QaflNavBar(controller.tab, settingsBadge = hasUpdateBadge) { controller.tab = it }
     }
 }
 

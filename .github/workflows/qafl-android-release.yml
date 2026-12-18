@@ -126,8 +126,14 @@ jobs:
           "$bt/aapt2" dump badging "$apk" | head -1 | tee "$RUNNER_TEMP/badging.txt"
           grep -q "package: name='app.qafl' versionCode='$QAFL_CODE' versionName='$QAFL_VER'" "$RUNNER_TEMP/badging.txt"
           "$bt/aapt2" dump permissions "$apk" | tee "$RUNNER_TEMP/permissions.txt"
-          if grep -E "android.permission.(INTERNET|ACCESS_NETWORK_STATE)" "$RUNNER_TEMP/permissions.txt"; then
-            echo "::error::The release APK asks for network access."; exit 1
+          grep -q "android.permission.INTERNET" "$RUNNER_TEMP/permissions.txt" || {
+            echo "::error::The release APK is missing INTERNET (needed for verified GitHub updates)."; exit 1
+          }
+          grep -q "android.permission.REQUEST_INSTALL_PACKAGES" "$RUNNER_TEMP/permissions.txt" || {
+            echo "::error::The release APK is missing REQUEST_INSTALL_PACKAGES (needed for in-app updates)."; exit 1
+          }
+          if grep -E "android.permission.(ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_CONTACTS|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|RECORD_AUDIO|READ_PHONE_STATE)" "$RUNNER_TEMP/permissions.txt"; then
+            echo "::error::The release APK asks for an unexpected permission."; exit 1
           fi
           mkdir -p "$RUNNER_TEMP/out"
           cp "$apk" "$RUNNER_TEMP/out/Qafl-Android-$QAFL_VER.apk"

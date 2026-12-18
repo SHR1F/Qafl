@@ -74,6 +74,8 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
             } else {
                 val view = try {
                     vault.mergeFile(current, kdfLimitMib.toULong())
+                } catch (e: QaflException.Locked) {
+                    throw e
                 } catch (e: QaflException) {
                     return SaveOutcome.Conflict
                 }

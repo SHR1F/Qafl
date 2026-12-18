@@ -18,10 +18,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Qafl 1.0 makes no network calls (MOBILE.md §2, §11). Remove the
-         permission even if a library ever asks for it. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Network is used only to check for and download Qafl updates from github.com. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Reading QR codes for one-time codes (MOBILE.md §5.4); frames stay on the phone. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -32,6 +32,7 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -130,5 +131,9 @@
                 android:name="android.autofill"
                 android:resource="@xml/autofill_service" />
         </service>
+        <!-- Receives PackageInstaller session callbacks for verified in-app updates. -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
     </application>
 </manifest>

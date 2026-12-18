@@ -41,14 +41,33 @@ class AutofillFillActivity : Activity() {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
         val graph = (application as QaflApplication).graph
+        graph.autoLock.enforceTimeout()
         val open = graph.session.open.value
         val itemId = intent.getStringExtra(EXTRA_ITEM)
-        if (open == null || itemId == null) {
+        val usernameId = IntentCompat.getParcelableExtra(intent, EXTRA_USERNAME_ID, AutofillId::class.java)
+        val passwordId = IntentCompat.getParcelableExtra(intent, EXTRA_PASSWORD_ID, AutofillId::class.java)
+        val pkg = intent.getStringExtra(EXTRA_PACKAGE)
+        val host = intent.getStringExtra(EXTRA_HOST)
+        if (open == null) {
+            // Vault locked between suggestion display and tap: let the user unlock and fill.
+            if (pkg != null) {
+                val unlockIntent = AutofillSheetActivity.intent(
+                    this,
+                    FillTarget(pkg, host),
+                    usernameId,
+                    passwordId,
+                    otp = null,
+                    autoFill = true,
+                ).addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
+                startActivity(unlockIntent)
+            }
             finish()
             return
         }
-        val usernameId = IntentCompat.getParcelableExtra(intent, EXTRA_USERNAME_ID, AutofillId::class.java)
-        val passwordId = IntentCompat.getParcelableExtra(intent, EXTRA_PASSWORD_ID, AutofillId::class.java)
+        if (itemId == null) {
+            finish()
+            return
+        }
         val item = open.items.firstOrNull { it.id == itemId }
         @Suppress("DEPRECATION")
         val builder = Dataset.Builder(
@@ -69,8 +88,13 @@ class AutofillFillActivity : Activity() {
             bytes.fill(0)
         }
         if (any) {
-            val pkg = intent.getStringExtra(EXTRA_PACKAGE)
-            if (pkg != null) SignInSessions.picked(FillTarget(pkg, intent.getStringExtra(EXTRA_HOST)).sessionKey, itemId, item?.subtitle)
+            if (pkg != null) {
+                SignInSessions.picked(
+                    FillTarget(pkg, host).sessionKey,
+                    itemId,
+                    item?.subtitle?.takeIf { it.isNotBlank() },
+                )
+            }
             runCatching { open.vault.code(itemId, (System.currentTimeMillis() / 1000).toULong()) }.getOrNull()?.let { view ->
                 val bytes = if (view.remaining.toInt() <= 5) view.nextCode else view.code
                 graph.clipboard.copy(bytes, true, graph.settings.value.clipboardSeconds)

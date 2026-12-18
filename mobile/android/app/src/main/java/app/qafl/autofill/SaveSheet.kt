@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.ui.components.Crest
@@ -122,7 +124,7 @@ fun SaveSheet(
                     Crest(42.dp)
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(if (state.updating) R.string.save_title_update else R.string.save_title), style = t.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
-                        Text(stringResource(R.string.save_for, state.title), style = t.caption, color = c.textSecondary, maxLines = 1)
+                        Text(stringResource(R.string.save_for, state.title), style = t.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -164,7 +166,7 @@ fun SaveSheet(
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(if (selected) c.tint else c.sheet)
                                 .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.hairline, RoundedCornerShape(18.dp))
-                                .clickable(role = Role.RadioButton) { onChoose(choice.itemId) }
+                                .selectable(selected = selected, role = Role.RadioButton) { onChoose(choice.itemId) }
                                 .heightIn(min = 64.dp)
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -183,8 +185,10 @@ fun SaveSheet(
                                 } else {
                                     stringResource(R.string.save_update, choice.title)
                                 }
-                                Text(label, style = t.bodyStrong, color = c.text, maxLines = 1)
-                                if (choice.subtitle.isNotEmpty()) Text(choice.subtitle, style = t.caption, color = c.textSecondary, maxLines = 1)
+                                Text(label, style = t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (choice.subtitle.isNotEmpty()) {
+                                    Text(choice.subtitle, style = t.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                             if (selected) QIcon(QaflIcons.Check, c.accent)
                         }
@@ -203,7 +207,13 @@ fun SaveSheet(
                     }
                     item(key = "save") {
                         Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                            QaflButton(stringResource(if (state.updating) R.string.save_button_update else R.string.save_button), onSave, Modifier.fillMaxWidth(), enabled = !state.working)
+                            QaflButton(
+                                stringResource(if (state.updating) R.string.save_button_update else R.string.save_button),
+                                onSave,
+                                Modifier.fillMaxWidth(),
+                                enabled = !state.working,
+                                loading = state.working,
+                            )
                         }
                     }
                 }

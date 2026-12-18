@@ -97,7 +97,10 @@ class MainActivity : FragmentActivity(), Host {
         applySecureFlag(!app.graph.settings.value.allowScreenshots)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) controller.onShortcut(intent?.action)
+        if (savedInstanceState == null) {
+            controller.onShortcut(intent?.action)
+        }
+        controller.maybeAutoCheckForUpdates()
         setContent {
             val settings by app.graph.settings.collectAsState()
             val dark = when (settings.theme) {
@@ -118,6 +121,11 @@ class MainActivity : FragmentActivity(), Host {
                 QaflAppUi(controller)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        controller.onResumeForUpdates()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -165,6 +173,22 @@ class MainActivity : FragmentActivity(), Host {
                 // No per-app language page on this device: nothing to open.
             }
         }
+    }
+
+    override fun openUnknownAppSourcesSettings() {
+        val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", packageName, null))
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            controller.toast.show(getString(R.string.update_install_permission_missing))
+        }
+    }
+
+    override fun launchInstallConfirmation(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
     }
 
     override fun promptBiometric(cipher: Cipher, purpose: BiometricPurpose, onResult: (Cipher?) -> Unit) {

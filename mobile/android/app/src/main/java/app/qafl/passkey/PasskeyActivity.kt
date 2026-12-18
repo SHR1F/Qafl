@@ -34,6 +34,10 @@ import androidx.credentials.CreatePublicKeyCredentialResponse
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.CreateCredentialUnknownException
+import androidx.credentials.exceptions.GetCredentialUnknownException
+import androidx.credentials.exceptions.domerrors.InvalidStateError
+import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
 import androidx.credentials.provider.CallingAppInfo
@@ -46,8 +50,10 @@ import app.qafl.autofill.SheetUnlocker
 import app.qafl.core.PasskeyCreate
 import app.qafl.core.QaflException
 import app.qafl.core.rpIdMatchesHost
+import app.qafl.data.SaveOutcome
 import app.qafl.ui.theme.QaflTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,6 +76,7 @@ class PasskeyActivity : FragmentActivity() {
     private var caller: Caller? = null
     private var itemId: String? = null
     private var verifying = false
+    private var verifiedInSession = false
     private var autoPrompted = false
 
     /** Who asked: a website (via a privileged browser) or an app. */
@@ -84,7 +91,11 @@ class PasskeyActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setResult(Activity.RESULT_CANCELED)
-        unlocker = SheetUnlocker(this) { working, error -> state = state.copy(working = working, error = error) }
+        unlocker = SheetUnlocker(
+            this,
+            onState = { working, error -> state = state.copy(working = working, error = error) },
+            onUnlocked = { verifiedInSession = true },
+        )
         itemId = intent.getStringExtra(EXTRA_ITEM)
         val mode = when (intent.action) {
             ACTION_CREATE -> PasskeyMode.Create
@@ -106,12 +117,15 @@ class PasskeyActivity : FragmentActivity() {
             val settings by graph.settings.collectAsState()
             val open by graph.session.open.collectAsState()
             val selected by graph.session.selected.collectAsState()
-            LaunchedEffect(open) { onVaultState(open != null) }
+            LaunchedEffect(open?.vault) { onVaultState(open != null) }
             LaunchedEffect(selected?.uri) {
                 val ref = selected
                 if (open == null && ref != null && !autoPrompted) {
-                    autoPrompted = true
-                    unlocker.biometric(ref, getString(R.string.biometric_unlock_title), auto = true)
+                    graph.awaitSettings()
+                    if (graph.session.open.value == null && !autoPrompted) {
+                        autoPrompted = true
+                        unlocker.biometric(ref, getString(R.string.biometric_unlock_title), auto = true)
+                    }
                 }
             }
             QaflTheme(mode = settings.theme, accent = settings.accent) {
@@ -208,8 +222,26 @@ class PasskeyActivity : FragmentActivity() {
         state = state.copy(site = rp, appPackage = if (who.webHost == null) who.packageName else null)
     }
 
-    private fun stop(message: Int) {
-        state = state.copy(stop = getString(message))
+    private fun stop(message: Int, invalidState: Boolean = false) {
+        val text = getString(message)
+        val reply = Intent()
+        when (state.mode) {
+            PasskeyMode.Create -> {
+                val ex = if (invalidState) {
+                    CreatePublicKeyCredentialDomException(InvalidStateError(), text)
+                } else {
+                    CreateCredentialUnknownException(text)
+                }
+                PendingIntentHandler.setCreateCredentialException(reply, ex)
+                setResult(Activity.RESULT_OK, reply)
+            }
+            PasskeyMode.Get -> {
+                PendingIntentHandler.setGetCredentialException(reply, GetCredentialUnknownException(text))
+                setResult(Activity.RESULT_OK, reply)
+            }
+            PasskeyMode.Unlock -> Unit
+        }
+        state = state.copy(stop = text)
     }
 
     // ------------------------------------------------------------------ after unlock
@@ -229,7 +261,7 @@ class PasskeyActivity : FragmentActivity() {
         val who = caller ?: return
         val exists = runCatching { open.vault.hasPasskeyCredential(state.site, options.excludeIds) }.getOrDefault(false)
         if (options.excludeIds.isNotEmpty() && exists) {
-            stop(R.string.passkey_exists)
+            stop(R.string.passkey_exists, invalidState = true)
             return
         }
         val ids = runCatching {
@@ -247,6 +279,30 @@ class PasskeyActivity : FragmentActivity() {
         val call = create ?: return
         val options = createOptions ?: return
         val who = caller ?: return
+        if (state.working || verifying) return
+        if (verifiedInSession) {
+            commitCreate(call, options, who)
+            return
+        }
+        // WebAuthn registration attests UV=1: verify the phone's owner if the vault was already open.
+        verifying = true
+        unlocker.verifyUser(
+            getString(R.string.passkey_confirm_title),
+            getString(R.string.passkey_confirm_sub, state.site, options.userName.ifEmpty { state.site }),
+            onVerified = {
+                verifying = false
+                verifiedInSession = true
+                commitCreate(call, options, who)
+            },
+            onCancel = { verifying = false },
+        )
+    }
+
+    private fun commitCreate(
+        call: CreatePublicKeyCredentialRequest,
+        options: CreationOptions,
+        who: Caller,
+    ) {
         if (state.working) return
         val rp = state.site
         val clientJson = PasskeyJson.clientData("webauthn.create", options.challenge, who.origin, if (who.webHost == null) who.packageName else null)
@@ -262,14 +318,17 @@ class PasskeyActivity : FragmentActivity() {
         )
         state = state.copy(working = true, error = null)
         lifecycleScope.launch {
-            val result = runCatching { graph.session.change { it.createPasskey(request, state.chosen, null) } }
+            val result = withContext(NonCancellable) {
+                runCatching { graph.session.change { it.createPasskey(request, state.chosen, null) } }
+            }
             val pair = result.getOrNull()
             val created = pair?.first
-            if (created == null || pair.second == null) {
-                val message = if (result.exceptionOrNull() is QaflException.UnsupportedPasskey) {
-                    R.string.passkey_unsupported
-                } else {
-                    R.string.passkey_failed
+            val outcome = pair?.second
+            if (created == null || outcome == null || outcome == SaveOutcome.Conflict) {
+                val message = when {
+                    result.exceptionOrNull() is QaflException.UnsupportedPasskey -> R.string.passkey_unsupported
+                    outcome == SaveOutcome.Conflict -> R.string.toast_conflict
+                    else -> R.string.passkey_failed
                 }
                 state = state.copy(working = false)
                 stop(message)
@@ -288,6 +347,11 @@ class PasskeyActivity : FragmentActivity() {
         val id = itemId ?: return
         if (verifying) return
         val open = graph.session.open.value ?: return
+        if (verifiedInSession) {
+            verifying = true
+            sign(option, who, id)
+            return
+        }
         verifying = true
         val title = open.items.firstOrNull { it.id == id }?.subtitle.orEmpty()
         unlocker.verifyUser(
@@ -327,7 +391,14 @@ class PasskeyActivity : FragmentActivity() {
             return
         }
         val options = begin.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
-        val entries = runCatching { QaflCredentialService.entries(this, open, options) }.getOrDefault(emptyList())
+        val fallbackHost = begin.callingAppInfo?.let { info ->
+            if (info.isOriginPopulated()) {
+                runCatching { info.getOrigin(PrivilegedBrowsers.json(this)) }.getOrNull()?.let { PasskeyJson.webHost(it) }
+            } else {
+                null
+            }
+        }
+        val entries = runCatching { QaflCredentialService.entries(this, open, options, fallbackHost) }.getOrDefault(emptyList())
         val reply = Intent()
         PendingIntentHandler.setBeginGetCredentialResponse(reply, BeginGetCredentialResponse.Builder().setCredentialEntries(entries).build())
         setResult(Activity.RESULT_OK, reply)

@@ -62,9 +62,13 @@ class QaflCredentialService : CredentialProviderService() {
             callback.onError(CreateCredentialUnknownException("Qafl only saves passkeys"))
             return
         }
-        val vaultName = (graph.session.open.value?.ref ?: graph.session.selected.value ?: graph.session.knownVaults().firstOrNull())?.name
-            ?: getString(R.string.app_name)
-        val entry = CreateEntry.Builder(vaultName, pending(PasskeyActivity.ACTION_CREATE, null, CREATE_CODE))
+        graph.autoLock.enforceTimeout()
+        val vault = graph.session.open.value?.ref ?: graph.session.selected.value ?: graph.session.knownVaults().firstOrNull()
+        if (vault == null) {
+            callback.onResult(BeginCreateCredentialResponse.Builder().build())
+            return
+        }
+        val entry = CreateEntry.Builder(vault.name, pending(PasskeyActivity.ACTION_CREATE, null, CREATE_CODE))
             .setDescription(getString(R.string.passkey_provider_name))
             .build()
         callback.onResult(BeginCreateCredentialResponse.Builder().addCreateEntry(entry).build())
@@ -80,6 +84,7 @@ class QaflCredentialService : CredentialProviderService() {
             callback.onResult(BeginGetCredentialResponse.Builder().build())
             return
         }
+        graph.autoLock.enforceTimeout()
         val open = graph.session.open.value
         if (open == null) {
             if (graph.session.selected.value == null && graph.session.knownVaults().isEmpty()) {
@@ -91,7 +96,18 @@ class QaflCredentialService : CredentialProviderService() {
             return
         }
         try {
-            callback.onResult(BeginGetCredentialResponse.Builder().setCredentialEntries(entries(this, open, options)).build())
+            val fallbackHost = request.callingAppInfo?.let { info ->
+                if (info.isOriginPopulated()) {
+                    runCatching { info.getOrigin(PrivilegedBrowsers.json(this)) }.getOrNull()?.let { PasskeyJson.webHost(it) }
+                } else {
+                    null
+                }
+            }
+            callback.onResult(
+                BeginGetCredentialResponse.Builder()
+                    .setCredentialEntries(entries(this, open, options, fallbackHost))
+                    .build(),
+            )
         } catch (e: RuntimeException) {
             callback.onError(GetCredentialUnknownException("Qafl could not list passkeys"))
         }
@@ -121,12 +137,13 @@ class QaflCredentialService : CredentialProviderService() {
             service: android.content.Context,
             open: OpenVault,
             options: List<BeginGetPublicKeyCredentialOption>,
+            fallbackRpId: String? = null,
         ): List<CredentialEntry> {
             val out = mutableListOf<CredentialEntry>()
             var code = GET_CODE_BASE
             for (option in options) {
                 val parsed = PasskeyJson.request(option.requestJson) ?: continue
-                val rpId = parsed.rpId ?: continue
+                val rpId = parsed.rpId ?: fallbackRpId ?: continue
                 val allowed = parsed.allowIds.map { it.trimEnd('=') }.toSet()
                 for (match in open.vault.passkeysFor(rpId)) {
                     if (!match.supported) continue

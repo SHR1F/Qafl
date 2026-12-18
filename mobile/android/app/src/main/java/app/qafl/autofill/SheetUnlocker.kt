@@ -25,6 +25,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import app.qafl.QaflApplication
 import app.qafl.R
+import app.qafl.data.UnlockResult
 import app.qafl.data.VaultRef
 import app.qafl.data.errorMessage
 import kotlinx.coroutines.launch
@@ -35,10 +36,10 @@ import kotlinx.coroutines.launch
  */
 class SheetUnlocker(
     private val activity: FragmentActivity,
+    private val onUnlocked: (() -> Unit)? = null,
     private val onState: (working: Boolean, error: String?) -> Unit,
 ) {
     private val graph get() = (activity.application as QaflApplication).graph
-    private var errors = 0
     private var working = false
 
     fun biometricReady(ref: VaultRef): Boolean {
@@ -60,9 +61,9 @@ class SheetUnlocker(
                 val error = result.errorMessage(activity, ref.usesKeyFile)
                 if (error == null) {
                     graph.biometric.notePasswordUnlock(ref.uri)
+                    onUnlocked?.invoke()
                     onState(false, null)
                 } else {
-                    errors++
                     onState(false, error)
                 }
             } finally {
@@ -76,7 +77,6 @@ class SheetUnlocker(
         val cipher = graph.biometric.decryptCipher(ref.uri)
         if (cipher == null) {
             if (!auto) {
-                errors++
                 onState(false, activity.getString(R.string.error_biometric_changed))
             }
             return
@@ -101,7 +101,6 @@ class SheetUnlocker(
                     } catch (e: Exception) {
                         working = false
                         graph.biometric.delete(ref.uri)
-                        errors++
                         onState(false, activity.getString(R.string.error_biometric_changed))
                         return
                     }
@@ -109,8 +108,11 @@ class SheetUnlocker(
                         try {
                             onState(true, null)
                             val unlockResult = graph.session.unlockWithRawKey(ref, raw)
+                            if (unlockResult is UnlockResult.WrongKey) {
+                                graph.biometric.delete(ref.uri)
+                            }
                             val error = unlockResult.errorMessage(activity, ref.usesKeyFile)
-                            if (error != null) errors++
+                            if (error == null) onUnlocked?.invoke()
                             onState(false, error)
                         } finally {
                             working = false

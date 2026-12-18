@@ -44,6 +44,7 @@ import app.qafl.QaflApplication
 import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.data.OpenVault
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -56,6 +57,7 @@ class QaflAutofillService : AutofillService() {
     private val graph get() = (application as QaflApplication).graph
     private val selectionTracker = SelectionTracker()
     private val nextResponseId = AtomicLong(0L)
+    private val nextPendingCode = AtomicInteger(0x1000)
 
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
         val response = runCatching { respond(request) }.getOrNull()
@@ -70,6 +72,11 @@ class QaflAutofillService : AutofillService() {
         if (!form.fillable && !form.signUp) return null
         val settings = graph.settings.value
         val target = FillTarget.of(packageName, form.webDomain, settings.autofillInBrowsers) ?: return null
+        // Never autofill explicit non-HTTPS pages (e.g. plaintext http:// downgrade or file://).
+        if (target.isWeb && form.webScheme != null && !form.webScheme.equals("https", ignoreCase = true)) {
+            return null
+        }
+        graph.autoLock.enforceTimeout()
         val inline = if (Build.VERSION.SDK_INT >= 30 && settings.inlineSuggestions) InlineRequest(request) else null
         val open = graph.session.open.value
         noteSignInStep(structure, form, target, open)
@@ -79,9 +86,12 @@ class QaflAutofillService : AutofillService() {
         val fillIds = listOfNotNull(form.username, form.password, form.otp)
         // Room on the strip for items, keeping the last slot for "Open Qafl".
         val inlineMax = if (Build.VERSION.SDK_INT >= 30) inline?.maxSuggestions ?: 0 else 0
-        val room = (inlineMax - 1).takeIf { it > 0 }?.coerceAtMost(MAX_ITEMS) ?: MAX_ITEMS
+        val room = if (inlineMax > 0) (inlineMax - 1).coerceIn(0, MAX_ITEMS) else MAX_ITEMS
         var index = 0
         if (open == null) {
+            if (graph.session.selected.value == null && graph.session.knownVaults().isEmpty()) {
+                return null
+            }
             // Locked: one suggestion that opens the sheet; after the fingerprint it fills
             // the clear match by itself.
             val ids = lockedFillIds(form)
@@ -131,7 +141,7 @@ class QaflAutofillService : AutofillService() {
             }
             // Always end with "Open Qafl" on one-time code and sign-up screens too.
             if ((form.otp != null && form.password == null) || form.signUp) {
-                val ids = fillIds.ifEmpty { form.newPasswords }
+                val ids = (fillIds + form.newPasswords).distinct()
                 if (ids.isNotEmpty()) {
                     response.addDataset(
                         sheetDataset(ids, form, target, getString(R.string.autofill_open_qafl), getString(R.string.autofill_open_qafl_sub), inline, index++, autoFill = false),
@@ -232,9 +242,9 @@ class QaflAutofillService : AutofillService() {
             val intent = AutofillFillActivity.intent(this, target, item.id, form.username, form.password)
             val sender = PendingIntent.getActivity(
                 this,
-                FILL_REQUEST_CODE + index,
+                nextPendingCode.incrementAndGet(),
                 intent,
-                PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
             ).intentSender
             builder.setAuthentication(sender)
             return builder.build()
@@ -309,12 +319,20 @@ class QaflAutofillService : AutofillService() {
         index: Int,
         autoFill: Boolean,
     ): Dataset {
-        val intent = AutofillSheetActivity.intent(this, target, form.username, form.password, form.otp, autoFill)
+        val intent = AutofillSheetActivity.intent(
+            this,
+            target,
+            form.username,
+            form.password,
+            form.otp,
+            autoFill,
+            form.newPasswords,
+        )
         val sender = PendingIntent.getActivity(
             this,
-            REQUEST_CODE,
+            nextPendingCode.incrementAndGet(),
             intent,
-            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         ).intentSender
         val presentation = remoteViews(title, subtitle)
         val builder = Dataset.Builder(presentation)
@@ -343,22 +361,39 @@ class QaflAutofillService : AutofillService() {
 
     /** Opens the save sheet with what was typed; the values wait in memory, never in the intent. */
     private fun saveSender(request: SaveRequest): android.content.IntentSender? {
-        val structure = request.fillContexts.lastOrNull()?.structure ?: return null
+        val contexts = request.fillContexts
+        val structure = contexts.lastOrNull()?.structure ?: return null
         val packageName = structure.activityComponent?.packageName ?: return null
         if (packageName == this.packageName) return null
-        val form = FormParser.parse(AssistReader.read(structure))
+        val form = FormParser.parse(AssistReader.read(structure), includeHiddenOrDisabled = true)
         val target = FillTarget.of(packageName, form.webDomain, graph.settings.value.autofillInBrowsers) ?: return null
         val passwordId = form.newPasswords.lastOrNull() ?: form.password ?: return null
         val values = AssistReader.values(structure, setOfNotNull(form.username, passwordId))
         val password = values[passwordId]?.takeIf { it.isNotEmpty() } ?: return null
-        val username = form.username?.let { values[it] }.orEmpty()
+        var username = form.username?.let { values[it] }.orEmpty().trim()
+        if (username.isEmpty() && contexts.size > 1) {
+            // Two-step sign-in: recover the typed username from an earlier step's structure.
+            for (i in contexts.size - 2 downTo 0) {
+                val prevStructure = contexts[i].structure
+                val prevForm = FormParser.parse(AssistReader.read(prevStructure), includeHiddenOrDisabled = true)
+                val prevUserId = prevForm.username ?: continue
+                val prevVal = AssistReader.values(prevStructure, setOf(prevUserId))[prevUserId]?.trim()
+                if (!prevVal.isNullOrEmpty()) {
+                    username = prevVal
+                    break
+                }
+            }
+        }
+        if (username.isEmpty()) {
+            username = SignInSessions.get(target.sessionKey)?.identifier.orEmpty().trim()
+        }
         val token = PendingSaves.put(PendingSave(target, username, password.encodeToByteArray()))
         val intent = AutofillSaveActivity.intent(this, token)
         return PendingIntent.getActivity(
             this,
-            SAVE_REQUEST_CODE,
+            nextPendingCode.incrementAndGet(),
             intent,
-            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         ).intentSender
     }
 

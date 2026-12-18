@@ -22,6 +22,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,10 +31,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,11 +57,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.ui.theme.DefaultQaflMetrics
@@ -72,11 +81,14 @@ import kotlinx.coroutines.launch
 /** The four tabs (MOBILE.md §4). */
 enum class Tab { Vault, Codes, Safety, Settings }
 
+const val SETTINGS_TAB_BADGE_TAG = "settings-tab-badge"
+
 /** The bottom bar: four tabs, the active one with a tint pill behind its icon. */
 @Composable
-fun QaflNavBar(selected: Tab, onSelect: (Tab) -> Unit) {
+fun QaflNavBar(selected: Tab, settingsBadge: Boolean = false, onSelect: (Tab) -> Unit) {
     val c = Qafl.colors
     val m = Qafl.metrics
+    val badgeDesc = stringResource(R.string.update_badge_description)
     val items = listOf(
         Triple(Tab.Vault, QaflIcons.Vault, R.string.tab_vault),
         Triple(Tab.Codes, QaflIcons.Timer, R.string.tab_codes),
@@ -93,6 +105,8 @@ fun QaflNavBar(selected: Tab, onSelect: (Tab) -> Unit) {
         ) {
             for ((tab, icon, label) in items) {
                 val on = tab == selected
+                val showBadge = tab == Tab.Settings && settingsBadge
+                val labelText = stringResource(label)
                 Column(
                     Modifier
                         .weight(1f)
@@ -100,6 +114,7 @@ fun QaflNavBar(selected: Tab, onSelect: (Tab) -> Unit) {
                         .focusRing(m.radiusInput)
                         .clip(RoundedCornerShape(m.radiusInput))
                         .selectable(selected = on, role = Role.Tab) { onSelect(tab) }
+                        .then(if (showBadge) Modifier.semantics { contentDescription = "$labelText, $badgeDesc" } else Modifier)
                         .padding(vertical = m.space4),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(m.space4),
@@ -111,13 +126,28 @@ fun QaflNavBar(selected: Tab, onSelect: (Tab) -> Unit) {
                             .background(if (on) c.tint else Color.Transparent),
                         contentAlignment = Alignment.Center,
                     ) {
-                        QIcon(icon, if (on) c.tintText else c.textSecondary, size = m.iconNav)
+                        Box(contentAlignment = Alignment.Center) {
+                            QIcon(icon, if (on) c.tintText else c.textSecondary, size = m.iconNav)
+                            if (showBadge) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 3.dp, y = (-2).dp)
+                                        .size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(c.accent)
+                                        .border(1.5.dp, if (on) c.tint else c.container, CircleShape)
+                                        .testTag(SETTINGS_TAB_BADGE_TAG),
+                                )
+                            }
+                        }
                     }
                     Text(
-                        stringResource(label),
+                        labelText,
                         style = if (on) Qafl.type.tabActive else Qafl.type.tab,
                         color = if (on) c.tintText else c.textSecondary,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -126,7 +156,12 @@ fun QaflNavBar(selected: Tab, onSelect: (Tab) -> Unit) {
 }
 
 /** What the toast shows: "✓ Code copied · clears in 30 s". */
-data class ToastMessage(val text: String, val detail: String? = null, val id: Long = System.nanoTime())
+data class ToastMessage(
+    val text: String,
+    val detail: String? = null,
+    val id: Long = System.nanoTime(),
+    val isError: Boolean = false,
+)
 
 @Stable
 class ToastState(private val scope: CoroutineScope) {
@@ -134,8 +169,8 @@ class ToastState(private val scope: CoroutineScope) {
         private set
     private var hide: Job? = null
 
-    fun show(text: String, detail: String? = null) {
-        current = ToastMessage(text, detail)
+    fun show(text: String, detail: String? = null, isError: Boolean = false) {
+        current = ToastMessage(text, detail, isError = isError)
         hide?.cancel()
         hide = scope.launch {
             delay(2600)
@@ -154,7 +189,7 @@ fun QaflToast(message: ToastMessage?, modifier: Modifier = Modifier) {
         visible = message != null,
         enter = fadeIn(tween(duration)),
         exit = fadeOut(tween(duration)),
-        modifier = modifier,
+        modifier = modifier.padding(horizontal = m.space16),
     ) {
         val msg = message ?: return@AnimatedVisibility
         val shape = RoundedCornerShape(m.radiusToast)
@@ -164,16 +199,24 @@ fun QaflToast(message: ToastMessage?, modifier: Modifier = Modifier) {
                 .clip(shape)
                 .background(c.toast)
                 .heightIn(min = m.toastHeight)
-                .padding(start = m.space16, end = m.space20)
+                .padding(start = m.space16, end = m.space20, top = m.space8, bottom = m.space8)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(m.space8),
         ) {
-            QIcon(QaflIcons.Check, c.toastText, size = m.iconSmall)
-            Text(msg.text, style = Qafl.type.bodySmallStrong, color = c.toastText)
-            if (msg.detail != null) {
-                Text("· " + msg.detail, style = Qafl.type.bodySmall, color = c.toastDetail)
+            QIcon(if (msg.isError) QaflIcons.ShieldWarn else QaflIcons.Check, c.toastText, size = m.iconSmall)
+            val combined = buildAnnotatedString {
+                withStyle(SpanStyle(color = c.toastText, fontWeight = Qafl.type.bodySmallStrong.fontWeight)) {
+                    append(msg.text)
+                }
+                if (msg.detail != null) {
+                    withStyle(SpanStyle(color = c.toastDetail, fontWeight = Qafl.type.bodySmall.fontWeight)) {
+                        append(" · ")
+                        append(msg.detail)
+                    }
+                }
             }
+            Text(combined, style = Qafl.type.bodySmall)
         }
     }
 }

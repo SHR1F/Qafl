@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -53,13 +55,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -70,12 +73,17 @@ import app.qafl.data.VaultRef
 import app.qafl.ui.components.DirectionalIcon
 import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.QIcon
+import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.focusRing
 import app.qafl.ui.theme.Qafl
 import app.qafl.ui.theme.QaflAccent
 import app.qafl.ui.theme.ThemeMode
 import app.qafl.ui.theme.qaflColors
+import app.qafl.update.ManualCheckStatus
+import app.qafl.update.ReleaseInfo
+import app.qafl.update.UpdateFailure
+import app.qafl.update.UpdateState
 
 data class SettingsTabState(
     val settings: AppSettings,
@@ -93,6 +101,8 @@ data class SettingsTabState(
     val showLanguage: Boolean = false,
     /** The app's language as the user sees it ("English", "العربية"), or null for the system's. */
     val language: String? = null,
+    val updateState: UpdateState = UpdateState.Idle,
+    val manualCheckStatus: ManualCheckStatus? = null,
 )
 
 class SettingsActions(
@@ -108,6 +118,11 @@ class SettingsActions(
     val onExport: () -> Unit = {},
     val onHowTo: () -> Unit = {},
     val onLanguage: () -> Unit = {},
+    val onCheckUpdates: () -> Unit = {},
+    val onStartUpdate: () -> Unit = {},
+    val onCancelUpdate: () -> Unit = {},
+    val onWhatsNew: (String) -> Unit = {},
+    val onAllowInstalls: () -> Unit = {},
 )
 
 /** The pages under the Settings root (spec §1.7). */
@@ -132,7 +147,7 @@ fun SettingsTab(state: SettingsTabState, actions: SettingsActions, bottomPadding
     BackHandler(enabled = page != null) { page = null }
     val current = page
     if (current == null) {
-        SettingsRoot(state, bottomPadding) { page = it }
+        SettingsRoot(state, actions, bottomPadding) { page = it }
     } else {
         SettingsPageScreen(current, state, actions, bottomPadding, onBack = { page = null }) { choice = it }
     }
@@ -199,9 +214,17 @@ private fun SettingsScaffold(title: String, bottomPadding: Dp, onBack: (() -> Un
 }
 
 @Composable
-private fun SettingsRoot(state: SettingsTabState, bottomPadding: Dp, onOpen: (SettingsPage) -> Unit) {
+private fun SettingsRoot(
+    state: SettingsTabState,
+    actions: SettingsActions,
+    bottomPadding: Dp,
+    onOpen: (SettingsPage) -> Unit,
+) {
     val s = state.settings
     SettingsScaffold(stringResource(R.string.tab_settings), bottomPadding, onBack = null) {
+        if (state.updateState !is UpdateState.Idle) {
+            UpdateBannerCard(state.updateState, actions)
+        }
         Group(stringResource(R.string.settings_section_general)) {
             NavRow(
                 QaflIcons.ShieldOk,
@@ -359,21 +382,28 @@ private fun SettingsPageScreen(
                 }
             }
             SettingsPage.About -> {
-                Group(null) {
-                    ActionRow(QaflIcons.Info, stringResource(R.string.settings_version), state.version, null)
-                    ActionRow(QaflIcons.Note, stringResource(R.string.settings_licences), null, actions.onLicences)
-                    ActionRow(QaflIcons.ShieldOk, stringResource(R.string.settings_verify), stringResource(R.string.verify_later), null)
+                if (state.updateState !is UpdateState.Idle) {
+                    UpdateBannerCard(state.updateState, actions)
                 }
                 Group(null) {
-                    val context = LocalContext.current
-                    // Qafl has no internet permission, so updates come through Obtainium or the
-                    // releases page; both open in another app.
-                    ActionRow(QaflIcons.Arrow, stringResource(R.string.settings_updates), stringResource(R.string.settings_updates_sub)) {
-                        if (!openLink(context, OBTAINIUM_ADD)) openLink(context, RELEASES_URL)
+                    ActionRow(QaflIcons.Info, stringResource(R.string.settings_version), state.version, null)
+                    val availableRelease = state.updateState.releaseOrNull()
+                    val checkSubtitle = when {
+                        state.manualCheckStatus == ManualCheckStatus.Checking -> stringResource(R.string.update_checking)
+                        state.manualCheckStatus == ManualCheckStatus.Failed -> stringResource(R.string.update_check_failed)
+                        availableRelease != null -> stringResource(R.string.update_available, availableRelease.version)
+                        state.manualCheckStatus == ManualCheckStatus.UpToDate -> stringResource(R.string.update_up_to_date)
+                        else -> null
                     }
-                    ActionRow(QaflIcons.Globe, stringResource(R.string.settings_releases), null) {
-                        openLink(context, RELEASES_URL)
-                    }
+                    ActionRow(
+                        QaflIcons.Sync,
+                        stringResource(R.string.settings_check_updates),
+                        checkSubtitle,
+                        if (state.manualCheckStatus == ManualCheckStatus.Checking) null else actions.onCheckUpdates,
+                        modifier = Modifier.testTag(SETTINGS_CHECK_UPDATES_TAG),
+                    )
+                    ActionRow(QaflIcons.Note, stringResource(R.string.settings_licences), null, actions.onLicences)
+                    ActionRow(QaflIcons.ShieldOk, stringResource(R.string.settings_verify), stringResource(R.string.verify_later), null)
                 }
                 Group(null) {
                     ActionRow(QaflIcons.Info, stringResource(R.string.first_run_howto), null, actions.onHowTo)
@@ -528,13 +558,21 @@ private fun ToggleRow(
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, title: String, subtitle: String?, onClick: (() -> Unit)?) {
+private fun ActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val c = Qafl.colors
     val t = Qafl.type
     val m = Qafl.metrics
     RowShell(
         icon,
-        if (onClick != null) Modifier.focusRing(m.radiusIconButton).clickable(role = Role.Button, onClick = onClick) else Modifier,
+        modifier.then(
+            if (onClick != null) Modifier.focusRing(m.radiusIconButton).clickable(role = Role.Button, onClick = onClick) else Modifier,
+        ),
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = t.bodyStrong, color = c.text)
@@ -593,18 +631,181 @@ private fun AccentRow(selected: QaflAccent, onSelect: (QaflAccent) -> Unit) {
     }
 }
 
+private fun UpdateState.releaseOrNull(): ReleaseInfo? = when (this) {
+    is UpdateState.Available -> release
+    is UpdateState.Downloading -> release
+    is UpdateState.Verifying -> release
+    is UpdateState.NeedsInstallPermission -> release
+    is UpdateState.Installing -> release
+    is UpdateState.Failed -> release
+    UpdateState.Idle -> null
+}
+
+/** Calm update banner shown at the top of Settings (and About) when a newer Qafl release exists. */
+@Composable
+private fun UpdateBannerCard(state: UpdateState, actions: SettingsActions) {
+    val c = Qafl.colors
+    val t = Qafl.type
+    val m = Qafl.metrics
+    val shape = RoundedCornerShape(m.radiusCard)
+    val isFailed = state is UpdateState.Failed
+    val borderColor = when (state) {
+        is UpdateState.Failed -> c.danger
+        is UpdateState.Available, is UpdateState.NeedsInstallPermission -> c.accent
+        else -> c.hairline
+    }
+    val iconBg = if (isFailed) c.attention else c.tint
+    val iconTint = if (isFailed) c.attentionText else c.tintText
+    val icon = if (isFailed) QaflIcons.ShieldWarn else QaflIcons.Download
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = m.space4, bottom = m.space8)
+            .clip(shape)
+            .background(c.card)
+            .border(m.borderThin, borderColor, shape)
+            .padding(m.space16)
+            .testTag(SETTINGS_UPDATE_CARD_TAG),
+        verticalArrangement = Arrangement.spacedBy(m.space12),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(m.space12),
+        ) {
+            Box(Modifier.size(m.softIconCircle).clip(CircleShape).background(iconBg), contentAlignment = Alignment.Center) {
+                QIcon(icon, iconTint, size = m.icon)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(m.space2)) {
+                val headline = when (state) {
+                    is UpdateState.Available -> stringResource(R.string.update_available, state.release.version)
+                    is UpdateState.Downloading -> stringResource(R.string.update_downloading, state.release.version)
+                    is UpdateState.Verifying -> stringResource(R.string.update_verifying)
+                    is UpdateState.NeedsInstallPermission -> stringResource(R.string.update_permission_title)
+                    is UpdateState.Installing -> stringResource(R.string.update_installing, state.release.version)
+                    is UpdateState.Failed -> when (state.failure) {
+                        UpdateFailure.VerificationFailed -> stringResource(R.string.update_error_verify)
+                        UpdateFailure.DownloadFailed -> stringResource(R.string.update_error_download)
+                        UpdateFailure.InstallFailed -> stringResource(R.string.update_error_install)
+                    }
+                    UpdateState.Idle -> ""
+                }
+                Text(
+                    headline,
+                    style = t.bodyStrong,
+                    color = if (isFailed) c.danger else c.text,
+                    modifier = if (isFailed) Modifier.semantics { liveRegion = LiveRegionMode.Assertive } else Modifier,
+                )
+                val subtitle = when (state) {
+                    is UpdateState.Downloading -> if (state.totalBytes > 0L) {
+                        val pct = ((state.downloadedBytes * 100L) / state.totalBytes).coerceIn(0L, 100L)
+                        "$pct%"
+                    } else {
+                        null
+                    }
+                    is UpdateState.NeedsInstallPermission -> stringResource(R.string.update_permission_explain)
+                    else -> null
+                }
+                if (subtitle != null) {
+                    Text(subtitle, style = t.caption, color = c.textSecondary)
+                }
+            }
+        }
+
+        when (state) {
+            is UpdateState.Downloading -> {
+                val barModifier = Modifier
+                    .fillMaxWidth()
+                    .height(m.strengthBarHeight)
+                    .clip(RoundedCornerShape(m.radiusXs))
+                if (state.totalBytes > 0L) {
+                    val progress = (state.downloadedBytes.toFloat() / state.totalBytes.toFloat()).coerceIn(0f, 1f)
+                    LinearProgressIndicator(progress = { progress }, modifier = barModifier, color = c.accent, trackColor = c.hairline)
+                } else {
+                    LinearProgressIndicator(modifier = barModifier, color = c.accent, trackColor = c.hairline)
+                }
+                QaflButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = actions.onCancelUpdate,
+                    modifier = Modifier.fillMaxWidth().testTag(SETTINGS_UPDATE_CANCEL_TAG),
+                    primary = false,
+                )
+            }
+            is UpdateState.Verifying -> {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(m.strengthBarHeight)
+                        .clip(RoundedCornerShape(m.radiusXs)),
+                    color = c.accent,
+                    trackColor = c.hairline,
+                )
+            }
+            is UpdateState.Installing -> {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(m.strengthBarHeight)
+                        .clip(RoundedCornerShape(m.radiusXs)),
+                    color = c.accent,
+                    trackColor = c.hairline,
+                )
+                QaflButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = actions.onCancelUpdate,
+                    modifier = Modifier.fillMaxWidth().testTag(SETTINGS_UPDATE_CANCEL_TAG),
+                    primary = false,
+                )
+            }
+            is UpdateState.NeedsInstallPermission -> {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(m.space10),
+                ) {
+                    QaflButton(
+                        text = stringResource(R.string.cancel),
+                        onClick = actions.onCancelUpdate,
+                        modifier = Modifier.weight(1f).testTag(SETTINGS_UPDATE_CANCEL_TAG),
+                        primary = false,
+                    )
+                    QaflButton(
+                        text = stringResource(R.string.update_allow_installs),
+                        onClick = actions.onAllowInstalls,
+                        modifier = Modifier.weight(1f).testTag(SETTINGS_UPDATE_ALLOW_TAG),
+                    )
+                }
+            }
+            is UpdateState.Available, is UpdateState.Failed -> {
+                val release = state.releaseOrNull()
+                if (release != null) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(m.space10),
+                    ) {
+                        QaflButton(
+                            text = stringResource(R.string.update_action),
+                            onClick = actions.onStartUpdate,
+                            modifier = Modifier.weight(1f).testTag(SETTINGS_UPDATE_ACTION_TAG),
+                        )
+                        TextLink(
+                            text = stringResource(R.string.update_whats_new),
+                            onClick = { actions.onWhatsNew(release.htmlUrl) },
+                            modifier = Modifier.testTag(SETTINGS_UPDATE_WHATS_NEW_TAG),
+                        )
+                    }
+                }
+            }
+            UpdateState.Idle -> Unit
+        }
+    }
+}
+
 fun settingsPageTag(page: SettingsPage) = "settings-page-${page.name}"
 
-private const val RELEASES_URL = "https://github.com/SHR1F/Qafl/releases"
-private const val OBTAINIUM_ADD = "obtainium://add/https://github.com/SHR1F/Qafl"
-
-/** Opens [url] in whichever app handles it; false when none does. */
-private fun openLink(context: android.content.Context, url: String): Boolean = try {
-    context.startActivity(
-        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
-    true
-} catch (e: android.content.ActivityNotFoundException) {
-    false
-}
+const val SETTINGS_UPDATE_CARD_TAG = "settings-update-card"
+const val SETTINGS_UPDATE_ACTION_TAG = "settings-update-action"
+const val SETTINGS_UPDATE_WHATS_NEW_TAG = "settings-update-whats-new"
+const val SETTINGS_UPDATE_CANCEL_TAG = "settings-update-cancel"
+const val SETTINGS_UPDATE_ALLOW_TAG = "settings-update-allow"
+const val SETTINGS_CHECK_UPDATES_TAG = "settings-check-updates"

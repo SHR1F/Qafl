@@ -26,7 +26,7 @@ object AssistReader {
     fun read(structure: AssistStructure): List<FieldNode<AutofillId>> {
         val out = mutableListOf<FieldNode<AutofillId>>()
         for (i in 0 until structure.windowNodeCount) {
-            visit(structure.getWindowNodeAt(i).rootViewNode, true, null, out)
+            visit(structure.getWindowNodeAt(i).rootViewNode, true, null, null, out)
         }
         return out
     }
@@ -50,10 +50,12 @@ object AssistReader {
         node: AssistStructure.ViewNode,
         parentVisible: Boolean,
         parentDomain: String?,
+        parentScheme: String?,
         out: MutableList<FieldNode<AutofillId>>,
     ) {
         val visible = parentVisible && node.visibility == View.VISIBLE
         val domain = node.webDomain?.takeIf { it.isNotBlank() } ?: parentDomain
+        val scheme = node.webScheme?.takeIf { it.isNotBlank() } ?: parentScheme
         val id = node.autofillId
         if (id != null && node.autofillType == View.AUTOFILL_TYPE_TEXT) {
             val html = node.htmlInfo?.attributes
@@ -75,9 +77,10 @@ object AssistReader {
                     focused = node.isFocused,
                     webDomain = domain,
                     isEditable = node.isEnabled,
+                    webScheme = scheme,
                 )
             }
         }
-        for (i in 0 until node.childCount) visit(node.getChildAt(i), visible, domain, out)
+        for (i in 0 until node.childCount) visit(node.getChildAt(i), visible, domain, scheme, out)
     }
 }
