@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -52,11 +53,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -65,6 +70,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.R
 import app.qafl.core.PasswordQuality
 import app.qafl.ui.components.BarRow
@@ -259,8 +266,22 @@ fun CreateVaultScreen(
             mono = true,
             error = mismatch,
         )
-        if (mismatch) Text(stringResource(R.string.create_mismatch), style = t.caption, color = c.danger)
-        if (state.error != null) Text(state.error, style = t.caption, color = c.danger)
+        if (mismatch) {
+            Text(
+                stringResource(R.string.create_mismatch),
+                style = t.caption,
+                color = c.danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        if (state.error != null) {
+            Text(
+                state.error,
+                style = t.caption,
+                color = c.danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
         Text(stringResource(R.string.create_note), style = t.bodySmall, color = c.textSecondary)
         QaflButton(
             text = stringResource(R.string.create_choose_place),
@@ -282,12 +303,12 @@ fun CreateVaultScreen(
 private fun StrengthMeter(quality: PasswordQuality?, visible: Boolean) {
     val c = Qafl.colors
     val m = Qafl.metrics
-    if (!visible) return
+    if (!visible || quality == null) return
     val (level, word, color) = when (quality) {
         PasswordQuality.EXCELLENT -> Triple(4, stringResource(R.string.strength_strong), c.accent)
         PasswordQuality.GOOD -> Triple(3, stringResource(R.string.strength_good), c.accent)
         PasswordQuality.WEAK -> Triple(2, stringResource(R.string.strength_weak), c.attentionText)
-        else -> Triple(1, stringResource(R.string.strength_very_weak), c.danger)
+        PasswordQuality.POOR, PasswordQuality.BAD -> Triple(1, stringResource(R.string.strength_very_weak), c.danger)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.space6)) {
         for (i in 1..4) {
@@ -313,11 +334,14 @@ internal fun InputField(
     ltr: Boolean = false,
     mono: Boolean = false,
     error: Boolean = false,
+    imeAction: ImeAction = ImeAction.Next,
+    onSubmit: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = Qafl.colors
     val t = Qafl.type
     val m = Qafl.metrics
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shape = RoundedCornerShape(m.radiusInput)
     var focused by remember { mutableStateOf(false) }
     val borderColor = when {
@@ -338,7 +362,16 @@ internal fun InputField(
     ) {
         QIcon(icon, c.textSecondary)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) Text(label, style = t.body, color = c.textSecondary, maxLines = 1)
+            if (value.isEmpty()) {
+                Text(
+                    label,
+                    style = t.body,
+                    color = c.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
@@ -346,13 +379,18 @@ internal fun InputField(
                 textStyle = (if (mono && !secret) t.secret else t.body).copy(
                     color = c.text,
                     textDirection = if (ltr || secret) TextDirection.Ltr else TextDirection.Content,
+                    textAlign = if ((ltr || secret) && rtl) TextAlign.Right else TextAlign.Unspecified,
                 ),
                 cursorBrush = SolidColor(c.accent),
                 visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (secret) KeyboardType.Password else KeyboardType.Text,
-                    imeAction = ImeAction.Next,
+                    imeAction = imeAction,
                     autoCorrectEnabled = !secret && !ltr,
+                ),
+                keyboardActions = KeyboardActions(
+                    onGo = { onSubmit?.invoke() },
+                    onDone = { onSubmit?.invoke() },
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

@@ -27,6 +27,7 @@ import android.view.autofill.AutofillId
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -45,6 +46,7 @@ import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.core.QaflVault
 import app.qafl.data.SecureClipboard
+import app.qafl.data.UnlockResult
 import app.qafl.data.VaultRef
 import app.qafl.data.errorMessage
 import app.qafl.ui.theme.QaflTheme
@@ -63,6 +65,7 @@ class AutofillSheetActivity : FragmentActivity() {
     private lateinit var target: FillTarget
     private var usernameId: AutofillId? = null
     private var passwordId: AutofillId? = null
+    private var newPasswordIds: List<AutofillId> = emptyList()
     private var otpId: AutofillId? = null
     /** Fill the one clear match by itself once the vault is open (the "Unlock Qafl" chip). */
     private var autoFill = false
@@ -87,6 +90,7 @@ class AutofillSheetActivity : FragmentActivity() {
         target = FillTarget(pkg, intent.getStringExtra(EXTRA_HOST))
         usernameId = IntentCompat.getParcelableExtra(intent, EXTRA_USERNAME_ID, AutofillId::class.java)
         passwordId = IntentCompat.getParcelableExtra(intent, EXTRA_PASSWORD_ID, AutofillId::class.java)
+        newPasswordIds = IntentCompat.getParcelableArrayListExtra(intent, EXTRA_NEW_PASSWORD_IDS, AutofillId::class.java).orEmpty()
         otpId = IntentCompat.getParcelableExtra(intent, EXTRA_OTP_ID, AutofillId::class.java)
         autoFill = intent.getBooleanExtra(EXTRA_AUTO_FILL, false)
         state = state.copy(title = target.webHost ?: appLabel(pkg), packageName = pkg, web = target.isWeb)
@@ -96,12 +100,15 @@ class AutofillSheetActivity : FragmentActivity() {
             val settings by graph.settings.collectAsState()
             val open by graph.session.open.collectAsState()
             val selected by graph.session.selected.collectAsState()
-            LaunchedEffect(open) { refreshMatches() }
+            LaunchedEffect(open?.vault) { refreshMatches() }
             LaunchedEffect(selected?.uri) {
                 val ref = selected
                 if (open == null && ref != null && !autoPrompted) {
-                    autoPrompted = true
-                    promptBiometric(ref, auto = true)
+                    graph.awaitSettings()
+                    if (graph.session.open.value == null && !autoPrompted) {
+                        autoPrompted = true
+                        promptBiometric(ref, auto = true)
+                    }
                 }
             }
             QaflTheme(mode = settings.theme, accent = settings.accent) {
@@ -189,7 +196,7 @@ class AutofillSheetActivity : FragmentActivity() {
             lifecycleScope.launch {
                 val host = target.webHost
                 val ok = if (host != null) graph.session.linkWeb(item.id, host) else graph.session.linkApp(item.id, target.packageName)
-                if (!ok) state = state.copy(message = getString(R.string.autofill_link_failed))
+                if (!ok) Toast.makeText(this@AutofillSheetActivity, R.string.autofill_link_failed, Toast.LENGTH_SHORT).show()
                 finishWith(item)
             }
         } else {
@@ -206,14 +213,23 @@ class AutofillSheetActivity : FragmentActivity() {
         }
         val builder = Dataset.Builder(presentation)
         var any = false
-        for ((id, key) in listOf(usernameId to "UserName", passwordId to "Password")) {
-            if (id == null) continue
-            val bytes = runCatching { open.vault.fieldValue(item.id, key) }.getOrNull() ?: continue
-            if (bytes.isNotEmpty()) {
+        val passwordTargets = if (passwordId != null) listOf(passwordId!!) else newPasswordIds
+        usernameId?.let { id ->
+            val bytes = runCatching { open.vault.fieldValue(item.id, "UserName") }.getOrNull()
+            if (bytes != null && bytes.isNotEmpty()) {
                 builder.setValue(id, AutofillValue.forText(bytes.decodeToString()))
                 any = true
             }
-            bytes.fill(0)
+            bytes?.fill(0)
+        }
+        if (passwordTargets.isNotEmpty()) {
+            val bytes = runCatching { open.vault.fieldValue(item.id, "Password") }.getOrNull()
+            if (bytes != null && bytes.isNotEmpty()) {
+                val value = AutofillValue.forText(bytes.decodeToString())
+                for (id in passwordTargets) builder.setValue(id, value)
+                any = true
+            }
+            bytes?.fill(0)
         }
         val otp = otpId
         var filledOtp = false
@@ -252,13 +268,17 @@ class AutofillSheetActivity : FragmentActivity() {
         }
         state = state.copy(working = true, error = null)
         lifecycleScope.launch {
-            val result = graph.session.unlockWithPassword(ref, password, null)
-            val error = result.errorMessage(this@AutofillSheetActivity, ref.usesKeyFile)
-            if (error == null) {
-                graph.biometric.notePasswordUnlock(ref.uri)
-                state = state.copy(working = false, error = null)
-            } else {
-                state = state.copy(working = false, error = error, errorCount = state.errorCount + 1)
+            try {
+                val result = graph.session.unlockWithPassword(ref, password, null)
+                val error = result.errorMessage(this@AutofillSheetActivity, ref.usesKeyFile)
+                if (error == null) {
+                    graph.biometric.notePasswordUnlock(ref.uri)
+                    state = state.copy(working = false, error = null)
+                } else {
+                    state = state.copy(working = false, error = error, errorCount = state.errorCount + 1)
+                }
+            } finally {
+                if (state.working) state = state.copy(working = false)
             }
         }
     }
@@ -297,13 +317,21 @@ class AutofillSheetActivity : FragmentActivity() {
                     }
                     state = state.copy(working = true, error = null)
                     lifecycleScope.launch {
-                        val unlockResult = graph.session.unlockWithRawKey(ref, raw)
-                        val error = unlockResult.errorMessage(this@AutofillSheetActivity, ref.usesKeyFile)
-                        state = state.copy(
-                            working = false,
-                            error = error,
-                            errorCount = if (error != null) state.errorCount + 1 else state.errorCount,
-                        )
+                        try {
+                            val unlockResult = graph.session.unlockWithRawKey(ref, raw)
+                            if (unlockResult is UnlockResult.WrongKey) {
+                                // Master password changed elsewhere: drop stale wrapped key.
+                                graph.biometric.delete(ref.uri)
+                            }
+                            val error = unlockResult.errorMessage(this@AutofillSheetActivity, ref.usesKeyFile)
+                            state = state.copy(
+                                working = false,
+                                error = error,
+                                errorCount = if (error != null) state.errorCount + 1 else state.errorCount,
+                            )
+                        } finally {
+                            if (state.working) state = state.copy(working = false)
+                        }
                     }
                 }
             },
@@ -320,6 +348,7 @@ class AutofillSheetActivity : FragmentActivity() {
         private const val EXTRA_HOST = "app.qafl.autofill.HOST"
         private const val EXTRA_USERNAME_ID = "app.qafl.autofill.USERNAME_ID"
         private const val EXTRA_PASSWORD_ID = "app.qafl.autofill.PASSWORD_ID"
+        private const val EXTRA_NEW_PASSWORD_IDS = "app.qafl.autofill.NEW_PASSWORD_IDS"
         private const val EXTRA_OTP_ID = "app.qafl.autofill.OTP_ID"
         private const val EXTRA_AUTO_FILL = "app.qafl.autofill.AUTO_FILL"
 
@@ -330,12 +359,14 @@ class AutofillSheetActivity : FragmentActivity() {
             password: AutofillId?,
             otp: AutofillId? = null,
             autoFill: Boolean = false,
+            newPasswords: List<AutofillId> = emptyList(),
         ): Intent =
             Intent(context, AutofillSheetActivity::class.java)
                 .putExtra(EXTRA_PACKAGE, target.packageName)
                 .putExtra(EXTRA_HOST, target.webHost)
                 .putExtra(EXTRA_USERNAME_ID, username)
                 .putExtra(EXTRA_PASSWORD_ID, password)
+                .putParcelableArrayListExtra(EXTRA_NEW_PASSWORD_IDS, ArrayList(newPasswords))
                 .putExtra(EXTRA_OTP_ID, otp)
                 .putExtra(EXTRA_AUTO_FILL, autoFill)
     }

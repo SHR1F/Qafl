@@ -131,4 +131,5 @@ object QaflIcons {
     val Palette = icon("palette", "M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6h2.1a4 4 0 0 0 4-4c0-4-3.8-7.1-8.5-7.1z", circle(8f, 11f, 1.2f), circle(11f, 7.5f, 1.2f), circle(15.5f, 8.5f, 1.2f))
     val Clipboard = icon("clipboard", rect(5f, 5f, 14f, 16f, 2.5f), "M9 5V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V5")
     val Layers = icon("layers", "M12 3.5l8.5 4.5-8.5 4.5-8.5-4.5z", "M3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5")
+    val Download = icon("download", "M12 3.5v12", "M7.5 11l4.5 4.5 4.5-4.5", "M4.5 19.5h15")
 }

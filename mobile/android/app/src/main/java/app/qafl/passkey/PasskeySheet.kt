@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.autofill.SheetUnlock
@@ -127,7 +128,8 @@ fun PasskeySheet(
                     Column(Modifier.weight(1f)) {
                         val title = when (state.mode) {
                             PasskeyMode.Create -> stringResource(R.string.passkey_save_title, state.site)
-                            else -> stringResource(R.string.passkey_sign_in_title, state.site)
+                            PasskeyMode.Unlock -> stringResource(R.string.passkey_unlock_action)
+                            PasskeyMode.Get -> stringResource(R.string.passkey_sign_in_title, state.site)
                         }
                         Text(title, style = t.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
                         if (state.site.isNotEmpty()) {
@@ -231,8 +233,10 @@ private fun LazyListScope.createPart(state: PasskeyUiState, onChoose: (String?) 
                 LetterTile(choice.tileLetter, choice.tileHue)
             }
             Column(Modifier.weight(1f)) {
-                Text(choice.title, style = t.bodyStrong, color = c.text, maxLines = 1)
-                if (choice.subtitle.isNotEmpty()) Text(choice.subtitle, style = t.caption, color = c.textSecondary, maxLines = 1)
+                Text(choice.title, style = t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (choice.subtitle.isNotEmpty()) {
+                    Text(choice.subtitle, style = t.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (selected) QIcon(QaflIcons.Check, c.accent)
         }
@@ -244,7 +248,14 @@ private fun LazyListScope.createPart(state: PasskeyUiState, onChoose: (String?) 
     }
     item(key = "save") {
         Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            QaflButton(stringResource(R.string.passkey_save), onSave, Modifier.fillMaxWidth(), icon = QaflIcons.Passkey, enabled = !state.working)
+            QaflButton(
+                stringResource(R.string.passkey_save),
+                onSave,
+                Modifier.fillMaxWidth(),
+                icon = QaflIcons.Passkey,
+                enabled = !state.working,
+                loading = state.working,
+            )
         }
     }
 }

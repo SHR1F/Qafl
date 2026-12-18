@@ -195,13 +195,21 @@ jobs:
             lintDebug assembleDebug assembleDebugAndroidTest
           sha256sum ~/.gradle/wrapper/dists/gradle-*-bin/*/gradle-*-bin.zip || true
 
-      - name: The APK asks for no network access
+      - name: Check APK permissions
         working-directory: mobile/android/app/build/outputs/apk/debug
         run: |
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
           "$aapt2" dump permissions app-debug.apk | tee "$RUNNER_TEMP/permissions.txt"
-          if grep -E "android.permission.(INTERNET|ACCESS_NETWORK_STATE)" "$RUNNER_TEMP/permissions.txt"; then
-            echo "::error::The APK requests network access"
+          grep -q "android.permission.INTERNET" "$RUNNER_TEMP/permissions.txt" || {
+            echo "::error::The APK is missing INTERNET (needed for verified GitHub updates)"
+            exit 1
+          }
+          grep -q "android.permission.REQUEST_INSTALL_PACKAGES" "$RUNNER_TEMP/permissions.txt" || {
+            echo "::error::The APK is missing REQUEST_INSTALL_PACKAGES (needed for in-app updates)"
+            exit 1
+          }
+          if grep -E "android.permission.(ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_CONTACTS|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|RECORD_AUDIO|READ_PHONE_STATE)" "$RUNNER_TEMP/permissions.txt"; then
+            echo "::error::The APK requests an unexpected permission"
             exit 1
           fi
           ls -l app-debug.apk

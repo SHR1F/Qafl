@@ -111,6 +111,10 @@ interface Host {
     fun exportVaultCopy(suggestedName: String) {}
     /** Android 13+: the system's per-app language page. */
     fun openAppLanguageSettings() {}
+    /** Opens Android's "Install unknown apps" permission page for Qafl. */
+    fun openUnknownAppSourcesSettings() {}
+    /** Launches PackageInstaller's user confirmation intent from the foreground activity. */
+    fun launchInstallConfirmation(intent: android.content.Intent): Boolean = false
 }
 
 enum class BiometricPurpose { Unlock, Enrol }
@@ -147,6 +151,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     private val biometricReadyCache = mutableStateMapOf<String, Boolean>()
     private val permissionLostCache = mutableStateMapOf<String, Boolean>()
     private var unlockInfoJob: Job? = null
+    private var unlockJob: Job? = null
 
     // Settings checks loaded off the main thread.
     var biometricAvailable by mutableStateOf(false)
@@ -200,6 +205,12 @@ class AppController(private val context: Context, val graph: AppGraph) {
     var focusSearchOnce by mutableStateOf(false)
         private set
 
+    fun consumeSearchFocus() {
+        focusSearchOnce = false
+    }
+
+    val isGeneratorStandalone: Boolean get() = generatorFor == null
+
     /** A launcher shortcut's action ([app.qafl.Shortcuts]); runs now or right after unlock. */
     fun onShortcut(action: String?) {
         if (action !in setOf(app.qafl.Shortcuts.ACTION_SEARCH, app.qafl.Shortcuts.ACTION_NEW_ITEM, app.qafl.Shortcuts.ACTION_GENERATOR)) return
@@ -237,8 +248,8 @@ class AppController(private val context: Context, val graph: AppGraph) {
         if (currentSheet != null) {
             if (currentSheet is Sheet.ScanResult) clearScan()
             if (currentSheet is Sheet.Generator) {
-                generator = generator.copy(preview = "", entropyBits = 0)
-                generatorFor = null
+                dismissGenerator()
+                return true
             }
             sheet = null
             return true
@@ -270,6 +281,8 @@ class AppController(private val context: Context, val graph: AppGraph) {
         generatorFor = null
         routes = routes.filter { it is Route.HowTo || it is Route.Create }
         query = ""
+        codesQuery = ""
+        focusSearchOnce = false
         results = null
         cachedIndex = null
         filter = FILTER_ALL
@@ -334,10 +347,17 @@ class AppController(private val context: Context, val graph: AppGraph) {
             keyFile?.fill(0)
             keyFile = loaded.first
             keyFileName = loaded.second
-            val ref = session.selected.value
-            if (ref != null) session.rememberKeyFileUse(ref, true)
             unlockError = null
         }
+    }
+
+    /** Clears an accidentally picked key file from the unlock screen. */
+    fun clearKeyFile() {
+        if (unlockWorking) return
+        keyFile?.fill(0)
+        keyFile = null
+        keyFileName = null
+        unlockError = null
     }
 
     fun switchTo(ref: VaultRef) {
@@ -349,6 +369,8 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     private fun clearUnlock() {
+        unlockJob?.cancel()
+        unlockJob = null
         unlockError = null
         unlockErrorCount = 0
         unlockWorking = false
@@ -362,9 +384,9 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     /** Loads vault file metadata and biometric readiness off the main thread. */
     fun loadUnlockInfo(ref: VaultRef) {
-        val settings = graph.settings.value
         unlockInfoJob?.cancel()
         unlockInfoJob = scope.launch {
+            val settings = graph.awaitSettings()
             val loaded = withContext(Dispatchers.IO) {
                 val modified = graph.files.info(ref.uri).lastModifiedMillis
                 val formatted = formatVaultMeta(ref, modified)
@@ -425,11 +447,29 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun vaultMeta(ref: VaultRef): String = vaultMetaCache[ref.uri] ?: placeName(ref.place)
 
+    private fun formatRelativeSpan(timeMillis: Long, minResolution: Long): String {
+        val raw = DateUtils.getRelativeTimeSpanString(timeMillis, System.currentTimeMillis(), minResolution).toString()
+        val latin = buildString(raw.length) {
+            for (ch in raw) {
+                when (ch) {
+                    in '\u0660'..'\u0669' -> append(('0'.code + (ch.code - '\u0660'.code)).toChar())
+                    in '\u06F0'..'\u06F9' -> append(('0'.code + (ch.code - '\u06F0'.code)).toChar())
+                    else -> append(ch)
+                }
+            }
+        }
+        return if (latin.equals("Yesterday", ignoreCase = true) || latin.equals("Today", ignoreCase = true)) {
+            latin.lowercase(Locale.ROOT)
+        } else {
+            latin
+        }
+    }
+
     private fun formatVaultMeta(ref: VaultRef, modified: Long?): String {
         val place = placeName(ref.place)
         return if (modified != null) {
-            val ago = DateUtils.getRelativeTimeSpanString(modified, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-            context.getString(R.string.unlock_meta, ago.toString().lowercase(Locale.getDefault()), place)
+            val ago = formatRelativeSpan(modified, DateUtils.MINUTE_IN_MILLIS)
+            context.getString(R.string.unlock_meta, ago, place)
         } else {
             place
         }
@@ -440,6 +480,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     /** Opens the biometric prompt once when Unlock appears (MOBILE.md §5.1). */
     fun maybeAutoPrompt(ref: VaultRef) {
+        if (host == null) return
         if (autoPromptedFor == ref.uri) return
         if (biometricReadyCache[ref.uri] != true) return
         autoPromptedFor = ref.uri
@@ -448,6 +489,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun unlockWithBiometric(ref: VaultRef) {
         if (unlockWorking) return
+        val activeHost = host ?: return
         val cipher = graph.biometric.decryptCipher(ref.uri)
         if (cipher == null) {
             biometricReadyCache[ref.uri] = false
@@ -455,8 +497,8 @@ class AppController(private val context: Context, val graph: AppGraph) {
             unlockErrorCount++
             return
         }
-        host?.promptBiometric(cipher, BiometricPurpose.Unlock) { approved ->
-            if (approved == null) return@promptBiometric
+        activeHost.promptBiometric(cipher, BiometricPurpose.Unlock) { approved ->
+            if (approved == null || unlockWorking) return@promptBiometric
             // Show progress the moment the fingerprint is accepted.
             unlockWorking = true
             val raw = try {
@@ -469,10 +511,20 @@ class AppController(private val context: Context, val graph: AppGraph) {
                 unlockErrorCount++
                 return@promptBiometric
             }
-            scope.launch {
-                val result = session.unlockWithRawKey(ref, raw)
-                handle(result, ref, viaPassword = false)
-                unlockWorking = false
+            unlockJob?.cancel()
+            unlockJob = scope.launch {
+                try {
+                    val result = session.unlockWithRawKey(ref, raw)
+                    if (result is UnlockResult.WrongKey) {
+                        graph.biometric.delete(ref.uri)
+                        biometricReadyCache[ref.uri] = false
+                    }
+                    if (session.selected.value == null || session.selected.value?.uri == ref.uri) {
+                        handle(result, ref, viaPassword = false, usedKeyFile = ref.usesKeyFile)
+                    }
+                } finally {
+                    unlockWorking = false
+                }
             }
         }
     }
@@ -485,22 +537,32 @@ class AppController(private val context: Context, val graph: AppGraph) {
         unlockWorking = true
         unlockError = null
         val key = keyFile?.copyOf()
-        scope.launch {
-            val result = session.unlockWithPassword(ref, password.takeIf { it.isNotEmpty() }, key)
-            handle(result, ref, viaPassword = true)
-            unlockWorking = false
+        val usedKeyFile = key != null
+        unlockJob?.cancel()
+        unlockJob = scope.launch {
+            try {
+                val result = session.unlockWithPassword(ref, password.takeIf { it.isNotEmpty() }, key)
+                if (session.selected.value == null || session.selected.value?.uri == ref.uri) {
+                    handle(result, ref, viaPassword = true, usedKeyFile = usedKeyFile)
+                }
+            } finally {
+                unlockWorking = false
+            }
         }
     }
 
-    private fun handle(result: UnlockResult, ref: VaultRef, viaPassword: Boolean) {
+    private fun handle(result: UnlockResult, ref: VaultRef, viaPassword: Boolean, usedKeyFile: Boolean) {
         if (result == UnlockResult.PermissionLost) {
             permissionLostCache[ref.uri] = true
         }
-        val message = result.errorMessage(context, keyFile != null || ref.usesKeyFile)
+        val message = result.errorMessage(context, usedKeyFile || ref.usesKeyFile)
         if (message != null) {
             unlockError = message
             unlockErrorCount++
             return
+        }
+        if (viaPassword) {
+            session.rememberKeyFileUse(ref, usedKeyFile)
         }
         if (session.open.value?.banner != app.qafl.data.VaultBanner.OfflineCopy) {
             permissionLostCache[ref.uri] = false
@@ -508,7 +570,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         clearUnlock()
         droppedEdit?.let { title ->
             droppedEdit = null
-            toast.show(context.getString(R.string.toast_edit_dropped, title))
+            toast.show(context.getString(R.string.toast_edit_dropped, title), isError = true)
         }
         if (viaPassword) {
             graph.biometric.notePasswordUnlock(ref.uri)
@@ -520,15 +582,23 @@ class AppController(private val context: Context, val graph: AppGraph) {
     private fun offerBiometric(ref: VaultRef) {
         val settings = graph.settings.value
         val bio = graph.biometric
-        if (!settings.biometric || !bio.available() || bio.hasKey(ref.uri)) return
+        if (!settings.biometric) return
         val open = session.open.value ?: return
-        val cipher = bio.encryptCipher(ref.uri) ?: return
-        host?.promptBiometric(cipher, BiometricPurpose.Enrol) { approved ->
-            if (approved == null) return@promptBiometric
-            val raw = runCatching { open.vault.rawKey() }.getOrNull() ?: return@promptBiometric
-            if (runCatching { bio.store(ref.uri, approved, raw) }.isSuccess) {
-                biometricReadyCache[ref.uri] = true
-                toast.show(context.getString(R.string.biometric_on))
+        scope.launch {
+            val cipher = withContext(Dispatchers.IO) {
+                if (!bio.available() || bio.hasKey(ref.uri)) null else bio.encryptCipher(ref.uri)
+            } ?: return@launch
+            if (session.open.value?.vault !== open.vault) return@launch
+            host?.promptBiometric(cipher, BiometricPurpose.Enrol) { approved ->
+                if (approved == null) return@promptBiometric
+                val raw = runCatching { open.vault.rawKey() }.getOrNull() ?: return@promptBiometric
+                scope.launch {
+                    val stored = withContext(Dispatchers.IO) { runCatching { bio.store(ref.uri, approved, raw) }.isSuccess }
+                    if (stored) {
+                        biometricReadyCache[ref.uri] = true
+                        toast.show(context.getString(R.string.biometric_on))
+                    }
+                }
             }
         }
     }
@@ -706,10 +776,11 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
         return sortItemsByTitle(filtered, locale).mapNotNull { item ->
             val code = codeFrom(open, item.id, unixSec) ?: return@mapNotNull null
+            val title = item.title.ifBlank { context.getString(R.string.untitled) }
             val name = if (item.subtitle.isNotEmpty() && item.subtitleIsLtr) {
-                item.title + " · " + item.subtitle.substringBefore('@')
+                title + " · " + item.subtitle.substringBefore('@')
             } else {
-                item.title
+                title
             }
             CodeRowUi(item.id, name, item.tileLetter, item.tileHue.toInt(), code)
         }
@@ -737,11 +808,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun lastUsed(item: ItemSummary): String {
         if (item.usedUnix <= 0) return context.getString(R.string.never_used)
-        val rel = DateUtils.getRelativeTimeSpanString(
-            item.usedUnix * 1000,
-            System.currentTimeMillis(),
-            DateUtils.DAY_IN_MILLIS,
-        ).toString().lowercase(Locale.getDefault())
+        val rel = formatRelativeSpan(item.usedUnix * 1000, DateUtils.DAY_IN_MILLIS)
         return context.getString(R.string.last_used, rel)
     }
 
@@ -763,9 +830,12 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun openSite(item: ItemSummary) {
         val open = session.open.value ?: return
-        val url = runCatching { open.vault.item(item.id).url }.getOrNull() ?: return
+        val url = runCatching { open.vault.item(item.id).url }.getOrNull()?.trim() ?: return
+        if (url.isEmpty()) return
         val withScheme = if ("://" in url) url else "https://$url"
-        if (withScheme.startsWith("http://") || withScheme.startsWith("https://")) host?.openUrl(withScheme)
+        if (withScheme.startsWith("http://", ignoreCase = true) || withScheme.startsWith("https://", ignoreCase = true)) {
+            host?.openUrl(withScheme)
+        }
     }
 
     // ---------------------------------------------------------------- safety
@@ -801,7 +871,11 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val values = runCatching { open.vault.editValues(id) }.getOrNull() ?: return
         val detail = runCatching { open.vault.item(id) }.getOrNull() ?: return
         val folders = runCatching { open.vault.folders() }.getOrDefault(emptyList())
-        val folder = folders.firstOrNull { it.path.substringAfterLast(" / ") == detail.summary.folder && detail.summary.folder.isNotEmpty() }
+        val folder = if (detail.summary.folder.isEmpty()) {
+            folders.firstOrNull { it.path.isEmpty() }
+        } else {
+            folders.firstOrNull { it.path.substringAfterLast(" / ") == detail.summary.folder }
+        }
         editFolderId = folder?.id
         editFolderChanged = false
         edit = app.qafl.ui.screens.EditState(
@@ -821,7 +895,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun startNew(typeId: String) {
         sheet = null
-        editFolderId = null
+        val rootId = session.open.value?.let { open ->
+            runCatching { open.vault.folders().firstOrNull { it.path.isEmpty() }?.id }.getOrNull()
+        }
+        editFolderId = rootId
         editFolderChanged = false
         edit = app.qafl.ui.screens.EditState(
             itemId = null,
@@ -869,6 +946,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     /** Back from the editor asks before dropping changes (§5.6). */
     fun editBack() {
         val current = edit ?: return
+        if (current.saving) return
         if (current.dirty && !current.confirmDiscard) {
             edit = current.copy(confirmDiscard = true)
         } else {
@@ -929,7 +1007,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             editFolderId = null
             editFolderChanged = false
             routes = routes.filterNot { it is Route.Edit }
-            if (current.itemId == null) push(Route.Item(newId))
+            if (current.itemId == null && session.open.value != null) push(Route.Item(newId))
             toastSave(saved)
         }
     }
@@ -942,7 +1020,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             app.qafl.data.SaveOutcome.Conflict -> R.string.toast_conflict
             null -> return
         }
-        toast.show(context.getString(text))
+        toast.show(context.getString(text), isError = outcome == app.qafl.data.SaveOutcome.Conflict)
     }
 
     fun openFolderPicker(itemId: String?) {
@@ -977,7 +1055,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             scope.launch {
                 val outcome = runCatching { session.change { it.moveItem(itemId, folderId) } }
                 if (outcome.isFailure) {
-                    if (session.open.value != null) toast.show(context.getString(R.string.error_save_failed))
+                    if (session.open.value != null) toast.show(context.getString(R.string.error_save_failed), isError = true)
                     return@launch
                 }
                 toastSave(outcome.getOrNull()?.second)
@@ -993,15 +1071,16 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun duplicate(item: ItemSummary) {
         sheet = null
-        val title = context.getString(R.string.copy_of, item.title)
+        val baseTitle = item.title.ifBlank { context.getString(R.string.untitled) }
+        val title = context.getString(R.string.copy_of, baseTitle)
         scope.launch {
             val outcome = runCatching { session.change { it.duplicateItem(item.id, title) } }
             val result = outcome.getOrNull()
             if (result == null) {
-                if (outcome.isFailure && session.open.value != null) toast.show(context.getString(R.string.error_save_failed))
+                if (outcome.isFailure && session.open.value != null) toast.show(context.getString(R.string.error_save_failed), isError = true)
                 return@launch
             }
-            push(Route.Item(result.first))
+            if (session.open.value != null) push(Route.Item(result.first))
             toastSave(result.second)
         }
     }
@@ -1013,10 +1092,22 @@ class AppController(private val context: Context, val graph: AppGraph) {
     fun delete(item: ItemSummary) {
         sheet = null
         scope.launch {
-            val result = runCatching { session.change { it.deleteItem(item.id) } }.getOrNull() ?: return@launch
+            val outcome = runCatching { session.change { it.deleteItem(item.id) } }
+            val result = outcome.getOrNull()
+            if (result == null) {
+                if (outcome.isFailure && session.open.value != null) {
+                    toast.show(context.getString(R.string.error_save_failed), isError = true)
+                }
+                return@launch
+            }
             revealed.clear()
             routes = routes.filterNot { it is Route.Item && it.id == item.id }
-            toast.show(context.getString(if (result.first) R.string.toast_deleted_bin else R.string.toast_deleted))
+            val saveOutcome = result.second
+            if (saveOutcome == app.qafl.data.SaveOutcome.Conflict || saveOutcome == app.qafl.data.SaveOutcome.OfflineOnly) {
+                toastSave(saveOutcome)
+            } else {
+                toast.show(context.getString(if (result.first) R.string.toast_deleted_bin else R.string.toast_deleted))
+            }
         }
     }
 
@@ -1024,7 +1115,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         scope.launch {
             val outcome = runCatching { session.change { it.setFavorite(item.id, !item.favorite) } }
             if (outcome.isFailure) {
-                if (session.open.value != null) toast.show(context.getString(R.string.error_save_failed))
+                if (session.open.value != null) toast.show(context.getString(R.string.error_save_failed), isError = true)
                 return@launch
             }
             toastSave(outcome.getOrNull()?.second)
@@ -1043,6 +1134,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     fun copyHistory(itemId: String, index: Int) {
         val open = session.open.value ?: return
         val bytes = runCatching { open.vault.historyPassword(itemId, index.toUInt()) }.getOrNull() ?: return
+        sheet = null
         graph.clipboard.copy(bytes, true, graph.settings.value.clipboardSeconds)
         toast.show(context.getString(R.string.toast_copied, context.getString(R.string.field_password)), clearsIn())
     }
@@ -1083,17 +1175,24 @@ class AppController(private val context: Context, val graph: AppGraph) {
         generator = g.copy(preview = text, entropyBits = bits)
     }
 
+    fun dismissGenerator() {
+        generator = generator.copy(preview = "", entropyBits = 0)
+        generatorFor = null
+        if (sheet is Sheet.Generator) sheet = null
+    }
+
     fun useGenerated() {
         val key = generatorFor
+        val preview = generator.preview
         if (key == null) {
             // Opened on its own (the Generator shortcut): copy the password.
-            graph.clipboard.copyText(generator.preview, true, graph.settings.value.clipboardSeconds)
+            graph.clipboard.copyText(preview, true, graph.settings.value.clipboardSeconds)
             toast.show(context.getString(R.string.toast_copied, context.getString(R.string.field_password)), clearsIn())
-            sheet = null
+            dismissGenerator()
             return
         }
-        setEditField(key, generator.preview)
-        sheet = null
+        setEditField(key, preview)
+        dismissGenerator()
     }
 
     // ---------------------------------------------------------------- create
@@ -1140,7 +1239,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
                     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("no stream")
                 }.isSuccess
             }
-            toast.show(context.getString(if (ok) R.string.export_done else R.string.export_failed))
+            toast.show(context.getString(if (ok) R.string.export_done else R.string.export_failed), isError = !ok)
         }
     }
 
@@ -1154,17 +1253,21 @@ class AppController(private val context: Context, val graph: AppGraph) {
         createState = createState.copy(working = true, error = null)
         scope.launch {
             val ok = withContext(Dispatchers.Default) {
+                var createdVault: QaflVault? = null
                 try {
                     // Argon2id, 64 MiB, iterations measured for about one second (MOBILE.md §5.8).
                     val millis = measureArgon2Millis(64u, 1u).toLong().coerceAtLeast(1)
                     val iterations = (1000L / millis).coerceIn(1L, 64L).toUInt()
                     val vault = QaflVault.create(pending.first, pending.second, 64u, iterations)
+                    createdVault = vault
                     val bytes = vault.save()
                     graph.files.writeChecked(uri.toString(), bytes)
                     val ref = graph.files.adopt(uri, grantedFlags).copy(name = pending.first)
                     session.adoptOpen(ref, vault)
+                    createdVault = null
                     true
                 } catch (e: Exception) {
+                    createdVault?.lock()
                     false
                 } finally {
                     pending.second.fill(0)
@@ -1205,18 +1308,36 @@ class AppController(private val context: Context, val graph: AppGraph) {
             return
         }
         if (forEdit) {
-            val uri = text.decodeToString()
-            text.fill(0)
-            if (uri.startsWith("otpauth://totp", ignoreCase = true)) {
-                updateEdit { it.copy(otp = uri) }
-                back()
-            } else {
-                retryScan(context.getString(R.string.scan_edit_one_code))
+            scope.launch {
+                val preview = withContext(Dispatchers.Default) { runCatching { open.vault.previewScan(text.copyOf()) }.getOrNull() }
+                if (session.open.value?.vault !== open.vault) {
+                    text.fill(0)
+                    return@launch
+                }
+                val uri = text.decodeToString()
+                text.fill(0)
+                val problem = preview?.problem
+                if (preview != null && problem == null && preview.codes.size == 1 && uri.startsWith("otpauth://totp", ignoreCase = true)) {
+                    updateEdit { it.copy(otp = uri) }
+                    back()
+                } else {
+                    val msg = when {
+                        preview != null && preview.codes.size > 1 -> R.string.scan_edit_one_code
+                        problem == app.qafl.core.ScanProblem.COUNTER_BASED -> R.string.scan_counter_based
+                        problem == app.qafl.core.ScanProblem.UNREADABLE -> R.string.scan_unreadable
+                        else -> R.string.scan_not_a_code
+                    }
+                    retryScan(context.getString(msg))
+                }
             }
             return
         }
         scope.launch {
             val preview = withContext(Dispatchers.Default) { runCatching { open.vault.previewScan(text.copyOf()) }.getOrNull() }
+            if (session.open.value?.vault !== open.vault) {
+                text.fill(0)
+                return@launch
+            }
             val problem = preview?.problem
             if (preview == null || problem != null || preview.codes.isEmpty()) {
                 text.fill(0)
@@ -1273,7 +1394,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             clearScan()
             sheet = null
             if (result == null) {
-                toast.show(context.getString(R.string.error_save_failed))
+                toast.show(context.getString(R.string.error_save_failed), isError = true)
                 return@launch
             }
             val outcome = result.second
@@ -1301,13 +1422,55 @@ class AppController(private val context: Context, val graph: AppGraph) {
     fun changeSettings(change: (app.qafl.data.AppSettings) -> app.qafl.data.AppSettings) {
         val before = graph.settings.value
         val after = change(before)
-        scope.launch { graph.settingsStore.update(change) }
-        // Turning biometrics off deletes every wrapped key (MOBILE.md §7).
-        if (before.biometric && !after.biometric) {
-            graph.biometric.deleteAll()
-            biometricReadyCache.clear()
+        scope.launch {
+            graph.settingsStore.update(change)
+            // Turning biometrics off deletes every wrapped key (MOBILE.md §7).
+            if (before.biometric && !after.biometric) {
+                withContext(Dispatchers.IO) { graph.biometric.deleteAll() }
+                biometricReadyCache.clear()
+            } else if (!before.biometric && after.biometric) {
+                session.open.value?.ref?.let { offerBiometric(it) }
+            }
         }
     }
+
+    // ---------------------------------------------------------------- updates
+
+    fun maybeAutoCheckForUpdates() {
+        graph.updater.maybeAutoCheck()
+    }
+
+    fun checkForUpdates() {
+        graph.updater.checkNow()
+    }
+
+    fun startUpdate() {
+        graph.updater.startUpdate()
+    }
+
+    fun cancelUpdate() {
+        graph.updater.cancelUpdate()
+    }
+
+    fun openUpdateReleasePage(url: String) {
+        val safeUrl = if (app.qafl.update.UpdateUrls.isAllowedReleasePageUrl(url)) {
+            url
+        } else {
+            app.qafl.update.UpdateUrls.RELEASES_PAGE_URL
+        }
+        host?.openUrl(safeUrl)
+    }
+
+    fun openUnknownAppSourcesSettings() {
+        host?.openUnknownAppSourcesSettings()
+    }
+
+    fun onResumeForUpdates() {
+        graph.updater.onResumeAfterPermissionCheck()
+    }
+
+    fun launchInstallConfirmation(intent: android.content.Intent): Boolean =
+        host?.launchInstallConfirmation(intent) ?: false
 
     private fun nowSeconds(): Long = System.currentTimeMillis() / 1000
 

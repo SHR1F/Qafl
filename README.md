@@ -78,8 +78,7 @@ Qafl is an independent fork of [KeePassXC](https://keepassxc.org/). It is not af
 - **Autofill on the keyboard:** up to five matching accounts, best first, always with a way into Qafl. Two-step sign-ins remember the account from the first page, and the one-time code is copied after a fill.
 - **Safety Check and one-time codes** in their own tabs, built for vaults with hundreds of items.
 - **Shortcuts:** long-press the app icon for search, new item and generator, or add the Qafl tile to Quick Settings.
-- **No network access at all.** The app doesn't ask for the internet permission. It opens your vault file wherever you keep it, such as Google Drive or a synced folder, and keeps access to it across app updates.
-- **Updates without the internet permission:** **Settings › About › Get updates** adds Qafl to [Obtainium](https://github.com/ImranR98/Obtainium), which tells you about new releases, or opens the releases page.
+- **Local vaults, verified in-app updates.** Your vault stays wherever you keep it, such as Google Drive or a synced folder, and keeps access across app updates. Qafl uses the network only to check GitHub for new releases and download updates, verifying each APK against the Qafl release signature and signing certificate before installing.
 
 | Vault | Safety Check | Unlock in Arabic | Autofill in Arabic |
 | :---: | :---: | :---: | :---: |
@@ -104,14 +103,14 @@ Everything is on the [**Releases page**](https://github.com/SHR1F/Qafl/releases/
 **Android 9 or later**
 1. On your phone, download `Qafl-Android-<version>.apk` and open it. Allow your browser to install apps when Android asks, then tap **Install**.
 2. Open your vault file from wherever it lives, for example a synced folder.
-3. To update, install the newer APK over the old one, or let [Obtainium](https://github.com/ImranR98/Obtainium) do it (**Settings › About › Get updates**). [How to check that the APK is genuine](docs/security/ANDROID_APK.md).
+3. Qafl checks GitHub for updates and verifies the release signature before installing (**Settings › About › Check for updates**). You can also install a newer APK manually over the old one. [How to check that the APK is genuine](docs/security/ANDROID_APK.md).
 
 ## Security in plain words
 
 - **No account, no server, no tracking.** There are no Qafl servers, no sign-up, no analytics and no crash reporter. Your master password and your passwords never leave your devices unencrypted.
 - **Standard, proven encryption.** Vaults are KDBX 4 files (AES-256 or ChaCha20, with Argon2 key derivation), the same format KeePassXC uses. Qafl never weakens your key derivation settings to unlock faster.
 - **The extension only talks to your own PC.** It reaches the Windows app through the browser's local messaging, over an encrypted channel. Its menu runs in the extension's own frame and accepts a click only when it's fully visible. It asks before filling into a frame from another site, and the page never sees anything beyond the fields being filled.
-- **Little network use, all of it visible.** The Windows app checks GitHub for new versions (you can turn this off in Settings), and connects otherwise only for features you turn on: sync, website icons, and the leaked-password check, which sends just the first 5 characters of a password's hash. The Android app makes no connections at all.
+- **Little network use, all of it visible.** The Windows app checks GitHub for new versions (you can turn this off in Settings), and connects otherwise only for features you turn on: sync, website icons, and the leaked-password check, which sends just the first 5 characters of a password's hash. The Android app connects only to GitHub to check for and download Qafl updates, and verifies the Qafl release signature before installing.
 - **Signed releases.** `SHA256SUMS.txt` is signed with the Qafl release key, and the in-app updater refuses anything unsigned. The Android APK is always signed with the same key, whose fingerprint is in [ANDROID_APK.md](docs/security/ANDROID_APK.md).
 
 Found a security problem? Please report it privately as [SECURITY.md](SECURITY.md) describes, not in a public issue.

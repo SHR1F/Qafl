@@ -40,8 +40,9 @@ class SecureClipboard(context: Context) {
     private var ownChanges = 0
     private val clear = Runnable {
         if (ours) {
-            runCatching { manager.clearPrimaryClip() }
             ours = false
+            ownChanges = 0
+            runCatching { manager.clearPrimaryClip() }
         }
     }
 
@@ -63,26 +64,33 @@ class SecureClipboard(context: Context) {
     }
 
     fun copyText(text: String, sensitive: Boolean, clearAfterSeconds: Int) {
-        val clip = ClipData.newPlainText("Qafl", text)
-        if (sensitive) {
-            val extras = PersistableBundle()
-            if (Build.VERSION.SDK_INT >= 33) {
-                extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-            } else {
-                extras.putBoolean("android.content.extra.IS_SENSITIVE", true)
+        val action = Runnable {
+            val clip = ClipData.newPlainText("Qafl", text)
+            if (sensitive) {
+                val extras = PersistableBundle()
+                if (Build.VERSION.SDK_INT >= 33) {
+                    extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                } else {
+                    extras.putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+                clip.description.extras = extras
             }
-            clip.description.extras = extras
+            // Cap at 1 so missed callbacks on backgrounded/unfocused windows never drift upward.
+            ownChanges = 1
+            manager.setPrimaryClip(clip)
+            ours = true
+            handler.removeCallbacks(clear)
+            handler.postDelayed(clear, clearAfterSeconds * 1000L)
         }
-        ownChanges++
-        manager.setPrimaryClip(clip)
-        ours = true
-        handler.removeCallbacks(clear)
-        handler.postDelayed(clear, clearAfterSeconds * 1000L)
+        if (Looper.myLooper() == Looper.getMainLooper()) action.run() else handler.post(action)
     }
 
     /** Clears Qafl's copy now (when the vault locks). */
     fun clearNow() {
-        handler.removeCallbacks(clear)
-        clear.run()
+        val action = Runnable {
+            handler.removeCallbacks(clear)
+            clear.run()
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) action.run() else handler.post(action)
     }
 }

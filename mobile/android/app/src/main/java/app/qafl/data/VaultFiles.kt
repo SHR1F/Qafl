@@ -97,7 +97,9 @@ open class VaultFiles(private val context: Context) {
         tmp.writeText(array.toString())
         if (!tmp.renameTo(listFile)) {
             listFile.delete()
-            tmp.renameTo(listFile)
+            if (!tmp.renameTo(listFile)) {
+                tmp.delete()
+            }
         }
     }
 
@@ -154,6 +156,12 @@ open class VaultFiles(private val context: Context) {
             false
         } catch (e: SecurityException) {
             false
+        } catch (e: IllegalArgumentException) {
+            false
+        } catch (e: IllegalStateException) {
+            false
+        } catch (e: UnsupportedOperationException) {
+            false
         }
     }
 
@@ -203,9 +211,17 @@ open class VaultFiles(private val context: Context) {
     @Throws(IOException::class)
     open fun read(uri: String): ByteArray {
         val parsed = Uri.parse(uri)
-        resolver.openInputStream(parsed)?.use { return it.readBytes() }
-        resolver.openFileDescriptor(parsed, "r")?.let { pfd ->
-            ParcelFileDescriptor.AutoCloseInputStream(pfd).use { return it.readBytes() }
+        try {
+            resolver.openInputStream(parsed)?.use { return it.readBytes() }
+            resolver.openFileDescriptor(parsed, "r")?.let { pfd ->
+                ParcelFileDescriptor.AutoCloseInputStream(pfd).use { return it.readBytes() }
+            }
+        } catch (e: IllegalArgumentException) {
+            throw IOException("The file can't be opened", e)
+        } catch (e: IllegalStateException) {
+            throw IOException("The file can't be opened", e)
+        } catch (e: UnsupportedOperationException) {
+            throw IOException("The file can't be opened", e)
         }
         throw IOException("The file can't be opened")
     }
@@ -245,17 +261,32 @@ open class VaultFiles(private val context: Context) {
     @Throws(IOException::class)
     open fun writeChecked(uri: String, bytes: ByteArray) {
         val u = Uri.parse(uri)
-        (resolver.openOutputStream(u, "wt") ?: throw IOException("The file can't be written")).use {
-            it.write(bytes)
-            it.flush()
+        try {
+            (resolver.openOutputStream(u, "wt") ?: throw IOException("The file can't be written")).use {
+                it.write(bytes)
+                it.flush()
+            }
+        } catch (e: IllegalArgumentException) {
+            throw IOException("The file can't be written", e)
+        } catch (e: IllegalStateException) {
+            throw IOException("The file can't be written", e)
+        } catch (e: UnsupportedOperationException) {
+            throw IOException("The file can't be written", e)
         }
         val back = read(uri)
         if (!back.contentEquals(bytes)) throw IOException("The file did not keep what was written")
     }
 
     @Throws(IOException::class)
-    open fun readKeyFile(uri: Uri): ByteArray =
+    open fun readKeyFile(uri: Uri): ByteArray = try {
         resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("The key file can't be opened")
+    } catch (e: IllegalArgumentException) {
+        throw IOException("The key file can't be opened", e)
+    } catch (e: IllegalStateException) {
+        throw IOException("The key file can't be opened", e)
+    } catch (e: UnsupportedOperationException) {
+        throw IOException("The key file can't be opened", e)
+    }
 
     fun info(uri: String): VaultFileInfo {
         val u = Uri.parse(uri)

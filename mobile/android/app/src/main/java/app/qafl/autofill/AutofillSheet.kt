@@ -46,10 +46,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.core.ItemSummary
@@ -230,9 +234,15 @@ private fun OptionRow(item: ItemSummary, best: Boolean, onFill: (ItemSummary) ->
             if (item.subtitleIsLtr) {
                 LtrText(name, t.bodyStrong.copy(fontWeight = if (best) FontWeight.SemiBold else FontWeight.Medium), c.text)
             } else {
-                Text(name, style = t.bodyStrong, color = c.text, maxLines = 1)
+                Text(name, style = t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(item.title + if (item.folder.isNotEmpty()) " · " + item.folder else "", style = t.caption, color = c.textSecondary, maxLines = 1)
+            Text(
+                item.title + if (item.folder.isNotEmpty()) " · " + item.folder else "",
+                style = t.caption,
+                color = c.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (best) {
             Box(
@@ -266,22 +276,40 @@ fun SheetUnlock(
 ) {
     val c = Qafl.colors
     var password by remember { mutableStateOf("") }
+    fun submit() {
+        if (password.isNotEmpty() && !working) {
+            onPassword(password.encodeToByteArray())
+        }
+    }
     Text(stringResource(R.string.autofill_locked, vaultName), style = Qafl.type.subtitle, color = c.textSecondary)
     if (biometricReady) {
-        QaflButton(stringResource(R.string.unlock_touch), onBiometric, Modifier.fillMaxWidth(), icon = QaflIcons.FingerprintSmall)
+        QaflButton(stringResource(R.string.unlock_touch), onBiometric, Modifier.fillMaxWidth(), icon = QaflIcons.FingerprintSmall, enabled = !working)
     }
-    InputField(stringResource(R.string.unlock_master_password), password, { password = it }, QaflIcons.Lock, secret = true, error = error != null)
-    if (error != null) Text(error, style = Qafl.type.caption, color = c.danger)
+    InputField(
+        stringResource(R.string.unlock_master_password),
+        password,
+        { password = it },
+        QaflIcons.Lock,
+        secret = true,
+        error = error != null,
+        imeAction = ImeAction.Go,
+        onSubmit = ::submit,
+    )
+    if (error != null) {
+        Text(
+            error,
+            style = Qafl.type.caption,
+            color = c.danger,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+        )
+    }
     QaflButton(
         stringResource(R.string.unlock_go),
-        {
-            if (password.isNotEmpty() && !working) {
-                onPassword(password.encodeToByteArray())
-            }
-        },
+        ::submit,
         Modifier.fillMaxWidth(),
         primary = !biometricReady,
-        enabled = !working,
+        enabled = !working && password.isNotEmpty(),
+        loading = working,
     )
 }
 

@@ -49,6 +49,7 @@ pub mod merge;
 pub mod model;
 pub mod passgen;
 pub mod passkey;
+pub mod release_sig;
 pub mod safety;
 pub mod scan;
 pub mod search;

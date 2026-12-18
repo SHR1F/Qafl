@@ -7,8 +7,10 @@ design is `docs/design/MOBILE.md` (v0.2) and its mockups.
 - Package `app.qafl` (debug builds install as `app.qafl.debug`, so they sit
   beside a release build).
 - minSdk 28, target 35, 64-bit only (arm64-v8a and x86_64).
-- No `INTERNET` permission. The manifest removes it even if a library asks
-  for it, and CI fails if the APK requests network access.
+- Minimal network permissions: `INTERNET` and `REQUEST_INSTALL_PACKAGES` are
+  used only to check GitHub for Qafl updates and install updates verified
+  against the Qafl release key. `ACCESS_NETWORK_STATE` stays removed, and CI
+  checks the APK's requested permissions.
 - Debug builds only in this repository: there is no release signing config.
 
 ## What you need

@@ -437,7 +437,6 @@ pub fn register(
         flags(true, true) | FLAG_AT,
         Some((credential_id.as_ref(), &cose)),
     );
-    let plain = auth_data(&rp_id, flags(true, true), None);
     let id = URL_SAFE_NO_PAD.encode(credential_id.as_ref());
     let response_json = format!(
         concat!(
@@ -451,7 +450,7 @@ pub fn register(
         id = id,
         cd = client.json_b64(),
         ao = URL_SAFE_NO_PAD.encode(attestation_object(&attested)),
-        ad = URL_SAFE_NO_PAD.encode(&plain),
+        ad = URL_SAFE_NO_PAD.encode(&attested),
         pk = URL_SAFE_NO_PAD.encode(&spki),
         alg = alg,
     );
@@ -620,6 +619,10 @@ mod tests {
         // COSE key: map(5) kty=2 alg=-7 crv=1 x(32) y(32)
         assert_eq!(&auth[87..94], &[0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01]);
         assert_eq!(auth.len(), 87 + 77);
+        let ad = URL_SAFE_NO_PAD
+            .decode(json_field(&reg.response_json, "authenticatorData"))
+            .unwrap();
+        assert_eq!(ad.as_slice(), auth);
     }
 
     #[test]

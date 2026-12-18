@@ -27,6 +27,7 @@ import android.security.keystore.StrongBoxUnavailableException
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import java.io.File
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -93,19 +94,35 @@ class BiometricKeys(private val context: Context) {
     }
 
     /** A cipher to wrap a new key; the biometric prompt must approve it. Null if the key is unusable. */
-    fun encryptCipher(vaultUri: String): Cipher? = try {
+    fun encryptCipher(vaultUri: String): Cipher? {
         val store = keyStore ?: return null
-        val key = store.getKey(alias(vaultUri), null) as SecretKey? ?: createKey(alias(vaultUri))
-        Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
-    } catch (e: KeyPermanentlyInvalidatedException) {
-        delete(vaultUri)
-        null
-    } catch (e: GeneralSecurityException) {
-        delete(vaultUri)
-        null
-    } catch (e: ProviderException) {
-        delete(vaultUri)
-        null
+        fun initCipher(recreate: Boolean): Cipher {
+            val a = alias(vaultUri)
+            val key = if (recreate) {
+                createKey(a)
+            } else {
+                store.getKey(a, null) as SecretKey? ?: createKey(a)
+            }
+            return Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
+        }
+        return try {
+            initCipher(recreate = false)
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            // Biometric enrolment changed: replace the invalidated Keystore entry once.
+            delete(vaultUri)
+            try {
+                initCipher(recreate = true)
+            } catch (e2: Exception) {
+                delete(vaultUri)
+                null
+            }
+        } catch (e: GeneralSecurityException) {
+            delete(vaultUri)
+            null
+        } catch (e: ProviderException) {
+            delete(vaultUri)
+            null
+        }
     }
 
     /** A cipher to unwrap the stored key; null when there is none or enrolment changed. */
@@ -142,7 +159,10 @@ class BiometricKeys(private val context: Context) {
             tmp.writeBytes(out)
             if (!tmp.renameTo(target)) {
                 target.delete()
-                tmp.renameTo(target)
+                if (!tmp.renameTo(target)) {
+                    tmp.delete()
+                    throw IOException("Couldn't store wrapped biometric key")
+                }
             }
         } finally {
             rawKey.fill(0)

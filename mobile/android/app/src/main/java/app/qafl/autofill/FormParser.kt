@@ -40,6 +40,7 @@ data class FieldNode<Id>(
     val focused: Boolean = false,
     val webDomain: String? = null,
     val isEditable: Boolean = true,
+    val webScheme: String? = null,
 )
 
 /** What a screen asks for: where the username and password go, and who asks. */
@@ -53,6 +54,8 @@ data class ParsedForm<Id>(
     val focused: Id?,
     /** A one-time code field (two-step sign-in), when there is one. */
     val otp: Id? = null,
+    /** Explicit scheme reported by the browser (e.g. "https", "http"), when known. */
+    val webScheme: String? = null,
 ) {
     val fillable: Boolean get() = username != null || password != null || otp != null
 
@@ -82,26 +85,62 @@ object FormParser {
         "user", "login", "email", "e-mail", "mail", "account", "phone", "identifier", "username",
         "اسم المستخدم", "البريد", "الحساب", "الهاتف", "usuario", "correo", "benutzer", "identifiant", "courriel",
     )
-    private val PASSWORD_WORDS = listOf("pass", "pwd", "pin", "كلمة المرور", "كلمة السر", "contraseña", "passwort", "mot de passe", "senha")
-    private val NEW_PASSWORD_WORDS = listOf("new", "confirm", "repeat", "retype", "جديدة", "تأكيد", "nouveau", "neue")
+    /** Short Latin tokens matched on word/identifier boundaries (avoids "shipping", "passport", "opinion"). */
+    private val PASSWORD_TOKENS = setOf("pass", "pwd", "pin", "passwd", "passcode", "password")
+    private val PASSWORD_PHRASES = listOf("password", "كلمة المرور", "كلمة السر", "contraseña", "passwort", "mot de passe", "senha")
+    private val NEW_PASSWORD_TOKENS = setOf("new", "confirm", "repeat", "retype")
+    private val NEW_PASSWORD_PHRASES = listOf("جديدة", "تأكيد", "nouveau", "neue")
     private val NOT_LOGIN_WORDS = listOf("search", "captcha", "otp", "code", "coupon", "promo", "بحث", "رمز")
 
-    fun <Id> parse(nodes: List<FieldNode<Id>>): ParsedForm<Id> {
-        val usable = nodes.filter { it.visible && it.isEditable && it.widthPx > 1 && it.heightPx > 1 }
+    fun <Id> parse(nodes: List<FieldNode<Id>>, includeHiddenOrDisabled: Boolean = false): ParsedForm<Id> {
+        val usable = if (includeHiddenOrDisabled) {
+            nodes
+        } else {
+            nodes.filter { it.visible && it.isEditable && it.widthPx > 1 && it.heightPx > 1 }
+        }
         val passwords = usable.filter { isPassword(it) }
         val (newOnes, current) = passwords.partition { isNewPassword(it) }
         val password = current.firstOrNull() ?: passwords.firstOrNull().takeIf { newOnes.isEmpty() }
-        val passwordIndex = password?.let { usable.indexOf(it) } ?: usable.size
-        val username = usable.firstOrNull { isUsername(it, strict = true) && it !in passwords }
-            ?: usable.take(passwordIndex).lastOrNull { isUsername(it, strict = false) && it !in passwords }
+        val primaryPassword = password ?: newOnes.firstOrNull()
+        val passwordIndex = primaryPassword?.let { usable.indexOf(it) }
+        var username = usable.firstOrNull { isUsername(it, strict = true) && it !in passwords }
+            ?: if (passwordIndex != null) {
+                usable.take(passwordIndex).lastOrNull { isUsername(it, strict = false) && it !in passwords }
+            } else {
+                null
+            }
         val otp = if (password == null && newOnes.isEmpty()) usable.firstOrNull { isOneTimeCode(it) } else null
+        if (otp != null && username === otp) username = null
+
+        // Derive webDomain and webScheme from the matched fillable field(s), never an unrelated hidden node.
+        val anchor = password ?: newOnes.firstOrNull() ?: otp ?: username
+        val matchedDomain = anchor?.webDomain?.takeIf { it.isNotBlank() }
+        val matchedScheme = anchor?.webScheme?.takeIf { it.isNotBlank() }
+        // Guard against cross-origin iframes: never pair a username and password from different domains.
+        if (username != null && primaryPassword != null) {
+            val uDom = username.webDomain?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
+            val pDom = primaryPassword.webDomain?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
+            if (uDom != null && pDom != null && uDom != pDom) {
+                username = null
+            }
+        }
+        val safeNewOnes = if (matchedDomain != null) {
+            newOnes.filter { d ->
+                val nd = d.webDomain?.trim()?.takeIf { it.isNotEmpty() }
+                nd == null || nd.equals(matchedDomain, ignoreCase = true)
+            }
+        } else {
+            newOnes
+        }
+
         return ParsedForm(
-            username = username?.id?.takeIf { otp == null || username !== otp },
+            username = username?.id,
             password = password?.id,
-            newPasswords = newOnes.map { it.id },
-            webDomain = nodes.firstNotNullOfOrNull { it.webDomain?.takeIf { d -> d.isNotBlank() } },
+            newPasswords = safeNewOnes.map { it.id },
+            webDomain = matchedDomain,
             focused = nodes.firstOrNull { it.focused }?.id,
             otp = otp?.id,
+            webScheme = matchedScheme,
         )
     }
 
@@ -120,11 +159,44 @@ object FormParser {
         return OTP_WORDS.any { it in w }
     }
 
-    private fun words(node: FieldNode<*>): String = buildString {
+    private fun rawLabels(node: FieldNode<*>): String = buildString {
         node.idEntry?.let { append(it).append(' ') }
         node.hintText?.let { append(it).append(' ') }
         for (key in listOf("name", "id", "placeholder", "aria-label", "label")) node.html[key]?.let { append(it).append(' ') }
-    }.lowercase(Locale.ROOT)
+    }
+
+    private fun words(node: FieldNode<*>): String = rawLabels(node).lowercase(Locale.ROOT)
+
+    /** Splits identifiers/labels (including camelCase, underscores, hyphens) into lowercase tokens. */
+    private fun tokens(node: FieldNode<*>): Set<String> {
+        val raw = rawLabels(node)
+        val out = HashSet<String>()
+        val cur = StringBuilder()
+        fun flush() {
+            if (cur.isNotEmpty()) {
+                out += cur.toString().lowercase(Locale.ROOT)
+                cur.setLength(0)
+            }
+        }
+        for (ch in raw) {
+            when {
+                ch.isUpperCase() -> {
+                    if (cur.isNotEmpty() && cur.last().isLowerCase()) flush()
+                    cur.append(ch)
+                }
+                ch.isLetterOrDigit() -> cur.append(ch)
+                else -> flush()
+            }
+        }
+        flush()
+        return out
+    }
+
+    private fun hasPasswordWord(node: FieldNode<*>): Boolean {
+        val w = words(node)
+        if (PASSWORD_PHRASES.any { it in w }) return true
+        return tokens(node).any { it in PASSWORD_TOKENS }
+    }
 
     private fun hints(node: FieldNode<*>) = node.autofillHints.map { it.lowercase(Locale.ROOT) }
 
@@ -140,10 +212,10 @@ object FormParser {
         val variation = node.inputType and TYPE_MASK_VARIATION
         if (cls == TYPE_CLASS_TEXT && variation in setOf(TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)) return true
         if (cls == TYPE_CLASS_NUMBER && variation == TYPE_NUMBER_VARIATION_PASSWORD) {
-            return PASSWORD_WORDS.any { it in words(node) }
+            return hasPasswordWord(node)
         }
         val w = words(node)
-        return PASSWORD_WORDS.any { it in w } && NOT_LOGIN_WORDS.none { it in w } && type != "hidden"
+        return hasPasswordWord(node) && NOT_LOGIN_WORDS.none { it in w } && type != "hidden"
     }
 
     private fun isNewPassword(node: FieldNode<*>): Boolean {
@@ -152,7 +224,7 @@ object FormParser {
         if ("current-password" in auto) return false
         if ("new-password" in auto) return true
         val w = words(node)
-        return NEW_PASSWORD_WORDS.any { it in w }
+        return NEW_PASSWORD_PHRASES.any { it in w } || tokens(node).any { it in NEW_PASSWORD_TOKENS }
     }
 
     private fun isUsername(node: FieldNode<*>, strict: Boolean): Boolean {

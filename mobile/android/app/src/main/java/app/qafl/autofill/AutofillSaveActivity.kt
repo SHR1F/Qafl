@@ -33,8 +33,11 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import app.qafl.QaflApplication
 import app.qafl.R
+import app.qafl.data.SaveOutcome
 import app.qafl.ui.theme.QaflTheme
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The "Save to Qafl" sheet Android's save prompt opens (MOBILE.md §6.2). */
 class AutofillSaveActivity : FragmentActivity() {
@@ -69,12 +72,15 @@ class AutofillSaveActivity : FragmentActivity() {
             val settings by graph.settings.collectAsState()
             val open by graph.session.open.collectAsState()
             val selected by graph.session.selected.collectAsState()
-            LaunchedEffect(open) { if (open != null) loadChoices() }
+            LaunchedEffect(open?.vault) { if (open != null) loadChoices() }
             LaunchedEffect(selected?.uri) {
                 val ref = selected
                 if (open == null && ref != null && !autoPrompted) {
-                    autoPrompted = true
-                    unlocker.biometric(ref, getString(R.string.save_title), auto = true)
+                    graph.awaitSettings()
+                    if (graph.session.open.value == null && !autoPrompted) {
+                        autoPrompted = true
+                        unlocker.biometric(ref, getString(R.string.save_title), auto = true)
+                    }
                 }
             }
             QaflTheme(mode = settings.theme, accent = settings.accent) {
@@ -104,6 +110,7 @@ class AutofillSaveActivity : FragmentActivity() {
     }
 
     private fun loadChoices() {
+        if (state.working) return
         val open = graph.session.open.value ?: return
         val target = pending?.target ?: return
         val ids = runCatching {
@@ -114,8 +121,13 @@ class AutofillSaveActivity : FragmentActivity() {
         val typedUser = pending?.username.orEmpty()
         // A changed password: the item with the same user name. A new login: a new item.
         val sameUser = matches.filter { typedUser.isNotBlank() && Suggestions.sameIdentifier(it.subtitle, typedUser) }
+        val dedupCandidates = when {
+            sameUser.isNotEmpty() -> sameUser
+            typedUser.isBlank() && matches.size == 1 -> matches
+            else -> emptyList()
+        }
         val password = pending?.password
-        if (password != null && sameUser.any { samePassword(open, it.id, password) }) {
+        if (password != null && dedupCandidates.any { samePassword(open, it.id, password) }) {
             // Nothing changed: that login is already saved with this password.
             finish()
             return
@@ -142,28 +154,40 @@ class AutofillSaveActivity : FragmentActivity() {
         if (state.working) return
         val chosen = state.chosen
         val title = state.itemTitle.trim().ifEmpty { state.title }
+        val usernameBytes = save.username.encodeToByteArray()
+        val passwordCopy = save.password.copyOf()
         state = state.copy(working = true, error = null)
         lifecycleScope.launch {
-            val result = runCatching {
-                graph.session.change {
-                    it.saveLogin(
-                        chosen,
-                        title,
-                        save.username.encodeToByteArray(),
-                        save.password.copyOf(),
-                        save.target.webHost,
-                        if (save.target.webHost == null) save.target.packageName else null,
-                    )
-                }
-            }.getOrNull()
-            if (result == null) {
+            val result = withContext(NonCancellable) {
+                runCatching {
+                    graph.session.change {
+                        it.saveLogin(
+                            chosen,
+                            title,
+                            usernameBytes,
+                            passwordCopy,
+                            save.target.webHost,
+                            if (save.target.webHost == null) save.target.packageName else null,
+                        )
+                    }
+                }.getOrNull()
+            }
+            usernameBytes.fill(0)
+            passwordCopy.fill(0)
+            val outcome = result?.second
+            if (result == null || outcome == null) {
                 state = state.copy(working = false, error = getString(R.string.error_save_failed))
                 return@launch
             }
             token?.let { PendingSaves.discard(it) }
             token = null
             pending = null
-            Toast.makeText(this@AutofillSaveActivity, R.string.save_done, Toast.LENGTH_SHORT).show()
+            val message = when (outcome) {
+                SaveOutcome.Conflict -> R.string.toast_conflict
+                SaveOutcome.OfflineOnly -> R.string.toast_saved_phone
+                is SaveOutcome.Saved, is SaveOutcome.Merged -> R.string.save_done
+            }
+            Toast.makeText(this@AutofillSaveActivity, message, Toast.LENGTH_SHORT).show()
             finish()
         }
     }

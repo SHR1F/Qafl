@@ -39,6 +39,7 @@ class AutoLock(
     private val settings: () -> AppSettings,
 ) : DefaultLifecycleObserver {
     private val handler = Handler(Looper.getMainLooper())
+    @Volatile
     private var leftAt = 0L
     private val lockNow = Runnable { session.lock() }
 
@@ -64,12 +65,24 @@ class AutoLock(
         handler.postDelayed(lockNow, settings().autoLockMinutes * MINUTE)
     }
 
+    /**
+     * Checks whether the auto-lock timeout has already elapsed while the app was
+     * backgrounded or frozen (for services like Autofill/Passkeys that wake without
+     * triggering [ProcessLifecycleOwner] `onStart`).
+     */
+    fun enforceTimeout() {
+        val left = leftAt
+        if (left != 0L && SystemClock.elapsedRealtime() - left >= settings().autoLockMinutes * MINUTE) {
+            handler.removeCallbacks(lockNow)
+            session.lock()
+            leftAt = 0L
+        }
+    }
+
     override fun onStart(owner: LifecycleOwner) {
         handler.removeCallbacks(lockNow)
         // The handler may not have run while the process slept; check the elapsed time too.
-        if (leftAt != 0L && SystemClock.elapsedRealtime() - leftAt >= settings().autoLockMinutes * MINUTE) {
-            session.lock()
-        }
+        enforceTimeout()
         leftAt = 0L
     }
 
