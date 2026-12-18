@@ -16240,6 +16240,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>طلب كلمة المرور الرئيسية دائمًا كلما أُقفلت الخزنة أو أُعيد فتح قفل.</translation>
     </message>
     <message>
+        <source>Touch ID is not set up on this Mac. Set up Touch ID in System Settings to use Convenient or Balanced unlock.</source>
+        <translation>لم يتم إعداد Touch ID على جهاز Mac هذا. أعدّ Touch ID من إعدادات النظام لاستخدام وضع الفتح المريح أو المتوازن.</translation>
+    </message>
+    <message>
         <source>Windows Hello is not set up on this PC. Set up a PIN or fingerprint in Windows Settings to use Convenient or Balanced unlock.</source>
         <translation>لم يتم إعداد Windows Hello على هذا الجهاز. أعدّ رمز PIN أو بصمة الإصبع من إعدادات ويندوز لاستخدام وضع الفتح المريح أو المتوازن.</translation>
     </message>
