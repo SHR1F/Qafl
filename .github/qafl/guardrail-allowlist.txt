@@ -70,3 +70,6 @@ src/core/Config.h
 src/browser/QaflBrowserSearch.cpp
 src/browser/QaflBrowserSearch.h
 src/browser/CMakeLists.txt
+
+# Approved 2026-12-18: Windows Hello WinRT ABI helpers split out of WindowsHello.cpp (PR #111)
+src/quickunlock/WindowsHelloWinRt_p.h
