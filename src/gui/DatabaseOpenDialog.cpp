@@ -182,6 +182,7 @@ void DatabaseOpenDialog::clearForms()
     m_view->clearForms();
     m_db.reset();
     m_intent = Intent::None;
+    m_shouldOfferQuickUnlockSetup = false;
     if (m_currentDbWidget) {
         disconnect(this, &DatabaseOpenDialog::dialogFinished, m_currentDbWidget, nullptr);
     }
@@ -206,6 +207,11 @@ QSharedPointer<Database> DatabaseOpenDialog::database() const
     return m_db;
 }
 
+bool DatabaseOpenDialog::shouldOfferQuickUnlockSetup() const
+{
+    return m_shouldOfferQuickUnlockSetup;
+}
+
 void DatabaseOpenDialog::done(int result)
 {
     hide();
@@ -228,6 +234,7 @@ void DatabaseOpenDialog::complete(bool accepted)
 {
     // save DB, since DatabaseOpenWidget will reset its data after accept() is called
     m_db = m_view->database();
+    m_shouldOfferQuickUnlockSetup = accepted && m_view->shouldOfferQuickUnlockSetup();
     if (m_db && m_intent == Intent::RemoteSync) {
         m_db->markAsTemporaryDatabase();
     }

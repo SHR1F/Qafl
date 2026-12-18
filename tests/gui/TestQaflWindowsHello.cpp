@@ -21,6 +21,7 @@
 #include "crypto/Crypto.h"
 #include "crypto/kdf/AesKdf.h"
 #include "gui/Application.h"
+#include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseOpenWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MessageWidget.h"
@@ -30,9 +31,12 @@
 #include "keeshare/KeeShare.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
+#include "quickunlock/QuickUnlockInterface.h"
 #include "quickunlock/WindowsHello.h"
 
+#include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QCryptographicHash>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -49,6 +53,8 @@
 #include <QTest>
 #include <QToolButton>
 #include <QtEndian>
+
+#include <stdexcept>
 
 namespace
 {
@@ -467,6 +473,7 @@ private slots:
         auto session = makeSession(0x8001, 133800000000000008ULL, QByteArrayLiteral("S-1-5-5-0-8001"));
         qint64 now = 1770000000;
         int consentCalls = 0;
+        int signCalls = 0;
         auto consentOutcome = QuickUnlockInterface::Outcome::UserCanceled;
 
         auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
@@ -478,98 +485,118 @@ private slots:
         hello->setAvailabilityProviderForTesting([] { return true; });
         hello->setSessionProviderForTesting([&session] { return session; });
         hello->setClockProviderForTesting([&now] { return now; });
-        hello->setSignerForTesting(makeDeterministicSigner());
+        hello->setSignerForTesting([&signCalls](const QByteArray& challenge) {
+            ++signCalls;
+            return deterministicFakeSign(challenge);
+        });
         hello->setConsentProviderForTesting(
             [&consentCalls, &consentOutcome](quintptr, const QString&, WindowsHello::ConsentCallback done) {
                 ++consentCalls;
                 done(consentOutcome, {});
             });
 
-        DatabaseOpenWidget widget;
-        widget.load(vaultPath);
+        DatabaseWidget dbWidget(vaultPath);
+        auto* widget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+        QVERIFY(widget);
+        dbWidget.switchToOpenDatabase();
 
-        auto* edit = widget.findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
-        auto* helloBtn = widget.findChild<QToolButton*>(QStringLiteral("qaflUnlockHelloButton"));
-        auto* helloHint = widget.findChild<QLabel*>(QStringLiteral("qaflUnlockHelloHint"));
-        auto* msgWidget = widget.findChild<MessageWidget*>(QStringLiteral("messageWidget"));
-        auto* buttonBox = widget.findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"));
-        QVERIFY(edit && helloBtn && helloHint && msgWidget && buttonBox);
+        auto* edit = widget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        auto* helloBtn = widget->findChild<QToolButton*>(QStringLiteral("qaflUnlockHelloButton"));
+        auto* helloHint = widget->findChild<QLabel*>(QStringLiteral("qaflUnlockHelloHint"));
+        auto* msgWidget = widget->findChild<MessageWidget*>(QStringLiteral("messageWidget"));
+        auto* buttonBox = widget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"));
+        auto* moreLink = widget->findChild<QPushButton*>(QStringLiteral("qaflUnlockMore"));
+        auto* setupBanner = dbWidget.findChild<MessageWidget*>(QStringLiteral("qaflHelloSetupBanner"));
+        auto* setupAction = dbWidget.findChild<QAction*>(QStringLiteral("qaflHelloSetupAction"));
+        QVERIFY(edit && helloBtn && helloHint && msgWidget && buttonBox && moreLink && setupBanner && setupAction);
         auto* unlockBtn = buttonBox->button(QDialogButtonBox::Ok);
         QVERIFY(unlockBtn);
 
-        // Before first master-password unlock: inline Hello button is hidden.
-        QVERIFY(!helloBtn->isVisibleTo(&widget));
+        // Before first master-password unlock: inline Hello button is hidden, vault is locked.
+        QVERIFY(!helloBtn->isVisibleTo(widget));
         QVERIFY(!hello->hasKey(dbUuid));
+        QVERIFY(dbWidget.isLocked());
 
-        // Master-password unlock seals key SILENTLY (ZERO Windows Hello double-prompt!).
-        QSignalSpy finishedSpy(&widget, &DatabaseOpenWidget::dialogFinished);
+        // Master-password unlock opens the vault FIRST with ZERO Hello prompt during unlock,
+        // then shows a clear one-time setup banner inside the open vault.
         edit->setText(QStringLiteral("qafl-hello-pass"));
         unlockBtn->click();
-        QTRY_COMPARE(finishedSpy.count(), 1);
-        QCOMPARE(finishedSpy.at(0).at(0).toBool(), true);
+        QTRY_VERIFY(!dbWidget.isLocked());
         QCOMPARE(consentCalls, 0);
-        QVERIFY(hello->hasKey(dbUuid));
+        QCOMPARE(signCalls, 0);
+        QVERIFY(!hello->hasKey(dbUuid));
+        QTRY_VERIFY(setupBanner->isVisibleTo(&dbWidget));
+        QVERIFY(setupBanner->text().contains(QStringLiteral("Windows Hello")));
 
-        // Reload while hidden: foreground-only auto-prompt must NOT fire in the background!
-        widget.load(vaultPath);
+        // Clicking "Set up Windows Hello" signs ONCE (never double-prompting) and enrolls the key.
+        setupAction->trigger();
+        QTRY_VERIFY(hello->hasKey(dbUuid));
+        QCOMPARE(signCalls, 1);
+        QVERIFY(!setupBanner->isVisibleTo(&dbWidget));
+
+        // Locking returns to the unlock card in Hello-primary mode; hidden window must not auto-prompt.
+        QVERIFY(dbWidget.lock());
         QTest::qWait(120);
         QCOMPARE(consentCalls, 0);
 
-        // Hello is the primary action: the main button runs Hello, the password field waits behind
-        // "Use password instead", in both LTR and RTL.
-        auto* usePassword = widget.findChild<QPushButton*>(QStringLiteral("qaflUnlockUsePassword"));
+        // Hello is the primary action: the main button runs Hello, password and "More ways to unlock"
+        // wait behind "Use password instead", in both LTR and RTL.
+        auto* usePassword = widget->findChild<QPushButton*>(QStringLiteral("qaflUnlockUsePassword"));
         QVERIFY(usePassword);
-        QVERIFY(!widget.isOnQuickUnlockScreen());
-        QTRY_VERIFY(usePassword->isVisibleTo(&widget));
-        QVERIFY(!edit->isVisibleTo(&widget));
-        QVERIFY(!helloBtn->isVisibleTo(&widget));
+        QVERIFY(!widget->isOnQuickUnlockScreen());
+        QTRY_VERIFY(usePassword->isVisibleTo(widget));
+        QVERIFY(!edit->isVisibleTo(widget));
+        QVERIFY(!moreLink->isVisibleTo(widget));
+        QVERIFY(!helloBtn->isVisibleTo(widget));
         QVERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
-        widget.setLayoutDirection(Qt::RightToLeft);
+        widget->setLayoutDirection(Qt::RightToLeft);
         QApplication::processEvents();
         QVERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
-        QVERIFY(usePassword->isVisibleTo(&widget));
-        widget.setLayoutDirection(Qt::LeftToRight);
+        QVERIFY(usePassword->isVisibleTo(widget));
+        widget->setLayoutDirection(Qt::LeftToRight);
 
-        // Cancelling Hello: ZERO error banner, key stays intact, and the password field returns
-        // with the inline Hello button as a way back.
+        // Cancelling Hello: ZERO error banner, key stays intact, and the password field +
+        // "More ways to unlock" + inline Hello button return.
         consentOutcome = QuickUnlockInterface::Outcome::UserCanceled;
-        QSignalSpy opSpy(&widget, &DatabaseOpenWidget::openOperationFinished);
+        QSignalSpy opSpy(widget, &DatabaseOpenWidget::openOperationFinished);
         unlockBtn->click();
         QTRY_COMPARE(opSpy.count(), 1);
         QCOMPARE(consentCalls, 1);
         QVERIFY(msgWidget->isHidden());
         QVERIFY(hello->hasKey(dbUuid));
-        QTRY_VERIFY(edit->isVisibleTo(&widget));
-        QVERIFY(helloBtn->isVisibleTo(&widget));
+        QTRY_VERIFY(edit->isVisibleTo(widget));
+        QVERIFY(moreLink->isVisibleTo(widget));
+        QVERIFY(helloBtn->isVisibleTo(widget));
         QVERIFY(!helloBtn->toolTip().isEmpty());
         QVERIFY(!helloBtn->accessibleName().isEmpty());
         QVERIFY(!unlockBtn->text().contains(QStringLiteral("Windows Hello")));
 
-        // Typing master password after cancel unlocks WITHOUT re-prompting Windows Hello!
-        finishedSpy.clear();
+        // Typing master password after cancel opens the vault WITHOUT re-prompting or re-offering setup!
         edit->setText(QStringLiteral("qafl-hello-pass"));
         unlockBtn->click();
-        QTRY_COMPARE(finishedSpy.count(), 1);
-        QCOMPARE(finishedSpy.at(0).at(0).toBool(), true);
+        QTRY_VERIFY(!dbWidget.isLocked());
         QCOMPARE(consentCalls, 1);
+        QCOMPARE(signCalls, 1);
+        QVERIFY(!setupBanner->isVisibleTo(&dbWidget));
 
-        // A fresh load returns to Hello-primary; consent success unlocks via the Hello-bound wrap.
+        // Locking again returns to Hello-primary; consent success unlocks via Hello only (no password!).
+        QVERIFY(dbWidget.lock());
         consentOutcome = QuickUnlockInterface::Outcome::Success;
-        finishedSpy.clear();
-        widget.load(vaultPath);
         QTRY_VERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
         unlockBtn->click();
-        QTRY_COMPARE(finishedSpy.count(), 1);
-        QCOMPARE(finishedSpy.at(0).at(0).toBool(), true);
+        QTRY_VERIFY(!dbWidget.isLocked());
         QCOMPARE(consentCalls, 2);
+        QCOMPARE(signCalls, 2);
+        QVERIFY(!setupBanner->isVisibleTo(&dbWidget));
 
         // After Balanced 24h expiry: inline button hides and calm refresh hint appears.
+        QVERIFY(dbWidget.lock());
         now += 25 * 3600;
-        widget.load(vaultPath);
-        QVERIFY(!helloBtn->isVisibleTo(&widget));
-        QVERIFY(edit->isVisibleTo(&widget));
+        widget->load(vaultPath);
+        QVERIFY(!helloBtn->isVisibleTo(widget));
+        QVERIFY(edit->isVisibleTo(widget));
         QVERIFY(!unlockBtn->text().contains(QStringLiteral("Windows Hello")));
-        QVERIFY(helloHint->isVisibleTo(&widget));
+        QVERIFY(helloHint->isVisibleTo(widget));
         QVERIFY(!helloHint->text().isEmpty());
     }
 
@@ -855,21 +882,33 @@ private slots:
         QCOMPARE(recovered, secretKey);
     }
 
-    void nonDeterministicSignerRefusesEnroll()
+    void nonDeterministicSignerFailsCleanlyOnUnlockAndWipesBlob()
     {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         auto session = makeSession(0xa004, 133800000000000014ULL, QByteArrayLiteral("S-1-5-5-0-a004"));
         qint64 now = 1770000000;
         const QUuid dbUuid = QUuid::createUuid();
-        const QByteArray secretKey = QByteArrayLiteral("NON_DETERMINISTIC_REFUSED_KEY");
+        const QByteArray secretKey = QByteArrayLiteral("NON_DETERMINISTIC_SAFE_FALLBACK_KEY");
 
+        int signCount = 0;
         WindowsHello hello;
         configureMockHello(hello, dir.path(), &session, &now);
-        hello.setSignerForTesting(makeNonDeterministicSigner());
-        QVERIFY(!hello.setKey(dbUuid, secretKey));
-        QVERIFY(!hello.hasKey(dbUuid));
-        QVERIFY(!QFileInfo::exists(hello.sealedFilePathForTesting(dbUuid)));
+        hello.setSignerForTesting([&signCount, inner = makeNonDeterministicSigner()](const QByteArray& challenge) mutable {
+            ++signCount;
+            return inner(challenge);
+        });
+        // Enrollment signs ONCE (never double-prompting the user on Windows Hello).
+        QVERIFY(hello.setKey(dbUuid, secretKey));
+        QCOMPARE(signCount, 1);
+        const QString blobPath = hello.sealedFilePathForTesting(dbUuid);
+        QVERIFY(QFileInfo::exists(blobPath));
+
+        // On unlock, a non-deterministic signer fails GCM cleanly, wipes the blob, and never crashes.
+        QByteArray recovered;
+        QVERIFY(!hello.getKey(dbUuid, recovered));
+        QVERIFY(recovered.isEmpty());
+        QVERIFY(!QFileInfo::exists(blobPath));
         QVERIFY(!hello.errorString().isEmpty());
     }
 
@@ -947,6 +986,303 @@ private slots:
         QFile f(blobPath);
         QVERIFY(f.open(QIODevice::ReadOnly));
         QVERIFY(f.readAll().startsWith(QByteArrayLiteral("QHW2HB02")));
+    }
+
+    void helloSetupCancelKeepsVaultOpen()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("cancel-setup.kdbx"));
+
+        auto db = QSharedPointer<Database>::create();
+        auto kdf = QSharedPointer<AesKdf>::create();
+        kdf->setRounds(10);
+        QVERIFY(db->changeKdf(kdf));
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("cancel-setup-pass")));
+        QVERIFY(db->setKey(key, false, false));
+        const QUuid dbUuid = db->publicUuid();
+        QString saveErr;
+        QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &saveErr), qPrintable(saveErr));
+
+        auto session = makeSession(0xb001, 133800000000000020ULL, QByteArrayLiteral("S-1-5-5-0-b001"));
+        qint64 now = 1770000000;
+        auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+        QVERIFY(hello);
+        const auto cleanup = qScopeGuard([hello] { clearMockHello(*hello); });
+        configureMockHello(*hello, dir.filePath(QStringLiteral("hello-store")), &session, &now);
+        hello->setSignerForTesting(makeCancelingSigner());
+
+        DatabaseWidget dbWidget(vaultPath);
+        auto* openWidget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+        QVERIFY(openWidget);
+        dbWidget.switchToOpenDatabase();
+        auto* edit = openWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        auto* unlockBtn = openWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+        auto* setupBanner = dbWidget.findChild<MessageWidget*>(QStringLiteral("qaflHelloSetupBanner"));
+        auto* setupAction = dbWidget.findChild<QAction*>(QStringLiteral("qaflHelloSetupAction"));
+        QVERIFY(edit && unlockBtn && setupBanner && setupAction);
+
+        edit->setText(QStringLiteral("cancel-setup-pass"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+        QTRY_VERIFY(setupBanner->isVisibleTo(&dbWidget));
+
+        // Cancelling Windows Hello during setup hides the banner cleanly and keeps the vault open.
+        setupAction->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(!dbWidget.isLocked());
+        QVERIFY(!setupBanner->isVisibleTo(&dbWidget));
+        QVERIFY(!hello->hasKey(dbUuid));
+    }
+
+    void failingAndThrowingBackendStillOpensVaultAndKeepsAppRunning()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("throwing-hello.kdbx"));
+
+        auto db = QSharedPointer<Database>::create();
+        auto kdf = QSharedPointer<AesKdf>::create();
+        kdf->setRounds(10);
+        QVERIFY(db->changeKdf(kdf));
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("survivor-pass")));
+        QVERIFY(db->setKey(key, false, false));
+        const QUuid dbUuid = db->publicUuid();
+        QString saveErr;
+        QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &saveErr), qPrintable(saveErr));
+
+        // 1. Throwing signer inside WindowsHello must never escape or crash.
+        {
+            auto session = makeSession(0xb002, 133800000000000021ULL, QByteArrayLiteral("S-1-5-5-0-b002"));
+            qint64 now = 1770000000;
+            auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+            QVERIFY(hello);
+            const auto cleanup = qScopeGuard([hello] { clearMockHello(*hello); });
+            configureMockHello(*hello, dir.filePath(QStringLiteral("hello-throw")), &session, &now);
+            hello->setSignerForTesting([](const QByteArray&) -> WindowsHello::SignResult {
+                throw std::runtime_error("simulated WinRT sign exception");
+            });
+
+            QVERIFY(!hello->setKey(dbUuid, QByteArrayLiteral("SECRET")));
+            QVERIFY(!hello->errorString().isEmpty());
+
+            DatabaseWidget dbWidget(vaultPath);
+            auto* openWidget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+            QVERIFY(openWidget);
+            dbWidget.switchToOpenDatabase();
+            auto* edit = openWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+            auto* unlockBtn =
+                openWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+            auto* setupAction = dbWidget.findChild<QAction*>(QStringLiteral("qaflHelloSetupAction"));
+            QVERIFY(edit && unlockBtn && setupAction);
+
+            edit->setText(QStringLiteral("survivor-pass"));
+            unlockBtn->click();
+            QTRY_VERIFY(!dbWidget.isLocked());
+
+            // Clicking setup when signer throws leaves vault open and shows fallback message.
+            setupAction->trigger();
+            QCoreApplication::processEvents();
+            QVERIFY(!dbWidget.isLocked());
+            QVERIFY(!hello->hasKey(dbUuid));
+        }
+
+        // 2. Custom injected QuickUnlockInterface whose enroll and unlock both throw.
+        class ThrowingQuickUnlock final : public QuickUnlockInterface
+        {
+        public:
+            bool pretendHasKey = false;
+            bool isAvailable() const override { return true; }
+            QString errorString() const override { return QStringLiteral("Simulated fatal failure"); }
+            bool setKey(const QUuid&, const QByteArray&) override
+            {
+                throw std::runtime_error("setKey boom");
+            }
+            void setKeyAsync(const QUuid&, const QByteArray&, quintptr, SetKeyCallback) override
+            {
+                throw std::runtime_error("setKeyAsync boom");
+            }
+            bool getKey(const QUuid&, QByteArray&) override
+            {
+                throw std::runtime_error("getKey boom");
+            }
+            void requestKeyAsync(const QUuid&, quintptr, const QString&, RequestKeyCallback) override
+            {
+                throw std::runtime_error("requestKeyAsync boom");
+            }
+            bool hasKey(const QUuid&) const override { return pretendHasKey; }
+            void reset(const QUuid&) override { throw std::runtime_error("reset(uuid) boom"); }
+            void reset() override { throw std::runtime_error("reset() boom"); }
+        };
+
+        ThrowingQuickUnlock throwingBackend;
+        setQuickUnlockForTesting(&throwingBackend);
+        const auto restoreBackend = qScopeGuard([] { setQuickUnlockForTesting(nullptr); });
+
+        // Password unlock opens vault even when setKeyAsync throws.
+        DatabaseWidget dbWidget(vaultPath);
+        auto* openWidget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+        QVERIFY(openWidget);
+        dbWidget.switchToOpenDatabase();
+        auto* edit = openWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        auto* unlockBtn =
+            openWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+        auto* setupAction = dbWidget.findChild<QAction*>(QStringLiteral("qaflHelloSetupAction"));
+        auto* openMsg = openWidget->findChild<MessageWidget*>(QStringLiteral("messageWidget"));
+        QVERIFY(edit && unlockBtn && setupAction && openMsg);
+
+        edit->setText(QStringLiteral("survivor-pass"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+        setupAction->trigger();
+        QCoreApplication::processEvents();
+        QVERIFY(!dbWidget.isLocked());
+
+        // Unlocking when requestKeyAsync throws falls back to master password and still opens the vault.
+        throwingBackend.pretendHasKey = true;
+        QVERIFY(dbWidget.lock());
+        QTRY_VERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
+        QSignalSpy opSpy(openWidget, &DatabaseOpenWidget::openOperationFinished);
+        unlockBtn->click();
+        QTRY_COMPARE(opSpy.count(), 1);
+        QVERIFY(dbWidget.isLocked());
+        QVERIFY(!openMsg->isHidden());
+        QVERIFY(openMsg->text().contains(QStringLiteral("master password"), Qt::CaseInsensitive));
+
+        // Typing master password right after Hello threw opens the vault cleanly,
+        // even while the failing backend still reports hasKey() == true.
+        QTRY_VERIFY(edit->isVisibleTo(openWidget));
+        edit->setText(QStringLiteral("survivor-pass"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+    }
+
+    void staleHelloKeyAfterPasswordChangeWipesAndFallsBack()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString vaultPath = dir.filePath(QStringLiteral("rotated-pass.kdbx"));
+
+        QUuid dbUuid;
+        QByteArray oldKeyData;
+        {
+            auto db = QSharedPointer<Database>::create();
+            auto kdf = QSharedPointer<AesKdf>::create();
+            kdf->setRounds(10);
+            QVERIFY(db->changeKdf(kdf));
+            auto key = QSharedPointer<CompositeKey>::create();
+            key->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("old-password")));
+            QVERIFY(db->setKey(key, false, false));
+            dbUuid = db->publicUuid();
+            oldKeyData = key->serialize();
+            QString err;
+            QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &err), qPrintable(err));
+
+            // Simulate password change on another device (same public UUID, new password on disk).
+            auto newKey = QSharedPointer<CompositeKey>::create();
+            newKey->addKey(QSharedPointer<PasswordKey>::create(QStringLiteral("new-password")));
+            QVERIFY(db->setKey(newKey, false, false));
+            QVERIFY2(db->saveAs(vaultPath, Database::Atomic, {}, &err), qPrintable(err));
+        }
+
+        auto session = makeSession(0xb003, 133800000000000022ULL, QByteArrayLiteral("S-1-5-5-0-b003"));
+        qint64 now = 1770000000;
+        auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+        QVERIFY(hello);
+        const auto cleanup = qScopeGuard([hello] { clearMockHello(*hello); });
+        configureMockHello(*hello, dir.filePath(QStringLiteral("hello-rotated")), &session, &now);
+        QVERIFY(hello->setKey(dbUuid, oldKeyData));
+        QVERIFY(hello->hasKey(dbUuid));
+
+        DatabaseWidget dbWidget(vaultPath);
+        auto* openWidget = dbWidget.findChild<DatabaseOpenWidget*>(QStringLiteral("databaseOpenWidget"));
+        QVERIFY(openWidget);
+        dbWidget.switchToOpenDatabase();
+        auto* edit = openWidget->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+        auto* unlockBtn =
+            openWidget->findChild<QDialogButtonBox*>(QStringLiteral("buttonBox"))->button(QDialogButtonBox::Ok);
+        auto* openMsg = openWidget->findChild<MessageWidget*>(QStringLiteral("messageWidget"));
+        QVERIFY(edit && unlockBtn && openMsg);
+
+        // Hello returns the stale old key -> KDBX fails -> stale Hello key is wiped and user gets
+        // a clear master-password fallback message instead of "Wrong password".
+        QTRY_VERIFY(unlockBtn->text().contains(QStringLiteral("Windows Hello")));
+        QSignalSpy opSpy(openWidget, &DatabaseOpenWidget::openOperationFinished);
+        unlockBtn->click();
+        QTRY_COMPARE(opSpy.count(), 1);
+        QVERIFY(dbWidget.isLocked());
+        QVERIFY(!hello->hasKey(dbUuid));
+        QVERIFY(!openMsg->isHidden());
+        QVERIFY(openMsg->text().contains(QStringLiteral("master password"), Qt::CaseInsensitive));
+
+        // Entering the new master password opens the vault cleanly.
+        QTRY_VERIFY(edit->isVisibleTo(openWidget));
+        edit->setText(QStringLiteral("new-password"));
+        unlockBtn->click();
+        QTRY_VERIFY(!dbWidget.isLocked());
+    }
+
+    void securitySettingsSyncsPresetAndCheckBox()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        auto session = makeSession(0xb004, 133800000000000023ULL, QByteArrayLiteral("S-1-5-5-0-b004"));
+        qint64 now = 1770000000;
+        const QUuid dbUuid = QUuid::createUuid();
+
+        bool bioAvailable = false;
+        auto* hello = dynamic_cast<WindowsHello*>(getQuickUnlock());
+        QVERIFY(hello);
+        const auto cleanup = qScopeGuard([hello] { clearMockHello(*hello); });
+        configureMockHello(*hello, dir.filePath(QStringLiteral("hello-settings")), &session, &now);
+        hello->setAvailabilityProviderForTesting([&bioAvailable] { return bioAvailable; });
+
+        config()->set(Config::Security_QuickUnlock, true);
+        Qafl::Settings::setUnlockPreset(Qafl::Settings::UnlockPreset::Balanced);
+
+        ApplicationSettingsWidget settings;
+        settings.loadSettings();
+        QCoreApplication::processEvents();
+
+        auto* quickCheck = settings.findChild<QCheckBox*>(QStringLiteral("quickUnlockCheckBox"));
+        auto* presetConvenient = settings.findChild<QToolButton*>(QStringLiteral("qaflUnlockPresetConvenient"));
+        auto* presetBalanced = settings.findChild<QToolButton*>(QStringLiteral("qaflUnlockPresetBalanced"));
+        auto* presetStrict = settings.findChild<QToolButton*>(QStringLiteral("qaflUnlockPresetStrict"));
+        QVERIFY(quickCheck && presetConvenient && presetBalanced && presetStrict);
+
+        // When Hello is unavailable: Strict is shown and the checkbox is unchecked & disabled,
+        // without clobbering the persisted default on accepted()/saveSettings().
+        QVERIFY(!quickCheck->isEnabled());
+        QVERIFY(!quickCheck->isChecked());
+        QVERIFY(presetStrict->isChecked());
+        emit settings.accepted();
+        QVERIFY(config()->get(Config::Security_QuickUnlock).toBool());
+
+        // When Hello becomes available: Balanced is active, checkbox is enabled & checked, and
+        // loadSettings() does NOT wipe an enrolled key.
+        bioAvailable = true;
+        QVERIFY(hello->setKey(dbUuid, QByteArrayLiteral("SETTINGS_PRESERVED_KEY")));
+        settings.loadSettings();
+        QCoreApplication::processEvents();
+        QVERIFY(quickCheck->isEnabled());
+        QVERIFY(quickCheck->isChecked());
+        QVERIFY(presetBalanced->isChecked());
+        QVERIFY(hello->hasKey(dbUuid));
+
+        // Clicking the checkbox OFF switches to Strict and wipes stored keys.
+        quickCheck->click();
+        QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Strict);
+        QVERIFY(!config()->get(Config::Security_QuickUnlock).toBool());
+        QVERIFY(presetStrict->isChecked());
+        QVERIFY(!hello->hasKey(dbUuid));
+
+        // Clicking the checkbox ON restores Balanced and re-enables Quick Unlock.
+        quickCheck->click();
+        QCOMPARE(Qafl::Settings::unlockPreset(), Qafl::Settings::UnlockPreset::Balanced);
+        QVERIFY(config()->get(Config::Security_QuickUnlock).toBool());
+        QVERIFY(presetBalanced->isChecked());
     }
 };
 

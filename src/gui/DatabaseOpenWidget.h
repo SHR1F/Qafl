@@ -62,6 +62,7 @@ public:
     bool canPerformQuickUnlock() const;
     bool isOnQuickUnlockScreen() const;
     bool isQuickUnlockPromptActive() const;
+    bool shouldOfferQuickUnlockSetup() const;
     void maybeAutoPromptQuickUnlock();
     void toggleQuickUnlockScreen();
     void triggerQuickUnlock();
@@ -102,13 +103,16 @@ private:
         QString error;
         bool ok = false;
         bool blockQuickUnlock = false;
+        bool fromQuickUnlock = false;
     };
 
     void handleOpenResult(const OpenResult& result);
     void refreshPublicHeaders();
     void refreshQuickUnlockUi();
     void startAsyncQuickUnlock();
-    void startDatabaseUnlockWithKey(const QSharedPointer<CompositeKey>& databaseKey, bool blockQuickUnlock);
+    void startDatabaseUnlockWithKey(const QSharedPointer<CompositeKey>& databaseKey,
+                                    bool blockQuickUnlock,
+                                    bool fromQuickUnlock = false);
     void ensureCloudOnlyVaultReady(bool unlockAfterDownload);
 
     QPointer<DeviceListener> m_deviceListener;
@@ -117,6 +121,8 @@ private:
     QSharedPointer<CompositeKey> m_pendingUnlockKey;
     bool m_publicHeadersLoaded = false;
     bool m_pendingUnlockBlockQuickUnlock = false;
+    bool m_pendingUnlockFromQuickUnlock = false;
+    bool m_shouldOfferQuickUnlockSetup = false;
     bool m_deferCloudDownload = false;
     bool m_helloAutoPromptedForLoad = false;
     bool m_awaitingQuickUnlock = false;

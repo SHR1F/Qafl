@@ -59,13 +59,30 @@ namespace
 
     bool isQuickUnlockAvailable()
     {
-        if (Qafl::isActive() && Qafl::Settings::unlockPreset() == Qafl::Settings::UnlockPreset::Strict) {
+        try {
+            if (Qafl::isActive() && Qafl::Settings::unlockPreset() == Qafl::Settings::UnlockPreset::Strict) {
+                return false;
+            }
+            if (config()->get(Config::Security_QuickUnlock).toBool()) {
+                return getQuickUnlock()->isAvailable();
+            }
+            return false;
+        } catch (...) {
             return false;
         }
-        if (config()->get(Config::Security_QuickUnlock).toBool()) {
-            return getQuickUnlock()->isAvailable();
+    }
+
+    QString formatQuickUnlockFallbackMessage(const QString& err)
+    {
+        const QString trimmed = err.trimmed();
+        if (trimmed.isEmpty()) {
+            return DatabaseOpenWidget::tr("Windows Hello didn't work. Enter your master password instead.");
         }
-        return false;
+        if (trimmed.contains(QLatin1String("master password"), Qt::CaseInsensitive)) {
+            return trimmed;
+        }
+        const QString clean = trimmed.endsWith(QLatin1Char('.')) ? trimmed : trimmed + QLatin1Char('.');
+        return DatabaseOpenWidget::tr("Windows Hello didn't work: %1 Enter your master password instead.").arg(clean);
     }
 } // namespace
 
@@ -147,8 +164,8 @@ DatabaseOpenWidget::DatabaseOpenWidget(QWidget* parent)
     });
 
     // QuickUnlock actions
-    connect(m_ui->quickUnlockButton, &QPushButton::pressed, this, [this] { triggerQuickUnlock(); });
-    connect(m_ui->resetQuickUnlockButton, &QPushButton::pressed, this, [this] { resetQuickUnlock(); });
+    connect(m_ui->quickUnlockButton, &QPushButton::clicked, this, [this] { triggerQuickUnlock(); });
+    connect(m_ui->resetQuickUnlockButton, &QPushButton::clicked, this, [this] { resetQuickUnlock(); });
     m_ui->resetQuickUnlockButton->setShortcut(Qt::Key_Escape);
     connect(&m_openWatcher, &QFutureWatcher<OpenResult>::finished, this, &DatabaseOpenWidget::onDatabaseOpenFinished);
     connect(&Qafl::Settings::changes(), &Qafl::Settings::Changes::unlockPresetChanged, this, [this] {
@@ -293,6 +310,8 @@ void DatabaseOpenWidget::load(const QString& filename, bool deferCloudDownload, 
     m_helloAutoPromptedForLoad = false;
     m_pendingUnlockKey.clear();
     m_pendingUnlockBlockQuickUnlock = false;
+    m_pendingUnlockFromQuickUnlock = false;
+    m_shouldOfferQuickUnlockSetup = false;
 
     clearForms();
     m_downloadingCloudVault = false;
@@ -430,10 +449,12 @@ void DatabaseOpenWidget::ensureCloudOnlyVaultReady(bool unlockAfterDownload)
                 if (unlockAfterDownload && self->m_pendingUnlockKey) {
                     auto key = self->m_pendingUnlockKey;
                     const bool blockQuick = self->m_pendingUnlockBlockQuickUnlock;
+                    const bool fromQuick = self->m_pendingUnlockFromQuickUnlock;
                     self->m_pendingUnlockKey.clear();
                     self->m_pendingUnlockBlockQuickUnlock = false;
+                    self->m_pendingUnlockFromQuickUnlock = false;
                     self->setUserInteractionLock(false);
-                    self->startDatabaseUnlockWithKey(key, blockQuick);
+                    self->startDatabaseUnlockWithKey(key, blockQuick, fromQuick);
                     return;
                 }
                 self->setUserInteractionLock(false);
@@ -448,6 +469,7 @@ void DatabaseOpenWidget::ensureCloudOnlyVaultReady(bool unlockAfterDownload)
 
             self->m_pendingUnlockKey.clear();
             self->m_pendingUnlockBlockQuickUnlock = false;
+            self->m_pendingUnlockFromQuickUnlock = false;
             self->setUserInteractionLock(false);
 
             auto* retryAction = new QAction(tr("Retry"), self);
@@ -492,6 +514,7 @@ void DatabaseOpenWidget::ensureCloudOnlyVaultReady(bool unlockAfterDownload)
 
 void DatabaseOpenWidget::clearForms()
 {
+    m_shouldOfferQuickUnlockSetup = false;
     setUserInteractionLock(false);
     m_hasPolledHardwareKey = false;
     m_ui->editPassword->setText("");
@@ -564,7 +587,8 @@ void DatabaseOpenWidget::openDatabase()
 }
 
 void DatabaseOpenWidget::startDatabaseUnlockWithKey(const QSharedPointer<CompositeKey>& databaseKey,
-                                                    bool blockQuickUnlock)
+                                                    bool blockQuickUnlock,
+                                                    bool fromQuickUnlock)
 {
     if (!databaseKey) {
         setUserInteractionLock(false);
@@ -583,6 +607,7 @@ void DatabaseOpenWidget::startDatabaseUnlockWithKey(const QSharedPointer<Composi
             && Qafl::Cloud::CloudSyncManager::instance()->isCloudRecoverableProfilePath(m_filename)) {
             m_pendingUnlockKey = databaseKey;
             m_pendingUnlockBlockQuickUnlock = blockQuickUnlock;
+            m_pendingUnlockFromQuickUnlock = fromQuickUnlock;
             setUserInteractionLock(false);
             ensureCloudOnlyVaultReady(true);
             return;
@@ -592,6 +617,7 @@ void DatabaseOpenWidget::startDatabaseUnlockWithKey(const QSharedPointer<Composi
         result.db.reset(new Database());
         result.key = databaseKey;
         result.blockQuickUnlock = blockQuickUnlock;
+        result.fromQuickUnlock = fromQuickUnlock;
         result.ok = result.db->open(m_filename, databaseKey, &result.error);
         handleOpenResult(result);
         return;
@@ -607,28 +633,30 @@ void DatabaseOpenWidget::startDatabaseUnlockWithKey(const QSharedPointer<Composi
     QFuture<OpenResult> future = promise->future();
     promise->start();
 
-    QThread* worker = QThread::create([promise, db, filename, databaseKey, blockQuickUnlock, guiThread]() mutable {
-        QString error;
-        const bool ok = db->open(filename, databaseKey, &error);
-        db->moveToThread(guiThread);
-        if (promise->isCanceled()) {
-            // Destroy Database back on the GUI thread if DatabaseOpenWidget was closed mid-unlock.
-            QMetaObject::invokeMethod(
-                QCoreApplication::instance(),
-                [db = std::move(db)]() mutable { db.reset(); },
-                Qt::QueuedConnection);
+    QThread* worker =
+        QThread::create([promise, db, filename, databaseKey, blockQuickUnlock, fromQuickUnlock, guiThread]() mutable {
+            QString error;
+            const bool ok = db->open(filename, databaseKey, &error);
+            db->moveToThread(guiThread);
+            if (promise->isCanceled()) {
+                // Destroy Database back on the GUI thread if DatabaseOpenWidget was closed mid-unlock.
+                QMetaObject::invokeMethod(
+                    QCoreApplication::instance(),
+                    [db = std::move(db)]() mutable { db.reset(); },
+                    Qt::QueuedConnection);
+                promise->finish();
+                return;
+            }
+            OpenResult result;
+            result.db = std::move(db);
+            result.key = databaseKey;
+            result.error = std::move(error);
+            result.ok = ok;
+            result.blockQuickUnlock = blockQuickUnlock;
+            result.fromQuickUnlock = fromQuickUnlock;
+            promise->addResult(std::move(result));
             promise->finish();
-            return;
-        }
-        OpenResult result;
-        result.db = std::move(db);
-        result.key = databaseKey;
-        result.error = std::move(error);
-        result.ok = ok;
-        result.blockQuickUnlock = blockQuickUnlock;
-        promise->addResult(std::move(result));
-        promise->finish();
-    });
+        });
     db->moveToThread(worker);
     connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     m_openWatcher.setFuture(future);
@@ -677,26 +705,54 @@ void DatabaseOpenWidget::handleOpenResult(const OpenResult& result)
             }
         }
 
-        // Seal Quick Unlock only when active; otherwise inspect existing UUID read-only so unmodified vaults stay clean.
+        // Open the vault FIRST; never block or risk failing password unlock on Windows Hello.
+        // Inspect existing public UUID read-only so unmodified vaults stay clean unless the user
+        // actually enrolls Windows Hello via the post-unlock setup banner.
+        m_shouldOfferQuickUnlockSetup = false;
+        const QUuid existingUuid = existingPublicUuid(m_db.data());
+        if (!existingUuid.isNull()) {
+            m_lastPublicUuid = existingUuid;
+        }
         if (!result.blockQuickUnlock && isQuickUnlockAvailable()) {
-            const QUuid uuid = m_db->publicUuid();
-            if (!uuid.isNull()) {
-                m_lastPublicUuid = uuid;
-                auto keyData = result.key->serialize();
-                getQuickUnlock()->setKey(uuid, keyData);
-            }
-            m_ui->messageWidget->hideMessage();
-        } else {
-            const QUuid existingUuid = existingPublicUuid(m_db.data());
+            bool alreadyHasKey = false;
             if (!existingUuid.isNull()) {
-                m_lastPublicUuid = existingUuid;
+                try {
+                    alreadyHasKey = getQuickUnlock()->hasKey(existingUuid);
+                } catch (...) {
+                    alreadyHasKey = false;
+                }
             }
+            m_shouldOfferQuickUnlockSetup = !alreadyHasKey;
+            m_ui->messageWidget->hideMessage();
         }
 
         emit dialogFinished(true);
         clearForms();
         emit openOperationFinished();
     } else {
+        if (result.fromQuickUnlock) {
+            // The sealed key unlocked by Windows Hello no longer matches this vault (e.g., the
+            // master password was changed on another device). Wipe the stale key and fall back cleanly.
+            const QUuid staleUuid = effectiveQuickUnlockUuid();
+            if (!staleUuid.isNull()) {
+                try {
+                    getQuickUnlock()->reset(staleUuid);
+                } catch (...) {
+                }
+            }
+            setUserInteractionLock(false);
+            m_retryUnlockWithEmptyPassword = false;
+            refreshQuickUnlockUi();
+            m_ui->messageWidget->showMessage(
+                tr("Windows Hello couldn't unlock this vault. Enter your master password instead."),
+                MessageWidget::MessageType::Error);
+            if (m_ui->editPassword->isVisible()) {
+                m_ui->editPassword->setFocus();
+            }
+            emit openOperationFinished();
+            return;
+        }
+
         if (!isOnQuickUnlockScreen() && m_ui->editPassword->text().isEmpty() && !m_retryUnlockWithEmptyPassword) {
             QScopedPointer<QMessageBox> msgBox(new QMessageBox(this));
             msgBox->setIcon(QMessageBox::Critical);
@@ -957,8 +1013,12 @@ QUuid DatabaseOpenWidget::effectiveQuickUnlockUuid() const
 
 bool DatabaseOpenWidget::canPerformQuickUnlock() const
 {
-    const QUuid uuid = effectiveQuickUnlockUuid();
-    return !uuid.isNull() && isQuickUnlockAvailable() && getQuickUnlock()->hasKey(uuid);
+    try {
+        const QUuid uuid = effectiveQuickUnlockUuid();
+        return !uuid.isNull() && isQuickUnlockAvailable() && getQuickUnlock()->hasKey(uuid);
+    } catch (...) {
+        return false;
+    }
 }
 
 bool DatabaseOpenWidget::isOnQuickUnlockScreen() const
@@ -969,6 +1029,11 @@ bool DatabaseOpenWidget::isOnQuickUnlockScreen() const
 bool DatabaseOpenWidget::isQuickUnlockPromptActive() const
 {
     return m_awaitingQuickUnlock;
+}
+
+bool DatabaseOpenWidget::shouldOfferQuickUnlockSetup() const
+{
+    return m_shouldOfferQuickUnlockSetup;
 }
 
 void DatabaseOpenWidget::refreshQuickUnlockUi()
@@ -989,9 +1054,16 @@ void DatabaseOpenWidget::refreshQuickUnlockUi()
         }
     }
 #endif
-    if (hint.isEmpty() && !helloReady && !uuid.isNull() && isQuickUnlockAvailable()
-        && getQuickUnlock()->needsMasterPasswordRefresh(uuid)) {
-        hint = tr("Enter your master password to refresh Windows Hello");
+    if (hint.isEmpty() && !helloReady && !uuid.isNull() && isQuickUnlockAvailable()) {
+        bool needsRefresh = false;
+        try {
+            needsRefresh = getQuickUnlock()->needsMasterPasswordRefresh(uuid);
+        } catch (...) {
+            needsRefresh = false;
+        }
+        if (needsRefresh) {
+            hint = tr("Enter your master password to refresh Windows Hello");
+        }
     }
     Qafl::Onboarding::setUnlockQuickUnlockState(*m_ui, helloReady, hint);
 }
@@ -1076,52 +1148,61 @@ void DatabaseOpenWidget::startAsyncQuickUnlock()
                                                : tr("Unlock %1 with Windows Hello").arg(vaultName);
 
     QPointer<DatabaseOpenWidget> self(this);
-    getQuickUnlock()->requestKeyAsync(
-        uuid,
-        parentWinId,
-        prompt,
-        [self, generation, uuid](QuickUnlockInterface::Outcome outcome, const QByteArray& keyData, const QString& err) {
-            if (!self) {
-                return;
+    auto onQuickUnlockDone = [self, generation, uuid](QuickUnlockInterface::Outcome outcome,
+                                                      const QByteArray& keyData,
+                                                      const QString& err) {
+        if (!self) {
+            return;
+        }
+        self->m_awaitingQuickUnlock = false;
+
+        // Discard stale async callback if a different vault/load superseded this prompt.
+        if (self->m_loadGeneration != generation || self->effectiveQuickUnlockUuid() != uuid) {
+            return;
+        }
+
+        if (outcome == QuickUnlockInterface::Outcome::Success && !keyData.isEmpty()) {
+            auto databaseKey = QSharedPointer<CompositeKey>::create();
+            databaseKey->setRawKey(keyData);
+            // blockQuickUnlock=true so Balanced's 24h master-password timestamp is NOT reset by Hello.
+            self->startDatabaseUnlockWithKey(databaseKey, true, true);
+            return;
+        }
+
+        self->setUserInteractionLock(false);
+
+        if (outcome == QuickUnlockInterface::Outcome::UserCanceled) {
+            // Clean cancel: zero error banner, keep Hello key intact, focus password field.
+            self->m_ui->messageWidget->hide();
+            if (!Qafl::isActive()) {
+                self->m_ui->centralStack->setCurrentIndex(0);
             }
-            self->m_awaitingQuickUnlock = false;
-
-            // Discard stale async callback if a different vault/load superseded this prompt.
-            if (self->m_loadGeneration != generation || self->effectiveQuickUnlockUuid() != uuid) {
-                return;
-            }
-
-            if (outcome == QuickUnlockInterface::Outcome::Success && !keyData.isEmpty()) {
-                auto databaseKey = QSharedPointer<CompositeKey>::create();
-                databaseKey->setRawKey(keyData);
-                // blockQuickUnlock=true so Balanced's 24h master-password timestamp is NOT reset by Hello.
-                self->startDatabaseUnlockWithKey(databaseKey, true);
-                return;
-            }
-
-            self->setUserInteractionLock(false);
-
-            if (outcome == QuickUnlockInterface::Outcome::UserCanceled) {
-                // Clean cancel: zero error banner, keep Hello key intact, focus password field.
-                self->m_ui->messageWidget->hide();
-                self->refreshQuickUnlockUi();
-                if (self->m_ui->editPassword->isVisible()) {
-                    self->m_ui->editPassword->setFocus();
-                }
-                emit self->openOperationFinished();
-                return;
-            }
-
             self->refreshQuickUnlockUi();
-            if (outcome != QuickUnlockInterface::Outcome::Expired && !err.isEmpty()) {
-                self->m_ui->messageWidget->showMessage(
-                    tr("Failed to authenticate with Quick Unlock: %1").arg(err), MessageWidget::Error);
-            }
             if (self->m_ui->editPassword->isVisible()) {
                 self->m_ui->editPassword->setFocus();
             }
             emit self->openOperationFinished();
-        });
+            return;
+        }
+
+        if (!Qafl::isActive()) {
+            self->m_ui->centralStack->setCurrentIndex(0);
+        }
+        self->refreshQuickUnlockUi();
+        if (outcome != QuickUnlockInterface::Outcome::Expired) {
+            self->m_ui->messageWidget->showMessage(formatQuickUnlockFallbackMessage(err), MessageWidget::Error);
+        }
+        if (self->m_ui->editPassword->isVisible()) {
+            self->m_ui->editPassword->setFocus();
+        }
+        emit self->openOperationFinished();
+    };
+
+    try {
+        getQuickUnlock()->requestKeyAsync(uuid, parentWinId, prompt, onQuickUnlockDone);
+    } catch (...) {
+        onQuickUnlockDone(QuickUnlockInterface::Outcome::Error, {}, {});
+    }
 }
 
 void DatabaseOpenWidget::triggerQuickUnlock()
@@ -1147,12 +1228,12 @@ void DatabaseOpenWidget::triggerQuickUnlock()
  */
 void DatabaseOpenWidget::resetQuickUnlock()
 {
-    if (!isQuickUnlockAvailable()) {
-        return;
-    }
     const QUuid uuid = effectiveQuickUnlockUuid();
     if (!uuid.isNull()) {
-        getQuickUnlock()->reset(uuid);
+        try {
+            getQuickUnlock()->reset(uuid);
+        } catch (...) {
+        }
     }
-    load(m_filename, m_deferCloudDownload);
+    load(m_filename, m_deferCloudDownload, m_lastPublicUuid);
 }

@@ -365,7 +365,9 @@ namespace Qafl
                                    QWidget* centralStack,
                                    QWidget* enterComponent,
                                    QLineEdit* edit,
-                                   QPushButton* usePasswordLink)
+                                   QPushButton* usePasswordLink,
+                                   QPushButton* moreLink,
+                                   QWidget* methodsBox)
                 : QObject(box)
                 , m_box(box)
                 , m_unlock(unlock)
@@ -374,6 +376,8 @@ namespace Qafl
                 , m_enterComponent(enterComponent)
                 , m_edit(edit)
                 , m_usePasswordLink(usePasswordLink)
+                , m_moreLink(moreLink)
+                , m_methodsBox(methodsBox)
                 , m_timer(this)
             {
                 setObjectName(QStringLiteral("qaflUnlockButtonController"));
@@ -510,6 +514,12 @@ namespace Qafl
                 if (m_usePasswordLink) {
                     m_usePasswordLink->setVisible(hello);
                 }
+                if (m_moreLink) {
+                    m_moreLink->setVisible(!hello);
+                }
+                if (m_methodsBox) {
+                    m_methodsBox->setVisible(!hello && m_moreLink && m_moreLink->isChecked());
+                }
                 apply();
                 const bool changed = hello != m_appliedHello;
                 m_appliedHello = hello;
@@ -631,6 +641,8 @@ namespace Qafl
             QPointer<QWidget> m_enterComponent;
             QPointer<QLineEdit> m_edit;
             QPointer<QPushButton> m_usePasswordLink;
+            QPointer<QPushButton> m_moreLink;
+            QPointer<QWidget> m_methodsBox;
             QTimer m_timer;
             bool m_helloAvailable = false;
             bool m_passwordChosen = false;
@@ -1375,15 +1387,6 @@ namespace Qafl
                 content->addSpacing(Metrics::s(Metrics::Space2));
                 content->addWidget(usePasswordLink, 0, Qt::AlignHCenter);
 
-                auto* controller = new UnlockButtonController(ui.buttonBox,
-                                                              unlock,
-                                                              page,
-                                                              ui.centralStack,
-                                                              ui.enterPasswordComponent,
-                                                              edit,
-                                                              usePasswordLink);
-                ui.buttonBox->setProperty("qaflUnlockController", QVariant::fromValue<void*>(controller));
-
                 auto more = new PageButton(tr("More ways to unlock"), ui.mainPage);
                 more->setObjectName("qaflUnlockMore");
                 more->setCheckable(true);
@@ -1402,6 +1405,17 @@ namespace Qafl
                 content->addWidget(box);
                 box->hide();
                 QObject::connect(more, &QPushButton::toggled, box, &QWidget::setVisible);
+
+                auto* controller = new UnlockButtonController(ui.buttonBox,
+                                                              unlock,
+                                                              page,
+                                                              ui.centralStack,
+                                                              ui.enterPasswordComponent,
+                                                              edit,
+                                                              usePasswordLink,
+                                                              more,
+                                                              box);
+                ui.buttonBox->setProperty("qaflUnlockController", QVariant::fromValue<void*>(controller));
                 content->addSpacing(Metrics::s(Metrics::Space6));
                 content->addWidget(openAnother, 0, Qt::AlignHCenter);
                 QList<QWidget*> focusOrder{edit,

@@ -32,13 +32,22 @@
 #endif
 
 QUICKUNLOCK_IMPLEMENTATION* quickUnlockInstance = {nullptr};
+QuickUnlockInterface* quickUnlockTestOverride = nullptr;
 
 QuickUnlockInterface* getQuickUnlock()
 {
+    if (quickUnlockTestOverride) {
+        return quickUnlockTestOverride;
+    }
     if (!quickUnlockInstance) {
         quickUnlockInstance = new QUICKUNLOCK_IMPLEMENTATION();
     }
     return quickUnlockInstance;
+}
+
+void setQuickUnlockForTesting(QuickUnlockInterface* instance)
+{
+    quickUnlockTestOverride = instance;
 }
 
 QuickUnlockInterface::Outcome QuickUnlockInterface::lastOutcome() const
@@ -52,6 +61,26 @@ bool QuickUnlockInterface::needsMasterPasswordRefresh(const QUuid& dbUuid) const
     return false;
 }
 
+void QuickUnlockInterface::setKeyAsync(const QUuid& dbUuid,
+                                       const QByteArray& key,
+                                       quintptr parentWindowId,
+                                       SetKeyCallback callback)
+{
+    Q_UNUSED(parentWindowId)
+    if (!callback) {
+        return;
+    }
+    try {
+        if (setKey(dbUuid, key)) {
+            callback(Outcome::Success, {});
+        } else {
+            callback(lastOutcome(), errorString());
+        }
+    } catch (...) {
+        callback(Outcome::Error, QObject::tr("Could not set up Quick Unlock."));
+    }
+}
+
 void QuickUnlockInterface::requestKeyAsync(const QUuid& dbUuid,
                                            quintptr parentWindowId,
                                            const QString& promptMessage,
@@ -62,11 +91,15 @@ void QuickUnlockInterface::requestKeyAsync(const QUuid& dbUuid,
     if (!callback) {
         return;
     }
-    QByteArray key;
-    if (getKey(dbUuid, key)) {
-        callback(Outcome::Success, key, {});
-    } else {
-        callback(lastOutcome(), {}, errorString());
+    try {
+        QByteArray key;
+        if (getKey(dbUuid, key)) {
+            callback(Outcome::Success, key, {});
+        } else {
+            callback(lastOutcome(), {}, errorString());
+        }
+    } catch (...) {
+        callback(Outcome::Error, {}, QObject::tr("Quick Unlock verification failed."));
     }
 }
 

@@ -327,6 +327,9 @@ private:
     static QString backupFilePath(const QString& fileName);
     void onSaveStateChanged(Database::SaveState state, quint64 pendingChanges, const QString& error);
     void autosave();
+    void offerQuickUnlockSetupIfNeeded(bool shouldOffer);
+    void startQuickUnlockSetup();
+    void dismissQuickUnlockSetup();
 #ifdef KPXC_FEATURE_NETWORK
     void attachCloudSync(); // QAFL-HOOK: wire active vault to CloudSyncManager when a profile exists
     void detachCloudSync(const QString& vaultFilePath = {}); // QAFL-HOOK: detach vault from CloudSyncManager on lock/close
@@ -339,6 +342,10 @@ private:
     QPointer<QSplitter> m_groupSplitter;
     QPointer<MessageWidget> m_messageWidget;
     QPointer<MessageWidget> m_saveMessageWidget;
+    QPointer<MessageWidget> m_helloSetupBanner;
+    QPointer<QAction> m_helloSetupAction;
+    bool m_enrollingHello = false;
+    quint64 m_helloEnrollGeneration = 0;
     QPointer<EntryPreviewWidget> m_previewView;
     QPointer<QSplitter> m_previewSplitter;
     QPointer<QLabel> m_searchingLabel;

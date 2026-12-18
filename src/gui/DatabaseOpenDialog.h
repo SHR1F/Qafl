@@ -51,6 +51,7 @@ public:
     void setIntent(Intent intent);
     Intent intent() const;
     QSharedPointer<Database> database() const;
+    bool shouldOfferQuickUnlockSetup() const;
     void clearForms();
     void showMessage(const QString& text, MessageWidget::MessageType type, int autoHideTimeout);
 
@@ -75,6 +76,7 @@ private:
     QList<QPointer<DatabaseWidget>> m_tabDbWidgets;
     QPointer<DatabaseWidget> m_currentDbWidget;
     Intent m_intent = Intent::None;
+    bool m_shouldOfferQuickUnlockSetup = false;
 };
 
 #endif // KEEPASSX_UNLOCKDATABASEDIALOG_H

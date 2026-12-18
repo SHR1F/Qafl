@@ -631,7 +631,10 @@ namespace Qafl::Settings
         store().setValue(QLatin1String(UnlockPresetKey), value);
 
         if (preset == UnlockPreset::Strict) {
-            getQuickUnlock()->reset();
+            try {
+                getQuickUnlock()->reset();
+            } catch (...) {
+            }
             if (config() && !config()->isManaged(Config::Security_QuickUnlock)) {
                 config()->set(Config::Security_QuickUnlock, false);
             }
