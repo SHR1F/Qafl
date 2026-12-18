@@ -3,6 +3,18 @@
 All notable changes to Qafl are listed here. Full release notes with download verification steps live in
 [`docs/releases/`](docs/releases/). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.7.2] - 2026-12-19
+
+Bug-fix release. [Release notes](docs/releases/v1.7.2.md)
+
+### Added
+- Android: in-app updates from Settings, verified with the Qafl release signature before installing.
+
+### Fixed
+- Windows: Qafl closed after the Windows Hello prompt; Hello is now set up once, after the vault opens.
+- Windows: locking re-opened the Hello prompt; cancelled setup could change the vault; unlock policy and Hello switch out of sync.
+- Android: the wrong-password counter after switching vaults.
+
 ## [1.7.1] - 2026-12-18
 
 Bug-fix release. [Release notes](docs/releases/v1.7.1.md)
