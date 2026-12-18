@@ -178,6 +178,61 @@ namespace
         return entry;
     }
 
+    // A fuller vault for README and launch screenshots only. Fictional names and .example domains.
+    void addShowcaseEntries(const QSharedPointer<Database>& db, Entry* primary, bool arabic)
+    {
+        auto* root = db->rootGroup();
+        primary->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP")));
+        primary->setPassword(QStringLiteral("vT7#qLm9!xR2wZp4@kD8"));
+        const QList<QStringList> english = {
+            {"Atlas Travel", "alex.morgan", "https://atlas-travel.example", "Travel"},
+            {"Brightline Energy", "alex@northstar.example", "https://brightline.example", ""},
+            {"Harbor Insurance", "amorgan", "https://harbor.example", "Favorite"},
+            {"Juniper Streaming", "alex@northstar.example", "https://juniper.example", ""},
+            {"Kestrel Code", "alexm-dev", "https://kestrel.example", "Work"},
+            {"Lumen Bank", "alex.morgan", "https://lumen.example", "Favorite"},
+            {"Maple Market", "alex@northstar.example", "https://maple.example", "Shopping"},
+            {"Orbit Photos", "alex.morgan", "https://orbit.example", ""},
+            {"Pinecone Notes", "alex@northstar.example", "https://pinecone.example", ""},
+            {"Tidewater Airlines", "AM4821", "https://tidewater.example", "Travel"},
+        };
+        const QList<QStringList> arabicItems = {
+            {"سفريات الأطلس", "sara.m", "https://atlas-travel.example", ""},
+            {"تأمين المرفأ", "sara.m", "https://harbor.example", "Favorite"},
+            {"بنك لومن", "sara.bank", "https://lumen.example", ""},
+            {"سوق القيقب", "sara@noor.example", "https://maple.example", ""},
+            {"ملاحظات الصنوبر", "sara@noor.example", "https://pinecone.example", ""},
+            {"طيران المد", "SM2290", "https://tidewater.example", ""},
+        };
+        const QStringList strong = {
+            QStringLiteral("A6vD1i74y#i*0*QRfy4y"),
+            QStringLiteral("ndqvVUv743LxiQi%!eWL"),
+            QStringLiteral("dD6!LHPGt7Y3aU1v6eG^"),
+            QStringLiteral("aJ0F6mW*wgjveJR*dM3v"),
+            QStringLiteral("VlUKd8l%ybzs2QXXm*a7"),
+            QStringLiteral("PI%fqJ2y2CGP36pn0T7u"),
+            QStringLiteral("K#8_Zqo-iVv^%@D#K6D3"),
+            QStringLiteral("26lGNT9PrnnVaCWDuzbQ"),
+            QStringLiteral("67lNWO61*my1Dsyhlv3L"),
+            QStringLiteral("8a5JsL0DA!by^mdWx5IQ"),
+        };
+        int n = 0;
+        for (const auto& item : arabic ? arabicItems : english) {
+            addEntry(root, item.at(0), item.at(1), strong.at(n++ % strong.size()), item.at(2), item.at(3), 0);
+        }
+        // A vault on disk reads "Saved" in the footer; a path-less one reads "Unsaved changes".
+        const QDir folder(QDir::temp().filePath(QStringLiteral("qafl-showcase")));
+        QDir().mkpath(folder.path());
+        const auto path = folder.filePath(db->metadata()->name() + QStringLiteral(".kdbx"));
+        QFile file(path);
+        if (file.open(QIODevice::WriteOnly)) {
+            file.close();
+        }
+        db->setFilePath(path);
+        db->updateTagList();
+        db->markAsClean();
+    }
+
     QSharedPointer<Database> makeDemoVault(const QString& name, Entry*& primaryEntry, bool arabic = false)
     {
         auto db = makeVault(name, true, arabic);
@@ -286,6 +341,10 @@ namespace
 
     void saveCompositeShot(MainWindow& window, QWidget* popup, const QString& path, const QPoint& overrideOffset = {-1, -1})
     {
+        // Screenshots show a vault at rest, not one mid-edit.
+        for (auto* dbWidget : window.findChildren<DatabaseWidget*>()) {
+            dbWidget->database()->markAsClean();
+        }
         QCoreApplication::processEvents();
         QPixmap canvas = window.grab();
         if (popup && popup->isVisible()) {
@@ -4466,6 +4525,7 @@ private slots:
             window.resize(1280, 800);
             Entry* selected = nullptr;
             auto db = makeDemoVault("Personal", selected, false);
+            addShowcaseEntries(db, selected, false);
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
@@ -4488,6 +4548,7 @@ private slots:
             // 5. Vault switcher open with two vaults (light)
             Entry* workEntry = nullptr;
             auto workDb = makeDemoVault("Work", workEntry, false);
+            addShowcaseEntries(workDb, workEntry, false);
             addOpenVault(window, workDb);
             auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
             tabs->setCurrentWidget(dbWidget);
@@ -4515,6 +4576,7 @@ private slots:
             window.resize(1280, 800);
             Entry* selected = nullptr;
             auto db = makeDemoVault("Personal", selected, false);
+            addShowcaseEntries(db, selected, false);
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
@@ -4548,6 +4610,7 @@ private slots:
             window.resize(1280, 800);
             Entry* selected = nullptr;
             auto db = makeDemoVault(QStringLiteral("الخزنة الشخصية"), selected, true);
+            addShowcaseEntries(db, selected, true);
             auto* dbWidget = addOpenVault(window, db);
             window.show();
             showPreview(dbWidget, selected);
@@ -4604,6 +4667,7 @@ private slots:
                 window.resize(1280, 800);
                 Entry* selected = nullptr;
                 auto db = makeDemoVault("Personal", selected, false);
+                addShowcaseEntries(db, selected, false);
                 populateHomeTimestamps(db);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
@@ -4639,6 +4703,7 @@ private slots:
                 window.resize(1280, 800);
                 Entry* selected = nullptr;
                 auto db = makeDemoVault("Personal", selected, false);
+                addShowcaseEntries(db, selected, false);
                 populateHomeTimestamps(db);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
@@ -4668,6 +4733,7 @@ private slots:
                 window.resize(1280, 800);
                 Entry* selected = nullptr;
                 auto db = makeDemoVault(QStringLiteral("الخزنة الشخصية"), selected, true);
+                addShowcaseEntries(db, selected, true);
                 populateHomeTimestamps(db);
                 auto* dbWidget = addOpenVault(window, db);
                 window.show();
