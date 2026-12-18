@@ -47,7 +47,10 @@ class DatabaseOpenWidget : public DialogyWidget
 public:
     explicit DatabaseOpenWidget(QWidget* parent = nullptr);
     ~DatabaseOpenWidget() override;
-    void load(const QString& filename, bool deferCloudDownload = false, const QUuid& knownPublicUuid = QUuid());
+    void load(const QString& filename,
+              bool deferCloudDownload = false,
+              const QUuid& knownPublicUuid = QUuid(),
+              bool suppressAutoPrompt = false);
     QString filename();
     void clearForms();
     void enterKey(const QString& pw, const QString& keyFile);
@@ -62,6 +65,8 @@ public:
     bool canPerformQuickUnlock() const;
     bool isOnQuickUnlockScreen() const;
     bool isQuickUnlockPromptActive() const;
+    bool shouldOfferQuickUnlockSetup() const;
+    void suppressAutoPromptForCurrentLoad(bool rearmOnDeactivate = false);
     void maybeAutoPromptQuickUnlock();
     void toggleQuickUnlockScreen();
     void triggerQuickUnlock();
@@ -102,13 +107,16 @@ private:
         QString error;
         bool ok = false;
         bool blockQuickUnlock = false;
+        bool fromQuickUnlock = false;
     };
 
     void handleOpenResult(const OpenResult& result);
     void refreshPublicHeaders();
     void refreshQuickUnlockUi();
     void startAsyncQuickUnlock();
-    void startDatabaseUnlockWithKey(const QSharedPointer<CompositeKey>& databaseKey, bool blockQuickUnlock);
+    void startDatabaseUnlockWithKey(const QSharedPointer<CompositeKey>& databaseKey,
+                                    bool blockQuickUnlock,
+                                    bool fromQuickUnlock = false);
     void ensureCloudOnlyVaultReady(bool unlockAfterDownload);
 
     QPointer<DeviceListener> m_deviceListener;
@@ -117,8 +125,11 @@ private:
     QSharedPointer<CompositeKey> m_pendingUnlockKey;
     bool m_publicHeadersLoaded = false;
     bool m_pendingUnlockBlockQuickUnlock = false;
+    bool m_pendingUnlockFromQuickUnlock = false;
+    bool m_shouldOfferQuickUnlockSetup = false;
     bool m_deferCloudDownload = false;
     bool m_helloAutoPromptedForLoad = false;
+    bool m_suppressAutoPromptUntilDeactivate = false;
     bool m_awaitingQuickUnlock = false;
     bool m_pollingHardwareKey = false;
     bool m_hasPolledHardwareKey = false;

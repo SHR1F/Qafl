@@ -483,8 +483,14 @@ void ApplicationSettingsWidget::loadSettings()
         autoTypeAskToggled(m_generalUi->autoTypeAskCheckBox->isChecked());
     }
 
-    // Check for runtime TouchID availability.
-    m_secUi->quickUnlockCheckBox->setEnabled(getQuickUnlock()->isAvailable()
+    // Check for runtime Quick Unlock availability.
+    bool quickUnlockAvailable = false;
+    try {
+        quickUnlockAvailable = getQuickUnlock()->isAvailable();
+    } catch (...) {
+        quickUnlockAvailable = false;
+    }
+    m_secUi->quickUnlockCheckBox->setEnabled(quickUnlockAvailable
                                              && !config()->isManaged(Config::Security_QuickUnlock));
 
     minimizeAfterUnlockCheckBoxToggled(m_generalUi->minimizeAfterUnlockCheckBox->isChecked());
@@ -599,6 +605,10 @@ void ApplicationSettingsWidget::wireInstantApply()
 void ApplicationSettingsWidget::saveConfigKey(Config::ConfigKey configKey, QWidget* widget, bool promptRestart)
 {
     if (config()->hasAccessError() || config()->isManaged(configKey)) {
+        return;
+    }
+    if (configKey == Config::Security_QuickUnlock && widget && !widget->isEnabled()) {
+        // Do not overwrite the saved preference when biometrics are temporarily unavailable.
         return;
     }
 

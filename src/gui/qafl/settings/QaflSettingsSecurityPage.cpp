@@ -181,8 +181,13 @@ namespace Qafl::SettingsPages
                         m_lastBiometricPreset = preset;
                     }
                     Settings::setUnlockPreset(preset);
-                    if (m_quickUnlockCheck && !config()->isManaged(Config::Security_QuickUnlock)
-                        && getQuickUnlock()->isAvailable()) {
+                    bool bioAvailable = false;
+                    try {
+                        bioAvailable = getQuickUnlock()->isAvailable();
+                    } catch (...) {
+                        bioAvailable = false;
+                    }
+                    if (m_quickUnlockCheck && !config()->isManaged(Config::Security_QuickUnlock) && bioAvailable) {
                         const bool wantQuick = preset != Settings::UnlockPreset::Strict;
                         if (m_quickUnlockCheck->isChecked() != wantQuick) {
                             const QSignalBlocker blocker(m_quickUnlockCheck);
@@ -221,13 +226,29 @@ namespace Qafl::SettingsPages
     #else
                     m_quickUnlockCheck->setText(Text::tr("Unlock with Windows Hello"));
     #endif
-                    connect(m_quickUnlockCheck, &QCheckBox::toggled, this, [this](bool checked) {
+                    // React to user clicks (not programmatic loadSettings() updates) so opening
+                    // Settings never side-effects Quick Unlock keys.
+                    connect(m_quickUnlockCheck, &QCheckBox::clicked, this, [this](bool checked) {
+                        bool bioAvailable = false;
+                        try {
+                            bioAvailable = getQuickUnlock()->isAvailable();
+                        } catch (...) {
+                            bioAvailable = false;
+                        }
+                        if (!bioAvailable || config()->isManaged(Config::Security_QuickUnlock)) {
+                            syncUnlockPresetState();
+                            return;
+                        }
                         if (!checked) {
                             if (Settings::unlockPreset() != Settings::UnlockPreset::Strict) {
                                 Settings::setUnlockPreset(Settings::UnlockPreset::Strict);
+                            } else {
+                                config()->set(Config::Security_QuickUnlock, false);
                             }
                         } else if (Settings::unlockPreset() == Settings::UnlockPreset::Strict) {
                             Settings::setUnlockPreset(m_lastBiometricPreset);
+                        } else {
+                            config()->set(Config::Security_QuickUnlock, true);
                         }
                         syncUnlockPresetState();
                     });
@@ -327,12 +348,18 @@ namespace Qafl::SettingsPages
                 if (!m_unlockPresetSeg) {
                     return;
                 }
-                const bool bioAvailable = getQuickUnlock()->isAvailable();
+                bool bioAvailable = false;
+                try {
+                    bioAvailable = getQuickUnlock()->isAvailable();
+                } catch (...) {
+                    bioAvailable = false;
+                }
                 const bool managed = config()->isManaged(Config::Security_QuickUnlock);
-                const bool managedOff = managed && !config()->get(Config::Security_QuickUnlock).toBool();
+                const bool quickEnabled = !config() || config()->get(Config::Security_QuickUnlock).toBool();
+                const bool managedOff = managed && !quickEnabled;
                 const bool allowBiometric = bioAvailable && !managedOff;
                 const Settings::UnlockPreset preset =
-                    allowBiometric ? Settings::unlockPreset() : Settings::UnlockPreset::Strict;
+                    (allowBiometric && quickEnabled) ? Settings::unlockPreset() : Settings::UnlockPreset::Strict;
                 if (preset != Settings::UnlockPreset::Strict) {
                     m_lastBiometricPreset = preset;
                 }
@@ -348,11 +375,22 @@ namespace Qafl::SettingsPages
                         btn->setEnabled(allowBiometric && !managed);
                     }
                 }
+                if (m_quickUnlockCheck) {
+                    const QSignalBlocker blocker(m_quickUnlockCheck);
+                    m_quickUnlockCheck->setEnabled(bioAvailable && !managed);
+                    m_quickUnlockCheck->setChecked(allowBiometric && preset != Settings::UnlockPreset::Strict);
+                }
                 if (m_unlockPresetCaption) {
-                    m_unlockPresetCaption->setText(
-                        bioAvailable ? unlockPresetDescription(preset)
-                                     : Text::tr("Windows Hello is not set up on this PC. Set up a PIN or fingerprint in "
-                                                "Windows Settings to use Convenient or Balanced unlock."));
+    #if defined(Q_OS_MAC)
+                    const QString unavailableText =
+                        Text::tr("Touch ID is not set up on this Mac. Set up Touch ID in System Settings "
+                                 "to use Convenient or Balanced unlock.");
+    #else
+                    const QString unavailableText =
+                        Text::tr("Windows Hello is not set up on this PC. Set up a PIN or fingerprint in "
+                                 "Windows Settings to use Convenient or Balanced unlock.");
+    #endif
+                    m_unlockPresetCaption->setText(bioAvailable ? unlockPresetDescription(preset) : unavailableText);
                 }
             }
     } // namespace detail

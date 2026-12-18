@@ -39,6 +39,7 @@ public:
     };
 
     using RequestKeyCallback = std::function<void(Outcome outcome, const QByteArray& key, const QString& error)>;
+    using SetKeyCallback = std::function<void(Outcome outcome, const QString& error)>;
 
     QuickUnlockInterface() = default;
     virtual ~QuickUnlockInterface() = default;
@@ -48,6 +49,10 @@ public:
     virtual Outcome lastOutcome() const;
 
     virtual bool setKey(const QUuid& dbUuid, const QByteArray& key) = 0;
+    virtual void setKeyAsync(const QUuid& dbUuid,
+                             const QByteArray& key,
+                             quintptr parentWindowId,
+                             SetKeyCallback callback);
     virtual bool getKey(const QUuid& dbUuid, QByteArray& key) = 0;
     virtual bool hasKey(const QUuid& dbUuid) const = 0;
     virtual bool needsMasterPasswordRefresh(const QUuid& dbUuid) const;
@@ -76,5 +81,7 @@ public:
 };
 
 QuickUnlockInterface* getQuickUnlock();
+// Testability seam: injects a custom QuickUnlockInterface backend (pass nullptr to restore default).
+void setQuickUnlockForTesting(QuickUnlockInterface* instance);
 
 #endif // KEEPASSXC_QUICKUNLOCKINTERFACE_H

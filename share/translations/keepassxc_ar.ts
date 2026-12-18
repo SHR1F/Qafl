@@ -1924,6 +1924,18 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
         <translation>فشل المصادقة مع Windows Hello: %1</translation>
     </message>
     <message>
+        <source>Windows Hello didn&apos;t work. Enter your master password instead.</source>
+        <translation>لم يعمل Windows Hello. أدخل كلمة المرور الرئيسية بدلًا من ذلك.</translation>
+    </message>
+    <message>
+        <source>Windows Hello didn&apos;t work: %1 Enter your master password instead.</source>
+        <translation>لم يعمل Windows Hello: %1 أدخل كلمة المرور الرئيسية بدلًا من ذلك.</translation>
+    </message>
+    <message>
+        <source>Windows Hello couldn&apos;t unlock this vault. Enter your master password instead.</source>
+        <translation>تعذّر فتح هذه الخزنة عبر Windows Hello. أدخل كلمة المرور الرئيسية بدلًا من ذلك.</translation>
+    </message>
+    <message>
         <source>Select Key File:</source>
         <translation>حدّد ملف المفتاح:</translation>
     </message>
@@ -2923,6 +2935,30 @@ This is definitely a bug, please report it to the developers.</source>
 </context>
 <context>
     <name>DatabaseWidget</name>
+    <message>
+        <source>Set up Windows Hello</source>
+        <translation>إعداد Windows Hello</translation>
+    </message>
+    <message>
+        <source>Set up Windows Hello so next time you can unlock with your face, fingerprint or PIN.</source>
+        <translation>أعدّ Windows Hello لتتمكّن في المرة القادمة من فتح الخزنة بالوجه أو البصمة أو رمز PIN.</translation>
+    </message>
+    <message>
+        <source>Setting up Windows Hello…</source>
+        <translation>جارٍ إعداد Windows Hello…</translation>
+    </message>
+    <message>
+        <source>Windows Hello is set up. Next time you can unlock with your face, fingerprint or PIN.</source>
+        <translation>تم إعداد Windows Hello. يمكنك في المرة القادمة فتح الخزنة بالوجه أو البصمة أو رمز PIN.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t set up Windows Hello. Use your master password to unlock.</source>
+        <translation>تعذّر إعداد Windows Hello. استخدم كلمة المرور الرئيسية لفتح الخزنة.</translation>
+    </message>
+    <message>
+        <source>Couldn&apos;t set up Windows Hello (%1). Use your master password to unlock.</source>
+        <translation>تعذّر إعداد Windows Hello (%1). استخدم كلمة المرور الرئيسية لفتح الخزنة.</translation>
+    </message>
     <message>
         <source>Favorites</source>
         <translation>المفضلة</translation>
@@ -16202,6 +16238,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Always require your master password whenever a vault is locked or Qafl is reopened.</source>
         <translation>طلب كلمة المرور الرئيسية دائمًا كلما أُقفلت الخزنة أو أُعيد فتح قفل.</translation>
+    </message>
+    <message>
+        <source>Touch ID is not set up on this Mac. Set up Touch ID in System Settings to use Convenient or Balanced unlock.</source>
+        <translation>لم يتم إعداد Touch ID على جهاز Mac هذا. أعدّ Touch ID من إعدادات النظام لاستخدام وضع الفتح المريح أو المتوازن.</translation>
     </message>
     <message>
         <source>Windows Hello is not set up on this PC. Set up a PIN or fingerprint in Windows Settings to use Convenient or Balanced unlock.</source>

@@ -215,7 +215,10 @@ bool DatabaseSettingsWidgetDatabaseKey::saveSettings()
 
     m_db->setKey(newKey, true, false, false);
 
-    getQuickUnlock()->reset(m_db->publicUuid());
+    try {
+        getQuickUnlock()->reset(m_db->publicUuid());
+    } catch (...) {
+    }
 
     emit editFinished(true);
     if (m_isDirty) {

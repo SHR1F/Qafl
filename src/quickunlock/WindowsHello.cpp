@@ -4,7 +4,8 @@
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
- *  version 2 of the License, or (at your option) any later version.
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
  *
  *  This program is distributed in the hope that it will be useful,
  *  but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -16,11 +17,12 @@
  */
 
 #include "WindowsHello.h"
+#include "WindowsHelloWinRt_p.h"
 
 #include "core/Config.h"
 #include "crypto/Random.h"
-#include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
+#include "gui/styles/qafl/QaflPalette.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -29,298 +31,228 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QMetaObject>
 #include <QObject>
+#include <QPointer>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QStandardPaths>
 #include <QThread>
+#include <QTimer>
 #include <QtEndian>
 
 #include <botan/aead.h>
 #include <botan/kdf.h>
 #include <botan/secmem.h>
 
+#include <algorithm>
 #include <atomic>
-#include <type_traits>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <memory>
+#include <mutex>
+#include <span>
+#include <thread>
+#include <utility>
 #include <vector>
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <asyncinfo.h>
-#include <inspectable.h>
 #include <ntsecapi.h>
-#include <roapi.h>
-#include <robuffer.h>
-#include <windows.h>
-#include <winstring.h>
 
-// Pure C-style COM ABI vtables in a named namespace (immune to GCC/Clang/MSVC IPA devirtualization
-// under -O2/-O3/-flto, and compiles identically on MSYS2 UCRT64 MinGW GCC and MSVC without C++/WinRT).
-namespace QaflWinRtAbi
+struct WindowsHelloLifecycle
 {
-    enum ConsentAvailability : int
-    {
-        Availability_Available = 0,
-        Availability_DeviceNotPresent = 1,
-        Availability_NotConfiguredForUser = 2,
-        Availability_DisabledByPolicy = 3,
-        Availability_DeviceBusy = 4,
-    };
+    mutable std::mutex mutex;
+    bool instanceAlive = true;
+    bool deliveryOpen = false;
+    bool appClosed = false;
+    QCoreApplication* app = nullptr;
+    QObject* receiver = nullptr;
+    std::vector<std::weak_ptr<QaflWinRtAbi::CancelToken>> activeTokens;
+    std::vector<QPointer<QEventLoop>> activeWaitLoops;
 
-    enum ConsentResult : int
+    bool isInstanceAlive() const noexcept
     {
-        Verify_Verified = 0,
-        Verify_DeviceNotPresent = 1,
-        Verify_NotConfiguredForUser = 2,
-        Verify_DisabledByPolicy = 3,
-        Verify_DeviceBusy = 4,
-        Verify_RetriesExhausted = 5,
-        Verify_Canceled = 6,
-    };
+        std::lock_guard<std::mutex> lock(mutex);
+        return instanceAlive;
+    }
 
-    enum KeyCredentialStatus : int
+    bool isAliveForDelivery() const noexcept
     {
-        CredStatus_Success = 0,
-        CredStatus_UnknownError = 1,
-        CredStatus_NotFound = 2,
-        CredStatus_UserCanceled = 3,
-        CredStatus_UserPrefersPassword = 4,
-        CredStatus_CredentialAlreadyExists = 5,
-        CredStatus_SecurityDeviceLocked = 6,
-    };
+        std::lock_guard<std::mutex> lock(mutex);
+        return instanceAlive && deliveryOpen;
+    }
 
-    enum KeyCredentialCreationOption : int
+    QPointer<QObject> receiverSnapshot() const
     {
-        CredCreate_ReplaceExisting = 0,
-        CredCreate_FailIfExists = 1,
-    };
+        std::lock_guard<std::mutex> lock(mutex);
+        return (instanceAlive && deliveryOpen) ? QPointer<QObject>(receiver) : QPointer<QObject>();
+    }
 
-    template <typename TResult> struct IAsyncOp;
+    void registerCancelToken(const std::shared_ptr<QaflWinRtAbi::CancelToken>& token)
+    {
+        if (!token) {
+            return;
+        }
+        bool cancelImmediately = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            activeTokens.erase(std::remove_if(activeTokens.begin(),
+                                              activeTokens.end(),
+                                              [](const std::weak_ptr<QaflWinRtAbi::CancelToken>& w) {
+                                                  return w.expired();
+                                              }),
+                               activeTokens.end());
+            if (!instanceAlive || appClosed) {
+                cancelImmediately = true;
+            } else {
+                activeTokens.push_back(token);
+            }
+        }
+        if (cancelImmediately) {
+            token->cancel();
+        }
+    }
 
-#if defined(__GNUC__) && !defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
-#endif
-    // COM vtable layout: IUnknown's three slots, then Invoke in slot 3. A COM interface must NOT declare a
-    // virtual destructor: GCC would place two destructor entries in slot 3 and 4, so Windows would call the
-    // destructor where it expects Invoke (and Release would later free the object a second time).
-    template <typename TResult> struct IAsyncOpCompletedHandler : public IUnknown
+    void cancelMatchingTokens(const QUuid& dbUuid = {})
     {
-        virtual HRESULT STDMETHODCALLTYPE Invoke(IAsyncOp<TResult>* asyncInfo, AsyncStatus asyncStatus) = 0;
+        std::vector<std::shared_ptr<QaflWinRtAbi::CancelToken>> toCancel;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            activeTokens.erase(std::remove_if(activeTokens.begin(),
+                                              activeTokens.end(),
+                                              [&](const std::weak_ptr<QaflWinRtAbi::CancelToken>& w) {
+                                                  auto sp = w.lock();
+                                                  if (!sp) {
+                                                      return true;
+                                                  }
+                                                  if (dbUuid.isNull() || sp->dbUuid == dbUuid) {
+                                                      toCancel.push_back(std::move(sp));
+                                                      return true;
+                                                  }
+                                                  return false;
+                                              }),
+                               activeTokens.end());
+        }
+        for (const auto& tok : toCancel) {
+            tok->cancel();
+        }
+    }
 
-    protected:
-        ~IAsyncOpCompletedHandler() = default;
-    };
-    static_assert(!std::has_virtual_destructor<IAsyncOpCompletedHandler<int>>::value,
-                  "COM interfaces must not have a virtual destructor (it would shift Invoke in the vtable)");
-#if defined(__GNUC__) && !defined(__clang__)
-#pragma GCC diagnostic pop
-#endif
+    void registerWaitLoop(QEventLoop* loop)
+    {
+        if (!loop) {
+            return;
+        }
+        std::lock_guard<std::mutex> lock(mutex);
+        activeWaitLoops.erase(std::remove_if(activeWaitLoops.begin(),
+                                             activeWaitLoops.end(),
+                                             [](const QPointer<QEventLoop>& p) { return p.isNull(); }),
+                              activeWaitLoops.end());
+        activeWaitLoops.emplace_back(loop);
+    }
 
-    template <typename TResult> struct IAsyncOpVtbl
+    void unregisterWaitLoop(QEventLoop* loop)
     {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(IAsyncOp<TResult>* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(IAsyncOp<TResult>* This);
-        ULONG(STDMETHODCALLTYPE* Release)(IAsyncOp<TResult>* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(IAsyncOp<TResult>* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IAsyncOp<TResult>* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IAsyncOp<TResult>* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* put_Completed)(IAsyncOp<TResult>* This, IAsyncOpCompletedHandler<TResult>* handler);
-        // IAsyncOperation<T> has get_Completed between put_Completed and GetResults. Without this slot,
-        // "GetResults" called get_Completed, which wrote a handler pointer into the result.
-        HRESULT(STDMETHODCALLTYPE* get_Completed)(IAsyncOp<TResult>* This, IAsyncOpCompletedHandler<TResult>** handler);
-        HRESULT(STDMETHODCALLTYPE* GetResults)(IAsyncOp<TResult>* This, TResult* result);
-    };
+        std::lock_guard<std::mutex> lock(mutex);
+        activeWaitLoops.erase(std::remove_if(activeWaitLoops.begin(),
+                                             activeWaitLoops.end(),
+                                             [loop](const QPointer<QEventLoop>& p) {
+                                                 return p.isNull() || p.data() == loop;
+                                             }),
+                              activeWaitLoops.end());
+    }
 
-    template <typename TResult> struct IAsyncOp
+    static void quitLoops(const std::vector<QPointer<QEventLoop>>& loops)
     {
-        const IAsyncOpVtbl<TResult>* lpVtbl;
-    };
-    // IUnknown (3) + IInspectable (3) + put_Completed + get_Completed come before GetResults.
-    static_assert(offsetof(IAsyncOpVtbl<int>, GetResults) == 8 * sizeof(void*),
-                  "IAsyncOperation<T>::GetResults must be vtable slot 8");
+        for (const auto& loopPtr : loops) {
+            if (loopPtr && loopPtr->isRunning()) {
+                if (QThread::currentThread() == loopPtr->thread()) {
+                    loopPtr->quit();
+                } else {
+                    QMetaObject::invokeMethod(loopPtr.data(), &QEventLoop::quit, Qt::QueuedConnection);
+                }
+            }
+        }
+    }
 
-    struct IBuffer;
-    struct IBufferVtbl
+    void shutdownDeliveryForGuard(const QObject* guard)
     {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(IBuffer* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(IBuffer* This);
-        ULONG(STDMETHODCALLTYPE* Release)(IBuffer* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(IBuffer* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IBuffer* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IBuffer* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* get_Capacity)(IBuffer* This, UINT32* value);
-        HRESULT(STDMETHODCALLTYPE* get_Length)(IBuffer* This, UINT32* value);
-        HRESULT(STDMETHODCALLTYPE* put_Length)(IBuffer* This, UINT32 value);
-    };
-    struct IBuffer
-    {
-        const IBufferVtbl* lpVtbl;
-    };
+        std::vector<std::shared_ptr<QaflWinRtAbi::CancelToken>> toCancel;
+        std::vector<QPointer<QEventLoop>> loopsToQuit;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (receiver != guard) {
+                return;
+            }
+            deliveryOpen = false;
+            appClosed = true;
+            receiver = nullptr;
+            for (const auto& w : activeTokens) {
+                if (auto sp = w.lock()) {
+                    toCancel.push_back(std::move(sp));
+                }
+            }
+            activeTokens.clear();
+            loopsToQuit = std::move(activeWaitLoops);
+            activeWaitLoops.clear();
+        }
+        for (const auto& tok : toCancel) {
+            tok->cancel();
+        }
+        quitLoops(loopsToQuit);
+    }
 
-    struct IUserConsentVerifierStatics;
-    struct IUserConsentVerifierStaticsVtbl
+    void shutdownDelivery()
     {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(IUserConsentVerifierStatics* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(IUserConsentVerifierStatics* This);
-        ULONG(STDMETHODCALLTYPE* Release)(IUserConsentVerifierStatics* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(IUserConsentVerifierStatics* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IUserConsentVerifierStatics* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IUserConsentVerifierStatics* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* CheckAvailabilityAsync)(IUserConsentVerifierStatics* This,
-                                                           IAsyncOp<ConsentAvailability>** operation);
-        HRESULT(STDMETHODCALLTYPE* RequestVerificationAsync)(IUserConsentVerifierStatics* This,
-                                                             HSTRING message,
-                                                             IAsyncOp<ConsentResult>** operation);
-    };
-    struct IUserConsentVerifierStatics
-    {
-        const IUserConsentVerifierStaticsVtbl* lpVtbl;
-    };
+        std::vector<std::shared_ptr<QaflWinRtAbi::CancelToken>> toCancel;
+        std::vector<QPointer<QEventLoop>> loopsToQuit;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            deliveryOpen = false;
+            appClosed = true;
+            receiver = nullptr;
+            for (const auto& w : activeTokens) {
+                if (auto sp = w.lock()) {
+                    toCancel.push_back(std::move(sp));
+                }
+            }
+            activeTokens.clear();
+            loopsToQuit = std::move(activeWaitLoops);
+            activeWaitLoops.clear();
+        }
+        for (const auto& tok : toCancel) {
+            tok->cancel();
+        }
+        quitLoops(loopsToQuit);
+    }
 
-    struct IUserConsentVerifierInterop;
-    struct IUserConsentVerifierInteropVtbl
+    static bool postToMainThread(const std::shared_ptr<WindowsHelloLifecycle>& self, std::function<void()> fn)
     {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(IUserConsentVerifierInterop* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(IUserConsentVerifierInterop* This);
-        ULONG(STDMETHODCALLTYPE* Release)(IUserConsentVerifierInterop* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(IUserConsentVerifierInterop* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IUserConsentVerifierInterop* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IUserConsentVerifierInterop* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* RequestVerificationForWindowAsync)(IUserConsentVerifierInterop* This,
-                                                                      HWND appWindow,
-                                                                      HSTRING message,
-                                                                      REFIID riid,
-                                                                      void** asyncOperation);
-    };
-    struct IUserConsentVerifierInterop
-    {
-        const IUserConsentVerifierInteropVtbl* lpVtbl;
-    };
-
-    struct IKeyCredential;
-    struct IKeyCredentialOperationResult;
-    struct IKeyCredentialRetrievalResult;
-
-    struct IKeyCredentialVtbl
-    {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(IKeyCredential* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(IKeyCredential* This);
-        ULONG(STDMETHODCALLTYPE* Release)(IKeyCredential* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(IKeyCredential* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IKeyCredential* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IKeyCredential* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* get_Name)(IKeyCredential* This, HSTRING* value);
-        HRESULT(STDMETHODCALLTYPE* RetrievePublicKeyWithDefaultBlobType)(IKeyCredential* This, IBuffer** value);
-        HRESULT(STDMETHODCALLTYPE* RetrievePublicKeyWithBlobType)(IKeyCredential* This, int blobType, IBuffer** value);
-        HRESULT(STDMETHODCALLTYPE* RequestSignAsync)(IKeyCredential* This,
-                                                     IBuffer* data,
-                                                     IAsyncOp<IKeyCredentialOperationResult*>** value);
-        HRESULT(STDMETHODCALLTYPE* GetAttestationAsync)(IKeyCredential* This, void** value);
-    };
-    struct IKeyCredential
-    {
-        const IKeyCredentialVtbl* lpVtbl;
-    };
-
-    struct IKeyCredentialOperationResultVtbl
-    {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(IKeyCredentialOperationResult* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(IKeyCredentialOperationResult* This);
-        ULONG(STDMETHODCALLTYPE* Release)(IKeyCredentialOperationResult* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(IKeyCredentialOperationResult* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IKeyCredentialOperationResult* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IKeyCredentialOperationResult* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* get_Result)(IKeyCredentialOperationResult* This, IBuffer** value);
-        HRESULT(STDMETHODCALLTYPE* get_Status)(IKeyCredentialOperationResult* This, KeyCredentialStatus* value);
-    };
-    struct IKeyCredentialOperationResult
-    {
-        const IKeyCredentialOperationResultVtbl* lpVtbl;
-    };
-
-    struct IKeyCredentialRetrievalResultVtbl
-    {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(IKeyCredentialRetrievalResult* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(IKeyCredentialRetrievalResult* This);
-        ULONG(STDMETHODCALLTYPE* Release)(IKeyCredentialRetrievalResult* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(IKeyCredentialRetrievalResult* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IKeyCredentialRetrievalResult* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IKeyCredentialRetrievalResult* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* get_Credential)(IKeyCredentialRetrievalResult* This, IKeyCredential** value);
-        HRESULT(STDMETHODCALLTYPE* get_Status)(IKeyCredentialRetrievalResult* This, KeyCredentialStatus* value);
-    };
-    struct IKeyCredentialRetrievalResult
-    {
-        const IKeyCredentialRetrievalResultVtbl* lpVtbl;
-    };
-
-    struct IKeyCredentialManagerStatics;
-    struct IKeyCredentialManagerStaticsVtbl
-    {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(IKeyCredentialManagerStatics* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(IKeyCredentialManagerStatics* This);
-        ULONG(STDMETHODCALLTYPE* Release)(IKeyCredentialManagerStatics* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(IKeyCredentialManagerStatics* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(IKeyCredentialManagerStatics* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(IKeyCredentialManagerStatics* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* IsSupportedAsync)(IKeyCredentialManagerStatics* This, IAsyncOp<int>** operation);
-        HRESULT(STDMETHODCALLTYPE* RenewAttestationAsync)(IKeyCredentialManagerStatics* This, void** operation);
-        HRESULT(STDMETHODCALLTYPE* RequestCreateAsync)(IKeyCredentialManagerStatics* This,
-                                                       HSTRING name,
-                                                       KeyCredentialCreationOption option,
-                                                       IAsyncOp<IKeyCredentialRetrievalResult*>** value);
-        HRESULT(STDMETHODCALLTYPE* OpenAsync)(IKeyCredentialManagerStatics* This,
-                                              HSTRING name,
-                                              IAsyncOp<IKeyCredentialRetrievalResult*>** value);
-        HRESULT(STDMETHODCALLTYPE* DeleteAsync)(IKeyCredentialManagerStatics* This, HSTRING name, void** operation);
-    };
-    struct IKeyCredentialManagerStatics
-    {
-        const IKeyCredentialManagerStaticsVtbl* lpVtbl;
-    };
-
-    struct ICryptographicBufferStatics;
-    struct ICryptographicBufferStaticsVtbl
-    {
-        HRESULT(STDMETHODCALLTYPE* QueryInterface)(ICryptographicBufferStatics* This, REFIID riid, void** ppvObject);
-        ULONG(STDMETHODCALLTYPE* AddRef)(ICryptographicBufferStatics* This);
-        ULONG(STDMETHODCALLTYPE* Release)(ICryptographicBufferStatics* This);
-        HRESULT(STDMETHODCALLTYPE* GetIids)(ICryptographicBufferStatics* This, ULONG* iidCount, IID** iids);
-        HRESULT(STDMETHODCALLTYPE* GetRuntimeClassName)(ICryptographicBufferStatics* This, HSTRING* className);
-        HRESULT(STDMETHODCALLTYPE* GetTrustLevel)(ICryptographicBufferStatics* This, TrustLevel* trustLevel);
-        HRESULT(STDMETHODCALLTYPE* Compare)(ICryptographicBufferStatics* This,
-                                            IBuffer* object1,
-                                            IBuffer* object2,
-                                            bool* isEqual);
-        HRESULT(STDMETHODCALLTYPE* GenerateRandom)(ICryptographicBufferStatics* This, UINT32 length, IBuffer** buffer);
-        HRESULT(STDMETHODCALLTYPE* GenerateRandomNumber)(ICryptographicBufferStatics* This, UINT32* value);
-        HRESULT(STDMETHODCALLTYPE* CreateFromByteArray)(ICryptographicBufferStatics* This,
-                                                        UINT32 valueSize,
-                                                        BYTE* value,
-                                                        IBuffer** buffer);
-        void* CopyToByteArray;
-        void* DecodeFromHexString;
-        void* EncodeToHexString;
-        void* DecodeFromBase64String;
-        void* EncodeToBase64String;
-        void* ConvertStringToBinary;
-        void* ConvertBinaryToString;
-    };
-    struct ICryptographicBufferStatics
-    {
-        const ICryptographicBufferStaticsVtbl* lpVtbl;
-    };
-} // namespace QaflWinRtAbi
+        if (!self || !fn) {
+            return false;
+        }
+        // Hold mutex across the QMetaObject::invokeMethod() call so DeliveryGuard::~DeliveryGuard()
+        // cannot finish destroying the QObject while postEvent() is in flight.
+        std::lock_guard<std::mutex> lock(self->mutex);
+        if (!self->instanceAlive || !self->deliveryOpen || !self->receiver) {
+            return false;
+        }
+        return QMetaObject::invokeMethod(
+            self->receiver,
+            [self, fn = std::move(fn)]() mutable {
+                if (!self->isAliveForDelivery()) {
+                    return;
+                }
+                fn();
+            },
+            Qt::QueuedConnection);
+    }
+};
 
 namespace
 {
+    using namespace QaflWinRtAbi;
+
     constexpr char HelloBoundMagic[8] = {'Q', 'H', 'W', '2', 'H', 'B', '0', '2'};
     constexpr char LegacyMagic[8] = {'Q', 'A', 'F', 'L', 'W', 'H', '0', '1'};
     constexpr quint32 HelloBoundVersion = 2;
@@ -330,116 +262,182 @@ namespace
     constexpr int SessionTagSize = 32;
     constexpr quint32 MaxSealedBlobBytes = 1024 * 1024; // 1 MiB safety cap
     constexpr qint64 AvailabilityCacheTtlSeconds = 30;
+    constexpr DWORD CreateAndSignTotalTimeoutMs = 260000;
+    constexpr DWORD SignOnlyTotalTimeoutMs = 140000;
     constexpr wchar_t HelloKeyName[] = L"qafl_winhello_v2";
     constexpr char HkdfInfoPrefix[] = "Qafl WindowsHello v2";
     constexpr char HkdfInfoSeparator[] = ":";
     constexpr char HkdfSalt[] = "Qafl WindowsHello v2 ciphersalt";
 
-    const GUID kIidUserConsentVerifierStatics = {0xaf4f3f91,
-                                                 0x564c,
-                                                 0x4ddc,
-                                                 {0xb8, 0xb5, 0x97, 0x34, 0x47, 0x62, 0x7c, 0x65}};
-    const GUID kIidAsyncOpAvailabilityHandler = {0x28988174,
-                                                 0xace2,
-                                                 0x5c15,
-                                                 {0xa0, 0xdf, 0x58, 0x0a, 0x26, 0xd9, 0x42, 0x94}};
-    const GUID kIidAgileObject = {0x94ea2b94, 0xe9cc, 0x49e0, {0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90}};
-    const GUID kIidKeyCredentialManagerStatics = {0x6aac468b,
-                                                  0x0ef1,
-                                                  0x4ce0,
-                                                  {0x82, 0x90, 0x41, 0x06, 0xda, 0x6a, 0x63, 0xb5}};
-    const GUID kIidCryptographicBufferStatics = {0x320b7e22,
-                                                 0x3cb0,
-                                                 0x4cdf,
-                                                 {0x86, 0x63, 0x1d, 0x28, 0x91, 0x00, 0x65, 0xeb}};
-    const GUID kIidAsyncOpKeyCredentialRetrievalHandler = {0x03ea60b1,
-                                                           0xa874,
-                                                           0x58ce,
-                                                           {0x8e, 0x8e, 0xff, 0xf4, 0x48, 0xb6, 0x73, 0x3e}};
-    const GUID kIidAsyncOpKeyCredentialOperationHandler = {0x39b4609a,
-                                                           0x0202,
-                                                           0x55fa,
-                                                           {0x80, 0x05, 0x6f, 0x83, 0x70, 0x9e, 0x20, 0xf3}};
-    const GUID kIidBufferByteAccess = {0x905a0fef, 0xbc53, 0x11df, {0x8c, 0x49, 0x00, 0x1e, 0x4f, 0xc6, 0x86, 0xda}};
-
-    template <typename TResult>
-    class ComAsyncCompletedHandler final : public QaflWinRtAbi::IAsyncOpCompletedHandler<TResult>
+    class DeliveryGuard final : public QObject
     {
     public:
-        using Callback = std::function<void(QaflWinRtAbi::IAsyncOp<TResult>*, AsyncStatus)>;
-
-        ComAsyncCompletedHandler(const GUID& handlerIid, Callback callback)
-            : m_handlerIid(handlerIid)
-            , m_callback(std::move(callback))
+        DeliveryGuard(std::shared_ptr<WindowsHelloLifecycle> lifecycle, QCoreApplication* app)
+            : QObject(app)
+            , m_lifecycle(std::move(lifecycle))
         {
+            connect(app, &QCoreApplication::aboutToQuit, this, [this] {
+                if (m_lifecycle) {
+                    m_lifecycle->shutdownDelivery();
+                }
+            });
         }
 
-        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override
+        ~DeliveryGuard() override
         {
-            if (!ppv) {
-                return E_POINTER;
+            if (m_lifecycle) {
+                m_lifecycle->shutdownDeliveryForGuard(this);
             }
-            if (IsEqualGUID(riid, IID_IUnknown) || IsEqualGUID(riid, m_handlerIid)
-                || IsEqualGUID(riid, kIidAgileObject)) {
-                *ppv = static_cast<QaflWinRtAbi::IAsyncOpCompletedHandler<TResult>*>(this);
-                AddRef();
-                return S_OK;
-            }
-            *ppv = nullptr;
-            return E_NOINTERFACE;
-        }
-
-        ULONG STDMETHODCALLTYPE AddRef() override
-        {
-            return m_refCount.fetch_add(1, std::memory_order_relaxed) + 1;
-        }
-
-        ULONG STDMETHODCALLTYPE Release() override
-        {
-            const ULONG remaining = m_refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
-            if (remaining == 0) {
-                delete this;
-            }
-            return remaining;
-        }
-
-        HRESULT STDMETHODCALLTYPE Invoke(QaflWinRtAbi::IAsyncOp<TResult>* asyncInfo, AsyncStatus asyncStatus) override
-        {
-            if (m_callback) {
-                auto cb = std::move(m_callback);
-                cb(asyncInfo, asyncStatus);
-            }
-            return S_OK;
         }
 
     private:
-        std::atomic<ULONG> m_refCount{1};
-        GUID m_handlerIid;
-        Callback m_callback;
+        std::shared_ptr<WindowsHelloLifecycle> m_lifecycle;
     };
+
+    std::mutex& postRoutineMutex()
+    {
+        static std::mutex m;
+        return m;
+    }
+
+    std::vector<std::weak_ptr<WindowsHelloLifecycle>>& trackedLifecycles()
+    {
+        static std::vector<std::weak_ptr<WindowsHelloLifecycle>> list;
+        return list;
+    }
+
+    QCoreApplication*& postRoutineRegisteredApp()
+    {
+        static QCoreApplication* app = nullptr;
+        return app;
+    }
+
+    void shutdownAllLifecyclesOnAppExit()
+    {
+        std::vector<std::shared_ptr<WindowsHelloLifecycle>> live;
+        {
+            std::lock_guard<std::mutex> lock(postRoutineMutex());
+            postRoutineRegisteredApp() = nullptr;
+            auto& list = trackedLifecycles();
+            for (const auto& w : list) {
+                if (auto sp = w.lock()) {
+                    live.push_back(std::move(sp));
+                }
+            }
+            list.clear();
+        }
+        for (const auto& sp : live) {
+            sp->shutdownDelivery();
+        }
+    }
+
+    void trackLifecycleForAppExit(const std::shared_ptr<WindowsHelloLifecycle>& lifecycle, QCoreApplication* app)
+    {
+        std::lock_guard<std::mutex> lock(postRoutineMutex());
+        auto& list = trackedLifecycles();
+        list.erase(std::remove_if(list.begin(),
+                                  list.end(),
+                                  [](const std::weak_ptr<WindowsHelloLifecycle>& w) { return w.expired(); }),
+                   list.end());
+        list.push_back(lifecycle);
+        if (postRoutineRegisteredApp() != app) {
+            postRoutineRegisteredApp() = app;
+            qAddPostRoutine(&shutdownAllLifecyclesOnAppExit);
+        }
+    }
+
+    // Zeroes a QByteArray in place ONLY when it is detached (never triggers Qt COW detach/allocation
+    // inside a noexcept destructor).
+    void scrubQByteArrayInPlace(QByteArray& bytes) noexcept
+    {
+        if (!bytes.isEmpty() && bytes.isDetached()) {
+            SecureZeroMemory(bytes.data(), static_cast<SIZE_T>(bytes.size()));
+        }
+        bytes.clear();
+    }
 
     struct ScopedByteScrubber
     {
         QByteArray& bytes;
-        ~ScopedByteScrubber()
+        ~ScopedByteScrubber() noexcept
         {
-            if (!bytes.isEmpty()) {
-                SecureZeroMemory(bytes.data(), static_cast<SIZE_T>(bytes.size()));
-                bytes.clear();
-            }
+            scrubQByteArrayInPlace(bytes);
         }
     };
 
     struct ScopedHandle
     {
         HANDLE handle = nullptr;
-        ~ScopedHandle()
+        ~ScopedHandle() noexcept
         {
             if (handle) {
                 CloseHandle(handle);
             }
         }
     };
+
+    bool resolveWindowId(quintptr parentWindowId, WindowId& out) noexcept
+    {
+        out.Value = 0;
+        if (parentWindowId == 0) {
+            return false;
+        }
+        HWND hwnd = reinterpret_cast<HWND>(parentWindowId);
+        if (!IsWindow(hwnd) || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
+            return false;
+        }
+        using GetWindowIdFromWindowFn = HRESULT(WINAPI*)(HWND, WindowId*);
+        static const GetWindowIdFromWindowFn fn = []() -> GetWindowIdFromWindowFn {
+            HMODULE mod = LoadLibraryExW(L"Windows.UI.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+            if (!mod) {
+                return nullptr;
+            }
+            return reinterpret_cast<GetWindowIdFromWindowFn>(
+                reinterpret_cast<void*>(GetProcAddress(mod, "GetWindowIdFromWindow")));
+        }();
+        if (!fn) {
+            return false;
+        }
+        WindowId id{};
+        if (FAILED(fn(hwnd, &id)) || id.Value == 0) {
+            return false;
+        }
+        out = id;
+        return true;
+    }
+
+    // Brings the Windows Hello credential dialog to the foreground on Windows 10 / older Windows 11
+    // builds where window-parented KeyCredential APIs are not available.
+    void queueSecurityPromptFocus(std::shared_ptr<WindowsHelloLifecycle> lifecycle,
+                                  std::shared_ptr<std::atomic<bool>> done,
+                                  int attempt = 0)
+    {
+        if (!lifecycle || (done && done->load(std::memory_order_acquire))) {
+            return;
+        }
+        WindowsHelloLifecycle::postToMainThread(
+            lifecycle, [lifecycle, done = std::move(done), attempt]() mutable {
+                if (!lifecycle || (done && done->load(std::memory_order_acquire))) {
+                    return;
+                }
+                QPointer<QObject> ctx = lifecycle->receiverSnapshot();
+                if (!ctx) {
+                    return;
+                }
+                QTimer::singleShot(attempt == 0 ? 350 : 500, ctx, [lifecycle, done = std::move(done), attempt]() mutable {
+                    if (!lifecycle || !lifecycle->isAliveForDelivery()
+                        || (done && done->load(std::memory_order_acquire))) {
+                        return;
+                    }
+                    HWND hWnd = FindWindowW(L"Credential Dialog Xaml Host", nullptr);
+                    if (hWnd) {
+                        SetForegroundWindow(hWnd);
+                    } else if (attempt < 3) {
+                        queueSecurityPromptFocus(std::move(lifecycle), std::move(done), attempt + 1);
+                    }
+                });
+            });
+    }
 
     bool constantTimeEqual(const QByteArray& a, const QByteArray& b)
     {
@@ -528,86 +526,157 @@ namespace
         return identity;
     }
 
+    Botan::secure_vector<uint8_t> deriveWrappingKeySecure(const QByteArray& signature, const QUuid& dbUuid)
+    {
+        QByteArray info;
+        info.append(HkdfInfoPrefix);
+        info.append(HkdfInfoSeparator);
+        info.append(dbUuid.toString(QUuid::Id128).toUtf8());
+        try {
+            auto hkdf = Botan::KDF::create_or_throw("HKDF(SHA-256)");
+            const auto saltSpan =
+                std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(HkdfSalt), std::strlen(HkdfSalt));
+            const auto infoSpan = std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(info.constData()),
+                                                           static_cast<size_t>(info.size()));
+            const auto sigSpan = std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(signature.constData()),
+                                                          static_cast<size_t>(signature.size()));
+            return hkdf->derive_key(32, sigSpan, saltSpan, infoSpan);
+        } catch (...) {
+            return {};
+        }
+    }
+
+    bool encryptWithWrappingKeySecure(const Botan::secure_vector<uint8_t>& wrappingKey,
+                                      const QByteArray& associatedData,
+                                      const QByteArray& nonce,
+                                      QByteArrayView plaintext,
+                                      QByteArray& ciphertextOut)
+    {
+        ciphertextOut.clear();
+        if (wrappingKey.size() != 32 || nonce.size() != NonceSize) {
+            return false;
+        }
+        try {
+            auto cipher = Botan::AEAD_Mode::create_or_throw("AES-256/GCM", Botan::Cipher_Dir::Encryption);
+            cipher->set_key(wrappingKey);
+            cipher->set_associated_data(
+                std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(associatedData.constData()),
+                                         static_cast<size_t>(associatedData.size())));
+            cipher->start(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(nonce.constData()),
+                                                   static_cast<size_t>(nonce.size())));
+            Botan::secure_vector<uint8_t> buf(
+                reinterpret_cast<const uint8_t*>(plaintext.constData()),
+                reinterpret_cast<const uint8_t*>(plaintext.constData()) + plaintext.size());
+            cipher->finish(buf);
+            ciphertextOut = QByteArray(reinterpret_cast<const char*>(buf.data()), static_cast<int>(buf.size()));
+            if (static_cast<int>(cipher->tag_size()) != GcmTagSize) {
+                ciphertextOut.clear();
+                return false;
+            }
+            return true;
+        } catch (...) {
+            ciphertextOut.clear();
+            return false;
+        }
+    }
+
+    bool decryptWithWrappingKeySecure(const Botan::secure_vector<uint8_t>& wrappingKey,
+                                      const QByteArray& associatedData,
+                                      const QByteArray& nonce,
+                                      const QByteArray& ciphertext,
+                                      QByteArray& plaintextOut)
+    {
+        plaintextOut.clear();
+        if (wrappingKey.size() != 32 || nonce.size() != NonceSize || ciphertext.size() < GcmTagSize) {
+            return false;
+        }
+        try {
+            auto cipher = Botan::AEAD_Mode::create_or_throw("AES-256/GCM", Botan::Cipher_Dir::Decryption);
+            cipher->set_key(wrappingKey);
+            cipher->set_associated_data(
+                std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(associatedData.constData()),
+                                         static_cast<size_t>(associatedData.size())));
+            cipher->start(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(nonce.constData()),
+                                                   static_cast<size_t>(nonce.size())));
+            Botan::secure_vector<uint8_t> buf(
+                reinterpret_cast<const uint8_t*>(ciphertext.constData()),
+                reinterpret_cast<const uint8_t*>(ciphertext.constData()) + ciphertext.size());
+            cipher->finish(buf);
+            plaintextOut = QByteArray(reinterpret_cast<const char*>(buf.data()), static_cast<int>(buf.size()));
+            return true;
+        } catch (...) {
+            plaintextOut.clear();
+            return false;
+        }
+    }
+
     bool queryWinRtAvailabilityBlocking()
     {
-        struct WaitEventState
+        struct AvailabilityState
         {
             std::atomic<bool> available{false};
             HANDLE event = nullptr;
+            CancelToken cancelToken;
 
-            WaitEventState()
+            AvailabilityState()
                 : event(CreateEventW(nullptr, TRUE, FALSE, nullptr))
             {
             }
-            ~WaitEventState()
+            ~AvailabilityState()
             {
                 if (event) {
                     CloseHandle(event);
                     event = nullptr;
                 }
             }
-            WaitEventState(const WaitEventState&) = delete;
-            WaitEventState& operator=(const WaitEventState&) = delete;
+            AvailabilityState(const AvailabilityState&) = delete;
+            AvailabilityState& operator=(const AvailabilityState&) = delete;
         };
 
-        auto workerState = std::make_shared<WaitEventState>();
+        auto workerState = std::make_shared<AvailabilityState>();
         if (!workerState->event) {
             return false;
         }
 
-        QThread* worker = QThread::create([workerState]() {
-            const HRESULT hrInit = RoInitialize(RO_INIT_MULTITHREADED);
-            const bool shouldUninit = (hrInit == S_OK || hrInit == S_FALSE);
-
-            constexpr wchar_t className[] = L"Windows.Security.Credentials.UI.UserConsentVerifier";
-            HSTRING_HEADER classHeader{};
-            HSTRING hClassName = nullptr;
-            QaflWinRtAbi::IUserConsentVerifierStatics* statics = nullptr;
-            QaflWinRtAbi::IAsyncOp<QaflWinRtAbi::ConsentAvailability>* op = nullptr;
-
-            if (SUCCEEDED(WindowsCreateStringReference(
-                    className, static_cast<UINT32>(std::wcslen(className)), &classHeader, &hClassName))
-                && SUCCEEDED(RoGetActivationFactory(
-                    hClassName, kIidUserConsentVerifierStatics, reinterpret_cast<void**>(&statics)))
-                && statics) {
-                if (SUCCEEDED(statics->lpVtbl->CheckAvailabilityAsync(statics, &op)) && op) {
-                    auto opState = std::make_shared<WaitEventState>();
-                    if (opState->event) {
-                        auto* handler = new ComAsyncCompletedHandler<QaflWinRtAbi::ConsentAvailability>(
-                            kIidAsyncOpAvailabilityHandler,
-                            [opState](QaflWinRtAbi::IAsyncOp<QaflWinRtAbi::ConsentAvailability>* asyncOp,
-                                      AsyncStatus status) {
-                                if (status == AsyncStatus::Completed && asyncOp) {
-                                    QaflWinRtAbi::ConsentAvailability result =
-                                        QaflWinRtAbi::Availability_DeviceNotPresent;
-                                    if (SUCCEEDED(asyncOp->lpVtbl->GetResults(asyncOp, &result))) {
-                                        opState->available.store(result == QaflWinRtAbi::Availability_Available,
-                                                                 std::memory_order_release);
-                                    }
+        try {
+            std::thread([workerState]() {
+                try {
+                    // ScopedRoInit MUST outlive every ComPtr in this scope.
+                    ScopedRoInit roInit(RO_INIT_MULTITHREADED);
+                    if (roInit.ok()) {
+                        FastPassHString managerClass(L"Windows.Security.Credentials.KeyCredentialManager");
+                        ComPtr<IKeyCredentialManagerStatics> statics;
+                        if (managerClass.ok()
+                            && SUCCEEDED(RoGetActivationFactory(
+                                managerClass.get(), kIidKeyCredentialManagerStatics, statics.putVoid()))
+                            && statics) {
+                            ComPtr<IAsyncOp<uint8_t>> op;
+                            if (SUCCEEDED(statics->lpVtbl->IsSupportedAsync(statics.get(), op.put())) && op) {
+                                uint8_t supported = 0;
+                                if (waitForAsyncOpBlocking<uint8_t>(op.get(),
+                                                                    kIidAsyncOpBooleanHandler,
+                                                                    2000,
+                                                                    supported,
+                                                                    workerState->cancelToken.event)
+                                    == AsyncWaitStatus::Completed) {
+                                    workerState->available.store(supported != 0, std::memory_order_release);
                                 }
-                                SetEvent(opState->event);
-                            });
-                        if (SUCCEEDED(op->lpVtbl->put_Completed(op, handler))) {
-                            WaitForSingleObject(opState->event, 2000);
-                            workerState->available.store(opState->available.load(std::memory_order_acquire),
-                                                         std::memory_order_release);
+                            }
                         }
-                        handler->Release();
                     }
-                    op->lpVtbl->Release(op);
+                } catch (...) {
+                    workerState->available.store(false, std::memory_order_release);
                 }
-                statics->lpVtbl->Release(statics);
-            }
+                SetEvent(workerState->event);
+            }).detach();
+        } catch (...) {
+            return false;
+        }
 
-            if (shouldUninit) {
-                RoUninitialize();
-            }
-            SetEvent(workerState->event);
-        });
-
-        QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-        worker->start();
-        WaitForSingleObject(workerState->event, 2500);
+        if (WaitForSingleObject(workerState->event, 2500) != WAIT_OBJECT_0) {
+            workerState->cancelToken.cancel();
+            return false;
+        }
         return workerState->available.load(std::memory_order_acquire);
     }
 
@@ -615,86 +684,26 @@ namespace
     // separate UserConsentVerifier verification step any more (that prompt alone
     // gated decryption only as UI, without binding the key to Hello).
 
-    // Blocking wait helper for KeyCredentialManager async operations.
-    struct AsyncWaitState
-    {
-        HANDLE event = nullptr;
-        std::atomic<bool> completed{false};
-
-        AsyncWaitState()
-            : event(CreateEventW(nullptr, TRUE, FALSE, nullptr))
-        {
-        }
-        ~AsyncWaitState()
-        {
-            if (event) {
-                CloseHandle(event);
-            }
-        }
-        AsyncWaitState(const AsyncWaitState&) = delete;
-        AsyncWaitState& operator=(const AsyncWaitState&) = delete;
-    };
-
-    template <typename TResult>
-    bool waitForAsyncOpBlocking(QaflWinRtAbi::IAsyncOp<TResult>* op,
-                                const GUID& handlerIid,
-                                DWORD timeoutMs,
-                                TResult& resultOut)
-    {
-        if (!op) {
-            return false;
-        }
-        auto state = std::make_shared<AsyncWaitState>();
-        if (!state->event) {
-            return false;
-        }
-        std::shared_ptr<TResult> resultHolder = std::make_shared<TResult>();
-        auto* handler = new ComAsyncCompletedHandler<TResult>(
-            handlerIid, [state, resultHolder](QaflWinRtAbi::IAsyncOp<TResult>* asyncOp, AsyncStatus status) {
-                if (status == AsyncStatus::Completed && asyncOp) {
-                    TResult r{};
-                    if (SUCCEEDED(asyncOp->lpVtbl->GetResults(asyncOp, &r))) {
-                        *resultHolder = r;
-                    }
-                }
-                state->completed.store(true, std::memory_order_release);
-                SetEvent(state->event);
-            });
-        op->lpVtbl->AddRef(op);
-        const HRESULT hrPut = op->lpVtbl->put_Completed(op, handler);
-        handler->Release();
-        if (FAILED(hrPut)) {
-            op->lpVtbl->Release(op);
-            return false;
-        }
-        const DWORD waitResult = WaitForSingleObject(state->event, timeoutMs);
-        op->lpVtbl->Release(op);
-        if (waitResult != WAIT_OBJECT_0 || !state->completed.load(std::memory_order_acquire)) {
-            return false;
-        }
-        resultOut = *resultHolder;
-        return true;
-    }
-
-    bool bufferToBytes(QaflWinRtAbi::IBuffer* buffer, QByteArray& out)
+    bool bufferToBytes(IBuffer* buffer, QByteArray& out)
     {
         out.clear();
         if (!buffer) {
             return false;
         }
+        UINT32 capacity = 0;
         UINT32 length = 0;
-        if (FAILED(buffer->lpVtbl->get_Length(buffer, &length)) || length == 0 || length > MaxSealedBlobBytes) {
+        if (FAILED(buffer->lpVtbl->get_Capacity(buffer, &capacity))
+            || FAILED(buffer->lpVtbl->get_Length(buffer, &length)) || length == 0 || length > capacity
+            || length > MaxSealedBlobBytes) {
             return false;
         }
-        Windows::Storage::Streams::IBufferByteAccess* byteAccess = nullptr;
-        const HRESULT hrQ =
-            buffer->lpVtbl->QueryInterface(buffer, kIidBufferByteAccess, reinterpret_cast<void**>(&byteAccess));
+        ComPtr<IBufferByteAccess> byteAccess;
+        const HRESULT hrQ = buffer->lpVtbl->QueryInterface(buffer, kIidBufferByteAccess, byteAccess.putVoid());
         if (FAILED(hrQ) || !byteAccess) {
             return false;
         }
-        byte* raw = nullptr;
-        const HRESULT hrB = byteAccess->Buffer(&raw);
-        byteAccess->Release();
+        BYTE* raw = nullptr;
+        const HRESULT hrB = byteAccess->lpVtbl->Buffer(byteAccess.get(), &raw);
         if (FAILED(hrB) || !raw) {
             return false;
         }
@@ -702,267 +711,498 @@ namespace
         return true;
     }
 
-    // Real Windows Hello signer (KeyCredentialManager RequestSignAsync). Runs COM work on a
-    // worker thread with RoInitialize(MULTITHREADED), hops back for the callback delivery via
-    // the existing promptMessage-less finish lambda pattern, mirroring upstream's AsyncTask
-    // blocking .get() model but without C++/WinRT (MinGW has no winrt/base.h).
-    WindowsHello::SignResult signWithKeyCredentialSync(const QByteArray& challenge)
+    // Real Windows Hello signer (KeyCredentialManager OpenAsync / RequestCreateAsync + RequestSignAsync).
+    // Must run on a worker thread (MTA). Every COM interface is RAII-owned via ComPtr<T> declared
+    // after ScopedRoInit so nothing can leak or double-Release, and no exception can escape.
+    WindowsHello::SignResult signWithKeyCredentialSync(const QByteArray& challenge,
+                                                       bool allowCreate,
+                                                       quintptr parentWindowId,
+                                                       const std::shared_ptr<CancelToken>& cancelToken = {},
+                                                       DWORD totalTimeoutMs = 0)
     {
         WindowsHello::SignResult result;
-        if (challenge.isEmpty() || challenge.size() > MaxSealedBlobBytes) {
+        const DWORD effectiveTotalMs =
+            totalTimeoutMs > 0 ? totalTimeoutMs : (allowCreate ? CreateAndSignTotalTimeoutMs : SignOnlyTotalTimeoutMs);
+        const ULONGLONG deadlineTick = GetTickCount64() + effectiveTotalMs;
+        HANDLE cancelEvent = cancelToken ? cancelToken->event : nullptr;
+
+        auto isCanceled = [&]() -> bool { return cancelToken && cancelToken->isCanceled(); };
+        auto remainingMs = [&](DWORD stepCapMs) -> DWORD {
+            const ULONGLONG now = GetTickCount64();
+            if (now >= deadlineTick) {
+                return 0;
+            }
+            const ULONGLONG rem = deadlineTick - now;
+            return rem < stepCapMs ? static_cast<DWORD>(rem) : stepCapMs;
+        };
+
+        try {
+            if (isCanceled()) {
+                result.userCanceled = true;
+                return result;
+            }
+            if (challenge.isEmpty() || challenge.size() > MaxSealedBlobBytes) {
+                result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+                return result;
+            }
+
+            ScopedRoInit roInit(RO_INIT_MULTITHREADED);
+            if (!roInit.ok()) {
+                result.error = QObject::tr("Could not initialize Windows Hello.");
+                return result;
+            }
+
+            FastPassHString managerClass(L"Windows.Security.Credentials.KeyCredentialManager");
+            if (!managerClass.ok()) {
+                result.error = QObject::tr("Could not initialize Windows Hello.");
+                return result;
+            }
+
+            ComPtr<IKeyCredentialManagerStatics> statics;
+            if (FAILED(RoGetActivationFactory(managerClass.get(), kIidKeyCredentialManagerStatics, statics.putVoid()))
+                || !statics) {
+                result.error = QObject::tr("Could not initialize Windows Hello.");
+                return result;
+            }
+
+            FastPassHString keyName(HelloKeyName);
+            if (!keyName.ok()) {
+                result.error = QObject::tr("Could not initialize Windows Hello.");
+                return result;
+            }
+
+            WindowId windowId{};
+            const bool hasWindowId = resolveWindowId(parentWindowId, windowId);
+
+            auto openExistingCredential =
+                [&](ComPtr<IKeyCredential>& outCred, KeyCredentialStatus& outStatus, AsyncWaitStatus& waitOut) -> bool {
+                outCred.reset();
+                outStatus = CredStatus_UnknownError;
+                waitOut = AsyncWaitStatus::Error;
+                if (isCanceled()) {
+                    waitOut = AsyncWaitStatus::Canceled;
+                    return false;
+                }
+                const DWORD stepMs = remainingMs(15000);
+                if (stepMs == 0) {
+                    waitOut = AsyncWaitStatus::TimedOut;
+                    return false;
+                }
+                ComPtr<IAsyncOp<IKeyCredentialRetrievalResult*>> openOp;
+                if (FAILED(statics->lpVtbl->OpenAsync(statics.get(), keyName.get(), openOp.put())) || !openOp) {
+                    return false;
+                }
+                ComPtr<IKeyCredentialRetrievalResult> openRetrieval;
+                waitOut = waitForAsyncOpComPtr(
+                    openOp.get(), kIidAsyncOpKeyCredentialRetrievalHandler, stepMs, openRetrieval, cancelEvent);
+                if (waitOut != AsyncWaitStatus::Completed) {
+                    return false;
+                }
+                if (FAILED(openRetrieval->lpVtbl->get_Status(openRetrieval.get(), &outStatus))) {
+                    return false;
+                }
+                if (outStatus == CredStatus_Success) {
+                    if (FAILED(openRetrieval->lpVtbl->get_Credential(openRetrieval.get(), outCred.put())) || !outCred) {
+                        outStatus = CredStatus_UnknownError;
+                        return false;
+                    }
+                }
+                return true;
+            };
+
+            // Try OpenAsync first so routine unlocks never invoke RequestCreateAsync.
+            ComPtr<IKeyCredential> credential;
+            KeyCredentialStatus openStatus = CredStatus_UnknownError;
+            AsyncWaitStatus openWait = AsyncWaitStatus::Error;
+            if (!openExistingCredential(credential, openStatus, openWait)) {
+                if (openWait == AsyncWaitStatus::Canceled) {
+                    result.userCanceled = true;
+                } else if (openWait == AsyncWaitStatus::TimedOut) {
+                    result.error = QObject::tr("Windows Hello timed out.");
+                } else {
+                    result.error = QObject::tr("Could not access Windows Hello.");
+                }
+                return result;
+            }
+
+            if (openStatus == CredStatus_NotFound) {
+                if (!allowCreate) {
+                    result.keyNotFound = true;
+                    result.error = QObject::tr("Your Windows Hello key is no longer available.");
+                    return result;
+                }
+                if (isCanceled()) {
+                    result.userCanceled = true;
+                    return result;
+                }
+
+                // Prefer window-parented creation on Windows 11 24H2+; fall back to RequestCreateAsync
+                // if window-parented creation fails synchronously or with a window/interop error.
+                ComPtr<IKeyCredentialRetrievalResult> createRetrieval;
+                AsyncWaitStatus createWait = AsyncWaitStatus::Error;
+                HRESULT createErrorCode = S_OK;
+                bool triedWindowCreate = false;
+                if (hasWindowId) {
+                    const DWORD winStepMs = remainingMs(120000);
+                    if (winStepMs == 0) {
+                        result.error = QObject::tr("Windows Hello timed out.");
+                        return result;
+                    }
+                    ComPtr<IKeyCredentialManagerCreateWithWindowStatics> createWithWindow;
+                    if (SUCCEEDED(statics->lpVtbl->QueryInterface(
+                            statics.get(), kIidKeyCredentialManagerCreateWithWindowStatics, createWithWindow.putVoid()))
+                        && createWithWindow) {
+                        ComPtr<IAsyncOp<IKeyCredentialRetrievalResult*>> winCreateOp;
+                        if (SUCCEEDED(createWithWindow->lpVtbl->RequestCreateForWindowAsync(createWithWindow.get(),
+                                                                                            windowId,
+                                                                                            keyName.get(),
+                                                                                            CredCreate_FailIfExists,
+                                                                                            winCreateOp.put()))
+                            && winCreateOp) {
+                            triedWindowCreate = true;
+                            createWait = waitForAsyncOpComPtr(winCreateOp.get(),
+                                                              kIidAsyncOpKeyCredentialRetrievalHandler,
+                                                              winStepMs,
+                                                              createRetrieval,
+                                                              cancelEvent,
+                                                              &createErrorCode);
+                        }
+                    }
+                }
+                if (!triedWindowCreate
+                    || (createWait == AsyncWaitStatus::Error && isWindowInteropFallbackError(createErrorCode))) {
+                    if (isCanceled()) {
+                        result.userCanceled = true;
+                        return result;
+                    }
+                    const DWORD fallbackStepMs = remainingMs(120000);
+                    if (fallbackStepMs == 0) {
+                        result.error = QObject::tr("Windows Hello timed out.");
+                        return result;
+                    }
+                    ComPtr<IAsyncOp<IKeyCredentialRetrievalResult*>> createOp;
+                    const HRESULT hrCreate = statics->lpVtbl->RequestCreateAsync(
+                        statics.get(), keyName.get(), CredCreate_FailIfExists, createOp.put());
+                    if (FAILED(hrCreate) || !createOp) {
+                        result.error = QObject::tr("Failed to create Windows Hello credential.");
+                        return result;
+                    }
+                    createWait = waitForAsyncOpComPtr(createOp.get(),
+                                                      kIidAsyncOpKeyCredentialRetrievalHandler,
+                                                      fallbackStepMs,
+                                                      createRetrieval,
+                                                      cancelEvent);
+                }
+                if (createWait == AsyncWaitStatus::Canceled) {
+                    result.userCanceled = true;
+                    return result;
+                }
+                if (createWait == AsyncWaitStatus::TimedOut) {
+                    result.error = QObject::tr("Windows Hello timed out.");
+                    return result;
+                }
+                if (createWait != AsyncWaitStatus::Completed || !createRetrieval) {
+                    result.error = QObject::tr("Failed to create Windows Hello credential.");
+                    return result;
+                }
+
+                KeyCredentialStatus createStatus = CredStatus_UnknownError;
+                createRetrieval->lpVtbl->get_Status(createRetrieval.get(), &createStatus);
+                if (createStatus == CredStatus_Success) {
+                    createRetrieval->lpVtbl->get_Credential(createRetrieval.get(), credential.put());
+                } else if (createStatus == CredStatus_CredentialAlreadyExists) {
+                    // Concurrent creation race: open the existing credential cleanly.
+                    KeyCredentialStatus retryStatus = CredStatus_UnknownError;
+                    AsyncWaitStatus retryWait = AsyncWaitStatus::Error;
+                    if (!openExistingCredential(credential, retryStatus, retryWait)
+                        || retryStatus != CredStatus_Success) {
+                        if (retryWait == AsyncWaitStatus::Canceled) {
+                            result.userCanceled = true;
+                        } else if (retryWait == AsyncWaitStatus::TimedOut) {
+                            result.error = QObject::tr("Windows Hello timed out.");
+                        } else {
+                            result.error = QObject::tr("Failed to open Windows Hello credential.");
+                        }
+                        return result;
+                    }
+                } else if (createStatus == CredStatus_UserCanceled || createStatus == CredStatus_UserPrefersPassword) {
+                    result.userCanceled = true;
+                    return result;
+                } else if (createStatus == CredStatus_SecurityDeviceLocked) {
+                    result.error = QObject::tr("Windows Hello is locked on this device.");
+                    return result;
+                } else {
+                    result.error = QObject::tr("Failed to create Windows Hello credential.");
+                    return result;
+                }
+            } else if (openStatus == CredStatus_UserCanceled || openStatus == CredStatus_UserPrefersPassword) {
+                result.userCanceled = true;
+                return result;
+            } else if (openStatus == CredStatus_SecurityDeviceLocked) {
+                result.error = QObject::tr("Windows Hello is locked on this device.");
+                return result;
+            } else if (openStatus != CredStatus_Success) {
+                result.error = QObject::tr("Could not access Windows Hello.");
+                return result;
+            }
+
+            if (!credential) {
+                result.error = QObject::tr("Failed to open Windows Hello credential.");
+                return result;
+            }
+            if (isCanceled()) {
+                result.userCanceled = true;
+                return result;
+            }
+
+            // Build IBuffer from challenge via CryptographicBuffer.CreateFromByteArray.
+            FastPassHString cryptoClass(L"Windows.Security.Cryptography.CryptographicBuffer");
+            ComPtr<ICryptographicBufferStatics> cryptoStatics;
+            if (!cryptoClass.ok()
+                || FAILED(RoGetActivationFactory(
+                    cryptoClass.get(), kIidCryptographicBufferStatics, cryptoStatics.putVoid()))
+                || !cryptoStatics) {
+                result.error = QObject::tr("Could not initialize Windows Hello.");
+                return result;
+            }
+
+            ComPtr<IBuffer> challengeBuffer;
+            const HRESULT hrBuf = cryptoStatics->lpVtbl->CreateFromByteArray(
+                cryptoStatics.get(),
+                static_cast<UINT32>(challenge.size()),
+                reinterpret_cast<BYTE*>(const_cast<char*>(challenge.data())),
+                challengeBuffer.put());
+            if (FAILED(hrBuf) || !challengeBuffer) {
+                result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+                return result;
+            }
+
+            // Prefer window-parented RequestSignForWindowAsync on Windows 11 24H2+; fall back to
+            // RequestSignAsync only if window-parented signing fails synchronously or with a window/interop error.
+            ComPtr<IKeyCredentialOperationResult> opResult;
+            AsyncWaitStatus signWait = AsyncWaitStatus::Error;
+            HRESULT signErrorCode = S_OK;
+            bool triedWindowSign = false;
+            if (hasWindowId) {
+                const DWORD winStepMs = remainingMs(120000);
+                if (winStepMs == 0) {
+                    result.error = QObject::tr("Windows Hello timed out.");
+                    return result;
+                }
+                ComPtr<IKeyCredentialWithWindow> signWithWindow;
+                if (SUCCEEDED(credential->lpVtbl->QueryInterface(
+                        credential.get(), kIidKeyCredentialWithWindow, signWithWindow.putVoid()))
+                    && signWithWindow) {
+                    ComPtr<IAsyncOp<IKeyCredentialOperationResult*>> winSignOp;
+                    if (SUCCEEDED(signWithWindow->lpVtbl->RequestSignForWindowAsync(
+                            signWithWindow.get(), windowId, challengeBuffer.get(), winSignOp.put()))
+                        && winSignOp) {
+                        triedWindowSign = true;
+                        signWait = waitForAsyncOpComPtr(winSignOp.get(),
+                                                        kIidAsyncOpKeyCredentialOperationHandler,
+                                                        winStepMs,
+                                                        opResult,
+                                                        cancelEvent,
+                                                        &signErrorCode);
+                    }
+                }
+            }
+            if (!triedWindowSign
+                || (signWait == AsyncWaitStatus::Error && isWindowInteropFallbackError(signErrorCode))) {
+                if (isCanceled()) {
+                    result.userCanceled = true;
+                    return result;
+                }
+                const DWORD fallbackStepMs = remainingMs(120000);
+                if (fallbackStepMs == 0) {
+                    result.error = QObject::tr("Windows Hello timed out.");
+                    return result;
+                }
+                ComPtr<IAsyncOp<IKeyCredentialOperationResult*>> signOp;
+                const HRESULT hrSign =
+                    credential->lpVtbl->RequestSignAsync(credential.get(), challengeBuffer.get(), signOp.put());
+                if (FAILED(hrSign) || !signOp) {
+                    result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+                    return result;
+                }
+                signWait = waitForAsyncOpComPtr(
+                    signOp.get(), kIidAsyncOpKeyCredentialOperationHandler, fallbackStepMs, opResult, cancelEvent);
+            }
+            if (signWait == AsyncWaitStatus::Canceled) {
+                result.userCanceled = true;
+                return result;
+            }
+            if (signWait == AsyncWaitStatus::TimedOut) {
+                result.error = QObject::tr("Windows Hello timed out.");
+                return result;
+            }
+            if (signWait != AsyncWaitStatus::Completed || !opResult) {
+                result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+                return result;
+            }
+
+            KeyCredentialStatus signStatus = CredStatus_UnknownError;
+            opResult->lpVtbl->get_Status(opResult.get(), &signStatus);
+            if (signStatus != CredStatus_Success) {
+                if (signStatus == CredStatus_UserCanceled || signStatus == CredStatus_UserPrefersPassword) {
+                    result.userCanceled = true;
+                } else if (signStatus == CredStatus_NotFound) {
+                    result.keyNotFound = true;
+                    result.error = QObject::tr("Your Windows Hello key is no longer available.");
+                } else if (signStatus == CredStatus_SecurityDeviceLocked) {
+                    result.error = QObject::tr("Windows Hello is locked on this device.");
+                } else {
+                    result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+                }
+                return result;
+            }
+
+            ComPtr<IBuffer> sigBuffer;
+            const HRESULT hrGet = opResult->lpVtbl->get_Result(opResult.get(), sigBuffer.put());
+            if (FAILED(hrGet) || !sigBuffer) {
+                result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+                return result;
+            }
+            QByteArray signature;
+            if (!bufferToBytes(sigBuffer.get(), signature) || signature.isEmpty()) {
+                result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+                return result;
+            }
+
+            result.ok = true;
+            result.signature = std::move(signature);
+            return result;
+        } catch (...) {
+            scrubQByteArrayInPlace(result.signature);
+            result = WindowsHello::SignResult{};
             result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
             return result;
         }
-
-        const HRESULT hrInit = RoInitialize(RO_INIT_MULTITHREADED);
-        const bool shouldUninit = (hrInit == S_OK || hrInit == S_FALSE);
-        auto finishWith = [shouldUninit, &result](WindowsHello::SignResult r) {
-            if (shouldUninit) {
-                RoUninitialize();
-            }
-            result = std::move(r);
-        };
-
-        HSTRING_HEADER classHeader{};
-        HSTRING hClassName = nullptr;
-        constexpr wchar_t managerClass[] = L"Windows.Security.Credentials.KeyCredentialManager";
-        if (FAILED(WindowsCreateStringReference(
-                managerClass, static_cast<UINT32>(std::wcslen(managerClass)), &classHeader, &hClassName))) {
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Could not initialize Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        QaflWinRtAbi::IKeyCredentialManagerStatics* statics = nullptr;
-        if (FAILED(
-                RoGetActivationFactory(hClassName, kIidKeyCredentialManagerStatics, reinterpret_cast<void**>(&statics)))
-            || !statics) {
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Could not initialize Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        // Try RequestCreateAsync(FailIfExists); on CredentialAlreadyExists fall back to OpenAsync.
-        HSTRING_HEADER nameHeader{};
-        HSTRING hName = nullptr;
-        if (FAILED(WindowsCreateStringReference(
-                HelloKeyName, static_cast<UINT32>(std::wcslen(HelloKeyName)), &nameHeader, &hName))) {
-            statics->lpVtbl->Release(statics);
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Could not initialize Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        QaflWinRtAbi::IAsyncOp<QaflWinRtAbi::IKeyCredentialRetrievalResult*>* createOp = nullptr;
-        const HRESULT hrCreate =
-            statics->lpVtbl->RequestCreateAsync(statics, hName, QaflWinRtAbi::CredCreate_FailIfExists, &createOp);
-        if (FAILED(hrCreate) || !createOp) {
-            WindowsDeleteString(hName);
-            statics->lpVtbl->Release(statics);
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to create Windows Hello credential.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        QaflWinRtAbi::IKeyCredentialRetrievalResult* retrieval = nullptr;
-        const bool createOk = waitForAsyncOpBlocking<QaflWinRtAbi::IKeyCredentialRetrievalResult*>(
-            createOp, kIidAsyncOpKeyCredentialRetrievalHandler, 30000, retrieval);
-        createOp->lpVtbl->Release(createOp);
-        if (!createOk || !retrieval) {
-            WindowsDeleteString(hName);
-            statics->lpVtbl->Release(statics);
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to create Windows Hello credential.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        QaflWinRtAbi::KeyCredentialStatus createStatus = QaflWinRtAbi::CredStatus_UnknownError;
-        retrieval->lpVtbl->get_Status(retrieval, &createStatus);
-
-        QaflWinRtAbi::IKeyCredential* credential = nullptr;
-        if (createStatus == QaflWinRtAbi::CredStatus_Success) {
-            retrieval->lpVtbl->get_Credential(retrieval, &credential);
-        } else if (createStatus == QaflWinRtAbi::CredStatus_CredentialAlreadyExists) {
-            retrieval->lpVtbl->Release(retrieval);
-            QaflWinRtAbi::IAsyncOp<QaflWinRtAbi::IKeyCredentialRetrievalResult*>* openOp = nullptr;
-            const HRESULT hrOpen = statics->lpVtbl->OpenAsync(statics, hName, &openOp);
-            if (FAILED(hrOpen) || !openOp) {
-                WindowsDeleteString(hName);
-                statics->lpVtbl->Release(statics);
-                WindowsHello::SignResult r;
-                r.error = QObject::tr("Failed to create Windows Hello credential.");
-                finishWith(std::move(r));
-                return result;
-            }
-            QaflWinRtAbi::IKeyCredentialRetrievalResult* openRetrieval = nullptr;
-            const bool openOk = waitForAsyncOpBlocking<QaflWinRtAbi::IKeyCredentialRetrievalResult*>(
-                openOp, kIidAsyncOpKeyCredentialRetrievalHandler, 30000, openRetrieval);
-            openOp->lpVtbl->Release(openOp);
-            if (!openOk || !openRetrieval) {
-                WindowsDeleteString(hName);
-                statics->lpVtbl->Release(statics);
-                WindowsHello::SignResult r;
-                r.error = QObject::tr("Failed to create Windows Hello credential.");
-                finishWith(std::move(r));
-                return result;
-            }
-            QaflWinRtAbi::KeyCredentialStatus openStatus = QaflWinRtAbi::CredStatus_UnknownError;
-            openRetrieval->lpVtbl->get_Status(openRetrieval, &openStatus);
-            if (openStatus != QaflWinRtAbi::CredStatus_Success) {
-                openRetrieval->lpVtbl->Release(openRetrieval);
-                WindowsDeleteString(hName);
-                statics->lpVtbl->Release(statics);
-                WindowsHello::SignResult r;
-                r.error = QObject::tr("Failed to create Windows Hello credential.");
-                finishWith(std::move(r));
-                return result;
-            }
-            openRetrieval->lpVtbl->get_Credential(openRetrieval, &credential);
-            openRetrieval->lpVtbl->Release(openRetrieval);
-        } else {
-            retrieval->lpVtbl->Release(retrieval);
-            WindowsDeleteString(hName);
-            statics->lpVtbl->Release(statics);
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to create Windows Hello credential.");
-            if (createStatus == QaflWinRtAbi::CredStatus_UserCanceled) {
-                r.userCanceled = true;
-            }
-            finishWith(std::move(r));
-            return result;
-        }
-        retrieval->lpVtbl->Release(retrieval);
-        WindowsDeleteString(hName);
-        statics->lpVtbl->Release(statics);
-        if (!credential) {
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to create Windows Hello credential.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        // Build IBuffer from challenge via CryptographicBuffer.CreateFromByteArray.
-        HSTRING_HEADER cryptoHeader{};
-        HSTRING hCryptoClass = nullptr;
-        constexpr wchar_t cryptoClass[] = L"Windows.Security.Cryptography.CryptographicBuffer";
-        if (FAILED(WindowsCreateStringReference(
-                cryptoClass, static_cast<UINT32>(std::wcslen(cryptoClass)), &cryptoHeader, &hCryptoClass))) {
-            credential->lpVtbl->Release(credential);
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Could not initialize Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-        QaflWinRtAbi::ICryptographicBufferStatics* cryptoStatics = nullptr;
-        if (FAILED(RoGetActivationFactory(
-                hCryptoClass, kIidCryptographicBufferStatics, reinterpret_cast<void**>(&cryptoStatics)))
-            || !cryptoStatics) {
-            credential->lpVtbl->Release(credential);
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Could not initialize Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-        QaflWinRtAbi::IBuffer* challengeBuffer = nullptr;
-        const HRESULT hrBuf =
-            cryptoStatics->lpVtbl->CreateFromByteArray(cryptoStatics,
-                                                       static_cast<UINT32>(challenge.size()),
-                                                       reinterpret_cast<BYTE*>(const_cast<char*>(challenge.data())),
-                                                       &challengeBuffer);
-        cryptoStatics->lpVtbl->Release(cryptoStatics);
-        if (FAILED(hrBuf) || !challengeBuffer) {
-            credential->lpVtbl->Release(credential);
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to sign challenge using Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        QaflWinRtAbi::IAsyncOp<QaflWinRtAbi::IKeyCredentialOperationResult*>* signOp = nullptr;
-        const HRESULT hrSign = credential->lpVtbl->RequestSignAsync(credential, challengeBuffer, &signOp);
-        challengeBuffer->lpVtbl->Release(challengeBuffer);
-        if (FAILED(hrSign) || !signOp) {
-            credential->lpVtbl->Release(credential);
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to sign challenge using Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        QaflWinRtAbi::IKeyCredentialOperationResult* opResult = nullptr;
-        const bool signOk = waitForAsyncOpBlocking<QaflWinRtAbi::IKeyCredentialOperationResult*>(
-            signOp, kIidAsyncOpKeyCredentialOperationHandler, 120000, opResult);
-        signOp->lpVtbl->Release(signOp);
-        credential->lpVtbl->Release(credential);
-        if (!signOk || !opResult) {
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to sign challenge using Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-
-        QaflWinRtAbi::KeyCredentialStatus signStatus = QaflWinRtAbi::CredStatus_UnknownError;
-        opResult->lpVtbl->get_Status(opResult, &signStatus);
-        if (signStatus != QaflWinRtAbi::CredStatus_Success) {
-            opResult->lpVtbl->Release(opResult);
-            WindowsHello::SignResult r;
-            if (signStatus == QaflWinRtAbi::CredStatus_UserCanceled) {
-                r.userCanceled = true;
-            } else if (signStatus == QaflWinRtAbi::CredStatus_NotFound
-                       || signStatus == QaflWinRtAbi::CredStatus_SecurityDeviceLocked) {
-                r.error = QObject::tr("Windows Hello is not configured on this device.");
-            } else {
-                r.error = QObject::tr("Failed to sign challenge using Windows Hello.");
-            }
-            finishWith(std::move(r));
-            return result;
-        }
-
-        QaflWinRtAbi::IBuffer* sigBuffer = nullptr;
-        const HRESULT hrGet = opResult->lpVtbl->get_Result(opResult, &sigBuffer);
-        opResult->lpVtbl->Release(opResult);
-        if (FAILED(hrGet) || !sigBuffer) {
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to sign challenge using Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-        QByteArray signature;
-        const bool bytesOk = bufferToBytes(sigBuffer, signature);
-        sigBuffer->lpVtbl->Release(sigBuffer);
-        if (!bytesOk || signature.isEmpty()) {
-            WindowsHello::SignResult r;
-            r.error = QObject::tr("Failed to sign challenge using Windows Hello.");
-            finishWith(std::move(r));
-            return result;
-        }
-        WindowsHello::SignResult r;
-        r.ok = true;
-        r.signature = std::move(signature);
-        finishWith(std::move(r));
-        return result;
     }
 } // namespace
 
+WindowsHello::WindowsHello()
+    : m_lifecycle(std::make_shared<WindowsHelloLifecycle>())
+{
+    ensureDeliveryGuard();
+}
+
+WindowsHello::~WindowsHello()
+{
+    if (!m_lifecycle) {
+        return;
+    }
+    QObject* guardToDeleteOnThisThread = nullptr;
+    std::vector<std::shared_ptr<CancelToken>> toCancel;
+    std::vector<QPointer<QEventLoop>> loopsToQuit;
+    {
+        std::lock_guard<std::mutex> lock(m_lifecycle->mutex);
+        m_lifecycle->instanceAlive = false;
+        m_lifecycle->deliveryOpen = false;
+        QObject* guard = m_lifecycle->receiver;
+        m_lifecycle->receiver = nullptr;
+        m_lifecycle->app = nullptr;
+        if (guard) {
+            if (QThread::currentThread() == guard->thread()) {
+                guardToDeleteOnThisThread = guard;
+            } else {
+                // Safe under lock: DeliveryGuard::~DeliveryGuard() blocks on m_lifecycle->mutex
+                // before ~QObject() finishes, so guard cannot be destroyed during deleteLater().
+                guard->deleteLater();
+            }
+        }
+        for (const auto& w : m_lifecycle->activeTokens) {
+            if (auto sp = w.lock()) {
+                toCancel.push_back(std::move(sp));
+            }
+        }
+        m_lifecycle->activeTokens.clear();
+        loopsToQuit = std::move(m_lifecycle->activeWaitLoops);
+        m_lifecycle->activeWaitLoops.clear();
+    }
+    for (const auto& tok : toCancel) {
+        tok->cancel();
+    }
+    WindowsHelloLifecycle::quitLoops(loopsToQuit);
+    delete guardToDeleteOnThisThread;
+}
+
+bool WindowsHello::ensureDeliveryGuard() const
+{
+    if (!m_lifecycle) {
+        return false;
+    }
+    QCoreApplication* app = QCoreApplication::instance();
+    if (!app) {
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(m_lifecycle->mutex);
+        if (!m_lifecycle->instanceAlive) {
+            return false;
+        }
+        if (m_lifecycle->app == app) {
+            if (m_lifecycle->deliveryOpen && m_lifecycle->receiver) {
+                return true;
+            }
+            if (m_lifecycle->appClosed) {
+                return false;
+            }
+        }
+    }
+
+    if (QThread::currentThread() != app->thread()) {
+        return false;
+    }
+
+    auto* guard = new DeliveryGuard(m_lifecycle, app);
+    DeliveryGuard* redundantGuard = nullptr;
+    bool ok = false;
+    {
+        std::lock_guard<std::mutex> lock(m_lifecycle->mutex);
+        if (!m_lifecycle->instanceAlive) {
+            redundantGuard = guard;
+        } else if (m_lifecycle->app == app && (m_lifecycle->receiver || m_lifecycle->appClosed)) {
+            redundantGuard = guard;
+            ok = m_lifecycle->deliveryOpen && m_lifecycle->receiver != nullptr;
+        } else {
+            m_lifecycle->app = app;
+            m_lifecycle->receiver = guard;
+            m_lifecycle->deliveryOpen = true;
+            m_lifecycle->appClosed = false;
+            ok = true;
+        }
+    }
+    delete redundantGuard;
+    if (!ok) {
+        return false;
+    }
+    trackLifecycleForAppExit(m_lifecycle, app);
+    return true;
+}
+
 WindowsHello::SessionIdentity WindowsHello::currentSession() const
 {
-    if (m_sessionProvider) {
-        return m_sessionProvider();
+    try {
+        if (m_sessionProvider) {
+            return m_sessionProvider();
+        }
+        return queryCurrentWindowsSession();
+    } catch (...) {
+        return {};
     }
-    return queryCurrentWindowsSession();
 }
 
 qint64 WindowsHello::currentEpochSeconds() const
 {
-    if (m_clockProvider) {
-        return m_clockProvider();
+    try {
+        if (m_clockProvider) {
+            return m_clockProvider();
+        }
+        return QDateTime::currentSecsSinceEpoch();
+    } catch (...) {
+        return QDateTime::currentSecsSinceEpoch();
     }
-    return QDateTime::currentSecsSinceEpoch();
 }
 
 QString WindowsHello::storageDirPath() const
@@ -1033,27 +1273,6 @@ QByteArray WindowsHello::deriveSessionTag(const QByteArray& entropy) const
     return hasher.result();
 }
 
-QByteArray WindowsHello::deriveWrappingKey(const QByteArray& signature, const QUuid& dbUuid) const
-{
-    QByteArray info;
-    info.append(HkdfInfoPrefix);
-    info.append(HkdfInfoSeparator);
-    info.append(dbUuid.toString(QUuid::Id128).toUtf8());
-    try {
-        auto hkdf = Botan::KDF::create_or_throw("HKDF(SHA-256)");
-        const auto saltSpan =
-            std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(HkdfSalt), std::strlen(HkdfSalt));
-        const auto infoSpan = std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(info.constData()),
-                                                       static_cast<size_t>(info.size()));
-        const auto sigSpan = std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(signature.constData()),
-                                                      static_cast<size_t>(signature.size()));
-        Botan::secure_vector<uint8_t> derived = hkdf->derive_key(32, sigSpan, saltSpan, infoSpan);
-        return {reinterpret_cast<const char*>(derived.data()), static_cast<int>(derived.size())};
-    } catch (...) {
-        return {};
-    }
-}
-
 // GCM associated data: binds the ciphertext to its vault and to every header field the unlock
 // policy relies on (format version, enroll time for the Balanced expiry, Windows session tag,
 // challenge), so none of them can be edited on disk without decryption failing.
@@ -1075,97 +1294,88 @@ QByteArray WindowsHello::blobAssociatedData(const QUuid& dbUuid,
     return aad;
 }
 
-bool WindowsHello::encryptWithWrappingKey(const QByteArray& wrappingKey,
-                                          const QByteArray& associatedData,
-                                          const QByteArray& nonce,
-                                          const QByteArray& plaintext,
-                                          QByteArray& ciphertextOut) const
-{
-    ciphertextOut.clear();
-    if (wrappingKey.size() != 32 || nonce.size() != NonceSize) {
-        return false;
-    }
-    try {
-        auto cipher = Botan::AEAD_Mode::create_or_throw("AES-256/GCM", Botan::Cipher_Dir::Encryption);
-        cipher->set_key(reinterpret_cast<const uint8_t*>(wrappingKey.constData()),
-                        static_cast<size_t>(wrappingKey.size()));
-        cipher->set_associated_data(
-            std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(associatedData.constData()),
-                                     static_cast<size_t>(associatedData.size())));
-        cipher->start(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(nonce.constData()),
-                                               static_cast<size_t>(nonce.size())));
-        Botan::secure_vector<uint8_t> buf(reinterpret_cast<const uint8_t*>(plaintext.constData()),
-                                          reinterpret_cast<const uint8_t*>(plaintext.constData()) + plaintext.size());
-        cipher->finish(buf);
-        ciphertextOut = QByteArray(reinterpret_cast<const char*>(buf.data()), static_cast<int>(buf.size()));
-        if (static_cast<int>(cipher->tag_size()) != GcmTagSize) {
-            ciphertextOut.clear();
-            return false;
-        }
-        return true;
-    } catch (...) {
-        ciphertextOut.clear();
-        return false;
-    }
-}
-
-bool WindowsHello::decryptWithWrappingKey(const QByteArray& wrappingKey,
-                                          const QByteArray& associatedData,
-                                          const QByteArray& nonce,
-                                          const QByteArray& ciphertext,
-                                          QByteArray& plaintextOut) const
-{
-    plaintextOut.clear();
-    if (wrappingKey.size() != 32 || nonce.size() != NonceSize || ciphertext.size() < GcmTagSize) {
-        return false;
-    }
-    try {
-        auto cipher = Botan::AEAD_Mode::create_or_throw("AES-256/GCM", Botan::Cipher_Dir::Decryption);
-        cipher->set_key(reinterpret_cast<const uint8_t*>(wrappingKey.constData()),
-                        static_cast<size_t>(wrappingKey.size()));
-        cipher->set_associated_data(
-            std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(associatedData.constData()),
-                                     static_cast<size_t>(associatedData.size())));
-        cipher->start(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(nonce.constData()),
-                                               static_cast<size_t>(nonce.size())));
-        Botan::secure_vector<uint8_t> buf(reinterpret_cast<const uint8_t*>(ciphertext.constData()),
-                                          reinterpret_cast<const uint8_t*>(ciphertext.constData()) + ciphertext.size());
-        cipher->finish(buf);
-        plaintextOut = QByteArray(reinterpret_cast<const char*>(buf.data()), static_cast<int>(buf.size()));
-        return true;
-    } catch (...) {
-        plaintextOut.clear();
-        return false;
-    }
-}
-
-WindowsHello::SignResult WindowsHello::signChallenge(const QByteArray& challenge) const
+WindowsHello::SignResult WindowsHello::signChallenge(const QByteArray& challenge,
+                                                     bool allowCreate,
+                                                     quintptr parentWindowId) const
 {
     if (m_signer) {
-        return m_signer(challenge);
+        try {
+            return m_signer(challenge);
+        } catch (...) {
+            SignResult r;
+            r.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+            return r;
+        }
     }
-    // No injected signer: run the real KeyCredentialManager signer on a worker thread so
-    // its blocking WaitForSingleObject never stalls the GUI thread during the Hello prompt.
-    auto resultHolder = std::make_shared<SignResult>();
-    auto doneEvent = std::make_shared<AsyncWaitState>();
-    if (!doneEvent->event) {
+
+    // Synchronous fallback for callers without an event loop (or called off the GUI thread).
+    // Production UI callers use setKeyAsync / requestKeyAsync so the GUI thread never blocks.
+    struct SyncSignState
+    {
+        HANDLE event = nullptr;
+        SignResult result;
+
+        SyncSignState()
+            : event(CreateEventW(nullptr, TRUE, FALSE, nullptr))
+        {
+        }
+        ~SyncSignState() noexcept
+        {
+            scrubQByteArrayInPlace(result.signature);
+            if (event) {
+                CloseHandle(event);
+                event = nullptr;
+            }
+        }
+        SyncSignState(const SyncSignState&) = delete;
+        SyncSignState& operator=(const SyncSignState&) = delete;
+    };
+
+    auto state = std::make_shared<SyncSignState>();
+    if (!state->event) {
         SignResult r;
         r.error = QObject::tr("Could not initialize Windows Hello.");
         return r;
     }
-    QThread* worker = QThread::create([challenge, resultHolder, doneEvent]() {
-        *resultHolder = signWithKeyCredentialSync(challenge);
-        SetEvent(doneEvent->event);
-    });
-    QObject::connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-    worker->start();
-    const DWORD waitResult = WaitForSingleObject(doneEvent->event, 180000);
-    if (waitResult != WAIT_OBJECT_0) {
+
+    const DWORD totalTimeoutMs = allowCreate ? CreateAndSignTotalTimeoutMs : SignOnlyTotalTimeoutMs;
+    auto cancelToken = std::make_shared<CancelToken>();
+    if (m_lifecycle) {
+        m_lifecycle->registerCancelToken(cancelToken);
+    }
+    auto promptDone = std::make_shared<std::atomic<bool>>(false);
+    queueSecurityPromptFocus(m_lifecycle, promptDone);
+
+    try {
+        std::thread([challenge, allowCreate, parentWindowId, state, promptDone, cancelToken, totalTimeoutMs]() {
+            try {
+                state->result =
+                    signWithKeyCredentialSync(challenge, allowCreate, parentWindowId, cancelToken, totalTimeoutMs);
+            } catch (...) {
+                scrubQByteArrayInPlace(state->result.signature);
+                state->result = SignResult{};
+                state->result.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+            }
+            promptDone->store(true, std::memory_order_release);
+            SetEvent(state->event);
+        }).detach();
+    } catch (...) {
+        promptDone->store(true, std::memory_order_release);
         SignResult r;
-        r.error = QObject::tr("Failed to sign challenge using Windows Hello.");
+        r.error = QObject::tr("Could not initialize Windows Hello.");
         return r;
     }
-    return *resultHolder;
+
+    const DWORD waitResult = WaitForSingleObject(state->event, totalTimeoutMs + 5000);
+    if (waitResult != WAIT_OBJECT_0) {
+        cancelToken->cancel();
+        promptDone->store(true, std::memory_order_release);
+        SignResult r;
+        r.error = QObject::tr("Windows Hello timed out.");
+        return r;
+    }
+    SignResult out = std::move(state->result);
+    return out;
 }
 
 void WindowsHello::secureDeleteFile(const QString& path) const
@@ -1175,21 +1385,26 @@ void WindowsHello::secureDeleteFile(const QString& path) const
 
 bool WindowsHello::isAvailable() const
 {
-    if (m_availabilityProvider) {
-        return m_availabilityProvider();
-    }
-    if (QStandardPaths::isTestModeEnabled() || qEnvironmentVariableIsSet("KPXC_CONFIG")
-        || qEnvironmentVariableIsSet("QAFL_NO_MOTION")) {
+    try {
+        if (m_availabilityProvider) {
+            return m_availabilityProvider();
+        }
+        if (QStandardPaths::isTestModeEnabled() || qEnvironmentVariableIsSet("KPXC_CONFIG")
+            || qEnvironmentVariableIsSet("QAFL_NO_MOTION")) {
+            return false;
+        }
+        const qint64 now = currentEpochSeconds();
+        if (m_availabilityCacheValid && (now - m_availabilityCachedAt) >= 0
+            && (now - m_availabilityCachedAt) < AvailabilityCacheTtlSeconds) {
+            return m_cachedAvailable;
+        }
+        m_cachedAvailable = queryWinRtAvailabilityBlocking();
+        m_availabilityCachedAt = now;
+        m_availabilityCacheValid = true;
+        return m_cachedAvailable;
+    } catch (...) {
         return false;
     }
-    const qint64 now = currentEpochSeconds();
-    if (m_availabilityCacheValid && (now - m_availabilityCachedAt) < AvailabilityCacheTtlSeconds) {
-        return m_cachedAvailable;
-    }
-    m_cachedAvailable = queryWinRtAvailabilityBlocking();
-    m_availabilityCachedAt = now;
-    m_availabilityCacheValid = true;
-    return m_cachedAvailable;
 }
 
 QString WindowsHello::errorString() const
@@ -1202,20 +1417,11 @@ QuickUnlockInterface::Outcome WindowsHello::lastOutcome() const
     return m_lastOutcome;
 }
 
-bool WindowsHello::readBlob(const QUuid& dbUuid, BlobHeader& out) const
+bool WindowsHello::parseBlob(const QByteArray& raw, const QString& path, BlobHeader& out) const
 {
-    const QString path = sealedFilePath(dbUuid);
-    if (path.isEmpty() || !QFileInfo::exists(path)) {
-        return false;
-    }
-    const QByteArray raw = readAllFileBytes(path);
     if (raw.size() < 8 || raw.size() > static_cast<qsizetype>(MaxSealedBlobBytes)) {
         secureDelete(path);
         return false;
-    }
-    if (!raw.startsWith(QByteArrayView(LegacyMagic, sizeof(LegacyMagic)))) {
-        // Not a legacy blob; caller decides whether it is a valid v2 blob.
-        // Fall through to v2 parsing below (magic check inside).
     }
     if (!raw.startsWith(QByteArrayView(HelloBoundMagic, sizeof(HelloBoundMagic)))) {
         // Unknown magic: treat as corrupted and wipe.
@@ -1293,17 +1499,23 @@ WindowsHello::LookupState WindowsHello::inspectSealedKey(const QUuid& dbUuid, Bl
 
     const QString path = sealedFilePath(dbUuid);
     if (path.isEmpty() || !QFileInfo::exists(path)) {
+        std::lock_guard<std::mutex> lock(m_legacyMutex);
+        if (m_legacyRefreshPending.contains(dbUuid)) {
+            return LookupState::LegacyFormat;
+        }
         return LookupState::Missing;
     }
 
     const QByteArray raw = readAllFileBytes(path);
     if (raw.startsWith(QByteArrayView(LegacyMagic, sizeof(LegacyMagic)))) {
         secureDelete(path);
+        std::lock_guard<std::mutex> lock(m_legacyMutex);
+        m_legacyRefreshPending.insert(dbUuid);
         return LookupState::LegacyFormat;
     }
 
     BlobHeader header;
-    if (!readBlob(dbUuid, header)) {
+    if (!parseBlob(raw, path, header)) {
         return LookupState::Missing;
     }
 
@@ -1333,73 +1545,36 @@ WindowsHello::LookupState WindowsHello::inspectSealedKey(const QUuid& dbUuid, Bl
     return LookupState::Valid;
 }
 
-bool WindowsHello::setKey(const QUuid& dbUuid, const QByteArray& key)
+bool WindowsHello::finishSealWithSignature(const QUuid& dbUuid,
+                                           const SessionIdentity& session,
+                                           qint64 nowEpoch,
+                                           const QByteArray& challenge,
+                                           const QByteArray& nonce,
+                                           QByteArrayView key,
+                                           const SignResult& sig,
+                                           QString& errorOut,
+                                           Outcome& outcomeOut) const
 {
-    m_error.clear();
-    m_lastOutcome = Outcome::Error;
+    errorOut.clear();
+    outcomeOut = Outcome::Error;
 
-    if (dbUuid.isNull() || key.isEmpty()) {
-        return false;
-    }
-    if (!isEnabledByPolicy()) {
-        reset(dbUuid);
-        m_lastOutcome = Outcome::Unavailable;
-        return false;
-    }
-    if (!isAvailable()) {
-        m_lastOutcome = Outcome::Unavailable;
-        return false;
-    }
-
-    const SessionIdentity session = currentSession();
-    if (!session.isValid()) {
-        m_error = QObject::tr("Could not identify the current Windows session.");
-        return false;
-    }
-
-    const qint64 nowEpoch = currentEpochSeconds();
-
-    // Fresh per-enroll challenge and nonce.
-    QByteArray challenge = randomGen()->randomArray(ChallengeSize);
-    QByteArray nonce = randomGen()->randomArray(NonceSize);
-    if (challenge.size() != ChallengeSize || nonce.size() != NonceSize) {
-        m_error = QObject::tr("Failed to sign challenge using Windows Hello.");
-        return false;
-    }
-
-    // Determinism self-check: two signatures over the same challenge must be identical.
-    // If the signer is non-deterministic, wrapping would be unrecoverable, so refuse.
-    SignResult sig1 = signChallenge(challenge);
-    if (!sig1.ok) {
-        if (sig1.userCanceled) {
-            m_lastOutcome = Outcome::UserCanceled;
-            m_error = sig1.error;
+    if (!sig.ok) {
+        if (sig.userCanceled) {
+            outcomeOut = Outcome::UserCanceled;
+            errorOut.clear();
         } else {
-            m_error = sig1.error.isEmpty() ? QObject::tr("Failed to sign challenge using Windows Hello.") : sig1.error;
+            errorOut = sig.error.isEmpty() ? QObject::tr("Failed to sign challenge using Windows Hello.") : sig.error;
         }
         return false;
     }
-    SignResult sig2 = signChallenge(challenge);
-    if (!sig2.ok) {
-        if (sig2.userCanceled) {
-            m_lastOutcome = Outcome::UserCanceled;
-            m_error = sig2.error;
-        } else {
-            m_error = sig2.error.isEmpty() ? QObject::tr("Failed to sign challenge using Windows Hello.") : sig2.error;
-        }
-        return false;
-    }
-    if (!constantTimeEqual(sig1.signature, sig2.signature)) {
-        m_error =
-            QObject::tr("Windows Hello signing is not deterministic on this device. Quick Unlock cannot be enabled.");
-        m_lastOutcome = Outcome::Unavailable;
+    if (sig.signature.isEmpty()) {
+        errorOut = QObject::tr("Failed to sign challenge using Windows Hello.");
         return false;
     }
 
-    QByteArray wrappingKey = deriveWrappingKey(sig1.signature, dbUuid);
-    ScopedByteScrubber scrubWrappingKey{wrappingKey};
+    const Botan::secure_vector<uint8_t> wrappingKey = deriveWrappingKeySecure(sig.signature, dbUuid);
     if (wrappingKey.size() != 32) {
-        m_error = QObject::tr("Failed to sign challenge using Windows Hello.");
+        errorOut = QObject::tr("Failed to sign challenge using Windows Hello.");
         return false;
     }
 
@@ -1408,8 +1583,8 @@ bool WindowsHello::setKey(const QUuid& dbUuid, const QByteArray& key)
 
     QByteArray ciphertext;
     const QByteArray aad = blobAssociatedData(dbUuid, nowEpoch, sessionTag, challenge);
-    if (!encryptWithWrappingKey(wrappingKey, aad, nonce, key, ciphertext)) {
-        m_error = QObject::tr("Failed to encrypt Quick Unlock key.");
+    if (!encryptWithWrappingKeySecure(wrappingKey, aad, nonce, key, ciphertext)) {
+        errorOut = QObject::tr("Failed to encrypt Quick Unlock key.");
         return false;
     }
 
@@ -1439,28 +1614,368 @@ bool WindowsHello::setKey(const QUuid& dbUuid, const QByteArray& key)
 
     QSaveFile outFile(sealedFilePath(dbUuid));
     if (!outFile.open(QIODevice::WriteOnly) || outFile.write(filePayload) != filePayload.size() || !outFile.commit()) {
-        m_error = QObject::tr("Failed to persist sealed Quick Unlock key.");
+        errorOut = QObject::tr("Failed to persist sealed Quick Unlock key.");
         return false;
     }
 
-    m_lastOutcome = Outcome::Success;
+    {
+        std::lock_guard<std::mutex> lock(m_legacyMutex);
+        m_legacyRefreshPending.remove(dbUuid);
+    }
+
+    outcomeOut = Outcome::Success;
     return true;
 }
 
-bool WindowsHello::unsealKey(const QUuid& dbUuid, QByteArray& keyOut, QString& errorOut, Outcome& outcomeOut) const
+bool WindowsHello::setKey(const QUuid& dbUuid, const QByteArray& key)
+{
+    try {
+        m_error.clear();
+        m_lastOutcome = Outcome::Error;
+
+        if (m_signer && !m_asyncSignerMode) {
+            bool completed = false;
+            Outcome resultOutcome = Outcome::Error;
+            QString resultError;
+            setKeyAsync(dbUuid, key, 0, [&](Outcome outcome, const QString& err) {
+                resultOutcome = outcome;
+                resultError = err;
+                completed = true;
+            });
+            m_lastOutcome = resultOutcome;
+            m_error = resultError;
+            return completed && resultOutcome == Outcome::Success;
+        }
+
+        auto* app = QCoreApplication::instance();
+        if (app && QThread::currentThread() == app->thread() && ensureDeliveryGuard()) {
+            struct WaitBridge
+            {
+                bool completed = false;
+                bool timedOut = false;
+                Outcome outcome = Outcome::Error;
+                QString error;
+                QPointer<QEventLoop> loop;
+            };
+            auto bridge = std::make_shared<WaitBridge>();
+            auto lifecycle = m_lifecycle;
+            QEventLoop loop;
+            bridge->loop = &loop;
+            lifecycle->registerWaitLoop(&loop);
+            const auto unregisterLoop = qScopeGuard([lifecycle, &loop] { lifecycle->unregisterWaitLoop(&loop); });
+
+            QTimer safetyTimer;
+            safetyTimer.setSingleShot(true);
+            QObject::connect(&safetyTimer, &QTimer::timeout, &loop, [bridge, lifecycle, dbUuid] {
+                if (!bridge->completed) {
+                    bridge->timedOut = true;
+                    bridge->outcome = Outcome::Error;
+                    bridge->error = QObject::tr("Windows Hello timed out.");
+                    lifecycle->cancelMatchingTokens(dbUuid);
+                    if (bridge->loop && bridge->loop->isRunning()) {
+                        bridge->loop->quit();
+                    }
+                }
+            });
+            safetyTimer.start(static_cast<int>(CreateAndSignTotalTimeoutMs + 10000));
+
+            setKeyAsync(dbUuid, key, 0, [bridge](Outcome outcome, const QString& err) {
+                if (bridge->timedOut) {
+                    return;
+                }
+                bridge->outcome = outcome;
+                bridge->error = err;
+                bridge->completed = true;
+                if (bridge->loop && bridge->loop->isRunning()) {
+                    bridge->loop->quit();
+                }
+            });
+            if (!bridge->completed && !bridge->timedOut && lifecycle->isAliveForDelivery()) {
+                loop.exec(QEventLoop::ExcludeUserInputEvents);
+            }
+            safetyTimer.stop();
+            bridge->loop.clear();
+            if (!lifecycle->isInstanceAlive()) {
+                return false;
+            }
+            m_lastOutcome = bridge->outcome;
+            m_error = bridge->error;
+            return bridge->completed && bridge->outcome == Outcome::Success;
+        }
+
+        // No QCoreApplication or off-GUI-thread caller: run synchronously on worker thread.
+        const uint64_t startResetGen = m_resetGeneration.load(std::memory_order_acquire);
+        if (dbUuid.isNull() || key.isEmpty()) {
+            return false;
+        }
+        if (!isEnabledByPolicy()) {
+            reset(dbUuid);
+            m_lastOutcome = Outcome::Unavailable;
+            return false;
+        }
+        if (!isAvailable()) {
+            m_lastOutcome = Outcome::Unavailable;
+            return false;
+        }
+        const SessionIdentity session = currentSession();
+        if (!session.isValid()) {
+            m_error = QObject::tr("Could not identify the current Windows session.");
+            return false;
+        }
+        const qint64 nowEpoch = currentEpochSeconds();
+        QByteArray challenge = randomGen()->randomArray(ChallengeSize);
+        QByteArray nonce = randomGen()->randomArray(NonceSize);
+        if (challenge.size() != ChallengeSize || nonce.size() != NonceSize) {
+            m_error = QObject::tr("Failed to sign challenge using Windows Hello.");
+            return false;
+        }
+        SignResult sig = signChallenge(challenge, true, 0);
+        ScopedByteScrubber scrubSig{sig.signature};
+        if (!isEnabledByPolicy() || m_resetGeneration.load(std::memory_order_acquire) != startResetGen) {
+            m_lastOutcome = Outcome::Unavailable;
+            m_error.clear();
+            return false;
+        }
+        QString err;
+        Outcome outcome = Outcome::Error;
+        const bool ok =
+            finishSealWithSignature(dbUuid, session, nowEpoch, challenge, nonce, QByteArrayView(key), sig, err, outcome);
+        m_lastOutcome = outcome;
+        m_error = err;
+        return ok;
+    } catch (...) {
+        m_lastOutcome = Outcome::Error;
+        m_error = QObject::tr("Failed to set up Windows Hello.");
+        return false;
+    }
+}
+
+void WindowsHello::setKeyAsync(const QUuid& dbUuid,
+                               const QByteArray& key,
+                               quintptr parentWindowId,
+                               SetKeyCallback callback)
+{
+    auto lifecycle = m_lifecycle;
+    auto invokeDone = [this, lifecycle, cb = std::move(callback)](Outcome outcome, const QString& err) {
+        if (!lifecycle || !lifecycle->isInstanceAlive()) {
+            return;
+        }
+        m_lastOutcome = outcome;
+        m_error = err;
+        if (cb) {
+            try {
+                cb(outcome, err);
+            } catch (...) {
+            }
+        }
+    };
+
+    try {
+        m_error.clear();
+        m_lastOutcome = Outcome::Error;
+
+        const uint64_t startResetGen = m_resetGeneration.load(std::memory_order_acquire);
+
+        if (dbUuid.isNull() || key.isEmpty()) {
+            invokeDone(Outcome::Error, QObject::tr("Could not set up Windows Hello."));
+            return;
+        }
+        if (!isEnabledByPolicy()) {
+            reset(dbUuid);
+            invokeDone(Outcome::Unavailable, {});
+            return;
+        }
+        if (!isAvailable()) {
+            invokeDone(Outcome::Unavailable, QObject::tr("Windows Hello is not available on this device."));
+            return;
+        }
+
+        const SessionIdentity session = currentSession();
+        if (!session.isValid()) {
+            invokeDone(Outcome::Error, QObject::tr("Could not identify the current Windows session."));
+            return;
+        }
+
+        const qint64 nowEpoch = currentEpochSeconds();
+        QByteArray challenge = randomGen()->randomArray(ChallengeSize);
+        QByteArray nonce = randomGen()->randomArray(NonceSize);
+        if (challenge.size() != ChallengeSize || nonce.size() != NonceSize) {
+            invokeDone(Outcome::Error, QObject::tr("Failed to sign challenge using Windows Hello."));
+            return;
+        }
+
+        if (m_signer && !m_asyncSignerMode) {
+            SignResult sig = signChallenge(challenge, true, parentWindowId);
+            ScopedByteScrubber scrubSig{sig.signature};
+            if (!isEnabledByPolicy() || m_resetGeneration.load(std::memory_order_acquire) != startResetGen) {
+                invokeDone(Outcome::Unavailable, {});
+                return;
+            }
+            QString err;
+            Outcome outcome = Outcome::Error;
+            finishSealWithSignature(dbUuid, session, nowEpoch, challenge, nonce, QByteArrayView(key), sig, err, outcome);
+            invokeDone(outcome, err);
+            return;
+        }
+
+        if (!ensureDeliveryGuard()) {
+            invokeDone(Outcome::Unavailable, {});
+            return;
+        }
+
+        // Keep an explicit non-COW secure copy of the vault key scrubbed automatically on
+        // destruction no matter how the async flow exits.
+        auto keyCopy = std::make_shared<Botan::secure_vector<uint8_t>>(
+            reinterpret_cast<const uint8_t*>(key.constData()),
+            reinterpret_cast<const uint8_t*>(key.constData()) + key.size());
+        auto sharedDone = std::make_shared<decltype(invokeDone)>(std::move(invokeDone));
+        auto promptDone = std::make_shared<std::atomic<bool>>(false);
+        auto cancelToken = std::make_shared<CancelToken>(dbUuid);
+        lifecycle->registerCancelToken(cancelToken);
+        Signer signerCopy = m_signer;
+
+        if (!signerCopy) {
+            queueSecurityPromptFocus(lifecycle, promptDone);
+        }
+
+        std::thread([this,
+                     lifecycle,
+                     dbUuid,
+                     session,
+                     nowEpoch,
+                     challenge,
+                     nonce,
+                     keyCopy,
+                     parentWindowId,
+                     sharedDone,
+                     promptDone,
+                     cancelToken,
+                     startResetGen,
+                     signerCopy = std::move(signerCopy)]() mutable {
+            auto sigHolder = std::shared_ptr<SignResult>(new SignResult(), [](SignResult* r) noexcept {
+                if (r) {
+                    scrubQByteArrayInPlace(r->signature);
+                    delete r;
+                }
+            });
+            try {
+                if (signerCopy) {
+                    *sigHolder = signerCopy(challenge);
+                } else {
+                    *sigHolder = signWithKeyCredentialSync(challenge, /*allowCreate=*/true, parentWindowId, cancelToken);
+                }
+            } catch (...) {
+                scrubQByteArrayInPlace(sigHolder->signature);
+                sigHolder->ok = false;
+                sigHolder->error = QObject::tr("Failed to sign challenge using Windows Hello.");
+            }
+            promptDone->store(true, std::memory_order_release);
+
+            auto deliver = [this,
+                            lifecycle,
+                            dbUuid,
+                            session,
+                            nowEpoch,
+                            challenge,
+                            nonce,
+                            keyCopy,
+                            sigHolder,
+                            sharedDone,
+                            startResetGen]() {
+                if (!lifecycle->isAliveForDelivery()) {
+                    return;
+                }
+                if (!isEnabledByPolicy() || m_resetGeneration.load(std::memory_order_acquire) != startResetGen) {
+                    (*sharedDone)(Outcome::Unavailable, {});
+                    return;
+                }
+                QString err;
+                Outcome outcome = Outcome::Error;
+                try {
+                    const QByteArrayView keyView(reinterpret_cast<const char*>(keyCopy->data()),
+                                                 static_cast<qsizetype>(keyCopy->size()));
+                    finishSealWithSignature(dbUuid, session, nowEpoch, challenge, nonce, keyView, *sigHolder, err, outcome);
+                } catch (...) {
+                    outcome = Outcome::Error;
+                    err = QObject::tr("Failed to set up Windows Hello.");
+                }
+                (*sharedDone)(outcome, err);
+            };
+
+            // Never fall back to executing deliver() on the worker thread; if the app or
+            // WindowsHello instance is shutting down, drop delivery and let RAII scrub secrets.
+            WindowsHelloLifecycle::postToMainThread(lifecycle, std::move(deliver));
+        }).detach();
+    } catch (...) {
+        invokeDone(Outcome::Error, QObject::tr("Failed to set up Windows Hello."));
+    }
+}
+
+bool WindowsHello::finishUnsealWithSignature(const QUuid& dbUuid,
+                                             const BlobHeader& header,
+                                             const SignResult& sig,
+                                             QByteArray& keyOut,
+                                             QString& errorOut,
+                                             Outcome& outcomeOut) const
 {
     keyOut.clear();
     errorOut.clear();
     outcomeOut = Outcome::Error;
 
-    BlobHeader header;
-    const LookupState state = inspectSealedKey(dbUuid, &header);
-    if (state == LookupState::Expired) {
-        outcomeOut = Outcome::Expired;
-        errorOut = QObject::tr("Enter your master password to refresh Windows Hello.");
+    if (!sig.ok) {
+        if (sig.userCanceled) {
+            outcomeOut = Outcome::UserCanceled;
+            errorOut.clear();
+        } else {
+            if (sig.keyNotFound) {
+                secureDelete(sealedFilePath(dbUuid));
+            }
+            outcomeOut = Outcome::Error;
+            errorOut = sig.error.isEmpty() ? QObject::tr("Failed to sign challenge using Windows Hello.") : sig.error;
+        }
         return false;
     }
-    if (state == LookupState::LegacyFormat) {
+
+    const Botan::secure_vector<uint8_t> wrappingKey = deriveWrappingKeySecure(sig.signature, dbUuid);
+    if (wrappingKey.size() != 32) {
+        outcomeOut = Outcome::Error;
+        errorOut = QObject::tr("Windows Hello verification failed.");
+        return false;
+    }
+
+    QByteArray plaintext;
+    const QByteArray aad =
+        blobAssociatedData(dbUuid, header.masterUnlockEpoch, header.sessionTag, header.challenge);
+    if (!decryptWithWrappingKeySecure(wrappingKey, aad, header.nonce, header.ciphertext, plaintext)) {
+        // GCM failure with an otherwise-correct Hello signature means the blob was
+        // tampered with (or the vault key changed, or the signer is non-deterministic):
+        // wipe it so the user unlocks with their master password and re-enrolls cleanly.
+        secureDelete(sealedFilePath(dbUuid));
+        outcomeOut = Outcome::Error;
+        errorOut = QObject::tr("Windows Hello verification failed.");
+        return false;
+    }
+
+    keyOut = std::move(plaintext);
+    outcomeOut = Outcome::Success;
+    return true;
+}
+
+bool WindowsHello::unsealKey(const QUuid& dbUuid,
+                             quintptr parentWindowId,
+                             QByteArray& keyOut,
+                             QString& errorOut,
+                             Outcome& outcomeOut) const
+{
+    keyOut.clear();
+    errorOut.clear();
+    outcomeOut = Outcome::Error;
+
+    const uint64_t startResetGen = m_resetGeneration.load(std::memory_order_acquire);
+
+    BlobHeader header;
+    const LookupState state = inspectSealedKey(dbUuid, &header);
+    if (state == LookupState::Expired || state == LookupState::LegacyFormat) {
         outcomeOut = Outcome::Expired;
         errorOut = QObject::tr("Enter your master password to refresh Windows Hello.");
         return false;
@@ -1476,44 +1991,32 @@ bool WindowsHello::unsealKey(const QUuid& dbUuid, QByteArray& keyOut, QString& e
         return false;
     }
 
-    const SignResult sig = signChallenge(header.challenge);
-    if (!sig.ok) {
-        if (sig.userCanceled) {
-            outcomeOut = Outcome::UserCanceled;
-            errorOut.clear();
-        } else {
-            outcomeOut = Outcome::Error;
-            errorOut = sig.error.isEmpty() ? QObject::tr("Failed to sign challenge using Windows Hello.") : sig.error;
+    SignResult sig = signChallenge(header.challenge, /*allowCreate=*/false, parentWindowId);
+    ScopedByteScrubber scrubSig{sig.signature};
+    if (!isEnabledByPolicy() || m_resetGeneration.load(std::memory_order_acquire) != startResetGen) {
+        outcomeOut = Outcome::Unavailable;
+        errorOut.clear();
+        return false;
+    }
+    if (sig.ok) {
+        BlobHeader currentHeader;
+        const LookupState currentState = inspectSealedKey(dbUuid, &currentHeader);
+        if (currentState == LookupState::Expired || currentState == LookupState::LegacyFormat) {
+            outcomeOut = Outcome::Expired;
+            errorOut = QObject::tr("Enter your master password to refresh Windows Hello.");
+            return false;
         }
-        return false;
+        if (currentState != LookupState::Valid || currentHeader.masterUnlockEpoch != header.masterUnlockEpoch
+            || !constantTimeEqual(currentHeader.sessionTag, header.sessionTag)
+            || !constantTimeEqual(currentHeader.challenge, header.challenge)
+            || !constantTimeEqual(currentHeader.nonce, header.nonce)
+            || !constantTimeEqual(currentHeader.ciphertext, header.ciphertext)) {
+            outcomeOut = Outcome::Unavailable;
+            errorOut = QObject::tr("Windows Hello key is not available for this session.");
+            return false;
+        }
     }
-
-    QByteArray wrappingKey = deriveWrappingKey(sig.signature, dbUuid);
-    ScopedByteScrubber scrubWrappingKey{wrappingKey};
-    if (wrappingKey.size() != 32) {
-        outcomeOut = Outcome::Error;
-        errorOut = QObject::tr("Windows Hello verification failed.");
-        return false;
-    }
-
-    QByteArray plaintext;
-    const QByteArray aad =
-        blobAssociatedData(dbUuid, header.masterUnlockEpoch, header.sessionTag, header.challenge);
-    if (!decryptWithWrappingKey(wrappingKey, aad, header.nonce, header.ciphertext, plaintext)) {
-        // GCM failure with an otherwise-correct Hello signature means the blob was
-        // tampered with (or the vault key changed): wipe it so the user re-enrolls
-        // via the master password. A wrong-signature failure (signer produced a
-        // different signature) also lands here and is wiped for the same reason:
-        // the stored challenge can never decrypt with this signer again.
-        secureDelete(sealedFilePath(dbUuid));
-        outcomeOut = Outcome::Error;
-        errorOut = QObject::tr("Windows Hello verification failed.");
-        return false;
-    }
-
-    keyOut = std::move(plaintext);
-    outcomeOut = Outcome::Success;
-    return true;
+    return finishUnsealWithSignature(dbUuid, header, sig, keyOut, errorOut, outcomeOut);
 }
 
 void WindowsHello::requestKeyAsync(const QUuid& dbUuid,
@@ -1525,116 +2028,354 @@ void WindowsHello::requestKeyAsync(const QUuid& dbUuid,
         return;
     }
 
-    // Signing via RequestSignAsync already shows the Hello prompt (one prompt total).
-    // A configured consent provider (tests only) is invoked first for compatibility;
-    // production has no provider set and never shows a separate UserConsentVerifier prompt.
     auto sharedCallback = std::make_shared<RequestKeyCallback>(std::move(callback));
-    auto doUnseal = [this, dbUuid, sharedCallback]() {
-        QByteArray key;
-        QString unsealError;
-        Outcome unsealOutcome = Outcome::Error;
-        if (!unsealKey(dbUuid, key, unsealError, unsealOutcome)) {
-            m_lastOutcome = unsealOutcome;
-            m_error = unsealError;
-            if (sharedCallback && *sharedCallback) {
-                (*sharedCallback)(unsealOutcome, {}, unsealError);
-            }
+    auto lifecycle = m_lifecycle;
+    const uint64_t startResetGen = m_resetGeneration.load(std::memory_order_acquire);
+
+    auto finish = [this, lifecycle, sharedCallback](Outcome outcome, const QByteArray& key, const QString& err) {
+        if (!lifecycle || !lifecycle->isInstanceAlive()) {
             return;
         }
-        m_lastOutcome = Outcome::Success;
-        m_error.clear();
+        m_lastOutcome = outcome;
+        m_error = err;
         if (sharedCallback && *sharedCallback) {
-            (*sharedCallback)(Outcome::Success, key, {});
+            try {
+                (*sharedCallback)(outcome, key, err);
+            } catch (...) {
+            }
         }
     };
 
-    if (m_consentProvider) {
-        m_consentProvider(parentWindowId,
-                          promptMessage,
-                          [this, sharedCallback, doUnseal](Outcome consentOutcome, const QString& consentError) {
-                              if (consentOutcome != Outcome::Success) {
-                                  m_lastOutcome = consentOutcome;
-                                  m_error = consentError;
-                                  if (sharedCallback && *sharedCallback) {
-                                      (*sharedCallback)(consentOutcome, {}, consentError);
-                                  }
-                                  return;
-                              }
-                              doUnseal();
-                          });
-        return;
-    }
+    auto doUnseal = [this, lifecycle, dbUuid, parentWindowId, finish, startResetGen]() {
+        try {
+            if (!isEnabledByPolicy() || m_resetGeneration.load(std::memory_order_acquire) != startResetGen) {
+                finish(Outcome::Unavailable, {}, {});
+                return;
+            }
 
-    doUnseal();
+            // When an injected test signer is installed in sync mode, keep synchronous completion
+            // on the caller thread (existing unit tests assert immediate callback delivery).
+            if (m_signer && !m_asyncSignerMode) {
+                QByteArray key;
+                ScopedByteScrubber scrubKey{key};
+                QString unsealError;
+                Outcome unsealOutcome = Outcome::Error;
+                if (!unsealKey(dbUuid, parentWindowId, key, unsealError, unsealOutcome)) {
+                    finish(unsealOutcome, {}, unsealError);
+                    return;
+                }
+                finish(Outcome::Success, key, {});
+                return;
+            }
+
+            // Inspect blob on caller thread first so expired/missing keys never spawn a worker.
+            BlobHeader header;
+            const LookupState state = inspectSealedKey(dbUuid, &header);
+            if (state == LookupState::Expired || state == LookupState::LegacyFormat) {
+                finish(Outcome::Expired, {}, QObject::tr("Enter your master password to refresh Windows Hello."));
+                return;
+            }
+            if (state != LookupState::Valid) {
+                finish(Outcome::Unavailable, {}, QObject::tr("Windows Hello key is not available for this session."));
+                return;
+            }
+            if (header.challenge.size() != ChallengeSize || header.nonce.size() != NonceSize) {
+                secureDelete(sealedFilePath(dbUuid));
+                finish(Outcome::Error, {}, QObject::tr("Stored Windows Hello data is corrupted."));
+                return;
+            }
+
+            if (!ensureDeliveryGuard()) {
+                finish(Outcome::Unavailable, {}, {});
+                return;
+            }
+
+            // Production (and async-test) path: run signing on a worker thread so the GUI thread
+            // never blocks while the Windows Hello prompt is visible.
+            auto promptDone = std::make_shared<std::atomic<bool>>(false);
+            auto cancelToken = std::make_shared<CancelToken>(dbUuid);
+            lifecycle->registerCancelToken(cancelToken);
+            Signer signerCopy = m_signer;
+
+            if (!signerCopy) {
+                queueSecurityPromptFocus(lifecycle, promptDone);
+            }
+
+            std::thread([this,
+                         lifecycle,
+                         dbUuid,
+                         header,
+                         parentWindowId,
+                         finish,
+                         promptDone,
+                         cancelToken,
+                         startResetGen,
+                         signerCopy = std::move(signerCopy)]() mutable {
+                auto sigHolder = std::shared_ptr<SignResult>(new SignResult(), [](SignResult* r) noexcept {
+                    if (r) {
+                        scrubQByteArrayInPlace(r->signature);
+                        delete r;
+                    }
+                });
+                try {
+                    if (signerCopy) {
+                        *sigHolder = signerCopy(header.challenge);
+                    } else {
+                        *sigHolder =
+                            signWithKeyCredentialSync(header.challenge, /*allowCreate=*/false, parentWindowId, cancelToken);
+                    }
+                } catch (...) {
+                    scrubQByteArrayInPlace(sigHolder->signature);
+                    sigHolder->ok = false;
+                    sigHolder->error = QObject::tr("Failed to sign challenge using Windows Hello.");
+                }
+                promptDone->store(true, std::memory_order_release);
+
+                auto deliver = [this, lifecycle, dbUuid, header, sigHolder, finish, startResetGen]() {
+                    if (!lifecycle->isAliveForDelivery()) {
+                        return;
+                    }
+                    if (!isEnabledByPolicy() || m_resetGeneration.load(std::memory_order_acquire) != startResetGen) {
+                        finish(Outcome::Unavailable, {}, {});
+                        return;
+                    }
+                    if (sigHolder->ok) {
+                        BlobHeader currentHeader;
+                        const LookupState currentState = inspectSealedKey(dbUuid, &currentHeader);
+                        if (currentState == LookupState::Expired || currentState == LookupState::LegacyFormat) {
+                            finish(Outcome::Expired,
+                                   {},
+                                   QObject::tr("Enter your master password to refresh Windows Hello."));
+                            return;
+                        }
+                        if (currentState != LookupState::Valid
+                            || currentHeader.masterUnlockEpoch != header.masterUnlockEpoch
+                            || !constantTimeEqual(currentHeader.sessionTag, header.sessionTag)
+                            || !constantTimeEqual(currentHeader.challenge, header.challenge)
+                            || !constantTimeEqual(currentHeader.nonce, header.nonce)
+                            || !constantTimeEqual(currentHeader.ciphertext, header.ciphertext)) {
+                            finish(Outcome::Unavailable,
+                                   {},
+                                   QObject::tr("Windows Hello key is not available for this session."));
+                            return;
+                        }
+                    }
+
+                    QByteArray key;
+                    ScopedByteScrubber scrubKey{key};
+                    QString unsealError;
+                    Outcome unsealOutcome = Outcome::Error;
+                    try {
+                        if (!finishUnsealWithSignature(dbUuid, header, *sigHolder, key, unsealError, unsealOutcome)) {
+                            finish(unsealOutcome, {}, unsealError);
+                            return;
+                        }
+                        finish(Outcome::Success, key, {});
+                    } catch (...) {
+                        finish(Outcome::Error, {}, QObject::tr("Windows Hello verification failed."));
+                    }
+                };
+
+                // Never fall back to executing deliver() on the worker thread; drop delivery on shutdown.
+                WindowsHelloLifecycle::postToMainThread(lifecycle, std::move(deliver));
+            }).detach();
+        } catch (...) {
+            finish(Outcome::Error, {}, QObject::tr("Windows Hello verification failed."));
+        }
+    };
+
+    try {
+        if (m_consentProvider) {
+            m_consentProvider(parentWindowId,
+                              promptMessage,
+                              [finish, doUnseal](Outcome consentOutcome, const QString& consentError) {
+                                  if (consentOutcome != Outcome::Success) {
+                                      finish(consentOutcome, {}, consentError);
+                                      return;
+                                  }
+                                  doUnseal();
+                              });
+            return;
+        }
+        doUnseal();
+    } catch (...) {
+        finish(Outcome::Error, {}, QObject::tr("Windows Hello verification failed."));
+    }
 }
 
 bool WindowsHello::getKey(const QUuid& dbUuid, QByteArray& key)
 {
-    key.clear();
-    m_error.clear();
+    try {
+        key.clear();
+        m_error.clear();
 
-    bool completed = false;
-    Outcome resultOutcome = Outcome::Error;
-    QString resultError;
-    QByteArray resultKey;
-
-    QEventLoop loop;
-    requestKeyAsync(dbUuid, 0, {}, [&](Outcome outcome, const QByteArray& outKey, const QString& err) {
-        resultOutcome = outcome;
-        resultKey = outKey;
-        resultError = err;
-        completed = true;
-        if (loop.isRunning()) {
-            loop.quit();
+        auto* app = QCoreApplication::instance();
+        const bool onGuiThread = app && QThread::currentThread() == app->thread();
+        if (!m_signer && !onGuiThread) {
+            // No QCoreApplication or off-GUI-thread caller: blocking unseal without QEventLoop.
+            QString err;
+            Outcome outcome = Outcome::Error;
+            const bool ok = unsealKey(dbUuid, 0, key, err, outcome);
+            m_lastOutcome = outcome;
+            m_error = err;
+            return ok;
         }
-    });
-    if (!completed && QCoreApplication::instance()) {
-        loop.exec(QEventLoop::ExcludeUserInputEvents);
-    }
+        if (m_signer && !m_asyncSignerMode && !onGuiThread && !m_consentProvider) {
+            QString err;
+            Outcome outcome = Outcome::Error;
+            const bool ok = unsealKey(dbUuid, 0, key, err, outcome);
+            m_lastOutcome = outcome;
+            m_error = err;
+            return ok;
+        }
+        if (m_signer && m_asyncSignerMode && !onGuiThread) {
+            QString err;
+            Outcome outcome = Outcome::Error;
+            const bool ok = unsealKey(dbUuid, 0, key, err, outcome);
+            m_lastOutcome = outcome;
+            m_error = err;
+            return ok;
+        }
 
-    m_lastOutcome = resultOutcome;
-    m_error = resultError;
-    if (resultOutcome == Outcome::Success) {
-        key = resultKey;
-        return true;
+        struct WaitBridge
+        {
+            bool completed = false;
+            bool timedOut = false;
+            Outcome outcome = Outcome::Error;
+            QString error;
+            QByteArray key;
+            QPointer<QEventLoop> loop;
+            ~WaitBridge() noexcept
+            {
+                scrubQByteArrayInPlace(key);
+            }
+        };
+        auto bridge = std::make_shared<WaitBridge>();
+        auto lifecycle = m_lifecycle;
+        QEventLoop loop;
+        bridge->loop = &loop;
+        lifecycle->registerWaitLoop(&loop);
+        const auto unregisterLoop = qScopeGuard([lifecycle, &loop] { lifecycle->unregisterWaitLoop(&loop); });
+
+        QTimer safetyTimer;
+        safetyTimer.setSingleShot(true);
+        QObject::connect(&safetyTimer, &QTimer::timeout, &loop, [bridge, lifecycle, dbUuid] {
+            if (!bridge->completed) {
+                bridge->timedOut = true;
+                bridge->outcome = Outcome::Error;
+                bridge->error = QObject::tr("Windows Hello timed out.");
+                lifecycle->cancelMatchingTokens(dbUuid);
+                if (bridge->loop && bridge->loop->isRunning()) {
+                    bridge->loop->quit();
+                }
+            }
+        });
+        if (onGuiThread) {
+            safetyTimer.start(static_cast<int>(SignOnlyTotalTimeoutMs + 10000));
+        }
+
+        requestKeyAsync(dbUuid, 0, {}, [bridge](Outcome outcome, const QByteArray& outKey, const QString& err) {
+            if (bridge->timedOut) {
+                return;
+            }
+            bridge->outcome = outcome;
+            bridge->key = outKey.isEmpty() ? QByteArray() : QByteArray(outKey.constData(), outKey.size());
+            bridge->error = err;
+            bridge->completed = true;
+            if (bridge->loop && bridge->loop->isRunning()) {
+                bridge->loop->quit();
+            }
+        });
+        if (!bridge->completed && !bridge->timedOut && onGuiThread && lifecycle->isAliveForDelivery()) {
+            loop.exec(QEventLoop::ExcludeUserInputEvents);
+        }
+        safetyTimer.stop();
+        bridge->loop.clear();
+
+        if (!lifecycle->isInstanceAlive()) {
+            return false;
+        }
+        m_lastOutcome = bridge->outcome;
+        m_error = bridge->error;
+        if (bridge->completed && bridge->outcome == Outcome::Success) {
+            key = QByteArray(bridge->key.constData(), bridge->key.size());
+            return true;
+        }
+        return false;
+    } catch (...) {
+        key.clear();
+        m_lastOutcome = Outcome::Error;
+        m_error = QObject::tr("Windows Hello verification failed.");
+        return false;
     }
-    return false;
 }
 
 bool WindowsHello::hasKey(const QUuid& dbUuid) const
 {
-    return inspectSealedKey(dbUuid) == LookupState::Valid;
+    try {
+        return inspectSealedKey(dbUuid) == LookupState::Valid;
+    } catch (...) {
+        return false;
+    }
 }
 
 bool WindowsHello::needsMasterPasswordRefresh(const QUuid& dbUuid) const
 {
-    const LookupState state = inspectSealedKey(dbUuid);
-    return state == LookupState::Expired || state == LookupState::LegacyFormat;
+    try {
+        const LookupState state = inspectSealedKey(dbUuid);
+        return state == LookupState::Expired || state == LookupState::LegacyFormat;
+    } catch (...) {
+        return false;
+    }
 }
 
 void WindowsHello::reset(const QUuid& dbUuid)
 {
-    const QString path = sealedFilePath(dbUuid);
-    if (!path.isEmpty()) {
-        secureDelete(path);
+    try {
+        m_resetGeneration.fetch_add(1, std::memory_order_acq_rel);
+        if (m_lifecycle && !dbUuid.isNull()) {
+            m_lifecycle->cancelMatchingTokens(dbUuid);
+        }
+        {
+            std::lock_guard<std::mutex> lock(m_legacyMutex);
+            m_legacyRefreshPending.remove(dbUuid);
+        }
+        const QString path = sealedFilePath(dbUuid);
+        if (!path.isEmpty()) {
+            secureDelete(path);
+        }
+    } catch (...) {
     }
 }
 
 void WindowsHello::reset()
 {
-    QDir dir(storageDirPath());
-    if (!dir.exists()) {
-        return;
-    }
-    const auto entries = dir.entryList({QStringLiteral("*.bin")}, QDir::Files | QDir::Hidden);
-    for (const auto& name : entries) {
-        secureDelete(dir.filePath(name));
+    try {
+        m_resetGeneration.fetch_add(1, std::memory_order_acq_rel);
+        if (m_lifecycle) {
+            m_lifecycle->cancelMatchingTokens();
+        }
+        {
+            std::lock_guard<std::mutex> lock(m_legacyMutex);
+            m_legacyRefreshPending.clear();
+        }
+        QDir dir(storageDirPath());
+        if (!dir.exists()) {
+            return;
+        }
+        const auto entries = dir.entryList({QStringLiteral("*.bin")}, QDir::Files | QDir::Hidden);
+        for (const auto& name : entries) {
+            secureDelete(dir.filePath(name));
+        }
+    } catch (...) {
     }
 }
 
 void WindowsHello::setStorageDirForTesting(const QString& dirPath)
 {
     m_storageDirOverride = dirPath;
+    std::lock_guard<std::mutex> lock(m_legacyMutex);
+    m_legacyRefreshPending.clear();
 }
 
 void WindowsHello::setSessionProviderForTesting(SessionProvider provider)
@@ -1661,4 +2402,9 @@ void WindowsHello::setConsentProviderForTesting(ConsentProvider provider)
 void WindowsHello::setSignerForTesting(Signer signer)
 {
     m_signer = std::move(signer);
+}
+
+void WindowsHello::setAsyncSignerForTesting(bool asyncMode)
+{
+    m_asyncSignerMode = asyncMode;
 }

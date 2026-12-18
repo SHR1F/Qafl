@@ -67,8 +67,12 @@
 #include "gui/tag/TagView.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keeshare/KeeShare.h"
+#include "keys/CompositeKey.h"
+#include "quickunlock/QuickUnlockInterface.h"
 #include "remote/RemoteHandler.h"
 #include "remote/RemoteSettings.h"
+
+#include <botan/mem_ops.h>
 
 #ifdef KPXC_FEATURE_NETWORK
 #include "cloud/CloudSyncManager.h" // QAFL-HOOK: zero-knowledge cloud sync lifecycle
@@ -108,6 +112,7 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     , m_groupSplitter(new QSplitter(this))
     , m_messageWidget(new MessageWidget(this))
     , m_saveMessageWidget(new MessageWidget(this))
+    , m_helloSetupBanner(new MessageWidget(this))
     , m_previewView(createInitializedPreview(m_db, this))
     , m_previewSplitter(new QSplitter(m_mainWidget))
     , m_searchingLabel(new QLabel(this))
@@ -137,6 +142,22 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     auto* saveCopy = new QAction(tr("Save a copy elsewhere…"), m_saveMessageWidget);
     connect(saveCopy, &QAction::triggered, this, [this] { saveBackup(); });
     m_saveMessageWidget->addAction(saveCopy);
+
+    m_helloSetupBanner->setObjectName("qaflHelloSetupBanner");
+    m_helloSetupBanner->setCloseButtonVisible(true);
+    m_helloSetupBanner->setWordWrap(true);
+    m_helloSetupBanner->setAnimate(false);
+    m_helloSetupBanner->setHidden(true);
+#if defined(Q_OS_MACOS)
+    m_helloSetupAction = new QAction(tr("Set up Touch ID"), m_helloSetupBanner);
+#elif defined(Q_OS_WIN)
+    m_helloSetupAction = new QAction(tr("Set up Windows Hello"), m_helloSetupBanner);
+#else
+    m_helloSetupAction = new QAction(tr("Set up Quick Unlock"), m_helloSetupBanner);
+#endif
+    m_helloSetupAction->setObjectName("qaflHelloSetupAction");
+    connect(m_helloSetupAction, &QAction::triggered, this, [this] { startQuickUnlockSetup(); });
+    m_helloSetupBanner->addAction(m_helloSetupAction);
 
     auto mainLayout = new QVBoxLayout();
     mainLayout->addWidget(m_messageWidget);
@@ -218,6 +239,7 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
         previewWidget();
     }
     Qafl::Layout::polishDatabaseWidget(m_mainSplitter, m_groupSplitter, m_previewSplitter, m_groupView, m_tagView, tagsTitle, m_entryView, mainLayout, hbox, m_messageWidget); // QAFL-HOOK: Qafl layout
+    mainLayout->insertWidget(0, m_helloSetupBanner);
     mainLayout->insertWidget(0, m_saveMessageWidget);
 
     m_databaseOpenWidget->setObjectName("databaseOpenWidget");
@@ -251,6 +273,11 @@ DatabaseWidget::DatabaseWidget(QSharedPointer<Database> db, QWidget* parent)
     connect(this, SIGNAL(currentChanged(int)), SLOT(emitCurrentModeChanged()));
     connect(this, SIGNAL(requestGlobalAutoType(const QString&)), parent, SLOT(performGlobalAutoType(const QString&)));
     connect(config(), &Config::changed, this, &DatabaseWidget::onConfigChanged);
+    connect(&Qafl::Settings::changes(), &Qafl::Settings::Changes::unlockPresetChanged, this, [this] {
+        if (Qafl::isActive() && Qafl::Settings::unlockPreset() == Qafl::Settings::UnlockPreset::Strict) {
+            dismissQuickUnlockSetup();
+        }
+    });
     // clang-format on
 
     connectDatabaseSignals();
@@ -301,6 +328,7 @@ DatabaseWidget::DatabaseWidget(const QString& filePath, QWidget* parent)
 
 DatabaseWidget::~DatabaseWidget()
 {
+    dismissQuickUnlockSetup();
 #ifdef KPXC_FEATURE_NETWORK
     detachCloudSync(); // QAFL-HOOK: stop background sync before clearing database
 #endif
@@ -607,6 +635,8 @@ void DatabaseWidget::onConfigChanged(Config::ConfigKey key)
         // Toggle the group splitter visibility and reset the size
         m_groupSplitter->setVisible(!config()->get(Config::GUI_HideGroupPanel).toBool());
         setSplitterSizes({{Config::GUI_SplitterState, QList<int>({})}});
+    } else if (key == Config::Security_QuickUnlock && !config()->get(Config::Security_QuickUnlock).toBool()) {
+        dismissQuickUnlockSetup();
     }
 }
 
@@ -633,6 +663,7 @@ bool DatabaseWidget::setEntryViewState(const QByteArray& state) const
 
 void DatabaseWidget::clearAllWidgets()
 {
+    dismissQuickUnlockSetup();
     if (m_editEntryWidget) {
         m_editEntryWidget->clear();
     }
@@ -1628,6 +1659,7 @@ void DatabaseWidget::loadDatabase(bool accepted)
     }
 
     if (accepted) {
+        const bool shouldOfferHelloSetup = openWidget->shouldOfferQuickUnlockSetup();
         emit databaseAboutToUnlock();
         replaceDatabase(openWidget->database());
         switchToMainView();
@@ -1656,6 +1688,7 @@ void DatabaseWidget::loadDatabase(bool accepted)
 #ifdef KPXC_FEATURE_SSHAGENT
         sshAgent()->databaseUnlocked(m_db);
 #endif
+        offerQuickUnlockSetupIfNeeded(shouldOfferHelloSetup);
         if (config()->get(Config::MinimizeAfterUnlock).toBool()) {
             getMainWindow()->minimizeOrHide();
         }
@@ -1919,6 +1952,8 @@ void DatabaseWidget::unlockDatabase(bool accepted)
         }
     }
 
+    const bool shouldOfferHelloSetup = senderDialog ? senderDialog->shouldOfferQuickUnlockSetup()
+                                                    : m_databaseOpenWidget->shouldOfferQuickUnlockSetup();
     emit databaseAboutToUnlock();
     QSharedPointer<Database> db;
     if (senderDialog) {
@@ -1942,6 +1977,7 @@ void DatabaseWidget::unlockDatabase(bool accepted)
 #ifdef KPXC_FEATURE_SSHAGENT
     sshAgent()->databaseUnlocked(m_db);
 #endif
+    offerQuickUnlockSetupIfNeeded(shouldOfferHelloSetup);
 
     if (config()->get(Config::MinimizeAfterUnlock).toBool()) {
         getMainWindow()->minimizeOrHide();
@@ -2609,7 +2645,7 @@ bool DatabaseWidget::lock()
     const QUuid lockedUuid = DatabaseOpenWidget::existingPublicUuid(m_db.data());
     endSearch();
     clearAllWidgets();
-    m_databaseOpenWidget->load(m_db->filePath(), true, lockedUuid);
+    m_databaseOpenWidget->load(m_db->filePath(), true, lockedUuid, true);
     setCurrentWidget(m_databaseOpenWidget);
 
     auto newDb = QSharedPointer<Database>::create(m_db->filePath());
@@ -3156,6 +3192,208 @@ void DatabaseWidget::hideMessage()
 {
     if (m_messageWidget->isVisible()) {
         m_messageWidget->animatedHide();
+    }
+}
+
+void DatabaseWidget::dismissQuickUnlockSetup()
+{
+    ++m_helloEnrollGeneration;
+    const bool wasEnrolling = m_enrollingHello;
+    const QUuid pendingUuid = m_pendingEnrollUuid;
+    m_enrollingHello = false;
+    m_pendingEnrollUuid = QUuid();
+    if (wasEnrolling && !pendingUuid.isNull()) {
+        try {
+            getQuickUnlock()->reset(pendingUuid);
+        } catch (...) {
+        }
+    }
+    if (m_helloSetupAction) {
+        m_helloSetupAction->setEnabled(true);
+    }
+    if (m_helloSetupBanner) {
+        m_helloSetupBanner->hideMessage();
+    }
+}
+
+void DatabaseWidget::offerQuickUnlockSetupIfNeeded(bool shouldOffer)
+{
+    if (!shouldOffer || isLocked() || !m_db || !m_db->key() || !m_helloSetupBanner) {
+        return;
+    }
+
+    bool enabledAndAvailable = false;
+    try {
+        if ((!Qafl::isActive() || Qafl::Settings::unlockPreset() != Qafl::Settings::UnlockPreset::Strict)
+            && config()->get(Config::Security_QuickUnlock).toBool()) {
+            enabledAndAvailable = getQuickUnlock()->isAvailable();
+        }
+    } catch (...) {
+        enabledAndAvailable = false;
+    }
+    if (!enabledAndAvailable) {
+        return;
+    }
+
+    const QUuid existingUuid = DatabaseOpenWidget::existingPublicUuid(m_db.data());
+    if (!existingUuid.isNull()) {
+        bool alreadyEnrolled = false;
+        try {
+            alreadyEnrolled = getQuickUnlock()->hasKey(existingUuid);
+        } catch (...) {
+            alreadyEnrolled = false;
+        }
+        if (alreadyEnrolled) {
+            return;
+        }
+    }
+
+    if (m_helloSetupAction) {
+        m_helloSetupAction->setEnabled(true);
+    }
+#if defined(Q_OS_MACOS)
+    const QString message = tr("Set up Touch ID so next time you can unlock with your fingerprint.");
+#elif defined(Q_OS_WIN)
+    const QString message =
+        tr("Set up Windows Hello so next time you can unlock with your face, fingerprint or PIN.");
+#else
+    const QString message = tr("Set up Quick Unlock so next time you can unlock faster.");
+#endif
+    m_helloSetupBanner->showMessage(message, MessageWidget::Information, MessageWidget::DisableAutoHide);
+}
+
+void DatabaseWidget::startQuickUnlockSetup()
+{
+    if (m_enrollingHello || isLocked() || !m_db || !m_db->key()) {
+        return;
+    }
+
+    QUuid uuid = DatabaseOpenWidget::existingPublicUuid(m_db.data());
+    bool needsPersistPublicUuid = false;
+    if (uuid.isNull()) {
+        if (m_db->formatVersion() >= KeePass2::FILE_VERSION_4) {
+            // Generate a candidate public UUID locally so cancelling or failing enrollment
+            // never mutates or dirties a clean KDBX 4 vault.
+            uuid = QUuid::createUuid();
+            needsPersistPublicUuid = true;
+        } else {
+            dismissQuickUnlockSetup();
+            return;
+        }
+    }
+
+    QByteArray keyData = m_db->key()->serialize();
+    const auto scrubKeyData = qScopeGuard([&keyData] {
+        if (!keyData.isEmpty() && keyData.isDetached()) {
+            Botan::secure_scrub_memory(keyData.data(), static_cast<size_t>(keyData.size()));
+        }
+        keyData.clear();
+    });
+    if (keyData.isEmpty()) {
+        dismissQuickUnlockSetup();
+        return;
+    }
+
+    m_enrollingHello = true;
+    m_pendingEnrollUuid = uuid;
+    const quint64 generation = ++m_helloEnrollGeneration;
+    if (m_helloSetupAction) {
+        m_helloSetupAction->setEnabled(false);
+    }
+    if (m_helloSetupBanner) {
+#if defined(Q_OS_MACOS)
+        m_helloSetupBanner->setText(tr("Setting up Touch ID…"));
+#elif defined(Q_OS_WIN)
+        m_helloSetupBanner->setText(tr("Setting up Windows Hello…"));
+#else
+        m_helloSetupBanner->setText(tr("Setting up Quick Unlock…"));
+#endif
+    }
+
+    const quintptr parentWinId = window() ? static_cast<quintptr>(window()->winId()) : 0;
+    QPointer<DatabaseWidget> self(this);
+    const QWeakPointer<Database> weakDb = m_db.toWeakRef();
+    auto onEnrollDone = [self, weakDb, generation, uuid, needsPersistPublicUuid](
+                            QuickUnlockInterface::Outcome outcome, const QString& err) {
+        auto targetDb = weakDb.toStrongRef();
+        if (!self || self->m_helloEnrollGeneration != generation || self->isLocked() || !targetDb
+            || self->m_db != targetDb) {
+            if (outcome == QuickUnlockInterface::Outcome::Success) {
+                try {
+                    getQuickUnlock()->reset(uuid);
+                } catch (...) {
+                }
+            }
+            return;
+        }
+        self->m_enrollingHello = false;
+        self->m_pendingEnrollUuid = QUuid();
+        if (self->m_helloSetupAction) {
+            self->m_helloSetupAction->setEnabled(true);
+        }
+        if (self->m_helloSetupBanner) {
+            self->m_helloSetupBanner->hideMessage();
+        }
+        if (outcome == QuickUnlockInterface::Outcome::Success) {
+            if (needsPersistPublicUuid) {
+                if (!self->m_db->publicCustomData().contains(QStringLiteral("KPXC_PUBLIC_UUID"))) {
+                    self->m_db->publicCustomData().insert(QStringLiteral("KPXC_PUBLIC_UUID"), uuid.toRfc4122());
+                    self->m_db->markAsModified();
+                } else if (DatabaseOpenWidget::existingPublicUuid(self->m_db.data()) != uuid) {
+                    try {
+                        getQuickUnlock()->reset(uuid);
+                    } catch (...) {
+                    }
+                    outcome = QuickUnlockInterface::Outcome::Error;
+                }
+            }
+            if (outcome == QuickUnlockInterface::Outcome::Success) {
+                if (self->m_databaseOpenWidget) {
+                    self->m_databaseOpenWidget->setLastPublicUuid(uuid);
+                }
+#if defined(Q_OS_MACOS)
+                const QString readyMsg = tr("Touch ID is set up. Next time you can unlock with your fingerprint.");
+#elif defined(Q_OS_WIN)
+                const QString readyMsg =
+                    tr("Windows Hello is set up. Next time you can unlock with your face, fingerprint or PIN.");
+#else
+                const QString readyMsg = tr("Quick Unlock is set up.");
+#endif
+                self->showMessage(readyMsg, MessageWidget::Positive, true, MessageWidget::DefaultAutoHideTimeout);
+                return;
+            }
+        }
+        if (outcome == QuickUnlockInterface::Outcome::UserCanceled) {
+            // Cancelled: keep the vault open with zero error banner.
+            return;
+        }
+        QString detail = err.trimmed();
+        while (detail.endsWith(QLatin1Char('.'))) {
+            detail.chop(1);
+        }
+#if defined(Q_OS_MACOS)
+        const QString fallback = detail.isEmpty()
+                                     ? tr("Couldn't set up Touch ID. Use your master password to unlock.")
+                                     : tr("Couldn't set up Touch ID (%1). Use your master password to unlock.")
+                                           .arg(detail);
+#elif defined(Q_OS_WIN)
+        const QString fallback = detail.isEmpty()
+                                     ? tr("Couldn't set up Windows Hello. Use your master password to unlock.")
+                                     : tr("Couldn't set up Windows Hello (%1). Use your master password to unlock.")
+                                           .arg(detail);
+#else
+        const QString fallback = detail.isEmpty()
+                                     ? tr("Couldn't set up Quick Unlock. Use your master password to unlock.")
+                                     : tr("Couldn't set up Quick Unlock (%1). Use your master password to unlock.")
+                                           .arg(detail);
+#endif
+        self->showMessage(fallback, MessageWidget::Warning, true, MessageWidget::LongAutoHideTimeout);
+    };
+
+    try {
+        getQuickUnlock()->setKeyAsync(uuid, keyData, parentWinId, onEnrollDone);
+    } catch (...) {
+        onEnrollDone(QuickUnlockInterface::Outcome::Error, {});
     }
 }
 
