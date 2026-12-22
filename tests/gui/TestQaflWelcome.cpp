@@ -965,6 +965,25 @@ private slots:
         QVERIFY(!enterComponent->isVisible());
         QVERIFY(usePassword->isVisible());
 
+        // The drive with the vault is unplugged: Hello succeeds but there is no file. The key must survive.
+        const QString awayPath = vaultPath + QStringLiteral(".away");
+        QVERIFY(QFile::rename(vaultPath, awayPath));
+        if (!pending) {
+            unlock->click();
+        }
+        QTRY_VERIFY(pending);
+        {
+            const auto done = std::move(pending);
+            pending = nullptr;
+            done(QuickUnlockInterface::Outcome::Success, {});
+        }
+        auto* message = open->findChild<MessageWidget*>("messageWidget");
+        QVERIFY(message);
+        QTRY_VERIFY(message->isVisible() && message->text().contains(QStringLiteral("hello-vault.kdbx")));
+        QVERIFY(hello->hasKey(uuid));
+        QCOMPARE(unlock->text(), QStringLiteral("Unlock with Windows Hello"));
+        QVERIFY(QFile::rename(awayPath, vaultPath));
+
         if (!open->isQuickUnlockPromptActive() && usePassword->isEnabled()) {
             usePassword->click();
         }
