@@ -22,6 +22,7 @@
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflType.h"
 
+#include "cloud/BackupHistory.h"
 #include "cloud/CloudSyncManager.h"
 #include "cloud/CloudSyncTypes.h"
 #include "cloud/DropboxProvider.h"
@@ -1068,6 +1069,17 @@ namespace Qafl::OpenFromCloud
                         if (!QDir().mkpath(destInfo.absolutePath())) {
                             self->setBusy(false);
                             self->setFeedback(Text::tr("Could not create destination folder for the vault."));
+                            return;
+                        }
+
+                        // "Replace" may drop edits that only the local file has: keep it among its backups.
+                        QString backupErr;
+                        if (destInfo.exists()
+                            && Qafl::Cloud::BackupHistory::createSnapshot(
+                                   targetLocalPath, false, Qafl::Cloud::BackupHistory::DefaultRetentionCount, &backupErr)
+                                   .isEmpty()) {
+                            self->setBusy(false);
+                            self->setFeedback(backupErr);
                             return;
                         }
 
