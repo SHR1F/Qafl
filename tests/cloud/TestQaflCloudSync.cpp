@@ -542,8 +542,13 @@ void TestQaflCloudSync::reattachFollowsReloadedDatabase()
     const QUuid uuid = QUuid::createUuid();
     addEntryWithUuid(reloadedDb.data(), uuid, QStringLiteral("AfterReload"));
     QVERIFY2(reloadedDb->save(Database::Atomic, {}, &err), qPrintable(err));
-    QTRY_VERIFY_WITH_TIMEOUT(vaultFileContainsEntry(remotePath, password, uuid), 10000);
-    QTRY_COMPARE(engine->state(), SyncState::Synced);
+    // Wait on the engine, not on the remote vault: opening a vault runs an event loop while the file is open,
+    // so the upload would start inside that open and Windows would refuse to replace the file.
+    QTRY_VERIFY2_WITH_TIMEOUT(engine->profile().lastSyncedHash == computeFileSha256(localPath),
+                              qPrintable(engine->lastError()),
+                              10000);
+    QCOMPARE(engine->state(), SyncState::Synced);
+    QVERIFY(vaultFileContainsEntry(remotePath, password, uuid));
 }
 
 void TestQaflCloudSync::oauthLoopbackPkceFlowAndStateCheck()
