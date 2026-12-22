@@ -2751,6 +2751,10 @@ void DatabaseWidget::reloadDatabaseFile(bool triggeredBySave)
         emit updateSyncProgress(100, tr("Reload successful"));
         reloadFinish(false);
 
+#ifdef KPXC_FEATURE_NETWORK
+        attachCloudSync(); // QAFL-HOOK: cloud sync must follow the reloaded database, the old one is released
+#endif
+
         // If triggered by save, attempt another save
         if (triggeredBySave) {
             save();

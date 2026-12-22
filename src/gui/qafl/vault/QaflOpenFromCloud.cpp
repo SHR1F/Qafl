@@ -889,7 +889,8 @@ namespace Qafl::OpenFromCloud
                                 self->m_activeTokens.refreshToken,
                                 [self, kind, gen](bool ok,
                                                   const Qafl::Cloud::OAuthTokenSet& refreshed,
-                                                  const QString& refreshErr) {
+                                                  const QString& refreshErr,
+                                                  bool /*retryLater*/) {
                                     if (!self || gen != self->m_listGeneration || self->selectedProvider() != kind) {
                                         return;
                                     }

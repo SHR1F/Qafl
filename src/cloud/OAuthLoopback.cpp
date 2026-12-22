@@ -514,11 +514,11 @@ namespace Qafl::Cloud
         QNetworkAccessManager* netMgr,
         const OAuthEndpointConfig& config,
         const QByteArray& refreshToken,
-        std::function<void(bool ok, const OAuthTokenSet& tokens, const QString& error)> cb)
+        std::function<void(bool ok, const OAuthTokenSet& tokens, const QString& error, bool retryLater)> cb)
     {
         if (!netMgr || refreshToken.isEmpty() || !isSafeHttpsEndpoint(config.tokenUrl, false, true)) {
             if (cb) {
-                cb(false, {}, QObject::tr("Cannot refresh token: invalid endpoint or missing refresh token."));
+                cb(false, {}, QObject::tr("Cannot refresh token: invalid endpoint or missing refresh token."), false);
             }
             return;
         }
@@ -552,10 +552,13 @@ namespace Qafl::Cloud
                 if (reply->error() != QNetworkReply::NoError || status < 200 || status >= 300) {
                     const QString oauthDetail = extractOAuthErrorDetail(payload);
                     const QString msg = oauthDetail.isEmpty() ? reply->errorString() : oauthDetail;
+                    // No HTTP status means no answer at all (offline, DNS, timeout, TLS).
+                    const bool retryLater = status == 0 || status == 429 || status >= 500;
                     if (cb) {
                         cb(false,
                            {},
-                           QObject::tr("Token refresh failed (HTTP %1): %2").arg(status).arg(msg));
+                           QObject::tr("Token refresh failed (HTTP %1): %2").arg(status).arg(msg),
+                           retryLater);
                     }
                     return;
                 }
@@ -564,13 +567,13 @@ namespace Qafl::Cloud
                 QString parseErr;
                 if (!parseTokenResponse(payload, refreshToken, tokens, parseErr)) {
                     if (cb) {
-                        cb(false, {}, parseErr);
+                        cb(false, {}, parseErr, false);
                     }
                     return;
                 }
                 tokens.clientSecret = savedSecret;
                 if (cb) {
-                    cb(true, tokens, {});
+                    cb(true, tokens, {}, false);
                 }
             });
     }

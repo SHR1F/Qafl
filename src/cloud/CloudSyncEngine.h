@@ -55,7 +55,7 @@ namespace Qafl::Cloud
         using TokenRefreshCallback = std::function<void(
             const SyncProfile&,
             const OAuthTokenSet&,
-            std::function<void(bool ok, const OAuthTokenSet& refreshed, const QString& error)>)>;
+            std::function<void(bool ok, const OAuthTokenSet& refreshed, const QString& error, bool retryLater)>)>;
         using MergeHookCallback = std::function<bool(const QSharedPointer<Database>& remoteDb,
                                                      int& changeCountOut,
                                                      QString& errorOut)>;
@@ -69,6 +69,7 @@ namespace Qafl::Cloud
         void setProfile(const SyncProfile& profile);
         const SyncProfile& profile() const;
 
+        /** Point the engine at @p db and listen to its saves (instead of the previous database's). */
         void setDatabase(QSharedPointer<Database> db);
         void setProvider(ICloudProvider* provider);
         void setEditGuard(EditGuardCallback guard);
@@ -106,6 +107,7 @@ namespace Qafl::Cloud
 
         void setState(SyncState next, const QString& detail = {});
         void beginSyncWithTokens();
+        void handleTokenRefresh(bool ok, const OAuthTokenSet& refreshed, const QString& error, bool retryLater);
         void runSyncCycle(const OAuthTokenSet& tokens);
         void uploadLocalCiphertext(const OAuthTokenSet& tokens,
                                    const QString& expectedRev,

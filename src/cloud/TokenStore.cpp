@@ -257,7 +257,19 @@ namespace Qafl::Cloud
         }
         QJsonObject map;
         if (!readStoreMap(map, errorOut)) {
-            return false;
+            // The file is there but its content can no longer be decrypted or parsed (Windows password
+            // reset by an admin, copied profile, damaged file). Keep a copy and start a fresh store, or
+            // no sign-in could ever be saved again. A file that can't even be opened is left alone.
+            const QString path = storageFilePath();
+            const QString asidePath = path + QStringLiteral(".unreadable");
+            QFile::remove(asidePath);
+            if (!QFile::copy(path, asidePath)) {
+                return false;
+            }
+            if (errorOut) {
+                errorOut->clear();
+            }
+            map = QJsonObject();
         }
 
         QJsonObject entry;

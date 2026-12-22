@@ -357,6 +357,195 @@ void TestQaflCloudSync::tokenStoreDpapiRoundTrip()
 #endif
     }
 
+void TestQaflCloudSync::tokenStoreRecoversFromUnreadableFile()
+{
+#ifdef Q_OS_WIN
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    TokenStore store(dir.path());
+
+    // Same header as a real store, but a payload this Windows account can't decrypt.
+    QVERIFY(QDir().mkpath(QFileInfo(store.storageFilePath()).absolutePath()));
+    const QByteArray unreadable = QByteArrayLiteral("QAFLTOK1-not-a-dpapi-blob");
+    QVERIFY(writeAllBytes(store.storageFilePath(), unreadable));
+    QVERIFY(!store.hasTokens(QStringLiteral("profile-1")));
+
+    OAuthTokenSet tokens;
+    tokens.accessToken = QByteArrayLiteral("fresh-access");
+    tokens.refreshToken = QByteArrayLiteral("fresh-refresh");
+    QString err;
+    QVERIFY2(store.saveTokens(QStringLiteral("profile-1"), tokens, &err), qPrintable(err));
+    const auto loaded = store.loadTokens(QStringLiteral("profile-1"), &err);
+    QVERIFY2(loaded.has_value(), qPrintable(err));
+    QCOMPARE(loaded->refreshToken, tokens.refreshToken);
+    QCOMPARE(readAllBytes(store.storageFilePath() + QStringLiteral(".unreadable")), unreadable);
+#else
+    QSKIP("Windows DPAPI token store test runs on Windows.");
+#endif
+}
+
+void TestQaflCloudSync::tokenRefreshWhileOfflineIsQueued()
+{
+    // Refresh: no answer and server trouble can be retried, a refused grant can't.
+    int status = 503;
+    MockHttpServer server([&status](const HttpRequest&) {
+        HttpResponse resp;
+        resp.status = status;
+        resp.statusText = QByteArrayLiteral("Status");
+        resp.body = QByteArrayLiteral("{\"error\":\"invalid_grant\"}");
+        return resp;
+    });
+    QVERIFY(server.start());
+
+    QNetworkAccessManager netMgr;
+    const auto refresh = [&netMgr](const QUrl& tokenUrl) {
+        OAuthEndpointConfig cfg;
+        cfg.tokenUrl = tokenUrl;
+        cfg.clientId = QStringLiteral("client");
+        QEventLoop loop;
+        QPair<bool, bool> result{true, false};
+        OAuthLoopback::refreshAccessToken(
+            &netMgr,
+            cfg,
+            QByteArrayLiteral("refresh"),
+            [&](bool ok, const OAuthTokenSet&, const QString&, bool retryLater) {
+                result = {ok, retryLater};
+                loop.quit();
+            });
+        loop.exec();
+        return result;
+    };
+    QCOMPARE(refresh(server.baseUrl()), qMakePair(false, true));
+    status = 400;
+    QCOMPARE(refresh(server.baseUrl()), qMakePair(false, false));
+
+    QTcpServer closedPort;
+    QVERIFY(closedPort.listen(QHostAddress::LocalHost, 0));
+    const QUrl closedUrl(QStringLiteral("http://127.0.0.1:%1").arg(closedPort.serverPort()));
+    closedPort.close();
+    QCOMPARE(refresh(closedUrl), qMakePair(false, true));
+
+#ifdef Q_OS_WIN
+    // Engine: an expired access token plus no network must wait and retry, not ask for a new sign-in.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString vaultPath = dir.filePath(QStringLiteral("Offline.kdbx"));
+    auto db = createSavedVault(vaultPath, QStringLiteral("OfflinePass-42!"), QStringLiteral("Entry"));
+
+    TokenStore store(dir.path());
+    OAuthTokenSet tokens;
+    tokens.accessToken = QByteArrayLiteral("old-access");
+    tokens.refreshToken = QByteArrayLiteral("refresh");
+    tokens.expiresAtUtc = QDateTime::currentDateTimeUtc().addSecs(-60);
+    QVERIFY(store.saveTokens(QStringLiteral("offline-1"), tokens));
+
+    DropboxProvider provider(&netMgr);
+    CloudSyncEngine engine(db, &provider, &store);
+    SyncProfile profile;
+    profile.profileId = QStringLiteral("offline-1");
+    profile.localFilePath = vaultPath;
+    profile.provider = ProviderType::Dropbox;
+    profile.enabled = true;
+    engine.setProfile(profile);
+
+    bool retryLater = true;
+    engine.setTokenRefreshCallback([&retryLater](const SyncProfile&, const OAuthTokenSet&, const auto& cb) {
+        cb(false, {}, QStringLiteral("no answer"), retryLater);
+    });
+    QSignalSpy expiredSpy(&engine, &CloudSyncEngine::authExpired);
+    engine.syncNow();
+    QCOMPARE(engine.state(), SyncState::OfflineQueued);
+    QCOMPARE(expiredSpy.count(), 0);
+
+    retryLater = false;
+    engine.syncNow();
+    QCOMPARE(engine.state(), SyncState::AuthExpired);
+    QCOMPARE(expiredSpy.count(), 1);
+#endif
+}
+
+void TestQaflCloudSync::dropboxHeaderEscapesNonAsciiNames()
+{
+    QList<QByteArray> apiArgs;
+    MockHttpServer server([&apiArgs](const HttpRequest& req) {
+        apiArgs.append(req.headers.value("dropbox-api-arg"));
+        HttpResponse resp;
+        resp.body = QByteArrayLiteral("{\"rev\":\"r1\"}");
+        return resp;
+    });
+    QVERIFY(server.start());
+
+    QNetworkAccessManager netMgr;
+    DropboxProvider dropbox(&netMgr);
+    OAuthTokenSet tokens;
+    tokens.accessToken = QByteArrayLiteral("mock-bearer");
+    SyncProfile profile;
+    profile.provider = ProviderType::Dropbox;
+    profile.remoteUrl = server.baseUrl().toString();
+    profile.remotePath = QStringLiteral("/Qafl/\u062E\u0632\u0646\u0629.kdbx");
+
+    QEventLoop loop;
+    dropbox.downloadFile(profile, tokens, [&loop](const SyncResult&) { loop.quit(); });
+    loop.exec();
+    dropbox.uploadFile(
+        profile, tokens, QByteArrayLiteral("bytes"), QString(), [&loop](const SyncResult&) { loop.quit(); });
+    loop.exec();
+
+    QCOMPARE(apiArgs.size(), 2);
+    for (const QByteArray& arg : std::as_const(apiArgs)) {
+        for (const char c : arg) {
+            QVERIFY2(c >= 0x20 && c < 0x7F, arg.constData());
+        }
+        // Still the same path once Dropbox reads the JSON.
+        QCOMPARE(QJsonDocument::fromJson(arg).object().value(QStringLiteral("path")).toString(), profile.remotePath);
+    }
+}
+
+void TestQaflCloudSync::reattachFollowsReloadedDatabase()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString password = QStringLiteral("ReloadPass-42!");
+    const QString localPath = dir.filePath(QStringLiteral("Reloaded.kdbx"));
+    const QString remotePath = dir.filePath(QStringLiteral("RemoteReloaded.kdbx"));
+    auto firstDb = createSavedVault(localPath, password, QStringLiteral("BaseEntry"));
+    QVERIFY(QFile::copy(localPath, remotePath));
+
+    CloudSyncManager mgr(nullptr, dir.filePath(QStringLiteral("cfg")));
+    SyncProfile profile;
+    profile.profileId = QStringLiteral("reload-1");
+    profile.localFilePath = localPath;
+    profile.remotePath = remotePath;
+    profile.provider = ProviderType::SyncedFolder;
+    profile.lastSyncedRev = QString::fromLatin1(computeFileSha256(remotePath));
+    profile.lastSyncedHash = computeFileSha256(localPath);
+    profile.enabled = true;
+    QString err;
+    QVERIFY2(mgr.upsertProfile(profile, &err), qPrintable(err));
+
+    auto* engine = mgr.attachDatabase(firstDb);
+    QVERIFY(engine);
+    engine->setDebounceMs(0);
+
+    // The file changed on disk, so the window reloads it into a new Database and lets go of the old one.
+    auto reloadedDb = QSharedPointer<Database>::create();
+    QVERIFY2(reloadedDb->open(localPath, makeKey(password), &err), qPrintable(err));
+    bool editing = true;
+    QCOMPARE(mgr.attachDatabase(reloadedDb, [&editing] { return editing; }), engine);
+    firstDb->releaseData();
+
+    // The new edit guard counts too.
+    engine->syncNow();
+    QVERIFY(engine->state() != SyncState::Error);
+    editing = false;
+
+    const QUuid uuid = QUuid::createUuid();
+    addEntryWithUuid(reloadedDb.data(), uuid, QStringLiteral("AfterReload"));
+    QVERIFY2(reloadedDb->save(Database::Atomic, {}, &err), qPrintable(err));
+    QTRY_VERIFY_WITH_TIMEOUT(vaultFileContainsEntry(remotePath, password, uuid), 10000);
+    QTRY_COMPARE(engine->state(), SyncState::Synced);
+}
+
 void TestQaflCloudSync::oauthLoopbackPkceFlowAndStateCheck()
     {
         QByteArray seenVerifier;

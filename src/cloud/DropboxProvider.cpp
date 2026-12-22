@@ -34,6 +34,27 @@
 
 namespace Qafl::Cloud
 {
+    namespace
+    {
+        // Dropbox reads the Dropbox-API-Arg header as ASCII only: 0x7F and everything beyond ASCII has to
+        // be a backslash-uXXXX escape, or a vault with an Arabic name is refused.
+        QByteArray asciiHeaderJson(const QJsonObject& arg)
+        {
+            const QString json = QString::fromUtf8(QJsonDocument(arg).toJson(QJsonDocument::Compact));
+            QByteArray out;
+            out.reserve(json.size());
+            for (const QChar ch : json) {
+                const ushort unit = ch.unicode();
+                if (unit < 0x7F) {
+                    out.append(static_cast<char>(unit));
+                } else {
+                    out.append("\\u").append(QByteArray::number(unit, 16).rightJustified(4, '0'));
+                }
+            }
+            return out;
+        }
+    } // namespace
+
     DropboxProvider::DropboxProvider(QNetworkAccessManager* netMgr, QObject* parent)
         : ICloudProvider(parent)
         , m_netMgr(netMgr)
@@ -243,7 +264,7 @@ namespace Qafl::Cloud
 
         QNetworkRequest req(url);
         req.setRawHeader(QByteArrayLiteral("Dropbox-API-Arg"),
-                         QJsonDocument(QJsonObject{{QStringLiteral("path"), remotePath}}).toJson(QJsonDocument::Compact));
+                         asciiHeaderJson(QJsonObject{{QStringLiteral("path"), remotePath}}));
         req.setTransferTimeout(60000);
         applyBearerAuth(req, tokens);
 
@@ -317,7 +338,7 @@ namespace Qafl::Cloud
 
         QNetworkRequest req(url);
         req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/octet-stream"));
-        req.setRawHeader(QByteArrayLiteral("Dropbox-API-Arg"), QJsonDocument(arg).toJson(QJsonDocument::Compact));
+        req.setRawHeader(QByteArrayLiteral("Dropbox-API-Arg"), asciiHeaderJson(arg));
         req.setTransferTimeout(60000);
         applyBearerAuth(req, tokens);
 
