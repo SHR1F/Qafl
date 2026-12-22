@@ -195,6 +195,7 @@ describe('two-step sign-in through the router', () => {
       clipboardClearSeconds: 30,
       siteLogins: vi.fn(async () => entries),
       summaryFor: vi.fn((uuid: string) => entries.find(entry => entry.uuid === uuid)),
+      offeredUrls: vi.fn((): string[] => []),
       entrySecrets: vi.fn(async (uuid: string) => ({ uuid, username: 'x', password: 'fixture-secret' })),
       findForSave: vi.fn(async () => []),
       popupHome: vi.fn(async () => ({ site: 'google.com', forSite: entries, favorites: [], recent: [] })),

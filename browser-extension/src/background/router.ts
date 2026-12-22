@@ -576,6 +576,7 @@ async function handlePageEvent(
       // Warm the native desktop link as soon as a tab shows a sign-in form so
       // the inline menu and popup never wait for a cold start.
       void deps.session.warm?.(url).catch(() => {});
+      if (message.afterSubmit !== true) await deps.pipeline.onPageFields(context.tabId, frame).catch(() => {});
       // The next step of a sign-in the person started with one pick.
       await deps.autoSignIn?.fieldsDetected(context.tabId, frame).catch(() => undefined);
       return true;
@@ -591,7 +592,9 @@ async function handlePageEvent(
         const hints = await signInsOf(deps).hints(context.tabId, url);
         username = hints.pageAccount ?? hints.pickedUsername ?? hints.identifier ?? '';
       }
-      deps.pipeline.onLoginSubmitted(context.tabId, { url, username, password });
+      deps.pipeline.onLoginSubmitted(context.tabId, {
+        url, username, password, intent: message.intent as FormIntent,
+      });
       return true;
     }
     case 'loginSucceeded':

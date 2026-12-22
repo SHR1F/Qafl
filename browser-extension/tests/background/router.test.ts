@@ -39,6 +39,7 @@ function fakeSession() {
     saveLogin: vi.fn(async () => {}),
     showEntry: vi.fn(async () => {}),
     summaryFor: vi.fn(() => summary),
+    offeredUrls: vi.fn((): string[] => []),
     findForSave: vi.fn(async () => []),
     getState: vi.fn(() => unlockedState),
     passkey: vi.fn(async () => ({ type: 'public-key', id: 'cred-1' })),

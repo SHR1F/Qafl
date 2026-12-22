@@ -35,6 +35,7 @@ function worker(area: KeyValueArea, reply: unknown = true) {
   const session = {
     siteLogins: vi.fn(async () => [summary]),
     summaryFor: vi.fn(() => summary),
+    offeredUrls: vi.fn((): string[] => []),
     entrySecrets: vi.fn(async (uuid: string) => ({ uuid, username: 'alice', password: 'fixture-secret' })),
   };
   const frames = new FrameRegistry(area);

@@ -211,6 +211,11 @@ export class AutoSignIn {
   private async step(
     tabId: number, frame: { frameId: number; url: string; intent: FormIntent; kinds: FieldKind[]; account?: string },
   ): Promise<FillOutcome | undefined> {
+    if (frame.frameId !== 0) {
+      // An embedded frame of another site (an ad, a chat, a second login) has no say in this sign-in.
+      const current = await this.runs.get(String(tabId));
+      if (current && current.site !== registrableDomain(frame.url)) return undefined;
+    }
     const run = await this.live(tabId, frame.url);
     if (!run) return undefined;
     if (frame.intent === 'signup' || frame.intent === 'changePassword') {

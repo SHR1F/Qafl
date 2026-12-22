@@ -32,6 +32,7 @@ function setup(options: {
 } = {}) {
   const storage = fakeStorage();
   const sent: Array<{ tabId: number; draft: SaveDraft }> = [];
+  const withdrawn: number[] = [];
   let current = options.now?.() ?? 1_000_000;
   const pipeline = new SavePipeline({
     session: {
@@ -42,10 +43,13 @@ function setup(options: {
     sendToTopFrame: async (tabId, draft) => {
       sent.push({ tabId, draft });
     },
+    withdraw: async tabId => {
+      withdrawn.push(tabId);
+    },
     now: () => current,
   });
   return {
-    pipeline, storage, sent,
+    pipeline, storage, sent, withdrawn,
     advance: (ms: number) => {
       current += ms;
     },
@@ -213,5 +217,68 @@ describe('save pipeline', () => {
     // Calling onTabComplete a second time does not re-show an already delivered draft.
     await pipeline.onTabComplete(42);
     expect(delivered).toHaveLength(1);
+  });
+
+  it('treats the same account in other letters or with spaces as already saved', async () => {
+    const { pipeline, sent } = setup({
+      existing: [{ uuid: 'u1', username: 'Alice@Mail.example', password: 'secret' }],
+    });
+    pipeline.onLoginSubmitted(42, { url: signIn, username: ' alice@mail.example', password: 'secret' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent).toEqual([]);
+
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice@mail.example ', password: 'changed' });
+    await pipeline.onLoginSucceeded(42);
+    expect(sent[0].draft).toMatchObject({ updateUuid: 'u1', username: 'Alice@Mail.example', password: 'changed' });
+  });
+
+  describe('the page after the sign-in is the sign-in form again', () => {
+    const form = { url: signIn, intent: 'login' as const, kinds: ['username' as const, 'password' as const] };
+    const submit = (pipeline: SavePipeline, intent: 'login' | 'signup' | 'changePassword' = 'login') =>
+      pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'typo', intent });
+
+    it('withdraws the draft, the shown prompt included', async () => {
+      const { pipeline, withdrawn } = setup();
+      submit(pipeline);
+      await pipeline.onNavigation(42);
+      expect(await pipeline.getDraft(42)).toBeDefined();
+      await pipeline.onPageFields(42, form);
+      expect(await pipeline.getDraft(42)).toBeUndefined();
+      expect(withdrawn).toEqual([42]);
+    });
+
+    it('offers nothing when the form is back before the vault answered', async () => {
+      const { pipeline, sent } = setup();
+      submit(pipeline);
+      const offered = pipeline.onNavigation(42);
+      await pipeline.onPageFields(42, form);
+      await offered;
+      expect(sent).toEqual([]);
+      expect(await pipeline.getDraft(42)).toBeUndefined();
+    });
+
+    it('keeps the draft after signing up or changing a password, on another site and for a code step', async () => {
+      for (const intent of ['signup', 'changePassword'] as const) {
+        const { pipeline } = setup();
+        submit(pipeline, intent);
+        await pipeline.onNavigation(42);
+        await pipeline.onPageFields(42, form);
+        expect(await pipeline.getDraft(42)).toBeDefined();
+      }
+      const { pipeline } = setup();
+      submit(pipeline);
+      await pipeline.onNavigation(42);
+      await pipeline.onPageFields(42, { ...form, url: 'https://other.example/login' });
+      await pipeline.onPageFields(42, { url: signIn, intent: 'otp', kinds: ['otp'] });
+      expect(await pipeline.getDraft(42)).toBeDefined();
+    });
+
+    it('keeps a draft the page itself confirmed', async () => {
+      const { pipeline } = setup();
+      submit(pipeline);
+      await pipeline.onLoginSucceeded(42);
+      await pipeline.onPageFields(42, form);
+      expect(await pipeline.getDraft(42)).toBeDefined();
+    });
   });
 });

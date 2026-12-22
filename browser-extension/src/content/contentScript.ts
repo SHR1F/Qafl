@@ -264,6 +264,7 @@ function start() {
       sendPageEvent({
         type: 'fieldsDetected', intent: snapshot.intent, kinds: snapshot.kinds,
         ...(account ? { account } : {}),
+        ...(submittedHere ? { afterSubmit: true } : {}),
       });
     }
     // Warm the match count so opening the menu on focus is instant.
@@ -283,6 +284,9 @@ function start() {
   function recalledIdentifier(): string {
     return rememberedIdentifier && rememberedIdentifier.until > Date.now() ? rememberedIdentifier.value : '';
   }
+
+  /** Whether a login was submitted while this page (this content script) has been open. */
+  let submittedHere = false;
 
   /** Sends identifierEntered / loginSubmitted and starts the outcome watch. */
   function captureSubmit(scope: ParentNode, anchor?: HTMLInputElement): boolean {
@@ -309,6 +313,7 @@ function start() {
     // Snapshot errors synchronously, before the page's own submit handler.
     const snapshot = captureErrorSnapshot(document, loginFields, scope);
     const eventIntent = intent;
+    submittedHere = true;
     sendPageEvent({
       type: 'loginSubmitted', url: location.href, username, password, intent: eventIntent,
     });
@@ -584,6 +589,10 @@ function start() {
     if (message.type === 'saveDraft') {
       const draft: SaveDraft = message.draft;
       if (!settings || (settings.offerToSave && !siteListed(settings.neverSaveSites))) showSavePrompt(draft);
+      return;
+    }
+    if (message.type === 'withdrawDraft') {
+      closeSavePrompt({ notify: false });
       return;
     }
     if (message.type === 'fill' || message.type === 'fillGenerated') {

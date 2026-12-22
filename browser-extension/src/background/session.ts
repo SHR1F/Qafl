@@ -79,6 +79,8 @@ export interface SessionDeps {
 const DEFAULT_CLIPBOARD_SECONDS = 30;
 const DEFAULT_UNLOCK_TIMEOUT_MS = 60_000;
 const SUMMARY_CACHE_TTL_MS = 5_000;
+/** Page addresses remembered per item; the last few are all a fill needs. */
+const MAX_OFFERED_URLS = 20;
 // Optional clipboard-timeout fields a protocol-2 desktop may report in its
 // qafl-capabilities reply; the spec fixes only protocol/appVersion/features,
 // so several spellings are accepted and 30 s is the default.
@@ -216,6 +218,8 @@ export class Session {
   private connection: Connection = { kind: 'disconnected', reason: 'noHost' };
   private state: SessionState = this.buildState();
   private summaries = new Map<string, EntrySummary>();
+  /** Page addresses the desktop itself listed an item for: its own rules, additional addresses included. */
+  private offered = new Map<string, string[]>();
   private siteUrls = new Map<string, string>();
   private homeAllCache?: { entries: EntrySummary[]; fetchedAt: number };
   private siteCache = new Map<string, { entries: EntrySummary[]; fetchedAt: number }>();
@@ -617,6 +621,11 @@ export class Session {
     return summary ? { ...summary } : undefined;
   }
 
+  /** Pages the desktop listed this item for, newest last. */
+  offeredUrls(uuid: string): readonly string[] {
+    return this.offered.get(uuid) ?? [];
+  }
+
   // -------------------------------------------------------------------------
 
   private isFresh(entry: { fetchedAt: number } | undefined): entry is { entries: EntrySummary[]; fetchedAt: number } {
@@ -716,6 +725,7 @@ export class Session {
 
   private clearDataCaches(): void {
     this.summaries.clear();
+    this.offered.clear();
     this.siteUrls.clear();
     this.homeAllCache = undefined;
     this.siteCache.clear();
@@ -999,6 +1009,10 @@ export class Session {
       this.summaries.set(entry.uuid, entry);
       const siteUrl = url ?? entry.url;
       if (siteUrl) this.siteUrls.set(entry.uuid, siteUrl);
+      if (url) {
+        const known = (this.offered.get(entry.uuid) ?? []).filter(address => address !== url);
+        this.offered.set(entry.uuid, [...known, url].slice(-MAX_OFFERED_URLS));
+      }
     }
   }
 
