@@ -49,6 +49,11 @@ private slots:
     void cloudOnlyDetachPreservesUnsyncedCacheAndPurgesSynced();
     void retiredCloudCachePathRedirectsAfterCloudToLocalMigration();
     void fastForwardNeverLosesLocalEdits();
+    void deletionsReachTheOtherDevice();
+    void restoredItemsSurviveOlderDeletions();
+    void unreadableRemoteIsKeptOnce();
+    void pruningLeavesOtherFilesAlone();
+    void restoredCopyLandsBesideTheVault();
 
 private:
     QTemporaryDir m_configDir;

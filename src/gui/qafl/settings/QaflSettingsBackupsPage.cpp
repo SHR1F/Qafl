@@ -30,6 +30,7 @@
 #include "gui/styles/qafl/QaflType.h"
 
 #include "autotype/AutoType.h"
+#include "cloud/BackupNames.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
 #include "core/Database.h"
@@ -283,10 +284,7 @@ namespace Qafl::SettingsPages
                     if (srcPath.isEmpty() || !QFileInfo::exists(srcPath)) {
                         return;
                     }
-                    const QFileInfo srcInfo(srcPath);
-                    const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss"));
-                    const QString copyPath = srcInfo.dir().filePath(
-                        QStringLiteral("%1-restored-copy-%2.kdbx").arg(srcInfo.completeBaseName(), stamp));
+                    const QString copyPath = Qafl::Cloud::BackupNames::restoredCopyPath(srcPath);
                     // Copy off the GUI thread: a backup on a slow or synced drive can take a while.
                     m_restoreBackupButton->setEnabled(false);
                     auto* watcher = new QFutureWatcher<bool>(this);
@@ -297,6 +295,10 @@ namespace Qafl::SettingsPages
                             m_restoreBackupButton->setEnabled(m_backupList && m_backupList->currentItem());
                         }
                         if (!copied) {
+                            QMessageBox::warning(m_dialog,
+                                                 Text::tr("Restore as a copy"),
+                                                 Text::tr("Could not copy the backup. Check that the vault's folder "
+                                                          "allows saving and has free space."));
                             return;
                         }
                         if (auto* mw = qobject_cast<MainWindow*>(m_dialog->window())) {
@@ -1438,23 +1440,7 @@ namespace Qafl::SettingsPages
                         if (!resolvedPatternAbs.isEmpty() && abs.compare(resolvedPatternAbs, Qt::CaseInsensitive) == 0) {
                             return true;
                         }
-                        const QString name = candidate.fileName();
-                        if (!name.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
-                            return false;
-                        }
-                        if (name.compare(basePrefix + QStringLiteral(".kdbx"), Qt::CaseInsensitive) == 0) {
-                            return false;
-                        }
-                        if (inRollingDir) {
-                            return name.startsWith(basePrefix + QLatin1Char('_'), Qt::CaseInsensitive);
-                        }
-                        if (name.compare(basePrefix + QStringLiteral(".old.kdbx"), Qt::CaseInsensitive) == 0) {
-                            return true;
-                        }
-                        return name.startsWith(basePrefix + QLatin1Char('_'), Qt::CaseInsensitive)
-                               || name.startsWith(basePrefix + QLatin1Char('.'), Qt::CaseInsensitive)
-                               || name.startsWith(basePrefix + QStringLiteral("-backup"), Qt::CaseInsensitive)
-                               || name.startsWith(basePrefix + QStringLiteral("-restored-copy-"), Qt::CaseInsensitive);
+                        return Qafl::Cloud::BackupNames::isBackupOf(basePrefix, candidate.fileName(), inRollingDir);
                     };
 
                     for (const auto& [dir, inRollingDir] : dirs) {

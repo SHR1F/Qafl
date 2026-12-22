@@ -1835,9 +1835,12 @@ bool DatabaseWidget::mergeRemoteDatabase(const QSharedPointer<Database>& remoteD
     });
 #endif
 
+#ifdef KPXC_FEATURE_NETWORK
+    changeCountOut = Qafl::Cloud::CloudSyncEngine::mergeRemoteInto(remoteDb.data(), m_db.data());
+#else
     Merger merger(remoteDb.data(), m_db.data());
-    const auto changes = merger.merge();
-    changeCountOut = static_cast<int>(changes.size());
+    changeCountOut = static_cast<int>(merger.merge().size());
+#endif
 
     if (changeCountOut > 0 || m_db->isModified()) {
         const bool saved = m_db->filePath().isEmpty() ? saveAs() : performSave(errorOut);

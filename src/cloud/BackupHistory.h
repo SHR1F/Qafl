@@ -54,6 +54,13 @@ namespace Qafl::Cloud
 
         static int pruneOldBackups(const QString& vaultFilePath, int maxRetained = DefaultRetentionCount);
 
+        /**
+         * Keep a remote version that the current key can't open, once per version. These copies are not
+         * counted as backups, so they never push a real one out.
+         */
+        static QString
+        saveConflictCopy(const QString& vaultFilePath, const QString& remoteCopyPath, QString* errorOut = nullptr);
+
         static QString restoreAsCopy(const QString& backupFilePath,
                                      const QString& destinationDir = {},
                                      QString* errorOut = nullptr);

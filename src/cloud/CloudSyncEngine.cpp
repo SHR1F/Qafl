@@ -20,7 +20,10 @@
 #include "BackupHistory.h"
 #include "TokenStore.h"
 
+#include "core/Clock.h"
 #include "core/Database.h"
+#include "core/Entry.h"
+#include "core/Group.h"
 #include "core/Merger.h"
 #include "keys/ChallengeResponseKey.h"
 #include "keys/CompositeKey.h"
@@ -30,6 +33,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QTemporaryDir>
@@ -58,7 +62,61 @@ namespace Qafl::Cloud
             }
             return cloned;
         }
+
+        // Deletions win over anything older than them. Two cases must not count as "older":
+        // - The item is in the vault although the same vault says it was deleted: an earlier sync brought
+        //   it back. It is visible to the user, so it stays until they delete it again.
+        // - The item was taken out of the recycle bin after another device emptied its own bin. A move
+        //   alone does not change the modification time.
+        template <typename Item>
+        void keepRestoredItem(Item* item, const Database* db, const QHash<QUuid, QDateTime>& deletions)
+        {
+            const auto deleted = deletions.constFind(item->uuid());
+            TimeInfo timeInfo = item->timeInfo();
+            if (deleted == deletions.constEnd() || timeInfo.lastModificationTime() > *deleted) {
+                return;
+            }
+            if (db->containsDeletedObject(item->uuid())) {
+                timeInfo.setLastModificationTime(Clock::currentDateTimeUtc());
+            } else if (timeInfo.locationChanged() > *deleted && !item->isRecycled()) {
+                timeInfo.setLastModificationTime(timeInfo.locationChanged());
+            } else {
+                return;
+            }
+            item->setTimeInfo(timeInfo);
+        }
     } // namespace
+
+    int CloudSyncEngine::mergeRemoteInto(Database* remoteDb, Database* localDb)
+    {
+        QHash<QUuid, QDateTime> deletions;
+        for (const Database* db : {static_cast<const Database*>(remoteDb), static_cast<const Database*>(localDb)}) {
+            for (const DeletedObject& object : db->deletedObjects()) {
+                const auto known = deletions.constFind(object.uuid);
+                if (known == deletions.constEnd() || object.deletionTime < *known) {
+                    deletions.insert(object.uuid, object.deletionTime);
+                }
+            }
+        }
+        if (!deletions.isEmpty()) {
+            for (Database* db : {remoteDb, localDb}) {
+                const auto entries = db->rootGroup()->entriesRecursive(false);
+                for (Entry* entry : entries) {
+                    keepRestoredItem(entry, db, deletions);
+                }
+                const auto groups = db->rootGroup()->groupsRecursive(false);
+                for (Group* group : groups) {
+                    keepRestoredItem(group, db, deletions);
+                }
+            }
+        }
+
+        // Both files are the same vault, so deletions have to travel too. The default mode ignores them
+        // and brings every permanently deleted item back from the other device.
+        Merger merger(remoteDb, localDb);
+        merger.setForcedMergeMode(Group::Synchronize);
+        return static_cast<int>(merger.merge().size());
+    }
 
     CloudSyncEngine::CloudSyncEngine(QSharedPointer<Database> db,
                                      ICloudProvider* provider,
@@ -708,14 +766,7 @@ namespace Qafl::Cloud
         if (!remoteDb->open(tempRemotePath, keyCopy, &openErr)) {
             // Remote vault could not be decrypted (e.g. master password changed on another device).
             // Save a safe copy into .qafl-backups/ so the user can open or merge it manually.
-            const QString backupDir = BackupHistory::backupDirectoryFor(localPath);
-            QDir().mkpath(backupDir);
-            const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss"));
-            const QString conflictPath = QDir(backupDir).filePath(
-                QStringLiteral("%1_cloud-conflict_%2.kdbx").arg(QFileInfo(localPath).completeBaseName(), stamp));
-            if (BackupHistory::verifiedCopy(tempRemotePath, conflictPath)) {
-                conflictCopyPathOut = conflictPath;
-            }
+            conflictCopyPathOut = BackupHistory::saveConflictCopy(localPath, tempRemotePath);
             errorOut = tr("Could not unlock the remote vault with your current key: %1").arg(openErr);
             return false;
         }
@@ -763,9 +814,7 @@ namespace Qafl::Cloud
         }
 
         // Default in-place entry-level timestamp merge using KeePassXC's Merger.
-        Merger merger(remoteDb.data(), m_db.data());
-        const auto changes = merger.merge();
-        changeCountOut = static_cast<int>(changes.size());
+        changeCountOut = mergeRemoteInto(remoteDb.data(), m_db.data());
 
         if (effectiveFastForward && changeCountOut == 0) {
             // Identical logical content, but remote ciphertext had a new header/rev: still save or adopt.

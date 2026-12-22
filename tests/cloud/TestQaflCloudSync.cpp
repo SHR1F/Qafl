@@ -18,6 +18,7 @@
 #include "TestQaflCloudSync.h"
 
 #include "cloud/BackupHistory.h"
+#include "cloud/BackupNames.h"
 #include "cloud/CloudSyncEngine.h"
 #include "cloud/CloudSyncManager.h"
 #include "cloud/CloudSyncTypes.h"
@@ -1879,5 +1880,205 @@ void TestQaflCloudSync::fastForwardNeverLosesLocalEdits()
                      "uploaded ciphertext must contain the local entry");
         }
     }
+
+namespace
+{
+    // An item last touched @p ageSecs ago, so a deletion made now is clearly newer.
+    void setAge(Entry* entry, int ageSecs)
+    {
+        TimeInfo times = entry->timeInfo();
+        const QDateTime when = QDateTime::currentDateTimeUtc().addSecs(-ageSecs);
+        times.setCreationTime(when);
+        times.setLastModificationTime(when);
+        times.setLocationChanged(when);
+        entry->setTimeInfo(times);
+    }
+
+    SyncProfile syncedFolderProfile(const QString& localPath, const QString& remotePath, const QByteArray& baseHash)
+    {
+        SyncProfile profile;
+        profile.profileId = QStringLiteral("deletions");
+        profile.localFilePath = localPath;
+        profile.remotePath = remotePath;
+        profile.provider = ProviderType::SyncedFolder;
+        profile.lastSyncedRev = QString::fromLatin1(baseHash);
+        profile.lastSyncedHash = baseHash;
+        profile.enabled = true;
+        return profile;
+    }
+} // namespace
+
+void TestQaflCloudSync::deletionsReachTheOtherDevice()
+{
+    const QString password = QStringLiteral("DeletePass-42!");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString localPath = dir.filePath(QStringLiteral("Local.kdbx"));
+    const QString remotePath = dir.filePath(QStringLiteral("Remote.kdbx"));
+
+    const QUuid deletedThere = QUuid::createUuid();
+    const QUuid deletedHere = QUuid::createUuid();
+    const QUuid editedHere = QUuid::createUuid();
+    auto localDb = createSavedVault(localPath, password, QStringLiteral("BaseEntry"));
+    for (const QUuid& uuid : {deletedThere, deletedHere, editedHere}) {
+        setAge(addEntryWithUuid(localDb.data(), uuid, QStringLiteral("Item")), 3600);
+    }
+    QString err;
+    QVERIFY2(localDb->save(Database::Atomic, {}, &err), qPrintable(err));
+    QVERIFY(QFile::copy(localPath, remotePath));
+    const QByteArray baseHash = computeFileSha256(localPath);
+
+    // The other device deletes two items for good.
+    {
+        auto remoteDb = QSharedPointer<Database>::create();
+        QVERIFY2(remoteDb->open(remotePath, makeKey(password), &err), qPrintable(err));
+        delete remoteDb->rootGroup()->findEntryByUuid(deletedThere);
+        delete remoteDb->rootGroup()->findEntryByUuid(editedHere);
+        QVERIFY2(remoteDb->save(Database::Atomic, {}, &err), qPrintable(err));
+    }
+    // This one deletes another, and edits one of those two after it was deleted there.
+    delete localDb->rootGroup()->findEntryByUuid(deletedHere);
+    setAge(localDb->rootGroup()->findEntryByUuid(editedHere), -60);
+    QVERIFY2(localDb->save(Database::Atomic, {}, &err), qPrintable(err));
+
+    SyncedFolderProvider provider;
+    CloudSyncEngine engine(localDb, &provider, nullptr);
+    engine.setProfile(syncedFolderProfile(localPath, remotePath, baseHash));
+    engine.syncNow();
+    QVERIFY2(engine.state() == SyncState::Synced, qPrintable(engine.lastError()));
+
+    for (const QString& path : {localPath, remotePath}) {
+        QVERIFY(!vaultFileContainsEntry(path, password, deletedThere));
+        QVERIFY(!vaultFileContainsEntry(path, password, deletedHere));
+        QVERIFY(vaultFileContainsEntry(path, password, editedHere));
+    }
+}
+
+void TestQaflCloudSync::restoredItemsSurviveOlderDeletions()
+{
+    const QDateTime deletedAt = QDateTime::currentDateTimeUtc().addSecs(-600);
+    const auto newDb = [] {
+        auto db = QSharedPointer<Database>::create();
+        db->setKey(makeKey(QStringLiteral("RestorePass-42!")));
+        return db;
+    };
+
+    // Brought back by an earlier sync: in the vault, although the vault itself recorded the deletion.
+    {
+        auto localDb = newDb();
+        auto remoteDb = newDb();
+        const QUuid uuid = QUuid::createUuid();
+        for (const auto& db : {localDb, remoteDb}) {
+            setAge(addEntryWithUuid(db.data(), uuid, QStringLiteral("CameBack")), 3600);
+        }
+        localDb->addDeletedObject({uuid, deletedAt});
+        CloudSyncEngine::mergeRemoteInto(remoteDb.data(), localDb.data());
+        QVERIFY(localDb->rootGroup()->findEntryByUuid(uuid));
+        QVERIFY(!localDb->containsDeletedObject(uuid));
+    }
+
+    // Moved here after the other device deleted it: kept. Moved before that: deleted.
+    for (const bool movedAfter : {true, false}) {
+        auto localDb = newDb();
+        auto remoteDb = newDb();
+        const QUuid uuid = QUuid::createUuid();
+        auto* entry = addEntryWithUuid(localDb.data(), uuid, QStringLiteral("Moved"));
+        setAge(entry, 3600);
+        TimeInfo times = entry->timeInfo();
+        times.setLocationChanged(deletedAt.addSecs(movedAfter ? 60 : -60));
+        entry->setTimeInfo(times);
+        remoteDb->addDeletedObject({uuid, deletedAt});
+        CloudSyncEngine::mergeRemoteInto(remoteDb.data(), localDb.data());
+        QCOMPARE(localDb->rootGroup()->findEntryByUuid(uuid) != nullptr, movedAfter);
+    }
+}
+
+void TestQaflCloudSync::unreadableRemoteIsKeptOnce()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString localPath = dir.filePath(QStringLiteral("Mine.kdbx"));
+    const QString remotePath = dir.filePath(QStringLiteral("Remote.kdbx"));
+    auto localDb = createSavedVault(localPath, QStringLiteral("OldPass-42!"), QStringLiteral("Entry"));
+    createSavedVault(remotePath, QStringLiteral("NewPass-42!"), QStringLiteral("Entry"));
+
+    MockSyncProvider provider;
+    provider.remoteCiphertext = readAllBytes(remotePath);
+    provider.meta.exists = true;
+    provider.meta.etagOrRev = QStringLiteral("rev-2");
+    CloudSyncEngine engine(localDb, &provider, nullptr);
+    engine.setProfile(syncedFolderProfile(localPath, remotePath, computeFileSha256(localPath)));
+
+    const auto conflictCopies = [&localPath] {
+        return QDir(BackupHistory::backupDirectoryFor(localPath))
+            .entryList({QStringLiteral("Mine_cloud-conflict_*.kdbx")}, QDir::Files);
+    };
+    engine.syncNow();
+    QCOMPARE(engine.state(), SyncState::ConflictNeedsUser);
+    QCOMPARE(conflictCopies().size(), 1);
+    engine.syncNow();
+    engine.syncNow();
+    QCOMPARE(conflictCopies().size(), 1);
+
+    // A new remote version is a new copy.
+    createSavedVault(remotePath, QStringLiteral("NewPass-42!"), QStringLiteral("Changed"));
+    provider.remoteCiphertext = readAllBytes(remotePath);
+    engine.syncNow();
+    QCOMPARE(conflictCopies().size(), 2);
+}
+
+void TestQaflCloudSync::pruningLeavesOtherFilesAlone()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString vaultPath = dir.filePath(QStringLiteral("Personal.kdbx"));
+    const QString otherVault = dir.filePath(QStringLiteral("Personal_Work.kdbx"));
+    createSavedVault(vaultPath, QStringLiteral("PrunePass-42!"), QStringLiteral("Mine"));
+    createSavedVault(otherVault, QStringLiteral("PrunePass-42!"), QStringLiteral("Work"));
+
+    const QString otherSnapshot = BackupHistory::createSnapshot(otherVault);
+    QVERIFY(!otherSnapshot.isEmpty());
+    const QDir rolling(BackupHistory::backupDirectoryFor(vaultPath));
+    const QString conflictCopy = rolling.filePath(QStringLiteral("Personal_cloud-conflict_20261201-101010.kdbx"));
+    QVERIFY(QFile::copy(vaultPath, conflictCopy));
+    // Older versions put "Restore as a copy" in this folder.
+    const QString workingCopy =
+        rolling.filePath(QStringLiteral("Personal_20261201-101010-000-restored-copy-20261202-101010.kdbx"));
+    QVERIFY(QFile::copy(vaultPath, workingCopy));
+
+    for (int i = 0; i < 4; ++i) {
+        QVERIFY(!BackupHistory::createSnapshot(vaultPath, i % 2 == 0, 2).isEmpty());
+        QTest::qWait(5);
+    }
+    QVERIFY(QFileInfo::exists(otherSnapshot));
+    QVERIFY(QFileInfo::exists(conflictCopy));
+    QVERIFY(QFileInfo::exists(workingCopy));
+    QCOMPARE(rolling.entryList({QStringLiteral("*.kdbx")}, QDir::Files).size(), 5);
+
+    // Neither the other vault nor its backups are offered as backups of this one.
+    const auto backups = BackupHistory::listBackups(vaultPath);
+    QCOMPARE(backups.size(), 4);
+    for (const auto& backup : backups) {
+        QVERIFY2(!backup.fileName.startsWith(QStringLiteral("Personal_Work")), qPrintable(backup.fileName));
+    }
+}
+
+void TestQaflCloudSync::restoredCopyLandsBesideTheVault()
+{
+    using namespace Qafl::Cloud;
+    QCOMPARE(QFileInfo(BackupNames::restoredCopyPath(QStringLiteral("/v/.qafl-backups/Home_20261201-101010-000.kdbx")))
+                 .dir()
+                 .dirName(),
+             QStringLiteral("v"));
+
+    const QString base = QStringLiteral("Home (new)");
+    QVERIFY(BackupNames::isBackupOf(base, QStringLiteral("Home (new)_06_12_2026_10-11-12.kdbx"), false));
+    QVERIFY(BackupNames::isBackupOf(base, QStringLiteral("Home (new)_2026-12-06.kdbx"), false));
+    QVERIFY(BackupNames::isBackupOf(base, QStringLiteral("Home (new)_backup.kdbx"), false));
+    QVERIFY(BackupNames::isBackupOf(base, QStringLiteral("home (new).old.kdbx"), false));
+    QVERIFY(!BackupNames::isBackupOf(base, QStringLiteral("Home (new)_Work.kdbx"), false));
+    QVERIFY(!BackupNames::isBackupOf(base, QStringLiteral("Home (new)_2024_20261206-101010-000.kdbx"), true));
+    QVERIFY(!BackupNames::isBackupOf(base, QStringLiteral("Home (new).kdbx"), false));
+}
 
 QTEST_GUILESS_MAIN(TestQaflCloudSync)

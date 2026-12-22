@@ -89,6 +89,12 @@ namespace Qafl::Cloud
         void notifyWindowFocused();
         void notifyNetworkOnline();
 
+        /**
+         * Merge another device's version of the same vault into @p localDb: newest change wins and
+         * deletions are applied. Returns the number of changes. May adjust times in @p remoteDb.
+         */
+        static int mergeRemoteInto(Database* remoteDb, Database* localDb);
+
     public slots:
         void syncNow();
 

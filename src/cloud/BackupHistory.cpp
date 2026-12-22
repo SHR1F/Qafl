@@ -17,6 +17,8 @@
 
 #include "BackupHistory.h"
 
+#include "BackupNames.h"
+
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -28,6 +30,48 @@
 
 namespace Qafl::Cloud
 {
+    namespace
+    {
+        template <typename NameFilter> QFileInfoList filesNewestFirst(const QDir& dir, NameFilter accepts)
+        {
+            QFileInfoList files;
+            const QFileInfoList all = dir.entryInfoList({QStringLiteral("*.kdbx")}, QDir::Files);
+            for (const QFileInfo& info : all) {
+                if (accepts(info.fileName())) {
+                    files.append(info);
+                }
+            }
+            std::sort(files.begin(), files.end(), [](const QFileInfo& a, const QFileInfo& b) {
+                if (a.lastModified() != b.lastModified()) {
+                    return a.lastModified() > b.lastModified();
+                }
+                return a.fileName() > b.fileName();
+            });
+            return files;
+        }
+
+        int removeOldest(const QFileInfoList& newestFirst, int keep)
+        {
+            int removed = 0;
+            for (qsizetype i = keep; i < newestFirst.size(); ++i) {
+                if (newestFirst.at(i).isWritable() && QFile::remove(newestFirst.at(i).absoluteFilePath())) {
+                    ++removed;
+                }
+            }
+            return removed;
+        }
+
+        QByteArray fileSha256(const QString& path)
+        {
+            QFile file(path);
+            QCryptographicHash hash(QCryptographicHash::Sha256);
+            if (!file.open(QIODevice::ReadOnly) || !hash.addData(&file)) {
+                return {};
+            }
+            return hash.result();
+        }
+    } // namespace
+
     QString BackupHistory::backupDirectoryFor(const QString& vaultFilePath)
     {
         if (vaultFilePath.trimmed().isEmpty()) {
@@ -179,32 +223,13 @@ namespace Qafl::Cloud
             dirs.append({vaultInfo.dir(), false});
         }
 
-        const auto isGenuineBackupName = [&base](const QString& fileName, bool inRollingDir) -> bool {
-            if (!fileName.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
-                return false;
-            }
-            if (fileName.compare(base + QStringLiteral(".kdbx"), Qt::CaseInsensitive) == 0) {
-                return false;
-            }
-            if (inRollingDir) {
-                return fileName.startsWith(base + QLatin1Char('_'), Qt::CaseInsensitive);
-            }
-            if (fileName.compare(base + QStringLiteral(".old.kdbx"), Qt::CaseInsensitive) == 0) {
-                return true;
-            }
-            return fileName.startsWith(base + QLatin1Char('_'), Qt::CaseInsensitive)
-                   || fileName.startsWith(base + QLatin1Char('.'), Qt::CaseInsensitive)
-                   || fileName.startsWith(base + QStringLiteral("-backup"), Qt::CaseInsensitive)
-                   || fileName.startsWith(base + QStringLiteral("-restored-copy-"), Qt::CaseInsensitive);
-        };
-
         QSet<QString> seen;
         for (const auto& [dir, inRollingDir] : dirs) {
             const QFileInfoList files =
                 dir.entryInfoList({QStringLiteral("*.kdbx")}, QDir::Files | QDir::Readable, QDir::Time);
             for (const QFileInfo& fi : files) {
                 const QString abs = fi.absoluteFilePath();
-                if (abs == vaultAbs || seen.contains(abs) || !isGenuineBackupName(fi.fileName(), inRollingDir)) {
+                if (abs == vaultAbs || seen.contains(abs) || !BackupNames::isBackupOf(base, fi.fileName(), inRollingDir)) {
                     continue;
                 }
                 seen.insert(abs);
@@ -241,23 +266,44 @@ namespace Qafl::Cloud
             return 0;
         }
 
-        QFileInfoList rolling =
-            rollingDir.entryInfoList({base + QStringLiteral("_*.kdbx")}, QDir::Files | QDir::Writable, QDir::Time);
-        std::sort(rolling.begin(), rolling.end(), [](const QFileInfo& a, const QFileInfo& b) {
-            if (a.lastModified() != b.lastModified()) {
-                return a.lastModified() > b.lastModified();
-            }
-            return a.fileName() > b.fileName();
-        });
+        // Only files this class made for this very vault: other vaults, conflict copies and copies the
+        // user restored may share the folder and the start of the name.
+        return removeOldest(filesNewestFirst(rollingDir,
+                                             [&base](const QString& name) {
+                                                 return BackupNames::isRollingSnapshot(base, name);
+                                             }),
+                            keep); // Never delete the last known-good backup (keep >= 1).
+    }
 
-        int removed = 0;
-        // Never delete the last known-good backup (keep >= 1).
-        for (qsizetype i = keep; i < rolling.size(); ++i) {
-            if (QFile::remove(rolling.at(i).absoluteFilePath())) {
-                ++removed;
+    QString BackupHistory::saveConflictCopy(const QString& vaultFilePath, const QString& remoteCopyPath, QString* errorOut)
+    {
+        const QString base = QFileInfo(vaultFilePath).completeBaseName();
+        const QDir rollingDir(backupDirectoryFor(vaultFilePath));
+        const auto conflictCopies = [&] {
+            return filesNewestFirst(rollingDir,
+                                    [&base](const QString& name) { return BackupNames::isConflictCopy(base, name); });
+        };
+
+        // Sync looks again every few minutes. The same remote version needs only one copy.
+        const QByteArray remoteHash = fileSha256(remoteCopyPath);
+        const QFileInfoList existing = conflictCopies();
+        for (const QFileInfo& copy : existing) {
+            if (!remoteHash.isEmpty() && fileSha256(copy.absoluteFilePath()) == remoteHash) {
+                return copy.absoluteFilePath();
             }
         }
-        return removed;
+
+        const QString stem = QStringLiteral("%1_cloud-conflict_%2")
+                                 .arg(base, QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss")));
+        QString destPath = rollingDir.filePath(stem + QStringLiteral(".kdbx"));
+        for (int suffix = 1; QFileInfo::exists(destPath); ++suffix) {
+            destPath = rollingDir.filePath(stem + QStringLiteral("-%1.kdbx").arg(suffix));
+        }
+        if (!verifiedCopy(remoteCopyPath, destPath, errorOut)) {
+            return {};
+        }
+        removeOldest(conflictCopies(), DefaultRetentionCount);
+        return destPath;
     }
 
     QString BackupHistory::restoreAsCopy(const QString& backupFilePath,
@@ -272,25 +318,7 @@ namespace Qafl::Cloud
             return {};
         }
 
-        QDir targetDir;
-        if (!destinationDir.trimmed().isEmpty()) {
-            targetDir = QDir(destinationDir);
-        } else if (srcInfo.dir().dirName() == QLatin1String(".qafl-backups")) {
-            targetDir = srcInfo.dir();
-            targetDir.cdUp();
-        } else {
-            targetDir = srcInfo.dir();
-        }
-
-        const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
-        QString destPath = targetDir.filePath(
-            QStringLiteral("%1-restored-copy-%2.kdbx").arg(srcInfo.completeBaseName(), stamp));
-        int suffix = 1;
-        while (QFileInfo::exists(destPath)) {
-            destPath = targetDir.filePath(
-                QStringLiteral("%1-restored-copy-%2-%3.kdbx").arg(srcInfo.completeBaseName(), stamp).arg(suffix++));
-        }
-
+        const QString destPath = BackupNames::restoredCopyPath(backupFilePath, destinationDir);
         if (!verifiedCopy(backupFilePath, destPath, errorOut)) {
             return {};
         }
