@@ -981,7 +981,11 @@ private slots:
         QVERIFY(message);
         QTRY_VERIFY(message->isVisible() && message->text().contains(QStringLiteral("hello-vault.kdbx")));
         QVERIFY(hello->hasKey(uuid));
-        QCOMPARE(unlock->text(), QStringLiteral("Unlock with Windows Hello"));
+        // After any failed attempt the password field returns, with Windows Hello still offered inside it.
+        auto* helloAction = open->findChild<QAction*>("qaflUnlockHelloAction");
+        QVERIFY(helloAction);
+        QVERIFY(helloAction->isVisible());
+        QVERIFY(enterComponent->isVisible());
         QVERIFY(QFile::rename(awayPath, vaultPath));
 
         if (!open->isQuickUnlockPromptActive() && usePassword->isEnabled()) {
