@@ -19,6 +19,8 @@ package app.qafl.passkey
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -154,12 +156,7 @@ class PasskeyActivity : FragmentActivity() {
             val host = PasskeyJson.webHost(origin) ?: return null
             return Caller(origin.trimEnd('/'), host, info.packageName)
         }
-        val signing = info.signingInfo
-        val cert = if (signing.hasMultipleSigners()) {
-            signing.apkContentsSigners.firstOrNull()
-        } else {
-            signing.signingCertificateHistory.firstOrNull()
-        } ?: return null
+        val cert = callerCertificate(info.signingInfo) ?: return null
         return Caller(PasskeyJson.appOrigin(cert.toByteArray()), null, info.packageName)
     }
 
@@ -412,3 +409,10 @@ class PasskeyActivity : FragmentActivity() {
         const val EXTRA_ITEM = "app.qafl.passkey.ITEM"
     }
 }
+
+/**
+ * The certificate an app is signed with today, which is the one websites list for their app.
+ * The signing history starts with the oldest one, so an app that changed its key would be
+ * introduced with a certificate the website no longer knows.
+ */
+internal fun callerCertificate(signing: SigningInfo): Signature? = signing.apkContentsSigners?.firstOrNull()
