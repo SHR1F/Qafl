@@ -361,6 +361,20 @@ describe('vault data operations', () => {
     expect(session.summaryFor('u1')).toEqual(summary);
   });
 
+  it('remembers where the desktop listed an item, also after a search brings its first address back', async () => {
+    const fake = unlockedFake({
+      'get-logins': () => ({ entries: [{ uuid: 'u1', name: 'Example', login: 'alice', password: 'fixture-secret' }] }),
+      'qafl-search': () => ({ entries: [summary] }),
+    });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    expect(session.offeredUrls('u1')).toEqual([]);
+    await session.siteLogins('https://second.example/sign-in');
+    await session.search('', 50);
+    expect(session.summaryFor('u1')?.url).toBe('https://site.example/');
+    expect(session.offeredUrls('u1')).toEqual(['https://second.example/sign-in']);
+  });
+
   it('siteLogins strips passwords from get-logins replies', async () => {
     const fake = unlockedFake({
       'get-logins': () => ({

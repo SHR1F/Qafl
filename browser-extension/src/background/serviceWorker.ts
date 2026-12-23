@@ -152,6 +152,7 @@ const pipeline = new SavePipeline({
   getSettings: () => loadSettings(),
   storage: draftStorage(),
   sendToTopFrame: (tabId, draft) => chrome.tabs.sendMessage(tabId, { type: 'saveDraft', draft }, { frameId: 0 }),
+  withdraw: tabId => chrome.tabs.sendMessage(tabId, { type: 'withdrawDraft' }, { frameId: 0 }),
 });
 
 const clearTarget = clipboardTarget();

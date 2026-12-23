@@ -18,6 +18,7 @@ function setup(tabUrl = 'https://app.example/sign-in') {
   }));
   const session = {
     summaryFor: vi.fn(() => summary),
+    offeredUrls: vi.fn((): string[] => []),
     siteLogins: vi.fn(async () => [summary]),
     entrySecrets,
   } as unknown as Session;
@@ -84,6 +85,19 @@ describe('fillTab', () => {
     const { filler, sendToFrame } = setup();
     expect(await filler.fillTab(42, 'u1', 'login')).toBe(true);
     expect(sendToFrame).toHaveBeenCalledExactlyOnceWith(42, 0, expect.objectContaining({ type: 'fill' }));
+  });
+
+  it('fills an item with an additional address where the desktop listed it, and nowhere else', async () => {
+    // Its summary names only the first address (app.example).
+    const { filler, session, sendToFrame } = setup('https://second.example/sign-in');
+    vi.mocked(session.offeredUrls).mockReturnValue(['https://second.example/']);
+    expect(await filler.fillTab(42, 'u1', 'login')).toBe(true);
+    expect(await filler.fillIntoFrame(42, 0, 'https://second.example/sign-in', 'u1', 'login')).toBe(true);
+    expect(sendToFrame).toHaveBeenCalledTimes(2);
+
+    vi.mocked(session.offeredUrls).mockReturnValue(['https://third.example/']);
+    expect(await filler.fillTab(42, 'u1', 'login')).toBe(false);
+    expect(sendToFrame).toHaveBeenCalledTimes(2);
   });
 
   it('refuses when the tab URL no longer matches the item site (no secret fetched)', async () => {

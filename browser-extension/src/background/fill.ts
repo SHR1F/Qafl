@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { BackgroundEvent, FieldKind, FormIntent } from '../shared/contract';
+import type { BackgroundEvent, EntrySummary, FieldKind, FormIntent } from '../shared/contract';
 import { hostOf, registrableDomain } from '../shared/psl';
 import type { Session } from './session';
 import type { KeyValueArea } from './sessionStore';
@@ -243,6 +243,16 @@ export interface FillDeps {
 export class Filler {
   constructor(private readonly deps: FillDeps) {}
 
+  /**
+   * Whether an item may be filled on `url`: its own address is on that site,
+   * or the desktop listed it for that site. The second covers an item with
+   * additional addresses, whose summary names only the first one.
+   */
+  private belongsTo(summary: EntrySummary, url: string): boolean {
+    return siteMatches(summary.url, url)
+      || this.deps.session.offeredUrls(summary.uuid).some(offered => siteMatches(offered, url));
+  }
+
   async fillTab(tabId: number, uuid: string, kind: 'login' | 'otp'): Promise<boolean> {
     return (await this.fillTabDetailed(tabId, uuid, kind)).filled;
   }
@@ -260,11 +270,11 @@ export class Filler {
       const logins = await this.deps.session.siteLogins(tabUrl).catch(() => []);
       summary = logins.find(entry => entry.uuid === uuid);
     }
-    if (!summary || !siteMatches(summary.url, tabUrl)) return { filled: false };
+    if (!summary || !this.belongsTo(summary, tabUrl)) return { filled: false };
 
     await this.deps.frames.hydrate(tabId);
     const candidates = this.deps.frames.candidates(tabId, tabUrl, kind)
-      .filter(frame => siteMatches(summary.url, frame.url) && crossOriginAllowed(frame.url, tabUrl));
+      .filter(frame => this.belongsTo(summary, frame.url) && crossOriginAllowed(frame.url, tabUrl));
     if (!candidates.length) return { filled: false };
 
     const secrets = await this.deps.session.entrySecrets(
@@ -317,7 +327,7 @@ export class Filler {
       // page, and never pressed for them.
       if (kind !== 'login' || !secureFrame(frameUrl)) return { filled: false };
       submit = false;
-    } else if (!siteMatches(summary.url, frameUrl)) {
+    } else if (!this.belongsTo(summary, frameUrl)) {
       return { filled: false };
     }
     const secrets = await this.deps.session.entrySecrets(

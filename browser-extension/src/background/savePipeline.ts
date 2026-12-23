@@ -13,18 +13,22 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { SaveDraft, Settings } from '../shared/contract';
+import type { FieldKind, FormIntent, SaveDraft, Settings } from '../shared/contract';
 import { hostOf, registrableDomain } from '../shared/psl';
 import type { Session } from './session';
+import { normalizeIdentifier, sameAccount } from './signIn';
 
 const DRAFT_TTL_MS = 120_000;
 const IDENTIFIER_TTL_MS = 120_000;
 const NAVIGATION_WINDOW_MS = 10_000;
+/** How long the page after a sign-in may take to show that it is the sign-in form again. */
+const RETURN_WINDOW_MS = 30_000;
 
 interface PendingSubmit {
   url: string;
   username: string;
   password: string;
+  intent?: FormIntent;
   ts: number;
 }
 
@@ -48,6 +52,8 @@ export interface SavePipelineDeps {
   storage: SessionStorageLike;
   /** Send the saveDraft event to the tab's top frame. */
   sendToTopFrame(tabId: number, draft: SaveDraft): Promise<unknown>;
+  /** Close a prompt already shown in the tab's top frame. */
+  withdraw?(tabId: number): Promise<unknown>;
   now?(): number;
 }
 
@@ -60,11 +66,14 @@ function draftKey(tabId: number): string {
  * (loginSucceeded, or a navigation within 10 s with no loginFailed), is
  * suppressed for never-save sites and for logins that already exist
  * unchanged, and carries updateUuid when the username exists with another
- * password. Drafts live 2 minutes in session storage so the prompt
+ * password. A navigation is only a guess: when the page it leads to asks for
+ * the password again, the sign-in failed and the draft is withdrawn. Drafts live 2 minutes in session storage so the prompt
  * survives one navigation.
  */
 export class SavePipeline {
   private pending = new Map<number, PendingSubmit>();
+  /** Sign-ins taken as successful because the page navigated; the next page can still say otherwise. */
+  private guessed = new Map<number, { site: string; ts: number }>();
   private identifiers = new Map<number, { site: string; username: string; ts: number }>();
 
   constructor(private readonly deps: SavePipelineDeps) {}
@@ -81,7 +90,9 @@ export class SavePipeline {
     });
   }
 
-  onLoginSubmitted(tabId: number, event: { url: string; username: string; password: string }): void {
+  onLoginSubmitted(tabId: number, event: {
+    url: string; username: string; password: string; intent?: FormIntent;
+  }): void {
     let username = event.username;
     if (!username) {
       const remembered = this.identifiers.get(tabId);
@@ -90,7 +101,10 @@ export class SavePipeline {
         username = remembered.username;
       }
     }
-    this.pending.set(tabId, { url: event.url, username, password: event.password, ts: this.now() });
+    this.guessed.delete(tabId);
+    this.pending.set(tabId, {
+      url: event.url, username, password: event.password, intent: event.intent, ts: this.now(),
+    });
   }
 
   onLoginFailed(tabId: number): void {
@@ -110,7 +124,11 @@ export class SavePipeline {
     if (pending) {
       this.pending.delete(tabId);
       if (this.now() - pending.ts <= NAVIGATION_WINDOW_MS) {
-        await this.buildAndOffer(tabId, pending);
+        // After signing up or changing a password many sites ask to sign in: that is no failure.
+        const guess = pending.intent === 'login'
+          ? { site: registrableDomain(pending.url), ts: this.now() } : undefined;
+        if (guess) this.guessed.set(tabId, guess);
+        await this.buildAndOffer(tabId, pending, () => !guess || this.guessed.get(tabId) === guess);
       }
       return;
     }
@@ -122,6 +140,22 @@ export class SavePipeline {
     }
   }
 
+  /** A freshly loaded page reported its fields: the password form again means the sign-in failed. */
+  async onPageFields(tabId: number, page: { url: string; intent: FormIntent; kinds: FieldKind[] }): Promise<void> {
+    const guess = this.guessed.get(tabId);
+    if (!guess) return;
+    if (this.now() - guess.ts > RETURN_WINDOW_MS) {
+      this.guessed.delete(tabId);
+      return;
+    }
+    if (page.intent !== 'login' || !page.kinds.includes('password') || registrableDomain(page.url) !== guess.site) return;
+    this.guessed.delete(tabId);
+    const stored = await this.readStored(tabId);
+    if (!stored) return;
+    await this.clearDraft(tabId);
+    await this.deps.withdraw?.(tabId).catch(() => {});
+  }
+
   /** Deliver a pending undelivered draft once the top frame finishes loading. */
   async onTabComplete(tabId: number): Promise<void> {
     const stored = await this.readStored(tabId);
@@ -131,6 +165,7 @@ export class SavePipeline {
 
   async forgetTab(tabId: number): Promise<void> {
     this.pending.delete(tabId);
+    this.guessed.delete(tabId);
     this.identifiers.delete(tabId);
     await this.clearDraft(tabId);
   }
@@ -166,7 +201,9 @@ export class SavePipeline {
     }
   }
 
-  private async buildAndOffer(tabId: number, pending: PendingSubmit): Promise<void> {
+  private async buildAndOffer(
+    tabId: number, pending: PendingSubmit, stillGood: () => boolean = () => true,
+  ): Promise<void> {
     if (!pending.password) return;
     const settings = await this.deps.getSettings().catch(() => undefined);
     if (!settings?.offerToSave) return;
@@ -177,20 +214,26 @@ export class SavePipeline {
 
     const existing = await this.deps.session.findForSave(pending.url).catch(() => undefined);
     if (!existing) return;
-    if (existing.some(entry => entry.username === pending.username && entry.password === pending.password)) {
+    // "Alice@Mail.example " and "alice@mail.example" are one account: never offer to save it twice.
+    if (existing.some(entry => entry.password === pending.password
+      && (entry.username === pending.username || sameAccount(entry.username, pending.username)))) {
       return; // already saved, unchanged
     }
+    const typed = normalizeIdentifier(pending.username);
     // The login with this username; else a generated password kept before
     // the account was typed (same password, no username yet).
     const target = existing.find(entry => entry.username === pending.username)
+      ?? (typed ? existing.find(entry => normalizeIdentifier(entry.username) === typed) : undefined)
       ?? existing.find(entry => !entry.username && entry.password === pending.password);
     const draft: SaveDraft = {
       site,
       url: pending.url,
-      username: pending.username,
+      // An update keeps the account name the way it was saved.
+      username: target?.username || pending.username,
       password: pending.password,
       ...(target ? { updateUuid: target.uuid } : {}),
     };
+    if (!stillGood()) return; // the sign-in form came back while the vault was asked
     const stored: StoredDraft = { draft, expiresAt: this.now() + DRAFT_TTL_MS, delivered: false };
     await this.deps.storage.set({ [draftKey(tabId)]: stored }).catch(() => {});
     await this.deliver(tabId, stored);

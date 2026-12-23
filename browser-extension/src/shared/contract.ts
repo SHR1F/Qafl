@@ -177,6 +177,7 @@ export type Reply<K extends RequestName> = { ok: true; value: Requests[K]['res']
 export type BackgroundEvent =
   | { type: 'sessionChanged'; session: SessionState }
   | { type: 'saveDraft'; draft: SaveDraft } // to the top frame of the tab: show the save/update prompt
+  | { type: 'withdrawDraft' } // to the top frame: the sign-in did not work after all, close that prompt
   | { type: 'fill'; uuid: string; username?: string; password?: string; totp?: string; submit?: boolean } // to the frame that asked
   | { type: 'fillGenerated'; password: string }
   /** Ask a frame for its sign-in structure ("Report a problem on this site"); answered with text. */
@@ -184,7 +185,8 @@ export type BackgroundEvent =
 
 /** Events a content script sends about the page (fire-and-forget). */
 export type PageEvent =
-  | { type: 'fieldsDetected'; intent: FormIntent; kinds: FieldKind[]; account?: string }
+  /** `afterSubmit`: a login was already submitted from this same page (it did not load again since). */
+  | { type: 'fieldsDetected'; intent: FormIntent; kinds: FieldKind[]; account?: string; afterSubmit?: boolean }
   | { type: 'loginSubmitted'; url: string; username: string; password: string; intent: FormIntent }
   | { type: 'loginSucceeded'; url: string }
   | { type: 'loginFailed'; url: string }

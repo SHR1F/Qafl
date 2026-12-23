@@ -66,6 +66,15 @@ describe('Sign in automatically: one pick, every step', () => {
     expect(fills).toEqual([]);
   });
 
+  it('an embedded frame of another site does not end the run', async () => {
+    const { auto, fills } = setup();
+    await auto.picked(7, step1, entry, { filled: true, submitted: 'identifier' });
+    await auto.fieldsDetected(7, { ...loginFrame('https://chat.example.net/login'), frameId: 4 });
+    expect(fills).toEqual([]);
+    await auto.fieldsDetected(7, loginFrame());
+    expect(fills).toEqual([{ frameId: 0, kind: 'login', submit: true }]);
+  });
+
   it('never retries a password: the password step coming back ends it', async () => {
     const { auto, fills } = setup();
     await auto.picked(7, step1, entry, { filled: true, submitted: 'identifier' });
@@ -234,6 +243,7 @@ describe('Sign in automatically through the router', () => {
       clipboardClearSeconds: 30,
       siteLogins: vi.fn(async () => [summary]),
       summaryFor: vi.fn(() => summary),
+      offeredUrls: vi.fn((): string[] => []),
       entrySecrets: vi.fn(async () => ({ uuid: 'u1', username: 'alice', password: 'fixture-secret' })),
       findForSave: vi.fn(async () => []),
     };
