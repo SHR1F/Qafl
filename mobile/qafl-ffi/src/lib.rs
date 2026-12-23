@@ -632,11 +632,8 @@ fn apply_edit(vault: &Vault, entry: &mut Entry, edit: ItemEdit) -> Result<()> {
             .ok_or(QaflError::Invalid {
                 reason: "not a one-time code secret".to_owned(),
             })?;
-        let current = totp::from_entry(entry);
-        if current.as_ref().map(|c| c.secret.as_str()) != Some(settings.secret.as_str())
-            || current.as_ref().map(|c| (c.period, c.digits))
-                != Some((settings.period, settings.digits))
-        {
+        // Everything counts: the same secret with another algorithm gives other codes.
+        if totp::from_entry(entry).as_ref() != Some(&settings) {
             totp::write_to_entry(entry, Some(&settings));
         }
     }
@@ -2345,6 +2342,17 @@ mod tests {
         // Saving the same values again changes nothing.
         let same = edit_of(&vault, &arabic.id);
         assert!(!vault.update_item(arabic.id.clone(), same).unwrap());
+        // The same secret with another algorithm, or as a Steam code, is a change.
+        for kind in ["algorithm=SHA256", "digits=5&encoder=steam"] {
+            let mut other = edit_of(&vault, &arabic.id);
+            other.otp =
+                format!("otpauth://totp/Bank:sara?secret=JBSWY3DPEHPK3PXP&{kind}").into_bytes();
+            assert!(vault.update_item(arabic.id.clone(), other).unwrap());
+            let stored = String::from_utf8(edit_of(&vault, &arabic.id).otp).unwrap();
+            assert!(stored.contains(kind.rsplit('&').next().unwrap()));
+            let same = edit_of(&vault, &arabic.id);
+            assert!(!vault.update_item(arabic.id.clone(), same).unwrap());
+        }
 
         // Create a card in a folder.
         let banking = vault
