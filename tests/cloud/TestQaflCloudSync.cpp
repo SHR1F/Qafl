@@ -54,6 +54,9 @@
 #include <QTimer>
 #include <QUrlQuery>
 
+#include <chrono>
+#include <thread>
+
 using namespace Qafl::Cloud;
 
 namespace
@@ -2146,6 +2149,40 @@ void TestQaflCloudSync::deletionsReachTheOtherDevice()
         QVERIFY(!vaultFileContainsEntry(path, password, deletedHere));
         QVERIFY(vaultFileContainsEntry(path, password, editedHere));
     }
+}
+
+void TestQaflCloudSync::syncedFolderUploadWaitsForABusyFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString target = dir.filePath(QStringLiteral("Vault.kdbx"));
+    {
+        QFile file(target);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("before");
+    }
+    const QString rev = QString::fromLatin1(computeFileSha256(target));
+    const SyncProfile profile = syncedFolderProfile(target, target, {});
+
+    // The sync client reads the file: on Windows it cannot be replaced until the reader lets go.
+    QFile reader(target);
+    QVERIFY(reader.open(QIODevice::ReadOnly));
+    std::thread letGo([&reader] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        reader.close();
+    });
+    SyncedFolderProvider provider;
+    SyncResult result;
+    provider.uploadFile(profile, {}, QByteArrayLiteral("after"), rev, [&](const SyncResult& res) { result = res; });
+    letGo.join();
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QCOMPARE(computeFileSha256(target), QCryptographicHash::hash("after", QCryptographicHash::Sha256).toHex());
+
+    // The file is no longer the one last seen: nothing is written over it.
+    result = {};
+    provider.uploadFile(profile, {}, QByteArrayLiteral("again"), rev, [&](const SyncResult& res) { result = res; });
+    QVERIFY(result.conflict);
+    QCOMPARE(computeFileSha256(target), QCryptographicHash::hash("after", QCryptographicHash::Sha256).toHex());
 }
 
 void TestQaflCloudSync::restoredItemsSurviveOlderDeletions()
