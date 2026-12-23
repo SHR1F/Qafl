@@ -24,6 +24,7 @@ import app.qafl.R
 import app.qafl.core.EditField
 import app.qafl.core.ItemEdit
 import app.qafl.core.QaflVault
+import app.qafl.core.SafetyView
 import app.qafl.data.AppGraph
 import app.qafl.data.BiometricKeys
 import app.qafl.data.SecureClipboard
@@ -151,6 +152,48 @@ class AppControllerReviewFixesTest {
             graph.session.lock()
             scope.cancel()
         }
+    }
+
+    @Test
+    fun deleteSheetAsksTheVaultAboutItsRecycleBin() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = FakeFiles(context)
+        val uri = "content://com.google.android.apps.docs.storage/document/bin"
+        files.store[uri] = sampleVaultBytes()
+        files.persisted += uri
+        val ref = VaultRef(uri, "Personal.kdbx", "Personal", "Google Drive")
+        val (controller, graph, scope) = newController(files)
+        try {
+            graph.session.unlockWithPassword(ref, "secret".encodeToByteArray(), null)
+            graph.session.change { vault ->
+                vault.createItem("login", null, ItemEdit("GitHub", emptyList(), "", ByteArray(0), ByteArray(0), false))
+            }
+            val item = graph.session.open.value!!.items.single()
+            controller.askDelete(item)
+            assertTrue(graph.session.open.value!!.vault.deletesToRecycleBin())
+            assertEquals(Sheet.Delete(item, true), controller.sheet)
+        } finally {
+            graph.session.lock()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun safetyCountsOnlyWhatItsCardsShowAndEachItemOnce() {
+        val safety = SafetyView(
+            score = 95.toUByte(),
+            eligible = 9u,
+            attention = 7u,
+            reused = listOf(listOf("a", "b")),
+            weak = listOf("a"),
+            expired = listOf("c"),
+            expiring = emptyList(),
+            old = listOf("c"),
+            noCode = listOf("d"),
+            noPasskey = listOf("d", "e", "f", "g"),
+        )
+        assertEquals(4, itemsToFix(safety))
+        assertEquals(0, itemsToFix(safety.copy(reused = emptyList(), weak = emptyList(), expired = emptyList(), old = emptyList(), noCode = emptyList())))
     }
 
     @Test

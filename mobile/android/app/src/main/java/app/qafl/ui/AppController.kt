@@ -698,7 +698,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             filtered = filtered,
             safety = SafetySummary(
                 score = safety?.score?.toInt(),
-                attention = safety?.attention?.toInt() ?: 0,
+                attention = safety?.let(::itemsToFix) ?: 0,
                 checking = safety == null,
             ),
             layout = VaultLayout.decode(settings.vaultSections, settings.vaultCollapsed),
@@ -873,7 +873,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             SafetyCheck.NoCode to s.noCode.size,
             SafetyCheck.Expiring to s.expired.size + s.expiring.size,
         )
-        return SafetyTabState(s.score?.toInt(), s.attention.toInt(), counts)
+        return SafetyTabState(s.score?.toInt(), itemsToFix(s), counts)
     }
 
     fun safetyGroups(open: OpenVault, check: SafetyCheck): List<List<ItemSummary>> =
@@ -1110,7 +1110,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     fun askDelete(item: ItemSummary) {
-        sheet = Sheet.Delete(item, true)
+        val open = session.open.value ?: return
+        // If the vault can't say, warn: a delete that turns out to be recoverable is the safe mistake.
+        val toBin = runCatching { open.vault.deletesToRecycleBin() }.getOrDefault(false)
+        sheet = Sheet.Delete(item, toBin)
     }
 
     fun delete(item: ItemSummary) {
@@ -1534,6 +1537,22 @@ fun safetyGroups(items: List<ItemSummary>, safety: app.qafl.core.SafetyView?, ch
         SafetyCheck.NoCode -> listOf(map(s.noCode))
         SafetyCheck.Expiring -> listOf(map(s.expired + s.expiring))
     }.filter { it.isNotEmpty() }
+}
+
+/**
+ * How many items the Safety cards ask you to fix, each counted once. The core's own
+ * `attention` also counts items that could have a passkey, which no card on the phone shows,
+ * so it could say "12 things to fix" over cards that all say "All good".
+ */
+fun itemsToFix(safety: app.qafl.core.SafetyView): Int {
+    val ids = HashSet<String>()
+    for (group in safety.reused) ids += group
+    ids += safety.weak
+    ids += safety.expired
+    ids += safety.expiring
+    ids += safety.old
+    ids += safety.noCode
+    return ids.size
 }
 
 /**
