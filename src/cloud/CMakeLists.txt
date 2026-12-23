@@ -21,6 +21,7 @@ if(KPXC_FEATURE_NETWORK)
 
     set(cloud_SOURCES
             BackupHistory.cpp
+            BackupNames.h
             CloudSyncEngine.cpp
             CloudSyncManager.cpp
             DropboxProvider.cpp

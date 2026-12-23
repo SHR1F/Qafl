@@ -15552,6 +15552,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>استعادة كنسخة</translation>
     </message>
     <message>
+        <source>Could not copy the backup. Check that the vault&apos;s folder allows saving and has free space.</source>
+        <translation>تعذر نسخ النسخة الاحتياطية. تأكد أن مجلد الخزنة يسمح بالحفظ وأن به مساحة كافية.</translation>
+    </message>
+    <message>
         <source>Open the selected backup as a separate copy without modifying your current vault.</source>
         <translation>فتح النسخة الاحتياطية المحددة كنسخة منفصلة دون تعديل خزنتك الحالية.</translation>
     </message>
