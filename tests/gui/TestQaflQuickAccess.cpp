@@ -42,6 +42,7 @@
 #include <QFrame>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
@@ -50,6 +51,7 @@
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
@@ -405,6 +407,37 @@ private slots:
         QTest::keyClick(searchEdit(), Qt::Key_O, Qt::ControlModifier);
         QVERIFY(!panel()->isVisible());
         QTRY_COMPARE(m_openedUrl, QUrl(entry->url()));
+
+        // A saved address with a port and no "https://" opens too.
+        entry->setUrl("nas.local:5001/photos");
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        searchEdit()->setText(entry->title());
+        QTest::keyClick(searchEdit(), Qt::Key_O, Qt::ControlModifier);
+        QTRY_COMPARE(m_openedUrl, QUrl(QStringLiteral("https://nas.local:5001/photos")));
+    }
+
+    void openingACommandAsksFirst()
+    {
+        const auto database = makeDatabase(QStringLiteral("Personal"));
+        auto* entry = addEntry(database->rootGroup(), "Command Fixture", "fixture-user");
+        entry->setUrl("cmd://qafl-test-command-that-does-not-exist");
+        addTab(database);
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        searchEdit()->setText(entry->title());
+        bool asked = false;
+        QTimer closer;
+        connect(&closer, &QTimer::timeout, this, [&asked] {
+            if (auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+                asked = true;
+                box->button(QMessageBox::No)->click();
+            }
+        });
+        closer.start(20);
+        QTest::keyClick(searchEdit(), Qt::Key_O, Qt::ControlModifier);
+        QTRY_VERIFY(asked);
+        QVERIFY(!panel()->isVisible());
     }
 
     void emptyResultShowsCreateItem()
