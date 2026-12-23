@@ -107,6 +107,9 @@ let rightMode: RightMode = location.hash === '#generator' ? 'generator' : 'detai
 let query = '';
 let results: EntrySummary[] = [];
 let searching = false;
+/** Enter pressed before the results of what was typed arrived; they run it. */
+let pendingEnter: 'fill' | 'open' | undefined;
+let saving = false;
 let selected = 0;
 
 let mounted: MountedRows | undefined;
@@ -445,11 +448,16 @@ function renderRightPane(): void {
       },
       onSubmit: async data => {
         saveData = data;
+        // A second press while the first is on its way would save it twice.
+        if (saving) return;
+        saving = true;
         try {
-          await request('saveLogin', {
+          const { saved } = await request('saveLogin', {
             draft: { site: data.site, url: data.url, username: data.username, password: data.password },
             title: data.title,
           });
+          // Refused, or the desktop could not write it: keep what was typed.
+          if (!saved) throw new Error('Save refused');
           rightMode = 'detail';
           renderedRightKey = undefined;
           query = '';
@@ -464,6 +472,8 @@ function renderRightPane(): void {
           searchInput.focus();
         } catch {
           env.toast(t('saveError'), true);
+        } finally {
+          saving = false;
         }
       },
       onCancel: () => {
@@ -648,12 +658,18 @@ async function afterSessionChange(): Promise<void> {
     skeletonTimer = undefined;
   }
   showSkeletons = false;
+  // The save form outlives a lock: what was typed is there again after unlocking.
+  const focusedInForm = document.activeElement?.closest('#save-form') ? document.activeElement.id : '';
   clearMounted();
   clearDetail();
   clearState();
-  if (!isUnlocked() && rightMode === 'save') rightMode = 'detail';
+  clearTimeout(searchTimer);
+  searchSequence++;
+  pendingEnter = undefined;
   results = [];
-  searching = false;
+  // A search still in the box is asked again, not answered with "No items match".
+  const needle = isUnlocked() && session?.protocol !== 1 ? query.trim() : '';
+  searching = !!needle;
   selected = 0;
   if (isUnlocked()) {
     await refreshHome();
@@ -661,7 +677,14 @@ async function afterSessionChange(): Promise<void> {
     home = null;
   }
   render();
-  focusDefault();
+  if (needle && query.trim() === needle) void runSearch(needle);
+  if (rightMode === 'save' && isUnlocked()) document.getElementById(focusedInForm || 'save-username')?.focus();
+  else focusDefault();
+}
+
+function activateEntry(entry: EntrySummary, openPage: boolean): void {
+  if (openPage) void env.openAndFill(entry);
+  else void env.fillEntry(entry, 'login');
 }
 
 async function runSearch(needle: string): Promise<void> {
@@ -679,9 +702,13 @@ async function runSearch(needle: string): Promise<void> {
     selected = 0;
     renderedRightKey = undefined;
     render();
+    const enter = pendingEnter;
+    pendingEnter = undefined;
+    if (enter && results[0]) activateEntry(results[0], enter === 'open');
   } catch {
     if (mine === searchSequence) {
       searching = false;
+      pendingEnter = undefined;
       env.toast(t('searchError'), true);
       render();
     }
@@ -692,6 +719,7 @@ function clearSearchQuery(): void {
   query = '';
   searchInput.value = '';
   searchSequence++;
+  pendingEnter = undefined;
   clearTimeout(searchTimer);
   searching = false;
   results = [];
@@ -706,6 +734,7 @@ function onSearchInput(): void {
   query = searchInput.value;
   updateSearchAffordances();
   clearTimeout(searchTimer);
+  pendingEnter = undefined;
   const needle = query.trim();
   if (!needle) {
     searchSequence++;
@@ -761,7 +790,7 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
 
   if (event.key === 'Escape') {
     event.preventDefault();
-    if (rightMode === 'save' || rightMode === 'generator') {
+    if ((rightMode === 'save' && isUnlocked()) || rightMode === 'generator') {
       env.closeRightPane();
       return;
     }
@@ -824,10 +853,15 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
 
   if (event.key === 'Enter' && inListOrSearch) {
     if (target?.closest('button, a, summary, label, input[type="checkbox"]')) return;
+    if (searching && target === searchInput) {
+      // The rows still show the previous search: wait for this one's.
+      event.preventDefault();
+      pendingEnter = event.shiftKey ? 'open' : 'fill';
+      return;
+    }
     if (entry) {
       event.preventDefault();
-      if (event.shiftKey) void env.openAndFill(entry);
-      else void env.fillEntry(entry, 'login');
+      activateEntry(entry, event.shiftKey);
     }
     return;
   }

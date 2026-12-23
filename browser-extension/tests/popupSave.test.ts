@@ -6,11 +6,13 @@ import {
   fakeBackground,
   installChrome,
   mountPopupDom,
+  typeSearch,
   unlockedSession,
 } from './popupHarness';
 
 const favourite = entry('uuid-fav', { title: 'Bank', username: 'alice@bank.test', url: 'https://bank.test/' });
 let fake: ReturnType<typeof fakeBackground>;
+let saveLogin: () => Promise<{ saved: boolean }> = async () => ({ saved: true });
 
 beforeAll(async () => {
   vi.resetModules();
@@ -18,6 +20,8 @@ beforeAll(async () => {
   fake = fakeBackground({
     session: () => unlockedSession(),
     home: { site: 'example.com', forSite: [], favorites: [favourite], recent: [] },
+    search: needle => (needle === 'bank' ? [favourite] : []),
+    saveLogin: () => saveLogin(),
   });
   installChrome(fake);
   await import('../src/popup/popup');
@@ -58,5 +62,59 @@ describe('popup no-logins suggestions area and save form', () => {
     );
     await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeNull());
     expect(document.querySelector('#popup-toast')?.textContent).toContain('Login saved');
+  });
+
+  async function openForm(password: string): Promise<void> {
+    document.querySelector<HTMLButtonElement>('#new-item')!.click();
+    await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeTruthy());
+    const input = document.querySelector<HTMLInputElement>('#save-password')!;
+    input.value = password;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  it('says so and keeps the form when the desktop did not save the login', async () => {
+    saveLogin = async () => ({ saved: false });
+    await openForm('fixture-refused');
+    document.querySelector<HTMLButtonElement>('#save-submit')!.click();
+    await vi.waitFor(() =>
+      expect(document.querySelector('#popup-toast')?.textContent).toContain('Could not save the login'),
+    );
+    expect(document.querySelector<HTMLInputElement>('#save-password')?.value).toBe('fixture-refused');
+  });
+
+  it('saves once when Save is pressed twice', async () => {
+    const before = fake.calls('saveLogin').length;
+    let answer = (_: { saved: boolean }) => {};
+    saveLogin = () => new Promise(resolve => { answer = resolve; });
+    document.querySelector<HTMLButtonElement>('#save-submit')!.click();
+    document.querySelector<HTMLButtonElement>('#save-submit')!.click();
+    await vi.waitFor(() => expect(fake.calls('saveLogin').length).toBe(before + 1));
+    answer({ saved: true });
+    await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeNull());
+    expect(fake.calls('saveLogin').length).toBe(before + 1);
+  });
+
+  it('brings the form back after a lock, with what was typed and the focus in it', async () => {
+    await openForm('fixture-typed-before-lock');
+    document.querySelector<HTMLInputElement>('#save-password')!.focus();
+    fake.dispatch(unlockedSession({ connection: { kind: 'locked' } }));
+    const shell = document.querySelector<HTMLElement>('#popup-shell')!;
+    await vi.waitFor(() => expect(shell.hidden).toBe(true));
+    fake.dispatch(unlockedSession());
+    await vi.waitFor(() => expect(shell.hidden).toBe(false));
+    expect(document.querySelector<HTMLInputElement>('#save-password')?.value).toBe('fixture-typed-before-lock');
+    expect(document.activeElement?.closest('#save-form')).toBeTruthy();
+    document.querySelector<HTMLButtonElement>('#save-cancel')!.click();
+    await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeNull());
+  });
+
+  it('asks a search again after the vault unlocks', async () => {
+    typeSearch('bank');
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
+    fake.dispatch(unlockedSession({ connection: { kind: 'locked' } }));
+    fake.dispatch(unlockedSession());
+    await vi.waitFor(() => expect(fake.calls('search').length).toBeGreaterThan(1));
+    await vi.waitFor(() => expect(document.querySelector<HTMLElement>('.row')?.dataset.uuid).toBe('uuid-fav'));
+    expect(document.querySelector('.no-results-text')).toBeNull();
   });
 });

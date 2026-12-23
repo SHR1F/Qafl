@@ -75,6 +75,7 @@ export function fakeBackground(handlers: {
   generate?: (options: GeneratorOptions) => { password: string; strengthBits: number };
   onConnect?: () => SessionState;
   onUnlock?: () => SessionState;
+  saveLogin?: () => Promise<{ saved: boolean }>;
 }): FakeBackground {
   let currentSettings: Settings = structuredClone(handlers.settings ?? SETTINGS);
   let listener: ((message: unknown) => void) | undefined;
@@ -111,6 +112,8 @@ export function fakeBackground(handlers: {
         return reply({});
       case 'openAndFill':
         return reply({ opened: true });
+      case 'saveLogin':
+        return reply(handlers.saveLogin ? await handlers.saveLogin() : { saved: true });
       case 'connect':
         return reply(handlers.onConnect ? handlers.onConnect() : handlers.session());
       case 'lock':
