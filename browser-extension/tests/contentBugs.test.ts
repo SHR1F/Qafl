@@ -67,6 +67,24 @@ describe('content script lifecycle and safety regressions', () => {
     }
   });
 
+  it('PageScanner: finds a sign-in added inside a web component, and its next step', async () => {
+    const onScan = vi.fn();
+    const scanner = new PageScanner(document, onScan);
+    scanner.start();
+    const kinds = () => scanner.snapshot?.fields.map(field => field.kind);
+
+    const card = document.createElement('section');
+    const root = card.attachShadow({ mode: 'open' });
+    document.body.append(card);
+    // Drawn after the component was added, as web components do.
+    root.innerHTML = '<form><input type="email" autocomplete="username"><button>Next</button></form>';
+    await vi.waitFor(() => expect(kinds()).toEqual(['username']));
+
+    root.innerHTML = '<form><input type="password" autocomplete="current-password"><button>Sign in</button></form>';
+    await vi.waitFor(() => expect(kinds()).toEqual(['password']));
+    scanner.stop();
+  });
+
   it('PageScanner: resumes observing mutations when restarted after stop() (bfcache pageshow)', async () => {
     const onScan = vi.fn();
     document.body.innerHTML = '<div id="app"></div>';
