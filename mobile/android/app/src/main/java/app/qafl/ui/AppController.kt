@@ -1255,13 +1255,16 @@ class AppController(private val context: Context, val graph: AppGraph) {
      */
     fun onExportPicked(uri: Uri?) {
         if (uri == null) return
-        val open = session.open.value ?: return
+        val open = session.open.value
+        if (open == null) {
+            // It locked while the file picker was open. The picker already made the file, and it is empty.
+            toast.show(context.getString(R.string.export_locked), isError = true)
+            return
+        }
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val bytes = open.vault.save()
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("no stream")
-                }.isSuccess
+                // Read back like every save: a backup that isn't all there is worse than an error.
+                runCatching { graph.files.writeChecked(uri.toString(), open.vault.save()) }.isSuccess
             }
             toast.show(context.getString(if (ok) R.string.export_done else R.string.export_failed), isError = !ok)
         }

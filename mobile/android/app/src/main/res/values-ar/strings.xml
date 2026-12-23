@@ -445,6 +445,7 @@
     <string name="export_copy">احفظ نسخة مشفرة</string>
     <string name="export_copy_sub">تُفتح بكلمة المرور الرئيسية نفسها، وبملف المفتاح إن كنت تستخدمه</string>
     <string name="export_done">حُفظت نسخة مشفرة</string>
+    <string name="export_locked">أُقفلت الخزنة قبل حفظ النسخة، فالملف الجديد فارغ. افتح الخزنة وحاول مجددًا.</string>
     <string name="export_failed">تعذّر حفظ النسخة. جرّب مكانًا آخر.</string>
     <string name="settings_section_general">عام</string>
     <string name="settings_section_data">بياناتك</string>

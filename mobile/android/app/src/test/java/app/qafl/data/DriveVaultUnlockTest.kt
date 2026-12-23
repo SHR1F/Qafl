@@ -58,6 +58,9 @@ class DriveVaultUnlockTest {
         var readAttempts = 0
         var writeDelayMs = 0L
 
+        /** The next write stops after this many bytes, as when the connection drops halfway. */
+        var cutNextWriteAt: Int? = null
+
         override fun hasPersistedPermission(uri: String): Boolean = uri in persisted
 
         override fun canOpenRead(uri: String): Boolean = uri in store && readErrors[uri].isNullOrEmpty()
@@ -71,6 +74,11 @@ class DriveVaultUnlockTest {
 
         override fun writeChecked(uri: String, bytes: ByteArray) {
             if (writeDelayMs > 0L) Thread.sleep(writeDelayMs)
+            cutNextWriteAt?.let {
+                cutNextWriteAt = null
+                store[uri] = bytes.copyOf(it)
+                throw IOException("connection lost")
+            }
             store[uri] = bytes.copyOf()
         }
 
@@ -298,6 +306,73 @@ class DriveVaultUnlockTest {
         assertTrue(createIntent.categories.contains(Intent.CATEGORY_OPENABLE))
         assertTrue((createIntent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0)
         assertEquals("Personal.kdbx", createIntent.getStringExtra(Intent.EXTRA_TITLE))
+    }
+
+    @Test
+    fun interruptedWriteIsRepairedFromTheOfflineCopy() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = FakeVaultFiles(context)
+        val uri = "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D400"
+        files.store[uri] = sampleVaultBytes()
+        files.persisted += uri
+        val bg = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val session = VaultSession(context, files, SecureClipboard(context), background = bg, io = io, readWait = {})
+        val ref = VaultRef(uri, "Personal.kdbx", "Personal", "Google Drive")
+        suspend fun unlock(password: String = "secret") =
+            session.unlockWithPassword(ref, password.encodeToByteArray(), null)
+        suspend fun add(title: String) = session.change { vault ->
+            vault.createItem(
+                "login",
+                null,
+                ItemEdit(title, emptyList(), "https://example.com", ByteArray(0), ByteArray(0), false),
+            )
+        }!!.second
+        fun titlesInFile(): List<String> {
+            val vault = QaflVault.unlock(files.store.getValue(uri), "secret".encodeToByteArray(), null, 64u)
+            return try {
+                vault.items().map { it.title }
+            } finally {
+                vault.lock()
+                vault.destroy()
+            }
+        }
+        try {
+            assertEquals(UnlockResult.Success, unlock())
+
+            // Cut inside the vault's data, inside its header, and before the first byte.
+            for ((step, cut) in listOf(400, 40, 0).withIndex()) {
+                files.cutNextWriteAt = cut
+                assertEquals(SaveOutcome.OfflineOnly, add("Cut $step"))
+                assertEquals(cut, files.store.getValue(uri).size)
+                session.lock()
+
+                assertEquals(UnlockResult.WrongKey, unlock("not the password"))
+                assertEquals(UnlockResult.Success, unlock())
+                assertTrue(session.open.value!!.items.any { it.title == "Cut $step" })
+                assertNull("The file is whole again, so no banner", session.open.value?.banner)
+                assertFalse(session.saver.hasPendingEdits(uri))
+                assertTrue(titlesInFile().contains("Cut $step"))
+            }
+
+            // Without a lock in between, the next save puts the file right.
+            files.cutNextWriteAt = 400
+            assertEquals(SaveOutcome.OfflineOnly, add("Fourth"))
+            assertTrue(add("Fifth") is SaveOutcome.Saved)
+            assertTrue(titlesInFile().containsAll(listOf("Fourth", "Fifth")))
+
+            // A file that someone else damaged is never written over.
+            val damaged = files.store.getValue(uri).copyOf(400)
+            files.store[uri] = damaged
+            assertEquals(SaveOutcome.Conflict, add("Sixth"))
+            assertTrue(files.store.getValue(uri).contentEquals(damaged))
+            session.lock()
+            assertEquals(UnlockResult.Damaged, unlock())
+        } finally {
+            session.lock()
+            bg.cancel()
+            io.cancel()
+        }
     }
 
     @Test

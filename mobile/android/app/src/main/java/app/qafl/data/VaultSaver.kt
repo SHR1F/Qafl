@@ -54,10 +54,39 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
 
     fun hasPendingEdits(uri: String): Boolean = pendingMarker(uri).exists()
 
+    /**
+     * True when the last write to the file was started and never confirmed: the app was
+     * killed or the connection dropped halfway. Writing empties the file first, so what is
+     * there now may be only the start of the vault. The offline copy holds all of it.
+     */
+    fun writeWasInterrupted(uri: String): Boolean =
+        runCatching { pendingMarker(uri).takeIf { it.exists() }?.readText() == MARKER_WRITING }.getOrDefault(false)
+
+    private fun setMarker(uri: String, state: String) = pendingMarker(uri).outputStream().use {
+        it.write(state.toByteArray())
+        it.fd.sync()
+    }
+
+    /** Writes the file; the marker says so meanwhile, and goes only once the file was read back. */
+    private fun writeFile(uri: String, bytes: ByteArray) {
+        setMarker(uri, MARKER_WRITING)
+        files.writeChecked(uri, bytes)
+        pendingMarker(uri).delete()
+    }
+
+    /**
+     * Whether [current] is what our own interrupted write left behind, so that writing over
+     * it loses nothing: it can't be read as a vault, and a second read gives the same bytes.
+     */
+    private fun isOurHalfWrittenFile(uri: String, current: ByteArray, interrupted: Boolean, error: QaflException): Boolean =
+        interrupted && error.isDamagedFile() &&
+            runCatching { files.read(uri).contentEquals(current) }.getOrDefault(false)
+
     fun save(uri: String, vault: QaflVault, knownFingerprint: ByteArray?, kdfLimitMib: Long): SaveOutcome {
         val bytes = vault.save()
+        val interrupted = writeWasInterrupted(uri)
         writeAtomic(offlineCopy(uri), bytes)
-        pendingMarker(uri).writeText("1")
+        if (!interrupted) setMarker(uri, MARKER_PENDING)
         val current = try {
             files.read(uri)
         } catch (e: IOException) {
@@ -68,8 +97,7 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
         val currentFingerprint = sha256(current)
         return try {
             if (knownFingerprint != null && currentFingerprint.contentEquals(knownFingerprint)) {
-                files.writeChecked(uri, bytes)
-                pendingMarker(uri).delete()
+                writeFile(uri, bytes)
                 SaveOutcome.Saved(sha256(bytes))
             } else {
                 val view = try {
@@ -77,12 +105,13 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
                 } catch (e: QaflException.Locked) {
                     throw e
                 } catch (e: QaflException) {
-                    return SaveOutcome.Conflict
+                    if (!isOurHalfWrittenFile(uri, current, interrupted, e)) return SaveOutcome.Conflict
+                    writeFile(uri, bytes)
+                    return SaveOutcome.Saved(sha256(bytes))
                 }
                 val merged = vault.save()
                 writeAtomic(offlineCopy(uri), merged)
-                files.writeChecked(uri, merged)
-                pendingMarker(uri).delete()
+                writeFile(uri, merged)
                 SaveOutcome.Merged(sha256(merged), view.added.toInt(), view.modified.toInt(), view.deleted.toInt())
             }
         } catch (e: IOException) {
@@ -124,7 +153,7 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
         }
         if (oldHasPending) {
             runCatching {
-                newPending.writeText("1")
+                newPending.writeText(oldPending.readText())
                 oldPending.delete()
             }
         }
@@ -148,6 +177,13 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
     }
 
     companion object {
+        private const val MARKER_PENDING = "1"
+        private const val MARKER_WRITING = "writing"
+
+        /** The file itself is unreadable; nothing is said about the password. */
+        internal fun QaflException.isDamagedFile(): Boolean =
+            this is QaflException.Corrupt || this is QaflException.UnsupportedFormat
+
         fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
         private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
     }

@@ -445,6 +445,7 @@
     <string name="export_copy">Save an encrypted copy</string>
     <string name="export_copy_sub">It opens with the same master password, and key file if you use one</string>
     <string name="export_done">Encrypted copy saved</string>
+    <string name="export_locked">The vault locked before the copy was saved, so the new file is empty. Unlock it and try again.</string>
     <string name="export_failed">The copy couldn\'t be saved. Try another place.</string>
     <string name="settings_section_general">General</string>
     <string name="settings_section_data">Your data</string>

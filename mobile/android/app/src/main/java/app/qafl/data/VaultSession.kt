@@ -27,6 +27,7 @@ import app.qafl.core.QaflException
 import app.qafl.core.QaflVault
 import app.qafl.core.SafetyView
 import app.qafl.core.VaultInfo
+import app.qafl.data.VaultSaver.Companion.isDamagedFile
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -170,7 +171,7 @@ class VaultSession(
             // Prefer the file (retrying briefly for waking cloud providers); fall back to
             // the encrypted offline copy when the file can't be reached (§8).
             var readDenied = false
-            val fromFile = try {
+            var fromFile = try {
                 files.readWithRetry(ref.uri, readBackoffsMs, readWait)
             } catch (e: IOException) {
                 null
@@ -186,22 +187,29 @@ class VaultSession(
                 }
             )
             val readDone = System.nanoTime()
+            // Our own last write was cut off and left half a file: open the offline copy, which
+            // holds the whole vault, and write the file again below.
+            var repairFile = false
             val vault = try {
-                open(bytes, allowedKdfMemoryMib())
-            } catch (e: QaflException.WrongKey) {
-                return@withContext UnlockResult.WrongKey
-            } catch (e: QaflException.NeedsTooMuchMemory) {
-                return@withContext UnlockResult.NeedsTooMuchMemory(e.requiredMib.toLong(), e.allowedMib.toLong())
-            } catch (e: QaflException.UnsupportedFormat) {
-                return@withContext UnlockResult.UnsupportedFormat
-            } catch (e: QaflException.InvalidKeyFile) {
-                return@withContext UnlockResult.InvalidKeyFile
+                try {
+                    open(bytes, allowedKdfMemoryMib())
+                } catch (e: QaflException) {
+                    val whole = if (fromFile != null && e.isDamagedFile() && saver.writeWasInterrupted(ref.uri)) {
+                        saver.readOfflineCopy(ref.uri)
+                    } else {
+                        null
+                    }
+                    open(whole ?: throw e, allowedKdfMemoryMib()).also {
+                        repairFile = true
+                        fromFile = null
+                    }
+                }
             } catch (e: QaflException) {
-                return@withContext UnlockResult.Damaged
+                return@withContext e.toUnlockResult()
             }
             // Cache the authenticated encrypted bytes for offline fallback without
             // overwriting an offline copy that still holds unsynced local edits.
-            if (fromFile != null) saver.cacheReadCopy(ref.uri, fromFile)
+            fromFile?.let { saver.cacheReadCopy(ref.uri, it) }
             val opened = System.nanoTime()
             val info = vault.info()
             val items = vault.items()
@@ -227,7 +235,9 @@ class VaultSession(
             // Edits saved only on this phone last time: merge them in and sync now.
             // save() already launches Safety, so skip the trailing launchSafety() when synced.
             var safetyLaunched = false
-            if (fromFile != null && saver.hasPendingEdits(ref.uri)) {
+            if (repairFile) {
+                safetyLaunched = save() != null
+            } else if (fromFile != null && saver.hasPendingEdits(ref.uri)) {
                 val offline = saver.readOfflineCopy(ref.uri)
                 if (offline != null && runCatching { vault.mergeFile(offline, allowedKdfMemoryMib().toULong()) }.isSuccess) {
                     safetyLaunched = save() != null
@@ -250,6 +260,15 @@ class VaultSession(
             )
             UnlockResult.Success
         }
+
+    private fun QaflException.toUnlockResult(): UnlockResult = when (this) {
+        is QaflException.WrongKey -> UnlockResult.WrongKey
+        is QaflException.NeedsTooMuchMemory ->
+            UnlockResult.NeedsTooMuchMemory(requiredMib.toLong(), allowedMib.toLong())
+        is QaflException.UnsupportedFormat -> UnlockResult.UnsupportedFormat
+        is QaflException.InvalidKeyFile -> UnlockResult.InvalidKeyFile
+        else -> UnlockResult.Damaged
+    }
 
     /** Takes a vault that is already open in Rust (a vault just created on the phone). */
     suspend fun adoptOpen(ref: VaultRef, vault: QaflVault) = withContext(Dispatchers.Default) {
