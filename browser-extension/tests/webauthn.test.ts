@@ -63,6 +63,18 @@ describe('WebAuthn credential conversion', () => {
     expect(validPublicKey(serializePublicKey(key), new URL('https://unrelated.test'), true)).toBe(false);
   });
 
+  it('leaves only requests for a security key or a phone to the browser', () => {
+    const request = (hints?: string[]) => ({
+      challenge: Uint8Array.of(1, 2, 3), rpId, ...(hints ? { hints } : {}),
+    }) as PublicKeyCredentialRequestOptions;
+    for (const hints of [undefined, [], ['client-device'], ['client-device', 'hybrid'], ['something-new']]) {
+      expect(serializePublicKey(request(hints))).toMatchObject({ challenge, rpId });
+    }
+    for (const hints of [['security-key'], ['hybrid'], ['security-key', 'hybrid']]) {
+      expect(() => serializePublicKey(request(hints))).toThrow('native WebAuthn');
+    }
+  });
+
   it('rehydrates assertion bytes, extension results and toJSON', async () => {
     stubCredentials();
     const value = await reply();
