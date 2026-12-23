@@ -45,6 +45,7 @@
 #include <QUrlQuery>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <utility>
 
 namespace Qafl::EnrollTotp
@@ -106,6 +107,26 @@ namespace Qafl::EnrollTotp
                 return parsed.account.trimmed();
             }
             return QCoreApplication::translate("QaflEnrollTotp", "New login with a one-time code");
+        }
+
+        bool sameAccount(const Entry* entry, const QString& account)
+        {
+            return entry->username().trimmed().compare(account.trimmed(), Qt::CaseInsensitive) == 0;
+        }
+
+        // The only match of a site can be another account of it: ask instead of offering to replace its code.
+        bool isOtherAccount(const QList<Entry*>& matched, const QString& rawUri)
+        {
+            if (matched.size() != 1 || !matched.first() || matched.first()->username().trimmed().isEmpty()) {
+                return false;
+            }
+            QString ignored;
+            const auto parsed = parseAndValidateUri(rawUri, ignored);
+            if (!parsed) {
+                return false;
+            }
+            overwriteString(parsed->settings->key);
+            return !parsed->account.trimmed().isEmpty() && !sameAccount(matched.first(), parsed->account);
         }
     } // namespace
 
@@ -253,19 +274,27 @@ namespace Qafl::EnrollTotp
         return false;
     }
 
-    bool enrollFromUri(QWidget* parent, DatabaseWidget* dbWidget, const QString& rawUri, const QString& origin)
+    bool enrollFromUri(QWidget* parent,
+                       DatabaseWidget* dbWidget,
+                       const QString& rawUri,
+                       const QString& origin,
+                       Entry* target)
     {
         if (!dbWidget || dbWidget->isLocked() || !dbWidget->database()) {
             return false;
         }
         const QSharedPointer<Database> db = dbWidget->database();
+        if (target) {
+            Dialog dialog(parent, db, {target}, rawUri, origin);
+            return dialog.exec() == QDialog::Accepted && !dialog.enrolledUuid().isNull();
+        }
         QList<Entry*> matched;
         QString parseErr;
         const auto parsed = parseAndValidateUri(rawUri, parseErr);
         if (parsed && db->rootGroup()) {
             const QString targetHost = extractHost(origin);
             const QString normIssuer = normalizeAlphaNum(parsed->issuer);
-            const QString lowerAccount = parsed->account.trimmed().toLower();
+            const QString account = parsed->account.trimmed();
             const QList<Entry*> allEntries = db->rootGroup()->entriesRecursive();
             for (Entry* entry : allEntries) {
                 if (!entry || entry->isRecycled()) {
@@ -280,15 +309,18 @@ namespace Qafl::EnrollTotp
                                            && ((!entryHost.isEmpty() && normalizeAlphaNum(entryHost).contains(normIssuer))
                                                || (!entryTitleNorm.isEmpty() && entryTitleNorm.contains(normIssuer)));
                 if (hostMatches || issuerMatches) {
-                    if (lowerAccount.isEmpty() || entry->username().trimmed().toLower() == lowerAccount
-                        || matched.size() < 8) {
+                    if (account.isEmpty() || sameAccount(entry, account) || matched.size() < 8) {
                         matched.append(entry);
                     }
                 }
             }
+            // The first one is preselected: the account in the code, when the vault has it.
+            std::stable_partition(matched.begin(), matched.end(), [&account](const Entry* entry) {
+                return !account.isEmpty() && sameAccount(entry, account);
+            });
         }
 
-        Dialog dialog(parent, db, matched, rawUri, origin);
+        Dialog dialog(parent, db, matched, rawUri, origin, isOtherAccount(matched, rawUri));
         return dialog.exec() == QDialog::Accepted && !dialog.enrolledUuid().isNull();
     }
 
@@ -296,9 +328,11 @@ namespace Qafl::EnrollTotp
                    QSharedPointer<Database> db,
                    const QList<Entry*>& matchedEntries,
                    const QString& rawUri,
-                   const QString& origin)
+                   const QString& origin,
+                   bool askWhichItem)
         : QDialog(parent)
         , m_db(std::move(db))
+        , m_askWhichItem(askWhichItem)
         , m_origin(origin.trimmed())
         , m_rawUri(rawUri)
     {
@@ -323,14 +357,14 @@ namespace Qafl::EnrollTotp
             if (!m_parsed) {
                 setState(State::InvalidUri);
             } else if (isOriginIssuerMismatch(m_origin, m_parsed->issuer, !m_matchedEntries.isEmpty())) {
-                if (m_matchedEntries.size() == 1) {
+                if (m_matchedEntries.size() == 1 && !m_askWhichItem) {
                     m_targetEntry = m_matchedEntries.first();
                     m_createNew = false;
                 } else {
                     populateCandidateEntries();
                 }
                 setState(State::OriginMismatch);
-            } else if (m_matchedEntries.size() == 1) {
+            } else if (m_matchedEntries.size() == 1 && !m_askWhichItem) {
                 m_targetEntry = m_matchedEntries.first();
                 m_createNew = false;
                 if (m_targetEntry && m_targetEntry->hasValidTotp()) {
@@ -406,7 +440,8 @@ namespace Qafl::EnrollTotp
         m_createNew = true;
         m_targetEntry.clear();
         if (m_entryList) {
-            m_entryList->clearSelection();
+            // No current row either, so that a click on the row left before chooses it again.
+            m_entryList->setCurrentRow(-1);
         }
         if (m_createRadio) {
             m_createRadio->setChecked(true);
@@ -420,7 +455,7 @@ namespace Qafl::EnrollTotp
         case State::Enrolled:
             return;
         case State::OriginMismatch:
-            if (m_matchedEntries.size() == 1 && m_targetEntry) {
+            if (m_matchedEntries.size() == 1 && m_targetEntry && !m_askWhichItem) {
                 if (m_targetEntry->hasValidTotp()) {
                     setState(State::ReplaceWarning);
                 } else {
@@ -660,25 +695,26 @@ namespace Qafl::EnrollTotp
             appendEntry(matched.data());
         }
 
-        if (m_candidateEntries.isEmpty() && m_db && m_db->rootGroup()) {
-            const QList<Entry*> allEntries = m_db->rootGroup()->entriesRecursive();
-            Group* bin = m_db->metadata() ? m_db->metadata()->recycleBin() : nullptr;
-            for (Entry* entry : allEntries) {
-                if (entry && entry->group() != bin) {
-                    appendEntry(entry);
-                    if (m_candidateEntries.size() >= 15) {
-                        break;
-                    }
-                }
+        const bool matched = !m_candidateEntries.isEmpty();
+        if (!matched && m_db && m_db->rootGroup()) {
+            QList<Entry*> allEntries = m_db->rootGroup()->entriesRecursive();
+            allEntries.removeIf([](const Entry* entry) { return !entry || entry->isRecycled(); });
+            std::sort(allEntries.begin(), allEntries.end(), [](const Entry* a, const Entry* b) {
+                return a->title().localeAwareCompare(b->title()) < 0;
+            });
+            for (Entry* entry : std::as_const(allEntries)) {
+                appendEntry(entry);
             }
         }
 
-        if (!m_candidateEntries.isEmpty()) {
+        // An item that has nothing to do with this code is never chosen for the person.
+        if (matched) {
             m_entryList->setCurrentRow(0);
             m_targetEntry = m_candidateEntries.first();
             m_createNew = false;
         } else {
             selectCreateNew();
+            m_createRadio->setFocus();
         }
     }
 
@@ -876,7 +912,7 @@ namespace Qafl::EnrollTotp
                                                   const QList<Entry*>& matchedEntries,
                                                   const QString& otpauthUri,
                                                   const QString& origin) -> QJsonObject {
-            Dialog dialog(parent, db, matchedEntries, otpauthUri, origin);
+            Dialog dialog(parent, db, matchedEntries, otpauthUri, origin, isOtherAccount(matchedEntries, otpauthUri));
             const int accepted = dialog.exec();
             if (accepted == QDialog::Accepted && !dialog.enrolledUuid().isNull()) {
                 return QJsonObject{{QStringLiteral("enrolled"), QStringLiteral("true")},

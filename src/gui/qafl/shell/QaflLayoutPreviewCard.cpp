@@ -643,12 +643,13 @@ namespace Qafl::Layout
                 if (!database || !m_entry || !canEditEntries(database) || database->currentSelectedEntry() != m_entry) {
                     return;
                 }
-                const auto applyScannedPayload = [this, database](const QString& payload) {
-                    if (payload.trimmed().isEmpty() || !database || database->isLocked()) {
+                const QPointer<Entry> target = m_entry;
+                const auto applyScannedPayload = [this, database, target](const QString& payload) {
+                    if (payload.trimmed().isEmpty() || !database || database->isLocked() || !target) {
                         return;
                     }
 #ifdef KPXC_FEATURE_BROWSER
-                    if (EnrollTotp::enrollFromUri(m_preview, database, payload)) {
+                    if (EnrollTotp::enrollFromUri(m_preview, database, payload, {}, target)) {
                         Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("One-time code saved"));
                         if (m_entry) {
                             setEntry(m_entry);

@@ -46,6 +46,9 @@
 #include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
+
+#include <optional>
 
 namespace
 {
@@ -195,6 +198,75 @@ private slots:
             Entry* created = db->rootGroup()->findEntryByUuid(dlg.enrolledUuid());
             QVERIFY(created && created->hasValidTotp());
         }
+    }
+
+    void chooseOrCreateNeverPicksAnUnrelatedItem()
+    {
+        auto db = makeTestDb();
+        QList<Entry*> entries;
+        for (int i = 0; i < 20; ++i) {
+            entries.append(makeEntry(db.data(), QStringLiteral("Item %1").arg(i, 2, 10, QLatin1Char('0')),
+                                     QStringLiteral("user"), QStringLiteral("https://item%1.test").arg(i)));
+        }
+
+        Qafl::EnrollTotp::Dialog dlg(nullptr, db, {}, SECOND_TOTP_URI, {});
+        QCOMPARE(dlg.state(), Qafl::EnrollTotp::Dialog::State::ChooseOrCreate);
+        auto* list = dlg.findChild<QListWidget*>(QStringLiteral("qaflEnrollTotpEntryList"));
+        auto* create = dlg.findChild<QRadioButton*>(QStringLiteral("qaflEnrollTotpCreateRadio"));
+        QVERIFY(list && create);
+        // Every item can be chosen, and a new one is offered first.
+        QCOMPARE(list->count(), entries.size());
+        QVERIFY(create->isChecked());
+        QCOMPARE(list->currentRow(), -1);
+
+        // An item left for "Create new" can be picked again.
+        list->setCurrentRow(3);
+        QVERIFY(!create->isChecked());
+        create->click();
+        QCOMPARE(list->currentRow(), -1);
+        list->setCurrentRow(3);
+        dlg.advance();
+        QCOMPARE(dlg.state(), Qafl::EnrollTotp::Dialog::State::ConfirmPreview);
+        QVERIFY(dlg.confirmEnroll());
+        QCOMPARE(dlg.enrolledUuid(), entries.at(3)->uuid());
+        QCOMPARE(db->rootGroup()->entries().size(), entries.size());
+    }
+
+    void scanGoesToTheOpenItemAndAsksForAnotherAccount()
+    {
+        auto db = makeTestDb();
+        Entry* alice = makeEntry(db.data(), QStringLiteral("ExampleSite"), QStringLiteral("alice@example.com"),
+                                 QStringLiteral("https://example.com"));
+        Entry* unrelated = makeEntry(db.data(), QStringLiteral("My bank"), QStringLiteral("shared"),
+                                     QStringLiteral("https://bank.test"));
+        DatabaseWidget widget(db);
+        QVERIFY(!widget.isLocked());
+
+        using Dialog = Qafl::EnrollTotp::Dialog;
+        const auto stateShown = [&](const QString& uri, Entry* target, bool save) {
+            std::optional<Dialog::State> state;
+            QTimer::singleShot(0, &widget, [&] {
+                if (auto* dlg = qobject_cast<Dialog*>(QApplication::activeModalWidget())) {
+                    state = dlg->state();
+                    if (save) {
+                        dlg->confirmEnroll();
+                    } else {
+                        dlg->reject();
+                    }
+                }
+            });
+            const bool saved = Qafl::EnrollTotp::enrollFromUri(&widget, &widget, uri, {}, target);
+            return saved == save ? state : std::nullopt;
+        };
+
+        // Scanned from the item's own page: that item, whatever the code's issuer says.
+        QCOMPARE(stateShown(VALID_TOTP_URI, unrelated, true), std::make_optional(Dialog::State::MatchedEntry));
+        QVERIFY(unrelated->hasValidTotp());
+        QVERIFY(!alice->hasValidTotp());
+
+        // Scanned from the menu: the site's login of the same account, else the person chooses.
+        QCOMPARE(stateShown(VALID_TOTP_URI, nullptr, false), std::make_optional(Dialog::State::MatchedEntry));
+        QCOMPARE(stateShown(SECOND_TOTP_URI, nullptr, false), std::make_optional(Dialog::State::ChooseOrCreate));
     }
 
     void browserIpcEnrollTotpErrorsAndDispatch()
