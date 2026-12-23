@@ -24,6 +24,7 @@
 #include "gui/styles/qafl/QaflTrace.h"
 #include "gui/styles/qafl/QaflType.h"
 
+#include "cloud/BackupNames.h"
 #include "core/Config.h"
 #include "core/Database.h"
 #include "core/Metadata.h"
@@ -61,6 +62,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPointer>
@@ -692,34 +694,11 @@ namespace Qafl::VaultSettings
                     });
                     watcher->setFuture(QtConcurrent::run([vaultPath, backupPattern]() -> QVector<VaultBackupEntry> {
                         QVector<VaultBackupEntry> foundBackups;
-                        const QFileInfo vaultInfo(vaultPath);
-                        QSet<QString> seenPaths;
-                        const QString resolvedPattern = Tools::substituteBackupFilePath(backupPattern, vaultPath);
-                        QList<QDir> dirs{vaultInfo.dir()};
-                        if (!resolvedPattern.isEmpty()) {
-                            const QFileInfo patternInfo(resolvedPattern);
-                            if (patternInfo.dir().exists() && !dirs.contains(patternInfo.dir())) {
-                                dirs.append(patternInfo.dir());
-                            }
+                        const QFileInfoList found = Qafl::Cloud::BackupNames::findBackups(
+                            vaultPath, Tools::substituteBackupFilePath(backupPattern, vaultPath));
+                        for (const QFileInfo& fi : found) {
+                            foundBackups.append({fi.fileName(), fi.absoluteFilePath(), fi.lastModified()});
                         }
-                        const QString basePrefix = vaultInfo.completeBaseName();
-                        for (const QDir& dir : dirs) {
-                            for (const QFileInfo& candidate :
-                                 dir.entryInfoList({basePrefix + QStringLiteral("*.kdbx")},
-                                                   QDir::Files | QDir::Readable,
-                                                   QDir::Time)) {
-                                const QString abs = candidate.absoluteFilePath();
-                                if (abs != vaultInfo.absoluteFilePath() && !seenPaths.contains(abs)) {
-                                    seenPaths.insert(abs);
-                                    foundBackups.append({candidate.fileName(), abs, candidate.lastModified()});
-                                }
-                            }
-                        }
-                        std::sort(foundBackups.begin(),
-                                  foundBackups.end(),
-                                  [](const VaultBackupEntry& a, const VaultBackupEntry& b) {
-                                      return a.lastModified > b.lastModified;
-                                  });
                         return foundBackups;
                     }));
                 }
@@ -730,11 +709,15 @@ namespace Qafl::VaultSettings
                     if (srcPath.isEmpty() || !QFileInfo::exists(srcPath)) {
                         return;
                     }
-                    const QFileInfo srcInfo(srcPath);
-                    const QString stamp = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmss"));
-                    const QString copyPath = srcInfo.dir().filePath(
-                        QStringLiteral("%1-restored-copy-%2.kdbx").arg(srcInfo.completeBaseName(), stamp));
-                    if (QFile::copy(srcPath, copyPath) && dbWidget && dbWidget->window()) {
+                    const QString copyPath = Qafl::Cloud::BackupNames::restoredCopyPath(srcPath);
+                    if (!QFile::copy(srcPath, copyPath)) {
+                        QMessageBox::warning(backupList->window(),
+                                             Text::tr("Open backup as copy…"),
+                                             Text::tr("Could not copy the backup. Check that the vault's folder "
+                                                      "allows saving and has free space."));
+                        return;
+                    }
+                    if (dbWidget && dbWidget->window()) {
                         if (auto* tabs = dbWidget->window()->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"))) {
                             tabs->addDatabaseTab(copyPath);
                         }

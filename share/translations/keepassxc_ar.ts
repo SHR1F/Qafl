@@ -18152,6 +18152,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
 <context>
     <name>Qafl::VaultSettings</name>
     <message>
+        <source>Could not copy the backup. Check that the vault&apos;s folder allows saving and has free space.</source>
+        <translation>تعذر نسخ النسخة الاحتياطية. تأكد أن مجلد الخزنة يسمح بالحفظ وأن به مساحة كافية.</translation>
+    </message>
+    <message>
         <source>General</source>
         <translation>عام</translation>
     </message>

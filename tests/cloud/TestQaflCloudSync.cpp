@@ -2185,6 +2185,37 @@ void TestQaflCloudSync::syncedFolderUploadWaitsForABusyFile()
     QCOMPARE(computeFileSha256(target), QCryptographicHash::hash("after", QCryptographicHash::Sha256).toHex());
 }
 
+void TestQaflCloudSync::findsTheBackupsOfOneVaultOnly()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QDir root(dir.path());
+    QVERIFY(root.mkpath(QStringLiteral(".qafl-backups")) && root.mkpath(QStringLiteral("elsewhere")));
+    const QStringList files{QStringLiteral("Home.kdbx"),
+                            QStringLiteral("Home.old.kdbx"),
+                            QStringLiteral("Home Work.kdbx"),
+                            QStringLiteral("Homestead.kdbx"),
+                            QStringLiteral(".qafl-backups/Home_20261201-101010-000.kdbx"),
+                            QStringLiteral(".qafl-backups/Homestead_20261201-101010-000.kdbx"),
+                            QStringLiteral("elsewhere/latest.kdbx"),
+                            QStringLiteral("elsewhere/other.kdbx")};
+    for (const auto& name : files) {
+        QFile file(root.filePath(name));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+    QStringList found;
+    const auto backups = BackupNames::findBackups(root.filePath(QStringLiteral("Home.kdbx")),
+                                                  root.filePath(QStringLiteral("elsewhere/latest.kdbx")));
+    for (const auto& backup : backups) {
+        found.append(root.relativeFilePath(backup.absoluteFilePath()));
+    }
+    found.sort();
+    QCOMPARE(found,
+             (QStringList{QStringLiteral(".qafl-backups/Home_20261201-101010-000.kdbx"),
+                          QStringLiteral("Home.old.kdbx"),
+                          QStringLiteral("elsewhere/latest.kdbx")}));
+}
+
 void TestQaflCloudSync::restoredItemsSurviveOlderDeletions()
 {
     const QDateTime deletedAt = QDateTime::currentDateTimeUtc().addSecs(-600);
