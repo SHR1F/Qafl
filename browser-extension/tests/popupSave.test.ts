@@ -110,10 +110,11 @@ describe('popup no-logins suggestions area and save form', () => {
 
   it('asks a search again after the vault unlocks', async () => {
     typeSearch('bank');
+    await vi.waitFor(() => expect(fake.calls('search')).toHaveLength(1));
     await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
     fake.dispatch(unlockedSession({ connection: { kind: 'locked' } }));
     fake.dispatch(unlockedSession());
-    await vi.waitFor(() => expect(fake.calls('search').length).toBeGreaterThan(1));
+    await vi.waitFor(() => expect(fake.calls('search')).toHaveLength(2));
     await vi.waitFor(() => expect(document.querySelector<HTMLElement>('.row')?.dataset.uuid).toBe('uuid-fav'));
     expect(document.querySelector('.no-results-text')).toBeNull();
   });
