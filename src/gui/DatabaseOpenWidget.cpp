@@ -770,6 +770,19 @@ void DatabaseOpenWidget::handleOpenResult(const OpenResult& result)
         clearForms();
         emit openOperationFinished();
     } else {
+        // Database::open() records a hash as soon as it has read the file, before trying the key.
+        const bool fileWasRead = result.db && !result.db->fileBlockHash().isEmpty();
+        if (result.fromQuickUnlock && !fileWasRead) {
+            // The vault could not be read at all (drive unplugged, network share offline, file in use).
+            // That says nothing about the key, so keep it: Windows Hello works again once the file is back.
+            setUserInteractionLock(false);
+            m_retryUnlockWithEmptyPassword = false;
+            refreshQuickUnlockUi();
+            m_ui->messageWidget->showMessage(result.error, MessageWidget::MessageType::Error);
+            emit openOperationFinished();
+            return;
+        }
+
         if (result.fromQuickUnlock) {
             // The sealed key unlocked by Windows Hello no longer matches this vault (e.g., the
             // master password was changed on another device). Wipe the stale key and fall back cleanly.
