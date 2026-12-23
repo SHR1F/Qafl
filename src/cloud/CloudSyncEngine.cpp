@@ -106,7 +106,13 @@ namespace Qafl::Cloud
 
     void CloudSyncEngine::setDatabase(QSharedPointer<Database> db)
     {
+        if (m_db) {
+            disconnect(m_db.data(), &Database::databaseSaved, this, &CloudSyncEngine::notifyLocalSaved);
+        }
         m_db = std::move(db);
+        if (m_db) {
+            connect(m_db.data(), &Database::databaseSaved, this, &CloudSyncEngine::notifyLocalSaved);
+        }
     }
 
     void CloudSyncEngine::setProvider(ICloudProvider* provider)
@@ -314,26 +320,40 @@ namespace Qafl::Cloud
             if (isOAuth && tokens.isAccessTokenExpired() && !tokens.refreshToken.isEmpty() && m_tokenRefresh) {
                 m_tokenRefresh(m_profile,
                                tokens,
-                               [this](bool ok, const OAuthTokenSet& refreshed, const QString& err) {
-                                   if (!m_unlocked) {
-                                       m_inFlight = false;
-                                       return;
-                                   }
-                                   if (!ok) {
-                                       m_inFlight = false;
-                                       setState(SyncState::AuthExpired, err);
-                                       emit authExpired();
-                                       return;
-                                   }
-                                   if (m_tokenStore) {
-                                       m_tokenStore->saveTokens(m_profile.profileId, refreshed);
-                                   }
-                                   runSyncCycle(refreshed);
+                               [this](bool ok, const OAuthTokenSet& refreshed, const QString& err, bool retryLater) {
+                                   handleTokenRefresh(ok, refreshed, err, retryLater);
                                });
                 return;
             }
         }
         runSyncCycle(tokens);
+    }
+
+    void CloudSyncEngine::handleTokenRefresh(bool ok,
+                                             const OAuthTokenSet& refreshed,
+                                             const QString& error,
+                                             bool retryLater)
+    {
+        if (!m_unlocked) {
+            m_inFlight = false;
+            return;
+        }
+        if (!ok) {
+            m_inFlight = false;
+            if (retryLater) {
+                // The saved sign-in is still good, the server just could not be reached.
+                setState(SyncState::OfflineQueued, error);
+                scheduleBackoffRetry();
+                return;
+            }
+            setState(SyncState::AuthExpired, error);
+            emit authExpired();
+            return;
+        }
+        if (m_tokenStore) {
+            m_tokenStore->saveTokens(m_profile.profileId, refreshed);
+        }
+        runSyncCycle(refreshed);
     }
 
     void CloudSyncEngine::runSyncCycle(const OAuthTokenSet& tokens)
@@ -360,21 +380,8 @@ namespace Qafl::Cloud
                     m_refreshedThisCycle = true;
                     m_tokenRefresh(m_profile,
                                    tokens,
-                                   [this](bool ok, const OAuthTokenSet& refreshed, const QString& err) {
-                                       if (!m_unlocked) {
-                                           m_inFlight = false;
-                                           return;
-                                       }
-                                       if (!ok) {
-                                           m_inFlight = false;
-                                           setState(SyncState::AuthExpired, err);
-                                           emit authExpired();
-                                           return;
-                                       }
-                                       if (m_tokenStore) {
-                                           m_tokenStore->saveTokens(m_profile.profileId, refreshed);
-                                       }
-                                       runSyncCycle(refreshed);
+                                   [this](bool ok, const OAuthTokenSet& refreshed, const QString& err, bool retryLater) {
+                                       handleTokenRefresh(ok, refreshed, err, retryLater);
                                    });
                     return;
                 }

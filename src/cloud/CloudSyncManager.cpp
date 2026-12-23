@@ -347,7 +347,8 @@ namespace Qafl::Cloud
                     tokens.refreshToken,
                     [self, provPtr, prof, tokens, runDownload, releaseSelfCycle, cb](bool ok,
                                                                                      const OAuthTokenSet& refreshed,
-                                                                                     const QString& refreshErr) mutable {
+                                                                                     const QString& refreshErr,
+                                                                                     bool /*retryLater*/) mutable {
                         if (!self || !provPtr) {
                             releaseSelfCycle();
                             if (cb) {
@@ -402,7 +403,10 @@ namespace Qafl::Cloud
                             cfg,
                             tokens.refreshToken,
                             [self, provPtr, prof, tokens, origErr = res.error, runDownload, releaseSelfCycle, cb](
-                                bool ok, const OAuthTokenSet& refreshed, const QString& refreshErr) mutable {
+                                bool ok,
+                                const OAuthTokenSet& refreshed,
+                                const QString& refreshErr,
+                                bool /*retryLater*/) mutable {
                                 if (!self || !provPtr) {
                                     releaseSelfCycle();
                                     return;
@@ -852,7 +856,14 @@ namespace Qafl::Cloud
         const QString key = normalizedVaultKey(vaultPath);
 
         if (auto existing = m_enginesByVault.value(key)) {
+            // The vault was reloaded from disk (or reopened): follow the new Database object, not the old one.
             existing->setDatabase(db);
+            if (editGuard) {
+                existing->setEditGuard(std::move(editGuard));
+            }
+            if (mergeHook) {
+                existing->setMergeHook(std::move(mergeHook));
+            }
             return existing;
         }
 
@@ -878,14 +889,15 @@ namespace Qafl::Cloud
             }
         }
 
-        auto* engine = new CloudSyncEngine(db, nullptr, &m_tokenStore, this);
+        auto* engine = new CloudSyncEngine({}, nullptr, &m_tokenStore, this);
+        engine->setDatabase(db);
         engine->setProvider(createProvider(profile.provider, engine));
         engine->setEditGuard(std::move(editGuard));
         engine->setMergeHook(std::move(mergeHook));
         engine->setTokenRefreshCallback(
             [this](const SyncProfile& prof,
                    const OAuthTokenSet& cur,
-                   std::function<void(bool, const OAuthTokenSet&, const QString&)> cb) {
+                   std::function<void(bool, const OAuthTokenSet&, const QString&, bool)> cb) {
                 OAuthEndpointConfig cfg;
                 if (prof.provider == ProviderType::GoogleDrive) {
                     cfg = GoogleDriveProvider::oauthConfig(prof.customClientId, cur.clientSecret);
@@ -896,7 +908,6 @@ namespace Qafl::Cloud
             });
         engine->setProfile(profile);
 
-        connect(db.data(), &Database::databaseSaved, engine, &CloudSyncEngine::notifyLocalSaved);
         connect(engine, &CloudSyncEngine::profileUpdated, this, [this, key](const SyncProfile& updated) {
             if (!updated.profileId.isEmpty() && m_profilesByVault.contains(key)) {
                 m_profilesByVault.insert(key, updated);

@@ -83,10 +83,13 @@ namespace Qafl::Cloud
         static QByteArray generateBase64UrlRandom(int byteCount = 32);
         static QByteArray computeS256Challenge(const QByteArray& verifier);
 
-        static void refreshAccessToken(QNetworkAccessManager* netMgr,
-                                       const OAuthEndpointConfig& config,
-                                       const QByteArray& refreshToken,
-                                       std::function<void(bool ok, const OAuthTokenSet& tokens, const QString& error)> cb);
+        // retryLater is true when the sign-in itself was not refused: the server could not be reached
+        // or is having trouble, so the saved refresh token is still good and a later try can work.
+        static void refreshAccessToken(
+            QNetworkAccessManager* netMgr,
+            const OAuthEndpointConfig& config,
+            const QByteArray& refreshToken,
+            std::function<void(bool ok, const OAuthTokenSet& tokens, const QString& error, bool retryLater)> cb);
 
     signals:
         void authorizationReady(const QUrl& authUrl);

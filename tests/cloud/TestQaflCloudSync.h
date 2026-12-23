@@ -28,6 +28,10 @@ class TestQaflCloudSync : public QObject
 private slots:
     void initTestCase();
     void tokenStoreDpapiRoundTrip();
+    void tokenStoreRecoversFromUnreadableFile();
+    void tokenRefreshWhileOfflineIsQueued();
+    void dropboxHeaderEscapesNonAsciiNames();
+    void reattachFollowsReloadedDatabase();
     void oauthLoopbackPkceFlowAndStateCheck();
     void webDavHttpsEnforcementAndMockSync();
     void googleDriveDropboxOneDriveMockContracts();
