@@ -375,6 +375,117 @@ class DriveVaultUnlockTest {
         }
     }
 
+    /** A session on one vault in [files], and helpers that edit it and read what the file holds. */
+    private inner class EditedVault(val files: FakeVaultFiles, doc: Int) {
+        val uri = "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3D$doc"
+        val bg = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val context = ApplicationProvider.getApplicationContext<Context>()
+        val session = VaultSession(context, files, SecureClipboard(context), background = bg, io = io, readWait = {})
+        val ref = VaultRef(uri, "Personal.kdbx", "Personal", "Google Drive")
+
+        init {
+            files.persisted += uri
+        }
+
+        suspend fun unlock(password: String) = session.unlockWithPassword(ref, password.encodeToByteArray(), null)
+
+        suspend fun add(title: String, then: () -> Unit = {}) = session.change { vault ->
+            vault.createItem(
+                "login",
+                null,
+                ItemEdit(title, emptyList(), "https://example.com", ByteArray(0), ByteArray(0), false),
+            ).also { then() }
+        }
+
+        fun titlesInFile(password: String): List<String> {
+            val vault = QaflVault.unlock(files.store.getValue(uri), password.encodeToByteArray(), null, 64u)
+            return try {
+                vault.items().map { it.title }
+            } finally {
+                vault.lock()
+                vault.destroy()
+            }
+        }
+
+        fun close() {
+            session.lock()
+            session.saver.forget(uri)
+            bg.cancel()
+            io.cancel()
+        }
+    }
+
+    @Test
+    fun editsFromBeforeAPasswordChangeWaitForTheOldPassword() = runBlocking {
+        val v = EditedVault(FakeVaultFiles(ApplicationProvider.getApplicationContext()), 500)
+        val session = v.session
+        try {
+            v.files.store[v.uri] = sampleVaultBytes(password = "old")
+            assertEquals(UnlockResult.Success, v.unlock("old"))
+            // Edited out of reach of the file, whose password changes on another device meanwhile.
+            v.files.store.remove(v.uri)
+            assertEquals(SaveOutcome.OfflineOnly, v.add("Made on the phone")!!.second)
+            session.lock()
+            v.files.store[v.uri] = sampleVaultBytes(password = "new")
+
+            assertEquals(UnlockResult.Success, v.unlock("new"))
+            assertTrue(session.open.value!!.oldPasswordEdits)
+            // Saves go to the file as usual, and leave the waiting edits alone.
+            assertTrue(v.add("Made later")!!.second is SaveOutcome.Saved)
+            session.lock()
+            assertEquals(UnlockResult.Success, v.unlock("new"))
+            assertTrue(session.open.value!!.oldPasswordEdits)
+
+            assertEquals(UnlockResult.WrongKey, session.bringInOldEdits("wrong".encodeToByteArray(), null))
+            assertTrue(session.open.value!!.oldPasswordEdits)
+            assertEquals(UnlockResult.Success, session.bringInOldEdits("old".encodeToByteArray(), null))
+            assertFalse(session.open.value!!.oldPasswordEdits)
+            assertTrue(session.saver.oldPasswordCopies(v.uri).isEmpty())
+            assertTrue(v.titlesInFile("new").containsAll(listOf("Made on the phone", "Made later")))
+        } finally {
+            v.close()
+        }
+    }
+
+    @Test
+    fun editsFromBeforeAPasswordChangeCanBeDeleted() = runBlocking {
+        val v = EditedVault(FakeVaultFiles(ApplicationProvider.getApplicationContext()), 501)
+        try {
+            v.files.store[v.uri] = sampleVaultBytes(password = "old")
+            assertEquals(UnlockResult.Success, v.unlock("old"))
+            v.files.store.remove(v.uri)
+            v.add("Made on the phone")
+            v.session.lock()
+            v.files.store[v.uri] = sampleVaultBytes(password = "new")
+            assertEquals(UnlockResult.Success, v.unlock("new"))
+            assertTrue(v.session.open.value!!.oldPasswordEdits)
+            v.session.deleteOldEdits()
+            assertFalse(v.session.open.value!!.oldPasswordEdits)
+            assertTrue(v.session.saver.oldPasswordCopies(v.uri).isEmpty())
+        } finally {
+            v.close()
+        }
+    }
+
+    @Test
+    fun lockingRightAfterAnEditKeepsTheEdit() = runBlocking {
+        val v = EditedVault(FakeVaultFiles(ApplicationProvider.getApplicationContext()), 502)
+        try {
+            v.files.store[v.uri] = sampleVaultBytes()
+            assertEquals(UnlockResult.Success, v.unlock("secret"))
+            val vault = v.session.open.value!!.vault
+            // The screen goes off between the edit and its save.
+            val saved = v.add("Last second") { v.session.lock() }!!.second
+            assertTrue("$saved", saved is SaveOutcome.Saved)
+            assertNull(v.session.open.value)
+            assertTrue("The vault is wiped once the edit is stored", vault.isLocked())
+            assertTrue(v.titlesInFile("secret").contains("Last second"))
+        } finally {
+            v.close()
+        }
+    }
+
     @Test
     fun concurrentSavesSerializeWithoutCorruptingOfflineCopy() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()

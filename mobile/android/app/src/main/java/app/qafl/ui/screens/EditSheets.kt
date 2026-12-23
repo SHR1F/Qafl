@@ -34,13 +34,20 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.ui.components.GhostIconButton
@@ -196,13 +203,87 @@ fun ItemMenuContent(hasHistory: Boolean, onDuplicate: () -> Unit, onMove: () -> 
     Action(QaflIcons.Close, stringResource(R.string.delete), danger = true, onClick = onDelete)
 }
 
+/**
+ * The edits this phone kept from before the master password changed on another device:
+ * the old password brings them in, or they are deleted (confirmed first).
+ */
+@Composable
+fun OldEditsContent(
+    keyFileName: String?,
+    working: Boolean,
+    error: String?,
+    onAdd: (ByteArray) -> Unit,
+    onChooseKeyFile: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmDelete(
+            question = stringResource(R.string.old_edits_delete_question),
+            note = stringResource(R.string.old_edits_delete_note),
+            onDelete = onDelete,
+            onCancel = { confirmDelete = false },
+        )
+        return
+    }
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    // Like the unlock screen's field: in memory only, never in the saved state.
+    var password by remember { mutableStateOf("") }
+    val canAdd = !working && (password.isNotEmpty() || keyFileName != null)
+    val add = { if (canAdd) onAdd(password.encodeToByteArray()) }
+    Column(verticalArrangement = Arrangement.spacedBy(m.space12)) {
+        Text(
+            stringResource(R.string.old_edits_title),
+            style = Qafl.type.sheetTitle,
+            color = c.text,
+            modifier = Modifier.padding(horizontal = m.space4).semantics { heading() },
+        )
+        Text(
+            stringResource(R.string.old_edits_body),
+            style = Qafl.type.bodySmall,
+            color = c.textSecondary,
+            modifier = Modifier.padding(horizontal = m.space4),
+        )
+        InputField(
+            label = stringResource(R.string.old_edits_password),
+            value = password,
+            onChange = { password = it },
+            icon = QaflIcons.Key,
+            secret = true,
+            error = error != null,
+            imeAction = ImeAction.Go,
+            onSubmit = add,
+        )
+        if (error != null) {
+            Text(
+                error,
+                style = Qafl.type.caption,
+                color = c.danger,
+                modifier = Modifier.padding(horizontal = m.space4).semantics { liveRegion = LiveRegionMode.Assertive },
+            )
+        }
+        QaflButton(stringResource(R.string.old_edits_add), add, Modifier.fillMaxWidth(), enabled = canAdd || working, loading = working)
+        TextLink(keyFileName ?: stringResource(R.string.unlock_use_key_file), onChooseKeyFile)
+        TextLink(stringResource(R.string.old_edits_delete), { if (!working) confirmDelete = true })
+    }
+}
+
 /** Delete, confirmed. */
 @Composable
-fun DeleteContent(title: String, toRecycleBin: Boolean, onDelete: () -> Unit, onCancel: () -> Unit) {
+fun DeleteContent(title: String, toRecycleBin: Boolean, onDelete: () -> Unit, onCancel: () -> Unit) = ConfirmDelete(
+    question = stringResource(R.string.delete_question, title),
+    note = stringResource(if (toRecycleBin) R.string.delete_recycle_note else R.string.delete_forever_note),
+    onDelete = onDelete,
+    onCancel = onCancel,
+)
+
+@Composable
+private fun ConfirmDelete(question: String, note: String, onDelete: () -> Unit, onCancel: () -> Unit) {
     val c = Qafl.colors
-    Text(stringResource(R.string.delete_question, title), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(horizontal = 4.dp))
+    Text(question, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(horizontal = 4.dp))
     Text(
-        stringResource(if (toRecycleBin) R.string.delete_recycle_note else R.string.delete_forever_note),
+        note,
         style = Qafl.type.bodySmall,
         color = c.textSecondary,
         modifier = Modifier.padding(4.dp),

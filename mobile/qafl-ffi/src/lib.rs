@@ -1016,6 +1016,48 @@ impl QaflVault {
         let state = guard.as_mut().ok_or(QaflError::Locked)?;
         f(state)
     }
+
+    fn merge_copy(
+        &self,
+        other: &[u8],
+        key: &CompositeKey,
+        max_kdf_memory_mib: u64,
+    ) -> Result<MergeView> {
+        let theirs = Vault::open_with_memory_limit(
+            other,
+            key,
+            max_kdf_memory_mib.saturating_mul(1024 * 1024),
+        )?;
+        self.with_write(|state| {
+            let summary = state.vault.merge_from(&theirs, MergeMode::Synchronize);
+            let changed = summary.changed();
+            if changed {
+                state.rebuild();
+            }
+            Ok(MergeView {
+                added: summary.added as u32,
+                modified: summary.modified as u32,
+                moved: summary.moved as u32,
+                deleted: summary.deleted as u32,
+                changed,
+            })
+        })
+    }
+}
+
+/// The key made of a password (UTF-8 bytes, wiped here) and an
+/// optional key file, in KeePassXC's order.
+fn composite_key(password: Option<Vec<u8>>, key_file: Option<Vec<u8>>) -> Result<CompositeKey> {
+    let mut key = CompositeKey::new();
+    if let Some(password) = password {
+        key.add_password(&password_from(password)?);
+    }
+    if let Some(mut bytes) = key_file {
+        let added = key.add_keyfile(&bytes);
+        bytes.zeroize();
+        added?;
+    }
+    Ok(key)
 }
 
 #[uniffi::export]
@@ -1030,15 +1072,7 @@ impl QaflVault {
         key_file: Option<Vec<u8>>,
         max_kdf_memory_mib: u64,
     ) -> Result<Arc<Self>> {
-        let mut key = CompositeKey::new();
-        if let Some(password) = password {
-            key.add_password(&password_from(password)?);
-        }
-        if let Some(mut bytes) = key_file {
-            let added = key.add_keyfile(&bytes);
-            bytes.zeroize();
-            added?;
-        }
+        let key = composite_key(password, key_file)?;
         let (vault, open) =
             Vault::open_timed(&file, &key, max_kdf_memory_mib.saturating_mul(1024 * 1024))?;
         Ok(Self::new_timed(vault, key, open))
@@ -1466,26 +1500,22 @@ impl QaflVault {
     /// are honoured. The other copy must open with this vault's key.
     pub fn merge_file(&self, other: Vec<u8>, max_kdf_memory_mib: u64) -> Result<MergeView> {
         let key = self.with_read(|state| Ok(state.key.clone()))?;
-        let theirs = Vault::open_with_memory_limit(
-            &other,
-            &key,
-            max_kdf_memory_mib.saturating_mul(1024 * 1024),
-        )?;
-        drop(key);
-        self.with_write(|state| {
-            let summary = state.vault.merge_from(&theirs, MergeMode::Synchronize);
-            let changed = summary.changed();
-            if changed {
-                state.rebuild();
-            }
-            Ok(MergeView {
-                added: summary.added as u32,
-                modified: summary.modified as u32,
-                moved: summary.moved as u32,
-                deleted: summary.deleted as u32,
-                changed,
-            })
-        })
+        self.merge_copy(&other, &key, max_kdf_memory_mib)
+    }
+
+    /// [`QaflVault::merge_file`] for a copy that was saved before the
+    /// vault's password or key file changed: `password` (UTF-8 bytes,
+    /// wiped here) and `key_file` are the ones that copy was saved
+    /// with. This vault keeps its own key.
+    pub fn merge_file_with_password(
+        &self,
+        other: Vec<u8>,
+        password: Option<Vec<u8>>,
+        key_file: Option<Vec<u8>>,
+        max_kdf_memory_mib: u64,
+    ) -> Result<MergeView> {
+        let key = composite_key(password, key_file)?;
+        self.merge_copy(&other, &key, max_kdf_memory_mib)
     }
 
     /// The item's one-time code at `unix_time`, if it has one.
@@ -2125,6 +2155,41 @@ mod tests {
         );
         // Merging the same copy again changes nothing.
         assert!(!a.merge_file(b.save().unwrap(), 256).unwrap().changed);
+    }
+
+    #[test]
+    fn merge_a_copy_saved_under_an_earlier_password() {
+        // The same vault under two passwords: one side changed its password.
+        let old = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let new = {
+            let key = CompositeKey::password("changed");
+            let bytes = old.with_read(|state| Ok(state.vault.save(&key)?)).unwrap();
+            QaflVault::unlock(bytes, Some(b"changed".to_vec()), None, 256).unwrap()
+        };
+        let id = old.items().unwrap()[0].id.clone();
+        assert!(old.link_app(id.clone(), "com.example.bank".into()).unwrap());
+        let copy = old.save().unwrap();
+
+        assert!(matches!(
+            new.merge_file(copy.clone(), 256),
+            Err(QaflError::WrongKey)
+        ));
+        assert!(matches!(
+            new.merge_file_with_password(copy.clone(), Some(b"wrong".to_vec()), None, 256),
+            Err(QaflError::WrongKey)
+        ));
+        let view = new
+            .merge_file_with_password(copy, Some(b"qafl-core".to_vec()), None, 256)
+            .unwrap();
+        assert!(view.changed);
+        assert_eq!(
+            new.matches_for_app("com.example.bank".into()).unwrap(),
+            vec![id]
+        );
+        // The vault keeps its own password.
+        assert!(
+            QaflVault::unlock(new.save().unwrap(), Some(b"changed".to_vec()), None, 256).is_ok()
+        );
     }
 
     fn edit_of(vault: &QaflVault, id: &str) -> ItemEdit {

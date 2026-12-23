@@ -279,6 +279,16 @@
     <string name="banner_offline_copy">تُعرض النسخة المحفوظة على هذا الهاتف. لا يستطيع قفل الوصول إلى %1$s الآن.</string>
     <string name="banner_saved_on_phone">حُفظ على هذا الهاتف. سيزامنه قفل عندما يتمكن من الوصول إلى %1$s.</string>
     <string name="banner_merged">دُمجت تغييرات من جهاز آخر. لم يضِع شيء.</string>
+    <string name="banner_old_edits">بعض التغييرات التي أجريتها على هذا الهاتف ليست في الخزنة بعد. اضغط لإضافتها بكلمة المرور الرئيسية القديمة.</string>
+    <string name="old_edits_title">إضافة تغييرات هذا الهاتف</string>
+    <string name="old_edits_body">حُفظت هنا قبل تغيير كلمة المرور الرئيسية على جهاز آخر، لذا لا تفتحها إلا كلمة المرور القديمة.</string>
+    <string name="old_edits_password">كلمة المرور الرئيسية القديمة</string>
+    <string name="old_edits_add">إضافة إلى الخزنة</string>
+    <string name="old_edits_delete">حذف هذه التغييرات</string>
+    <string name="old_edits_delete_question">حذف تغييرات هذا الهاتف؟</string>
+    <string name="old_edits_delete_note">لم تُزامن من قبل، لذا لا يمكن استعادتها.</string>
+    <string name="toast_old_edits_added">أصبحت تغييرات هذا الهاتف في الخزنة</string>
+    <string name="toast_old_edits_deleted">حُذفت التغييرات</string>
     <string name="autofill_unlock">افتح قفل للملء</string>
     <string name="autofill_sign_in_to">تسجيل الدخول إلى %1$s</string>
     <string name="autofill_website">موقع · %1$s</string>

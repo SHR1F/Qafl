@@ -279,6 +279,16 @@
     <string name="banner_offline_copy">Showing the copy saved on this phone. Qafl can\'t reach %1$s right now.</string>
     <string name="banner_saved_on_phone">Saved on this phone. Qafl will sync it when it can reach %1$s.</string>
     <string name="banner_merged">Changes from another device were merged in. Nothing was lost.</string>
+    <string name="banner_old_edits">Some changes made on this phone aren\'t in the vault yet. Tap to add them with your old master password.</string>
+    <string name="old_edits_title">Add the changes from this phone</string>
+    <string name="old_edits_body">They were saved here before the master password changed on another device, so only the old password opens them.</string>
+    <string name="old_edits_password">Old master password</string>
+    <string name="old_edits_add">Add to the vault</string>
+    <string name="old_edits_delete">Delete these changes</string>
+    <string name="old_edits_delete_question">Delete the changes from this phone?</string>
+    <string name="old_edits_delete_note">They were never synced, so they can\'t be brought back.</string>
+    <string name="toast_old_edits_added">The changes from this phone are in the vault</string>
+    <string name="toast_old_edits_deleted">Changes deleted</string>
     <string name="autofill_unlock">Unlock Qafl to fill</string>
     <string name="autofill_sign_in_to">Sign in to %1$s</string>
     <string name="autofill_website">Website · %1$s</string>

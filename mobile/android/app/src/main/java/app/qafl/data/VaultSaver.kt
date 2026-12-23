@@ -47,12 +47,44 @@ sealed interface SaveOutcome {
 class VaultSaver(context: Context, private val files: VaultFiles) {
     private val offlineDir = File(context.noBackupFilesDir, "offline").apply { mkdirs() }
 
-    fun offlineCopy(uri: String): File = File(offlineDir, sha256(uri.toByteArray()).toHex().take(32) + ".kdbx")
+    private fun id(uri: String): String = sha256(uri.toByteArray()).toHex().take(32)
+
+    fun offlineCopy(uri: String): File = File(offlineDir, id(uri) + ".kdbx")
 
     /** A pending marker: the offline copy holds edits the file does not have yet. */
-    private fun pendingMarker(uri: String): File = File(offlineDir, sha256(uri.toByteArray()).toHex().take(32) + ".pending")
+    private fun pendingMarker(uri: String): File = File(offlineDir, id(uri) + ".pending")
 
     fun hasPendingEdits(uri: String): Boolean = pendingMarker(uri).exists()
+
+    /**
+     * Copies whose edits are not in the vault yet, kept out of the offline copy's way so that
+     * a later save can't write over them. Each is a whole encrypted vault.
+     */
+    private fun keptCopies(uri: String, kind: String): List<File> {
+        val prefix = id(uri) + kind
+        return offlineDir.listFiles { file -> file.name.startsWith(prefix) }.orEmpty().sortedBy { it.name }
+    }
+
+    private fun freeName(uri: String, kind: String): File =
+        generateSequence(1) { it + 1 }.map { File(offlineDir, "${id(uri)}$kind$it.kdbx") }.first { !it.exists() }
+
+    /** Copies to merge at the next chance. */
+    fun unmergedCopies(uri: String): List<File> = keptCopies(uri, UNMERGED)
+
+    /** Copies that only the password from before a password change opens. */
+    fun oldPasswordCopies(uri: String): List<File> = keptCopies(uri, OLD_PASSWORD)
+
+    /** Turns an offline copy that holds unsynced edits into one of [unmergedCopies]. */
+    fun setPendingEditsAside(uri: String) {
+        if (!hasPendingEdits(uri)) return
+        val copy = offlineCopy(uri)
+        if (!copy.exists() || copy.renameTo(freeName(uri, UNMERGED))) pendingMarker(uri).delete()
+    }
+
+    /** The vault's key doesn't open [copy]: it waits for the password it was saved with. */
+    fun keepForOldPassword(uri: String, copy: File) {
+        copy.renameTo(freeName(uri, OLD_PASSWORD))
+    }
 
     /**
      * True when the last write to the file was started and never confirmed: the app was
@@ -82,11 +114,19 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
         interrupted && error.isDamagedFile() &&
             runCatching { files.read(uri).contentEquals(current) }.getOrDefault(false)
 
-    fun save(uri: String, vault: QaflVault, knownFingerprint: ByteArray?, kdfLimitMib: Long): SaveOutcome {
+    /** [onStored] runs once the vault's edits are in the offline copy, where they survive a lock. */
+    fun save(
+        uri: String,
+        vault: QaflVault,
+        knownFingerprint: ByteArray?,
+        kdfLimitMib: Long,
+        onStored: () -> Unit = {},
+    ): SaveOutcome {
         val bytes = vault.save()
         val interrupted = writeWasInterrupted(uri)
         writeAtomic(offlineCopy(uri), bytes)
         if (!interrupted) setMarker(uri, MARKER_PENDING)
+        onStored()
         val current = try {
             files.read(uri)
         } catch (e: IOException) {
@@ -157,11 +197,15 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
                 oldPending.delete()
             }
         }
+        for (kind in listOf(UNMERGED, OLD_PASSWORD)) {
+            keptCopies(oldUri, kind).forEach { it.renameTo(freeName(newUri, kind)) }
+        }
     }
 
     fun forget(uri: String) {
         offlineCopy(uri).delete()
         pendingMarker(uri).delete()
+        (unmergedCopies(uri) + oldPasswordCopies(uri)).forEach { it.delete() }
     }
 
     private fun writeAtomic(file: File, bytes: ByteArray) {
@@ -179,6 +223,8 @@ class VaultSaver(context: Context, private val files: VaultFiles) {
     companion object {
         private const val MARKER_PENDING = "1"
         private const val MARKER_WRITING = "writing"
+        private const val UNMERGED = ".unmerged-"
+        private const val OLD_PASSWORD = ".oldpassword-"
 
         /** The file itself is unreadable; nothing is said about the password. */
         internal fun QaflException.isDamagedFile(): Boolean =

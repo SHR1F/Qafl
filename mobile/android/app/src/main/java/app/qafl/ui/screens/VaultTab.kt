@@ -121,6 +121,8 @@ data class VaultTabState(
     val attention: Attention? = null,
     /** "Showing the copy saved on this phone", etc. */
     val banner: String? = null,
+    /** The banner asks for something: a tap on it calls [VaultTabActions.onBanner]. */
+    val bannerOpens: Boolean = false,
     val canCreate: Boolean = false,
     val openKeyboard: Boolean = false,
     /** Items of [filter], in A–Z order, computed outside composition. */
@@ -148,6 +150,7 @@ class VaultTabActions(
     val onToggleSection: (TopSection) -> Unit = {},
     val onSeeAllRecent: () -> Unit = {},
     val onImport: () -> Unit = {},
+    val onBanner: () -> Unit = {},
 )
 
 /**
@@ -194,7 +197,7 @@ fun VaultTab(
             }
             if (state.banner != null) {
                 item(key = "banner", contentType = "banner") {
-                    InfoBanner(state.banner)
+                    InfoBanner(state.banner, onClick = actions.onBanner.takeIf { state.bannerOpens })
                     Spacer(Modifier.height(m.space16))
                 }
             }
@@ -306,14 +309,16 @@ internal fun RoundButton(icon: ImageVector, description: String, onClick: () -> 
 }
 
 @Composable
-private fun InfoBanner(text: String) {
+private fun InfoBanner(text: String, onClick: (() -> Unit)? = null) {
     val c = Qafl.colors
     val m = Qafl.metrics
     Row(
         Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.focusRing(m.radiusInput) else Modifier)
             .clip(RoundedCornerShape(m.radiusInput))
             .background(c.tint)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = m.space16, vertical = m.space12),
         horizontalArrangement = Arrangement.spacedBy(m.space10),
         verticalAlignment = Alignment.CenterVertically,

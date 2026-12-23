@@ -20,6 +20,7 @@ package app.qafl.screenshots
 import app.qafl.ui.screens.SafetySummary
 import app.qafl.ui.vault.VaultSort
 import app.qafl.ui.vault.sectionedList
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import app.qafl.R
 import app.qafl.core.PasswordQuality
 import app.qafl.ui.components.QaflNavBar
 import app.qafl.ui.components.QaflToast
@@ -161,6 +164,12 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
 
     @Test
     fun vault() = shot("04_vault") { WithTabs(Tab.Vault) { VaultTab(vaultState(), noVaultActions, 0.dp) } }
+
+    @Test
+    fun vaultOldEdits() = shot("04_vault_old_edits") {
+        val banner = ApplicationProvider.getApplicationContext<Context>().getString(R.string.banner_old_edits)
+        WithTabs(Tab.Vault) { VaultTab(vaultState().copy(banner = banner, bannerOpens = true), noVaultActions, 0.dp) }
+    }
 
     @Test
     fun vaultSearch() = shot("05_vault_search") {
