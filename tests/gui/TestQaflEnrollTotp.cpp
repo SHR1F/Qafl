@@ -48,6 +48,7 @@
 #include <QTest>
 #include <QTimer>
 
+#include <memory>
 #include <optional>
 
 namespace
@@ -102,6 +103,13 @@ private slots:
         AutoType::createTestInstance();
         kpxcApp->applyTheme();
         QVERIFY(Qafl::isActive());
+        // As in the app: the main window starts the services that a vault view and the browser service need.
+        m_window = std::make_unique<MainWindow>();
+    }
+
+    void cleanupTestCase()
+    {
+        m_window.reset();
     }
 
     void uriValidationAndLimits()
@@ -289,9 +297,6 @@ private slots:
                                {QStringLiteral("clientID"), QStringLiteral("qafl-test-client")}};
         };
 
-        // Open MainWindow first so BrowserService::instance() binds to a live MainWindow.
-        MainWindow window;
-
         // 1. Locked / no database open rejected even before handler invocation.
         {
             const QJsonObject reply = action.processClientMessage(
@@ -305,7 +310,7 @@ private slots:
         auto db = makeTestDb();
         Entry* existing = makeEntry(db.data(), QStringLiteral("Example"), QStringLiteral("alice@example.com"),
                                     QStringLiteral("https://example.com"));
-        auto* tabWidget = window.findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"));
+        auto* tabWidget = m_window->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"));
         QVERIFY(tabWidget);
         tabWidget->addDatabaseTab(new DatabaseWidget(db, tabWidget));
         QCoreApplication::processEvents();
@@ -388,6 +393,7 @@ private slots:
 
 private:
     QTemporaryDir m_configDir;
+    std::unique_ptr<MainWindow> m_window;
 };
 
 int main(int argc, char** argv)
