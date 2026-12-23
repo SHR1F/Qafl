@@ -1158,14 +1158,6 @@ namespace Qafl::Import
                         trashCheck->setChecked(false);
                         Type::apply(trashCheck, Type::body);
                         pageLayout->addWidget(trashCheck, 0, Qt::AlignLeading);
-                        connect(m_wizard,
-                                &QDialog::accepted,
-                                trashCheck,
-                                [trashCheck, filePath] {
-                                    if (trashCheck->isChecked() && QFileInfo::exists(filePath)) {
-                                        QFile::moveToTrash(filePath);
-                                    }
-                                });
                     }
                 }
             }
@@ -1293,5 +1285,17 @@ namespace Qafl::Import
             return;
         }
         (new Flow(wizard))->install();
+    }
+
+    void discardExport(ImportWizard* wizard)
+    {
+        const auto* trashCheck = wizard ? wizard->findChild<QCheckBox*>(QStringLiteral("qaflImportTrashCheck")) : nullptr;
+        if (!trashCheck || !trashCheck->isChecked()) {
+            return;
+        }
+        const QString filePath = wizard->field(QStringLiteral("ImportFile")).toString();
+        if (QFileInfo::exists(filePath)) {
+            QFile::moveToTrash(filePath);
+        }
     }
 } // namespace Qafl::Import

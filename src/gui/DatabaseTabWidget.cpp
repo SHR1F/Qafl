@@ -41,6 +41,7 @@
 #include "gui/FileDialog.h"
 #include "gui/MessageBox.h"
 #include "gui/export/ExportDialog.h"
+#include "gui/qafl/vault/QaflImport.h"
 #ifdef Q_OS_MACOS
 #include "gui/osutils/macutils/MacUtils.h"
 #endif
@@ -420,16 +421,20 @@ void DatabaseTabWidget::importFile()
                         // Extract the root group from the import database
                         auto importGroup = db->setRootGroup(new Group());
                         importGroup->setParent(group);
+                        Qafl::Import::discardExport(m_importWizard);
                         setCurrentIndex(i);
                         return;
                     }
                 }
             }
+            emit messageGlobal(tr("Nothing was imported: the vault you chose is locked. Unlock it, then import again."),
+                               MessageWidget::Warning);
             break;
         case ImportWizard::TEMPORARY_DATABASE: {
             // Use the already created database as temporary database
             auto dbWidget = new DatabaseWidget(db, this);
             addDatabaseTab(dbWidget);
+            Qafl::Import::discardExport(m_importWizard);
             return;
         }
         default: {
@@ -454,6 +459,7 @@ void DatabaseTabWidget::importFile()
 #else
                 finalizeNewDatabase(newDb);
 #endif
+                Qafl::Import::discardExport(m_importWizard);
                 return;
             }
             break;

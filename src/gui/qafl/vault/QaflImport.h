@@ -25,6 +25,9 @@ namespace Qafl::Import
     // Presents the existing ImportWizard as three calm steps (source tiles, export instructions + file picker,
     // and a secret-safe review list) while delegating all format parsing and database work to upstream.
     void install(ImportWizard* wizard);
+
+    // Moves the export file to the Recycle Bin when the person ticked that. Call it once the passwords are in a vault.
+    void discardExport(ImportWizard* wizard);
 } // namespace Qafl::Import
 
 #endif // QAFL_IMPORT_H
