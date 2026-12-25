@@ -1321,6 +1321,12 @@ impl QaflVault {
         })
     }
 
+    /// Whether a deleted item goes to the recycle bin; `false` when the
+    /// vault has the bin turned off, so a delete is for good.
+    pub fn deletes_to_recycle_bin(&self) -> Result<bool> {
+        self.with_read(|state| Ok(state.vault.metadata.recycle_bin_enabled))
+    }
+
     /// Delete an item: into the recycle bin when it is on (as KeePassXC),
     /// otherwise for good. Returns whether it went to the recycle bin.
     pub fn delete_item(&self, id: String) -> Result<bool> {
@@ -2458,6 +2464,7 @@ mod tests {
 
         // Delete goes to the recycle bin, and leaves the lists.
         let before = vault.items().unwrap().len();
+        assert!(vault.deletes_to_recycle_bin().unwrap());
         assert!(vault.delete_item(card.clone()).unwrap());
         assert_eq!(vault.items().unwrap().len(), before - 1);
 
@@ -2475,6 +2482,27 @@ mod tests {
             reopened.item(card).is_err(),
             "in the recycle bin, so not listed"
         );
+    }
+
+    #[test]
+    fn a_vault_without_a_recycle_bin_says_that_deletes_are_for_good() {
+        let vault = QaflVault::create("No bin".into(), b"secret".to_vec(), 8, 1).unwrap();
+        let id = vault
+            .create_item(
+                "login".into(),
+                None,
+                login_edit("Gone", "sara", "pw", "https://gone.example"),
+            )
+            .unwrap();
+        vault
+            .with_write(|state| {
+                state.vault.metadata.recycle_bin_enabled = false;
+                Ok(())
+            })
+            .unwrap();
+        assert!(!vault.deletes_to_recycle_bin().unwrap());
+        assert!(!vault.delete_item(id).unwrap());
+        assert!(vault.items().unwrap().is_empty());
     }
 
     #[test]
