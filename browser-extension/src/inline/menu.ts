@@ -280,6 +280,10 @@ let resultsEl: HTMLElement | undefined;
 let searchInput: HTMLInputElement | undefined;
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchSeq = 0;
+/** The rows below the box are not yet the ones for what it says. */
+let searchWaiting = false;
+/** Enter pressed while waiting (with that key press's trust): the first result runs it. */
+let pendingEnter: boolean | undefined;
 
 /** Results come after the search box in the keyboard order. */
 function resultsStart(): number {
@@ -369,7 +373,8 @@ async function runSearch(query: string, siteEntries: EntrySummary[]): Promise<vo
   // Another site's login is never offered inside a frame from another site.
   const offered = merged.filter(entry => siteIds.has(entry.uuid) || !crossFrame).slice(0, 6);
   selectables = selectables.slice(0, resultsStart());
-  selected = -1;
+  // A login above the box that the person arrowed to meanwhile stays chosen.
+  if (selected >= resultsStart()) selected = -1;
   resultsEl.replaceChildren();
   if (!offered.length) {
     resultsEl.append(node('p', 'empty no-results', t(language, 'noResults')));
@@ -378,11 +383,17 @@ async function runSearch(query: string, siteEntries: EntrySummary[]): Promise<vo
   }
   paintSelection();
   reportHeight();
+  searchWaiting = false;
+  const enter = pendingEnter;
+  pendingEnter = undefined;
+  if (enter !== undefined) selectables[resultsStart()]?.activate(enter);
 }
 
 function clearSearch(): void {
   clearTimeout(searchTimer);
   searchSeq += 1;
+  searchWaiting = false;
+  pendingEnter = undefined;
   if (searchInput) searchInput.value = '';
   resultsEl?.replaceChildren();
   selectables = selectables.slice(0, resultsStart());
@@ -403,11 +414,15 @@ function searchBox(siteEntries: EntrySummary[]): HTMLElement {
   input.addEventListener('input', () => {
     clearTimeout(searchTimer);
     clearConfirm();
+    pendingEnter = undefined;
+    selected = -1;
+    paintSelection();
     const query = input.value.trim();
     if (!query) {
       clearSearch();
       return;
     }
+    searchWaiting = true;
     searchTimer = setTimeout(() => void runSearch(query, siteEntries), 120);
   });
   searchInput = input;
@@ -515,8 +530,9 @@ async function renderGenerated(seq: number, prefetched?: string): Promise<void> 
 }
 
 function groupCode(code: string): string {
-  const digits = code.replace(/\D/g, '');
-  return digits.length > 3 ? digits.replace(/(.{3})(?=.)/g, '$1 ') : digits;
+  // Steam codes hold letters, so only spaces go.
+  const plain = code.replace(/\s/g, '');
+  return plain.length > 3 ? plain.replace(/(.{3})(?=.)/g, '$1 ') : plain;
 }
 
 async function renderOtp(seq: number, entries: EntrySummary[]): Promise<boolean> {
@@ -640,6 +656,8 @@ async function load(afterUnlock?: boolean): Promise<void> {
   clearTimeout(searchTimer);
   searchTimer = undefined;
   searchSeq += 1;
+  searchWaiting = false;
+  pendingEnter = undefined;
   resultsEl = undefined;
   searchInput = undefined;
   selectables = [];
@@ -674,11 +692,17 @@ async function load(afterUnlock?: boolean): Promise<void> {
       if (seq !== loadSeq) return;
       if ('__err' in loginsResult) throw loginsResult.__err;
       const match = loginsResult;
-      const renderedOtp = await renderOtp(seq, match.matches);
+      const withCode = match.matches.filter(item => item.hasTotp);
+      const renderedOtp = await renderOtp(seq, withCode);
       if (seq !== loadSeq) return;
+      if (renderedOtp && withCode.length > 1) {
+        // Several accounts have a code: say whose this one is, and offer the others.
+        const shown = withCode[0].username || withCode[0].title;
+        entriesEl.prepend(withHosts(node('p', 'account-for'), shown, [shown]));
+        for (const entry of withCode.slice(1, 5)) entriesEl.append(loginRow(entry));
+      }
       if (!renderedOtp) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
       else if (afterUnlock !== undefined) {
-        const withCode = match.matches.filter(item => item.hasTotp);
         if (withCode.length === 1) selectEntry(withCode[0].uuid, afterUnlock);
       }
     } else {
@@ -810,6 +834,10 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     const start = resultsStart();
     const boxIndex = start - 1;
+    if (searchWaiting && !(selected >= 0 && selected < boxIndex)) {
+      pendingEnter = event.isTrusted;
+      return;
+    }
     const pick = selected >= 0 && selected !== boxIndex
       ? selected
       : (selectables.length > start ? start : -1);

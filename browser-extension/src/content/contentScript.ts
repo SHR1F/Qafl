@@ -364,6 +364,8 @@ function start() {
     const input = inputFrom(event);
     if (!input) return;
     const kind = kindOf(input);
+    // A field the scanner never saw (drawn late inside a web component) gets its icon now.
+    if (kind && !scanner.snapshot?.fields.some(field => field.input === input)) scanner.scanNow();
     if (kind) maybeOpenMenuOnFocus(input, kind);
   }, true);
 

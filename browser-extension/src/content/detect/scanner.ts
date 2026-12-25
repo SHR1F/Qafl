@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { FieldKind, FormIntent } from '../../shared/contract';
-import { collectInputs, collectMatching } from './collect';
+import { collectInputs, collectMatching, hasOpenShadowRoot } from './collect';
 import { classifyScope, scopeFor } from './form';
 import type { ClassifiedScope, DetectedIntent, FormFields } from './form';
 
@@ -80,6 +80,10 @@ function isQaflOverlay(node: Node): boolean {
   return false;
 }
 
+const OBSERVED: MutationObserverInit = {
+  childList: true, subtree: true, attributes: true, characterData: true,
+};
+
 const VISUAL_EVENTS = ['transitionend', 'transitioncancel', 'animationend', 'animationcancel'] as const;
 
 /**
@@ -94,6 +98,7 @@ const VISUAL_EVENTS = ['transitionend', 'transitioncancel', 'animationend', 'ani
  */
 export class PageScanner {
   private observer?: MutationObserver;
+  private observedRoots = new WeakSet<ShadowRoot>();
   private timer?: ReturnType<typeof setTimeout>;
   private started = false;
   private scheduled = false;
@@ -131,15 +136,15 @@ export class PageScanner {
     }
     if (typeof MutationObserver === 'undefined' || !this.root.documentElement) return;
     this.observer = new MutationObserver(mutations => this.onMutations(mutations));
-    this.observer.observe(this.root.documentElement, {
-      childList: true, subtree: true, attributes: true, characterData: true,
-    });
+    this.observer.observe(this.root.documentElement, OBSERVED);
+    this.observeShadowRoots(collectInputs(this.root));
   }
 
   stop(): void {
     this.started = false;
     this.observer?.disconnect();
     this.observer = undefined;
+    this.observedRoots = new WeakSet();
     if (this.timer !== undefined) {
       clearTimeout(this.timer);
       this.timer = undefined;
@@ -177,6 +182,23 @@ export class PageScanner {
     this.last = snapshot;
     if (changed) this.onScan(snapshot);
     return snapshot;
+  }
+
+  /**
+   * A mutation inside a shadow root is not reported to an observer of the
+   * document: watch the open roots that hold fields too, so the next step of
+   * a sign-in drawn in one is seen.
+   */
+  private observeShadowRoots(inputs: HTMLInputElement[]): void {
+    if (!this.observer) return;
+    for (const input of inputs) {
+      let root = input.getRootNode();
+      while (root instanceof ShadowRoot && !this.observedRoots.has(root)) {
+        this.observedRoots.add(root);
+        this.observer.observe(root, OBSERVED);
+        root = root.host.getRootNode();
+      }
+    }
   }
 
   private schedule(): void {
@@ -239,7 +261,9 @@ export class PageScanner {
     if (!(node instanceof Element)) return;
     const inputs = collectInputs(node);
     for (const input of inputs) this.dirtyScopes.add(scopeFor(input));
-    if (inputs.length === 0 && node.querySelector?.('input')) this.needsFullScan = true;
+    // A web component draws its fields in its own shadow root, often a moment
+    // after it was added: look at the whole page once this batch runs.
+    if (hasOpenShadowRoot(node)) this.needsFullScan = true;
   }
 
   private recomputeDirty(): ScanSnapshot {
@@ -333,6 +357,7 @@ export class PageScanner {
     if (force) this.signatures.clear();
     this.cache.clear();
     const inputs = collectInputs(this.root);
+    this.observeShadowRoots(inputs);
     const scopes = new Set<ParentNode>();
     for (const input of inputs) scopes.add(scopeFor(input));
     // Form-like containers with no <form> ancestor still group their fields.

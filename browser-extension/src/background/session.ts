@@ -227,6 +227,8 @@ export class Session {
   private siteRefreshing = new Set<string>();
   private refreshing?: { epoch: number; promise: Promise<SessionState> };
   private unlocking?: Promise<SessionState>;
+  /** The desktop was asked to unlock and has not answered yet. */
+  private awaitingUnlock = false;
   private unlockWaiters = new Set<(event: 'database-unlocked' | 'disconnected') => void>();
 
   constructor(private readonly deps: SessionDeps) {}
@@ -359,7 +361,10 @@ export class Session {
    * rather than polling.
    */
   unlock(): Promise<SessionState> {
-    if (this.unlocking) return this.unlocking;
+    if (this.unlocking) {
+      if (this.awaitingUnlock) this.showUnlockAgain();
+      return this.unlocking;
+    }
     const pending: Promise<SessionState> = this.enqueue(async () => {
       await this.loadPairingOnce();
       let alreadyUnlocked = false;
@@ -395,7 +400,10 @@ export class Session {
       while (Date.now() < deadline) {
         const remaining = deadline - Date.now();
         if (remaining <= 0) break;
-        const event = await this.waitForUnlockEvent(remaining);
+        this.awaitingUnlock = true;
+        const event = await this.waitForUnlockEvent(remaining).finally(() => {
+          this.awaitingUnlock = false;
+        });
         if (!event || event === 'disconnected') return this.getState();
         const state = await this.probe(this.epoch);
         if (state.connection.kind === 'unlocked' || state.connection.kind === 'unassociated'
@@ -409,6 +417,19 @@ export class Session {
     });
     this.unlocking = pending;
     return pending;
+  }
+
+  /**
+   * Unlock was pressed again while the first press still waits: the desktop's
+   * unlock window was closed or lost behind others, so ask for it once more.
+   */
+  private showUnlockAgain(): void {
+    this.ensureClient().request('get-databasehash', {}, true).then(
+      () => this.notifyUnlockWaiters('database-unlocked'),
+      error => {
+        if (!(error instanceof NativeError && error.code === 1)) this.notifyUnlockWaiters('disconnected');
+      },
+    );
   }
 
   /**

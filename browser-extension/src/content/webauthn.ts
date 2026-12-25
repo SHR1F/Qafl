@@ -18,7 +18,9 @@ export function serializePublicKey(key: PublicKeyCredentialCreationOptions | Pub
   if (extensions && Object.keys(extensions).some(name => name !== 'credProps' && name !== 'uvm')) {
     throw new Error('Use native WebAuthn for this extension');
   }
-  if ('hints' in key && Array.isArray(key.hints) && key.hints.length) {
+  // The site asks for a security key or a phone, and not for a passkey on this device.
+  const hints = 'hints' in key && Array.isArray(key.hints) ? key.hints : [];
+  if (!hints.includes('client-device') && hints.some(hint => hint === 'security-key' || hint === 'hybrid')) {
     throw new Error('Use native WebAuthn for authenticator hints');
   }
   const common = { challenge: encodeBuffer(key.challenge), timeout: key.timeout, extensions };

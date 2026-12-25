@@ -234,6 +234,43 @@ describe('associate and unlock', () => {
     }
   });
 
+  it('pressing unlock again while the first press waits shows the desktop window again', async () => {
+    vi.useFakeTimers();
+    try {
+      const fake = new FakeNative();
+      let unlocked = false;
+      fake.handlers.set('get-databasehash', () => {
+        if (!unlocked) throw new NativeError(1);
+        return { hash: 'hash', version: '1.2.1' };
+      });
+      fake.handlers.set('test-associate', () => {
+        if (!unlocked) throw new NativeError(1);
+        return { id: 'pair', hash: 'hash', version: '1.2.1' };
+      });
+      fake.handlers.set('qafl-capabilities', () => {
+        throw new NativeError(9);
+      });
+      const { session } = makeSession(fake, pairing);
+      const first = session.unlock();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(fake.actions()).toEqual(['get-databasehash']);
+      const second = session.unlock();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(fake.actions()).toEqual(['get-databasehash', 'get-databasehash']);
+      expect(fake.calls[1]?.triggerUnlock).toBe(true);
+
+      // Unlocked meanwhile, and the push was missed: the third press finds out.
+      unlocked = true;
+      const third = session.unlock();
+      await vi.advanceTimersByTimeAsync(0);
+      for (const state of await Promise.all([first, second, third])) {
+        expect(state.connection.kind).toBe('unlocked');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('unlock times out cleanly without polling if no push arrives', async () => {
     vi.useFakeTimers();
     try {

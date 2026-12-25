@@ -72,6 +72,17 @@ describe('popup keyboard shortcuts and live search', () => {
     await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeNull());
   });
 
+  it('Enter while the next results are on their way fills the item typed, not the old one', async () => {
+    typeSearch('alice');
+    await vi.waitFor(() => expect(activeUuid()).toBe('uuid-alice'));
+    const before = fake.calls('fillTab').length;
+    typeSearch('carol');
+    keydown(search(), { key: 'Enter' });
+    expect(fake.calls('fillTab')).toHaveLength(before);
+    await vi.waitFor(() => expect(fake.calls('fillTab')).toHaveLength(before + 1));
+    expect(fake.calls('fillTab')[before]).toMatchObject({ uuid: 'uuid-carol', kind: 'login' });
+  });
+
   it('moves with arrows, wrapping at the ends and syncing the right pane', async () => {
     typeSearch('');
     await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));

@@ -12,6 +12,8 @@ let sessionKind: 'unlocked' | 'locked' | 'disconnected' = 'unlocked';
 let entries: EntrySummary[] = [];
 let menuMatch: AccountMatch | undefined;
 let searchResults: EntrySummary[] = [];
+let searchDelay: Promise<void> | undefined;
+let totp = '123456';
 type MenuWindow = Window & {
   KeyboardEvent: typeof KeyboardEvent;
   Event: typeof Event;
@@ -63,6 +65,8 @@ beforeEach(() => {
   sessionKind = 'unlocked';
   menuMatch = undefined;
   searchResults = [];
+  searchDelay = undefined;
+  totp = '123456';
   entries = [entry({ uuid: 'u1' }), entry({ uuid: 'u2', title: 'Other', username: 'bob', hasTotp: true })];
   vi.stubGlobal('chrome', {
     storage: {
@@ -82,9 +86,9 @@ beforeEach(() => {
               protocol: 2, compatibility: 'ok',
             });
           case 'siteLogins': return reply(entries);
-          case 'search': return reply(searchResults);
+          case 'search': await searchDelay; return reply(searchResults);
           case 'menuLogins': return reply(menuMatch ?? { mode: 'open', matches: entries, others: [] });
-          case 'secrets': return reply({ uuid: message.uuid, totp: '123456', totpPeriod: 30, totpRemaining: 21 });
+          case 'secrets': return reply({ uuid: message.uuid, totp, totpPeriod: 30, totpRemaining: 21 });
           case 'generate': return reply({ password: 'x7#Kq9mZ2w!', strengthBits: 60 });
           case 'unlock':
             sessionKind = 'unlocked';
@@ -176,6 +180,27 @@ describe('inline menu page', () => {
     const selects = parentMessages('qafl:menu-select');
     expect(selects).toHaveLength(1);
     expect(selects[0].uuid).toBe('u2');
+  });
+
+  it('a Steam code keeps its letters', async () => {
+    totp = 'R7K2D';
+    await loadMenu('otp');
+    expect(doc().querySelector('.otp-code')!.textContent).toBe('R7K 2D');
+  });
+
+  it('with codes for several accounts, says whose code is shown and offers the others', async () => {
+    entries = [
+      entry({ uuid: 'u1', username: 'alice', hasTotp: true }),
+      entry({ uuid: 'u2', username: 'bob', hasTotp: true }),
+      entry({ uuid: 'u3', username: 'carol' }),
+    ];
+    await loadMenu('otp');
+    await vi.waitFor(() => expect(doc().querySelector('.account-for')).not.toBeNull());
+    expect(doc().querySelector('.account-for')!.textContent).toBe('alice');
+    const rows = [...doc().querySelectorAll<HTMLButtonElement>('.entry-row')];
+    expect(rows.map(row => row.dataset.uuid)).toEqual(['u2']);
+    rows[0].click();
+    expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u2' });
   });
 
   it('locked kind shows one unlock row, unlocks and refreshes in place', async () => {
@@ -381,6 +406,20 @@ describe('inline menu: searching the whole vault', () => {
     const input = await search('alice');
     key(input, 'Enter');
     expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u1' });
+  });
+
+  it('Enter pressed before the new results arrive takes the new first result, not the old one', async () => {
+    await loadMenu('password');
+    const input = await search('alice');
+    let answer = () => {};
+    searchDelay = new Promise(resolve => { answer = resolve; });
+    input.value = 'bob';
+    input.dispatchEvent(new win.Event('input', { bubbles: true }));
+    key(input, 'Enter');
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
+    answer();
+    await vi.waitFor(() => expect(parentMessages('qafl:menu-select')).toHaveLength(1));
+    expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u2' });
   });
 
   it('Enter in the box takes a login row the person arrowed to, not the first result', async () => {

@@ -22,6 +22,13 @@ function* walkElements(root: ParentNode): Generator<Element> {
   }
 }
 
+/** True when the element, or anything under it, has an open shadow root. */
+export function hasOpenShadowRoot(element: Element): boolean {
+  if (element.shadowRoot) return true;
+  for (const child of walkElements(element)) if (child.shadowRoot) return true;
+  return false;
+}
+
 /** All inputs under a scope in document order, including open shadow roots. */
 export function collectInputs(scope: ParentNode): HTMLInputElement[] {
   const inputs: HTMLInputElement[] = [];
