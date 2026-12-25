@@ -55,6 +55,8 @@ private slots:
     void fastForwardNeverLosesLocalEdits();
     void deletionsReachTheOtherDevice();
     void restoredItemsSurviveOlderDeletions();
+    void syncedFolderUploadWaitsForABusyFile();
+    void findsTheBackupsOfOneVaultOnly();
     void unreadableRemoteIsKeptOnce();
     void pruningLeavesOtherFilesAlone();
     void restoredCopyLandsBesideTheVault();

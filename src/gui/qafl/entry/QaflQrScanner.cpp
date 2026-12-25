@@ -30,6 +30,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QCloseEvent>
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QFileDialog>
@@ -757,5 +758,12 @@ namespace Qafl::QrScanner
             return;
         }
         QWidget::keyPressEvent(event);
+    }
+
+    void ScreenSnipOverlay::closeEvent(QCloseEvent* event)
+    {
+        // Alt+F4 on the overlay: the hidden Qafl window has to come back.
+        event->accept();
+        finishCanceled();
     }
 } // namespace Qafl::QrScanner

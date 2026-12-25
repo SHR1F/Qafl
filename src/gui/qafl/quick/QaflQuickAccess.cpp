@@ -52,6 +52,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScreen>
 #include <QScrollArea>
 #include <QShowEvent>
@@ -1763,8 +1764,27 @@ namespace Qafl
         if (raw.isEmpty()) {
             return;
         }
+        // A command or another vault: the vault view asks first and opens it, as everywhere else.
+        if (raw.startsWith(QLatin1String("cmd://")) || raw.startsWith(QLatin1String("kdbx://"))) {
+            for (auto* widget : m_window ? m_window->getOpenDatabases() : QList<DatabaseWidget*>()) {
+                if (widget && widget->database().data() == entry->database()) {
+                    const QPointer<DatabaseWidget> owner(widget);
+                    const QPointer<Entry> entryGuard(entry);
+                    hidePanel();
+                    QTimer::singleShot(0, this, [owner, entryGuard] {
+                        if (owner && entryGuard && !owner->isLocked()) {
+                            owner->openUrlForEntry(entryGuard.data());
+                        }
+                    });
+                    break;
+                }
+            }
+            return;
+        }
         QUrl url(raw);
-        if (url.scheme().isEmpty()) {
+        // "nas.local:5001" has a port, but parses as a scheme.
+        static const QRegularExpression hostAndPort(QStringLiteral(R"(^[^/:]+:\d{1,5}(?:[/?#]|$))"));
+        if (url.scheme().isEmpty() || hostAndPort.match(raw).hasMatch()) {
             url = QUrl(QStringLiteral("https://") + raw);
         }
         hidePanel();

@@ -21,8 +21,13 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QList>
+#include <QPair>
 #include <QRegularExpression>
+#include <QSet>
 #include <QString>
+
+#include <algorithm>
 
 /**
  * How backup files are named, in one place: pruning, the backup list and "Restore as a copy" all have
@@ -73,6 +78,51 @@ namespace Qafl::Cloud::BackupNames
                && (fileName.startsWith(vaultBaseName + QLatin1Char('.'), Qt::CaseInsensitive)
                    || fileName.startsWith(vaultBaseName + QStringLiteral("-backup"), Qt::CaseInsensitive)
                    || fileName.startsWith(vaultBaseName + QStringLiteral("-restored-copy-"), Qt::CaseInsensitive));
+    }
+
+    /**
+     * The backups of @p vaultPath, newest first: in its .qafl-backups folder, next to it, and where
+     * @p configuredBackupPath (the resolved "back up before saving" path, or empty) puts them.
+     */
+    inline QFileInfoList findBackups(const QString& vaultPath, const QString& configuredBackupPath)
+    {
+        const QFileInfo vaultInfo(vaultPath);
+        const QString vaultAbs = vaultInfo.absoluteFilePath();
+        const QString configuredAbs =
+            configuredBackupPath.isEmpty() ? QString() : QFileInfo(configuredBackupPath).absoluteFilePath();
+
+        QList<QPair<QDir, bool>> dirs;
+        const QDir rollingDir(vaultInfo.dir().filePath(QStringLiteral(".qafl-backups")));
+        if (rollingDir.exists()) {
+            dirs.append({rollingDir, true});
+        }
+        dirs.append({vaultInfo.dir(), false});
+        if (!configuredAbs.isEmpty()) {
+            const QDir configuredDir = QFileInfo(configuredAbs).dir();
+            if (configuredDir.exists() && configuredDir != vaultInfo.dir() && configuredDir != rollingDir) {
+                dirs.append({configuredDir, false});
+            }
+        }
+
+        QFileInfoList found;
+        QSet<QString> seen;
+        for (const auto& [dir, inRollingDir] : dirs) {
+            const QFileInfoList files = dir.entryInfoList({QStringLiteral("*.kdbx")}, QDir::Files | QDir::Readable);
+            for (const QFileInfo& candidate : files) {
+                const QString abs = candidate.absoluteFilePath();
+                if (abs == vaultAbs || seen.contains(abs)
+                    || (abs.compare(configuredAbs, Qt::CaseInsensitive) != 0
+                        && !isBackupOf(vaultInfo.completeBaseName(), candidate.fileName(), inRollingDir))) {
+                    continue;
+                }
+                seen.insert(abs);
+                found.append(candidate);
+            }
+        }
+        std::sort(found.begin(), found.end(), [](const QFileInfo& a, const QFileInfo& b) {
+            return a.lastModified() > b.lastModified();
+        });
+        return found;
     }
 
     /**

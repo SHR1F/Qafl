@@ -54,6 +54,9 @@
 #include <QTimer>
 #include <QUrlQuery>
 
+#include <chrono>
+#include <thread>
+
 using namespace Qafl::Cloud;
 
 namespace
@@ -2146,6 +2149,71 @@ void TestQaflCloudSync::deletionsReachTheOtherDevice()
         QVERIFY(!vaultFileContainsEntry(path, password, deletedHere));
         QVERIFY(vaultFileContainsEntry(path, password, editedHere));
     }
+}
+
+void TestQaflCloudSync::syncedFolderUploadWaitsForABusyFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString target = dir.filePath(QStringLiteral("Vault.kdbx"));
+    {
+        QFile file(target);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("before");
+    }
+    const QString rev = QString::fromLatin1(computeFileSha256(target));
+    const SyncProfile profile = syncedFolderProfile(target, target, {});
+
+    // The sync client reads the file: on Windows it cannot be replaced until the reader lets go.
+    QFile reader(target);
+    QVERIFY(reader.open(QIODevice::ReadOnly));
+    std::thread letGo([&reader] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        reader.close();
+    });
+    SyncedFolderProvider provider;
+    SyncResult result;
+    provider.uploadFile(profile, {}, QByteArrayLiteral("after"), rev, [&](const SyncResult& res) { result = res; });
+    letGo.join();
+    QVERIFY2(result.ok, qPrintable(result.error));
+    QCOMPARE(computeFileSha256(target), QCryptographicHash::hash("after", QCryptographicHash::Sha256).toHex());
+
+    // The file is no longer the one last seen: nothing is written over it.
+    result = {};
+    provider.uploadFile(profile, {}, QByteArrayLiteral("again"), rev, [&](const SyncResult& res) { result = res; });
+    QVERIFY(result.conflict);
+    QCOMPARE(computeFileSha256(target), QCryptographicHash::hash("after", QCryptographicHash::Sha256).toHex());
+}
+
+void TestQaflCloudSync::findsTheBackupsOfOneVaultOnly()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QDir root(dir.path());
+    QVERIFY(root.mkpath(QStringLiteral(".qafl-backups")) && root.mkpath(QStringLiteral("elsewhere")));
+    const QStringList files{QStringLiteral("Home.kdbx"),
+                            QStringLiteral("Home.old.kdbx"),
+                            QStringLiteral("Home Work.kdbx"),
+                            QStringLiteral("Homestead.kdbx"),
+                            QStringLiteral(".qafl-backups/Home_20261201-101010-000.kdbx"),
+                            QStringLiteral(".qafl-backups/Homestead_20261201-101010-000.kdbx"),
+                            QStringLiteral("elsewhere/latest.kdbx"),
+                            QStringLiteral("elsewhere/other.kdbx")};
+    for (const auto& name : files) {
+        QFile file(root.filePath(name));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+    }
+    QStringList found;
+    const auto backups = BackupNames::findBackups(root.filePath(QStringLiteral("Home.kdbx")),
+                                                  root.filePath(QStringLiteral("elsewhere/latest.kdbx")));
+    for (const auto& backup : backups) {
+        found.append(root.relativeFilePath(backup.absoluteFilePath()));
+    }
+    found.sort();
+    QCOMPARE(found,
+             (QStringList{QStringLiteral(".qafl-backups/Home_20261201-101010-000.kdbx"),
+                          QStringLiteral("Home.old.kdbx"),
+                          QStringLiteral("elsewhere/latest.kdbx")}));
 }
 
 void TestQaflCloudSync::restoredItemsSurviveOlderDeletions()

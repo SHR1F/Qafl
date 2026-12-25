@@ -58,10 +58,12 @@ namespace Qafl::EnrollTotp
 
     std::optional<ParsedTotp> parseAndValidateUri(const QString& rawUri, QString& errorOut);
     bool isOriginIssuerMismatch(const QString& origin, const QString& issuer, bool hasMatchedEntries = false);
+    // `target`: the item the person is adding the code to; without it, items are matched by site and issuer.
     bool enrollFromUri(QWidget* parent,
                        DatabaseWidget* dbWidget,
                        const QString& rawUri,
-                       const QString& origin = {});
+                       const QString& origin = {},
+                       Entry* target = nullptr);
 
     class Dialog : public QDialog
     {
@@ -84,7 +86,8 @@ namespace Qafl::EnrollTotp
                         QSharedPointer<Database> db,
                         const QList<Entry*>& matchedEntries,
                         const QString& rawUri,
-                        const QString& origin);
+                        const QString& origin,
+                        bool askWhichItem = false);
         ~Dialog() override;
 
         State state() const;
@@ -118,6 +121,8 @@ namespace Qafl::EnrollTotp
         QList<QPointer<Entry>> m_candidateEntries;
         QPointer<Entry> m_targetEntry;
         bool m_createNew = false;
+        // One item matched, but by site only: its account is not the one in the code.
+        bool m_askWhichItem = false;
 
         QString m_origin;
         QString m_rawUri;

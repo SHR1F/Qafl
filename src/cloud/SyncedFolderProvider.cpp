@@ -24,6 +24,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QSet>
+#include <QThread>
 
 #include <algorithm>
 
@@ -224,20 +225,7 @@ namespace Qafl::Cloud
             return;
         }
 
-        const QFileInfo existing(target);
-        if (existing.exists() && !expectedRev.isEmpty()) {
-            const QByteArray currentSha = computeFileSha256(target);
-            if (!currentSha.isEmpty() && QString::fromLatin1(currentSha) != expectedRev) {
-                res.conflict = true;
-                res.error = tr("Synced file changed before upload.");
-                if (cb) {
-                    cb(res);
-                }
-                return;
-            }
-        }
-
-        if (!QDir().mkpath(existing.absolutePath())) {
+        if (!QDir().mkpath(QFileInfo(target).absolutePath())) {
             res.error = tr("Could not create destination directory.");
             if (cb) {
                 cb(res);
@@ -245,14 +233,44 @@ namespace Qafl::Cloud
             return;
         }
 
-        QSaveFile out(target);
-        if (!out.open(QIODevice::WriteOnly) || out.write(ciphertext) != ciphertext.size() || !out.commit()) {
+        // On Windows the sync client itself, an antivirus or an indexer can hold the file for a moment, and
+        // replacing it then fails. Try again briefly, like a save does.
+        constexpr int retryDelaysMs[] = {0, 50, 150, 400};
+        bool written = false;
+        for (const int delayMs : retryDelaysMs) {
+            if (delayMs > 0) {
+                QThread::msleep(static_cast<unsigned long>(delayMs));
+            }
+            // Checked before every try: never overwrite a change that another device made, nor a file that
+            // cannot be read to tell.
+            if (!expectedRev.isEmpty() && QFileInfo::exists(target)) {
+                const QByteArray currentSha = computeFileSha256(target, &res.error);
+                if (currentSha.isEmpty()) {
+                    continue;
+                }
+                if (QString::fromLatin1(currentSha) != expectedRev) {
+                    res.conflict = true;
+                    res.error = tr("Synced file changed before upload.");
+                    if (cb) {
+                        cb(res);
+                    }
+                    return;
+                }
+            }
+            QSaveFile out(target);
+            if (out.open(QIODevice::WriteOnly) && out.write(ciphertext) == ciphertext.size() && out.commit()) {
+                written = true;
+                break;
+            }
             res.error = out.errorString();
+        }
+        if (!written) {
             if (cb) {
                 cb(res);
             }
             return;
         }
+        res.error.clear();
 
         const QByteArray newSha = QCryptographicHash::hash(ciphertext, QCryptographicHash::Sha256).toHex();
         res.ok = true;

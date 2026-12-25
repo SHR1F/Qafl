@@ -50,6 +50,7 @@
 #include <QAbstractAnimation>
 #include <QAccessible>
 #include <QAction>
+#include <QCheckBox>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDialogButtonBox>
@@ -58,6 +59,7 @@
 #include <QListWidget>
 #include <QMetaProperty>
 #include <QPainter>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScopeGuard>
@@ -1016,6 +1018,47 @@ private slots:
         QCOMPARE(recent->count(), 5);
         QVERIFY(recent->isVisible());
         QCOMPARE(recent->height(), 3 * 44 + 2);
+    }
+
+    void importKeepsTheExportFileUntilItIsInAVault()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString csvPath = dir.filePath(QStringLiteral("export.csv"));
+        {
+            QFile file(csvPath);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("Group,Title,Username,Password,URL,Notes\nWork,Acme,alice,fixture,https://acme.example,\n");
+        }
+        auto window = makeWindow();
+        window->findChild<QAction*>("actionImport")->trigger();
+        QPointer<ImportWizard> wizard = window->findChild<ImportWizard*>();
+        QVERIFY(wizard && wizard->isVisible());
+        wizard->currentPage()->findChild<QAbstractButton*>("qaflImportTile_other")->click();
+        wizard->next();
+        wizard->currentPage()->findChild<QLineEdit*>("importFileEdit")->setText(csvPath);
+        wizard->next();
+        QTRY_COMPARE(wizard->currentId(), 2);
+        auto* trashCheck = wizard->currentPage()->findChild<QCheckBox*>("qaflImportTrashCheck");
+        QVERIFY(trashCheck);
+        trashCheck->setChecked(true);
+
+        // The new vault it was meant for is cancelled: the passwords are nowhere else yet.
+        bool sawNewWizard = false;
+        QTimer dismissWizard;
+        dismissWizard.setInterval(20);
+        connect(&dismissWizard, &QTimer::timeout, this, [&] {
+            if (auto* newVault = window->findChild<NewDatabaseWizard*>()) {
+                sawNewWizard = true;
+                newVault->reject();
+            }
+        });
+        dismissWizard.start();
+        wizard->accept();
+        dismissWizard.stop();
+        QVERIFY(sawNewWizard);
+        QCOMPARE(window->findChild<DatabaseTabWidget*>()->count(), 0);
+        QVERIFY(QFileInfo::exists(csvPath));
     }
 
     void emptyVaultGroupAndSearch()

@@ -2841,6 +2841,10 @@ The command has to exit. In case of `sftp` as last command `exit` has to be sent
 <context>
     <name>DatabaseTabWidget</name>
     <message>
+        <source>Nothing was imported: the vault you chose is locked. Unlock it, then import again.</source>
+        <translation>لم يُستورد شيء: الخزنة التي اخترتها مقفلة. افتحها ثم أعد الاستيراد.</translation>
+    </message>
+    <message>
         <source>Database creation error</source>
         <translation>خطأ في إنشاء قاعدة البيانات</translation>
     </message>
@@ -18147,6 +18151,10 @@ Your existing file at %1 will not be deleted automatically until you remove it y
 </context>
 <context>
     <name>Qafl::VaultSettings</name>
+    <message>
+        <source>Could not copy the backup. Check that the vault&apos;s folder allows saving and has free space.</source>
+        <translation>تعذر نسخ النسخة الاحتياطية. تأكد أن مجلد الخزنة يسمح بالحفظ وأن به مساحة كافية.</translation>
+    </message>
     <message>
         <source>General</source>
         <translation>عام</translation>

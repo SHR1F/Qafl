@@ -1412,52 +1412,11 @@ namespace Qafl::SettingsPages
 
                 watcher->setFuture(QtConcurrent::run([vaultPath, pattern]() -> QVector<BackupEntry> {
                     QVector<BackupEntry> results;
-                    const QFileInfo vaultInfo(vaultPath);
-                    const QString vaultAbs = vaultInfo.absoluteFilePath();
-                    QSet<QString> seenPaths;
-                    const QString resolvedPattern = Tools::substituteBackupFilePath(pattern, vaultPath);
-                    const QString resolvedPatternAbs =
-                        resolvedPattern.isEmpty() ? QString() : QFileInfo(resolvedPattern).absoluteFilePath();
-
-                    QList<QPair<QDir, bool>> dirs;
-                    const QDir rollingDir(vaultInfo.dir().filePath(QStringLiteral(".qafl-backups")));
-                    if (rollingDir.exists()) {
-                        dirs.append({rollingDir, true});
+                    const QFileInfoList found = Qafl::Cloud::BackupNames::findBackups(
+                        vaultPath, Tools::substituteBackupFilePath(pattern, vaultPath));
+                    for (const QFileInfo& fi : found) {
+                        results.append({fi.fileName(), fi.absoluteFilePath(), fi.lastModified(), fi.size()});
                     }
-                    dirs.append({vaultInfo.dir(), false});
-                    if (!resolvedPattern.isEmpty()) {
-                        const QFileInfo patternInfo(resolvedPattern);
-                        if (patternInfo.dir().exists() && patternInfo.dir() != vaultInfo.dir()
-                            && patternInfo.dir() != rollingDir) {
-                            dirs.append({patternInfo.dir(), false});
-                        }
-                    }
-
-                    const QString basePrefix = vaultInfo.completeBaseName();
-                    const auto isGenuineBackup = [&basePrefix, &resolvedPatternAbs](const QFileInfo& candidate,
-                                                                                    bool inRollingDir) -> bool {
-                        const QString abs = candidate.absoluteFilePath();
-                        if (!resolvedPatternAbs.isEmpty() && abs.compare(resolvedPatternAbs, Qt::CaseInsensitive) == 0) {
-                            return true;
-                        }
-                        return Qafl::Cloud::BackupNames::isBackupOf(basePrefix, candidate.fileName(), inRollingDir);
-                    };
-
-                    for (const auto& [dir, inRollingDir] : dirs) {
-                        for (const QFileInfo& candidate :
-                             dir.entryInfoList({QStringLiteral("*.kdbx")},
-                                               QDir::Files | QDir::Readable,
-                                               QDir::Time)) {
-                            const QString abs = candidate.absoluteFilePath();
-                            if (abs != vaultAbs && !seenPaths.contains(abs) && isGenuineBackup(candidate, inRollingDir)) {
-                                seenPaths.insert(abs);
-                                results.append({candidate.fileName(), abs, candidate.lastModified(), candidate.size()});
-                            }
-                        }
-                    }
-                    std::sort(results.begin(), results.end(), [](const BackupEntry& a, const BackupEntry& b) {
-                        return a.lastModified > b.lastModified;
-                    });
                     return results;
                 }));
             }
