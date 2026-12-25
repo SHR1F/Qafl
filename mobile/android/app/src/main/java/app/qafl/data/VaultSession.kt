@@ -28,6 +28,7 @@ import app.qafl.core.QaflVault
 import app.qafl.core.SafetyView
 import app.qafl.core.VaultInfo
 import app.qafl.data.VaultSaver.Companion.isDamagedFile
+import java.io.File
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +57,11 @@ data class OpenVault(
     val fingerprint: ByteArray? = null,
     /** Shown while the vault came from the offline copy or holds unsynced edits. */
     val banner: VaultBanner? = null,
+    /**
+     * This phone keeps edits that were never synced and that only the password from before a
+     * password change opens ([VaultSession.bringInOldEdits]).
+     */
+    val oldPasswordEdits: Boolean = false,
 )
 
 enum class VaultBanner { OfflineCopy, SavedOnPhone, Merged }
@@ -207,6 +213,9 @@ class VaultSession(
             } catch (e: QaflException) {
                 return@withContext e.toUnlockResult()
             }
+            // Edits saved only on this phone wait in a copy of their own until they are merged
+            // (below), so that nothing written from here on can replace them.
+            if (fromFile != null) saver.setPendingEditsAside(ref.uri)
             // Cache the authenticated encrypted bytes for offline fallback without
             // overwriting an offline copy that still holds unsynced local edits.
             fromFile?.let { saver.cacheReadCopy(ref.uri, it) }
@@ -227,25 +236,19 @@ class VaultSession(
                     updated, vault, info, items, null, files.info(ref.uri).lastModifiedMillis,
                     fingerprint = fromFile?.let(VaultSaver::sha256),
                     banner = if (fromFile == null) VaultBanner.OfflineCopy else null,
+                    oldPasswordEdits = saver.oldPasswordCopies(ref.uri).isNotEmpty(),
                 )
             }
             if (previous != null && previous.vault !== vault) {
-                previous.vault.lock()
+                wipe(previous.vault)
             }
             // Edits saved only on this phone last time: merge them in and sync now.
             // save() already launches Safety, so skip the trailing launchSafety() when synced.
             var safetyLaunched = false
             if (repairFile) {
                 safetyLaunched = save() != null
-            } else if (fromFile != null && saver.hasPendingEdits(ref.uri)) {
-                val offline = saver.readOfflineCopy(ref.uri)
-                if (offline != null && runCatching { vault.mergeFile(offline, allowedKdfMemoryMib().toULong()) }.isSuccess) {
-                    safetyLaunched = save() != null
-                } else {
-                    _open.update { latest ->
-                        if (latest != null && latest.vault === vault) latest.copy(banner = VaultBanner.SavedOnPhone) else latest
-                    }
-                }
+            } else if (fromFile != null) {
+                safetyLaunched = mergePhoneEdits(ref.uri, vault)
             }
             // The list shows now; Safety follows in the background (it hashes every password).
             if (!safetyLaunched) launchSafety()
@@ -260,6 +263,93 @@ class VaultSession(
             )
             UnlockResult.Success
         }
+
+    /**
+     * Merges the edits that were saved only on this phone into the vault that was just opened,
+     * and saves. A copy is deleted only once its edits are in the new offline copy. One that
+     * the vault's key doesn't open (the password changed on another device meanwhile) is kept
+     * for [bringInOldEdits]. Returns whether it saved.
+     */
+    private suspend fun mergePhoneEdits(uri: String, vault: QaflVault): Boolean {
+        val copies = saver.unmergedCopies(uri)
+        if (copies.isEmpty()) return false
+        val merged = copies.filter { copy ->
+            try {
+                vault.mergeFile(copy.readBytes(), allowedKdfMemoryMib().toULong())
+                true
+            } catch (e: QaflException.WrongKey) {
+                saver.keepForOldPassword(uri, copy)
+                false
+            } catch (e: QaflException) {
+                false
+            } catch (e: IOException) {
+                false
+            }
+        }
+        val saved = merged.isNotEmpty() && save() != null
+        if (saved) merged.forEach { it.delete() }
+        val stillWaiting = saver.unmergedCopies(uri).isNotEmpty()
+        val oldPassword = saver.oldPasswordCopies(uri).isNotEmpty()
+        _open.update { latest ->
+            if (latest == null || latest.vault !== vault) return@update latest
+            latest.copy(
+                banner = if (stillWaiting) VaultBanner.SavedOnPhone else latest.banner,
+                oldPasswordEdits = oldPassword,
+            )
+        }
+        return saved
+    }
+
+    /**
+     * Merges the edits this phone kept from before a password change, opened with the
+     * [password] and [keyFile] of that time (both wiped here), and saves. Returns null when
+     * the vault locked meanwhile; the edits then stay where they are.
+     */
+    suspend fun bringInOldEdits(password: ByteArray?, keyFile: ByteArray?): UnlockResult? =
+        withContext(Dispatchers.Default) {
+            try {
+                val current = _open.value ?: return@withContext null
+                val uri = current.ref.uri
+                val merged = mutableListOf<File>()
+                var failure: UnlockResult? = null
+                for (copy in saver.oldPasswordCopies(uri)) {
+                    try {
+                        current.vault.mergeFileWithPassword(
+                            copy.readBytes(), password?.copyOf(), keyFile?.copyOf(), allowedKdfMemoryMib().toULong(),
+                        )
+                        merged += copy
+                    } catch (e: QaflException.Locked) {
+                        return@withContext null
+                    } catch (e: QaflException) {
+                        failure = e.toUnlockResult()
+                    } catch (e: IOException) {
+                        failure = UnlockResult.Damaged
+                    }
+                }
+                if (merged.isEmpty()) return@withContext failure ?: UnlockResult.Success
+                save() ?: return@withContext null
+                merged.forEach { it.delete() }
+                refreshOldEdits(current)
+                UnlockResult.Success
+            } finally {
+                password?.fill(0)
+                keyFile?.fill(0)
+            }
+        }
+
+    /** Deletes the edits from before a password change (the old password is lost, or they are not wanted). */
+    suspend fun deleteOldEdits() = withContext(Dispatchers.IO) {
+        val current = _open.value ?: return@withContext
+        saver.oldPasswordCopies(current.ref.uri).forEach { it.delete() }
+        refreshOldEdits(current)
+    }
+
+    private fun refreshOldEdits(opened: OpenVault) {
+        val left = saver.oldPasswordCopies(opened.ref.uri).isNotEmpty()
+        _open.update { latest ->
+            if (latest != null && latest.vault === opened.vault) latest.copy(oldPasswordEdits = left) else latest
+        }
+    }
 
     private fun QaflException.toUnlockResult(): UnlockResult = when (this) {
         is QaflException.WrongKey -> UnlockResult.WrongKey
@@ -290,15 +380,25 @@ class VaultSession(
      * Saves the open vault through the pipeline and refreshes what the screens show.
      * Returns how it ended. Runs off the main thread.
      */
-    suspend fun save(): SaveOutcome? = withContext(Dispatchers.IO) {
+    suspend fun save(): SaveOutcome? = _open.value?.let { save(it) {} }
+
+    /** Saves [opened], also when it was locked after the edit: see [EditHold]. */
+    private suspend fun save(opened: OpenVault, onStored: () -> Unit): SaveOutcome? = withContext(Dispatchers.IO) {
         saveMutex.withLock {
-            val current = _open.value ?: return@withLock null
+            // An earlier save may have moved the fingerprint on.
+            val current = _open.value?.takeIf { it.vault === opened.vault } ?: opened
+            var stored = false
+            // Locked before the end: once stored, the next unlock merges the edit into the file.
+            fun lockedOutcome() = if (stored) SaveOutcome.OfflineOnly else null
             val outcome = try {
-                saver.save(current.ref.uri, current.vault, current.fingerprint, allowedKdfMemoryMib())
+                saver.save(current.ref.uri, current.vault, current.fingerprint, allowedKdfMemoryMib()) {
+                    stored = true
+                    onStored()
+                }
             } catch (e: QaflException.Locked) {
-                return@withLock null
+                return@withLock lockedOutcome()
             } catch (e: IllegalStateException) {
-                return@withLock null
+                return@withLock lockedOutcome()
             }
             val latest = _open.value ?: return@withLock outcome
             if (latest.vault !== current.vault) return@withLock outcome
@@ -319,42 +419,73 @@ class VaultSession(
     }
 
     /**
-     * Runs [block] on the open vault (an edit), then saves through the pipeline.
-     * Returns the block's result and how the save ended.
+     * Keeps a vault from being wiped between an edit and the moment that edit is in the
+     * encrypted copy on this phone. The screens still close at once when Qafl locks; only the
+     * wipe waits, for the edit that was already made. Without it, locking while an earlier
+     * save was still running lost the edit.
      */
-    suspend fun <T> change(block: (QaflVault) -> T): Pair<T, SaveOutcome?>? {
-        val current = _open.value ?: return null
-        val result = withContext(Dispatchers.Default) { block(current.vault) }
-        // Show the change at once; the save refreshes again when it ends.
-        withContext(Dispatchers.Default) {
-            val items = runCatching { current.vault.items() }.getOrDefault(current.items)
-            _open.update { latest ->
-                if (latest != null && latest.vault === current.vault) latest.copy(items = items) else latest
-            }
+    private inner class EditHold(private val vault: QaflVault) {
+        private var held = true
+
+        init {
+            synchronized(holds) { holds[vault] = (holds[vault] ?: 0) + 1 }
         }
-        return result to save()
+
+        fun release() {
+            val wipeNow = synchronized(holds) {
+                if (!held) return
+                held = false
+                val left = (holds[vault] ?: 1) - 1
+                if (left > 0) holds[vault] = left else holds.remove(vault)
+                left <= 0 && wipeAfterHold.remove(vault)
+            }
+            if (wipeNow) vault.lock()
+        }
+    }
+
+    private val holds = java.util.IdentityHashMap<QaflVault, Int>()
+    private val wipeAfterHold = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<QaflVault, Boolean>())
+
+    /** Wipes [vault], or lets the last [EditHold] on it do so. */
+    private fun wipe(vault: QaflVault) {
+        val wait = synchronized(holds) {
+            holds.containsKey(vault).also { held -> if (held) wipeAfterHold.add(vault) }
+        }
+        if (!wait) vault.lock()
+    }
+
+    /**
+     * Runs [block] on the open vault (an edit), then saves through the pipeline, unless
+     * [saveIf] says the block changed nothing. Returns the block's result and how the save ended.
+     */
+    suspend fun <T> change(saveIf: (T) -> Boolean = { true }, block: (QaflVault) -> T): Pair<T, SaveOutcome?>? {
+        val current = _open.value ?: return null
+        val hold = EditHold(current.vault)
+        try {
+            val result = withContext(Dispatchers.Default) { block(current.vault) }
+            if (!saveIf(result)) return result to null
+            // Show the change at once; the save refreshes again when it ends.
+            withContext(Dispatchers.Default) {
+                val items = runCatching { current.vault.items() }.getOrDefault(current.items)
+                _open.update { latest ->
+                    if (latest != null && latest.vault === current.vault) latest.copy(items = items) else latest
+                }
+            }
+            return result to save(current, hold::release)
+        } finally {
+            hold.release()
+        }
     }
 
     /** Links an app to an item (autofill, MOBILE.md §6.2) and saves. */
-    suspend fun linkApp(id: String, packageName: String): Boolean {
-        val current = _open.value ?: return false
-        val changed = withContext(Dispatchers.Default) {
-            runCatching { current.vault.linkApp(id, packageName) }.getOrDefault(false)
-        }
-        if (!changed) return true
-        val outcome = save()
-        return outcome != null && outcome != SaveOutcome.Conflict
-    }
+    suspend fun linkApp(id: String, packageName: String): Boolean = link { it.linkApp(id, packageName) }
 
     /** Links a web site to an item (the user filled it there and chose to remember) and saves. */
-    suspend fun linkWeb(id: String, host: String): Boolean {
-        val current = _open.value ?: return false
-        val changed = withContext(Dispatchers.Default) {
-            runCatching { current.vault.linkWeb(id, host) }.getOrDefault(false)
-        }
-        if (!changed) return true
-        val outcome = save()
-        return outcome != null && outcome != SaveOutcome.Conflict
+    suspend fun linkWeb(id: String, host: String): Boolean = link { it.linkWeb(id, host) }
+
+    private suspend fun link(block: (QaflVault) -> Boolean): Boolean {
+        val (changed, outcome) = change(saveIf = { it }) { runCatching { block(it) }.getOrDefault(false) } ?: return false
+        return !changed || (outcome != null && outcome != SaveOutcome.Conflict)
     }
 
     private val safetyRuns = java.util.concurrent.atomic.AtomicLong()
@@ -389,7 +520,7 @@ class VaultSession(
         app.qafl.autofill.SignInSessions.clear()
         val current = _open.getAndUpdate { null } ?: return
         clipboard.clearNow()
-        current.vault.lock()
+        wipe(current.vault)
     }
 
     /**

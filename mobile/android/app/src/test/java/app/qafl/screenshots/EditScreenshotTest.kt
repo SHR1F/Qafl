@@ -30,6 +30,7 @@ import app.qafl.ui.screens.GeneratorActions
 import app.qafl.ui.screens.GeneratorContent
 import app.qafl.ui.screens.GeneratorState
 import app.qafl.ui.screens.ItemMenuContent
+import app.qafl.ui.screens.OldEditsContent
 import app.qafl.ui.screens.SheetFrame
 import app.qafl.ui.screens.TypePickerContent
 import app.qafl.ui.theme.QaflTheme
@@ -128,6 +129,11 @@ class EditScreenshotTest(private val variant: ScreenshotVariant) {
 
     @Test
     fun deleteConfirm() = shot("35_delete") { SheetFrame { DeleteContent("GitHub", true, {}, {}) } }
+
+    @Test
+    fun oldEdits() = shot("36_old_edits") {
+        SheetFrame { OldEditsContent(null, working = false, error = null, onAdd = {}, onChooseKeyFile = {}, onDelete = {}) }
+    }
 
     companion object {
         @JvmStatic

@@ -23,18 +23,24 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.ui.screens.LargeTypeScreen
+import app.qafl.ui.screens.OldEditsContent
+import app.qafl.ui.screens.SheetFrame
 import app.qafl.ui.screens.UNLOCK_FIND_AGAIN_TAG
 import app.qafl.ui.screens.UnlockScreen
 import app.qafl.ui.screens.UnlockUiState
 import app.qafl.ui.theme.QaflTheme
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -102,11 +108,42 @@ class UiReviewFixesTest {
     }
 
     @Test
+    fun oldEditsAreAddedWithTheOldPasswordOrDeletedAfterAQuestion() {
+        var typed: String? = null
+        var deleted = false
+        compose.setContent {
+            QaflTheme {
+                SheetFrame {
+                    OldEditsContent(
+                        keyFileName = null,
+                        working = false,
+                        error = null,
+                        onAdd = { typed = it.decodeToString() },
+                        onChooseKeyFile = {},
+                        onDelete = { deleted = true },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Add to the vault").performClick()
+        assertNull("Nothing to open them with yet", typed)
+        compose.onNodeWithContentDescription("Old master password").performTextInput("before")
+        compose.onNodeWithText("Add to the vault").performClick()
+        assertEquals("before", typed)
+
+        compose.onNodeWithText("Delete these changes").performClick()
+        assertFalse("Asks first", deleted)
+        compose.onNodeWithText("Delete").performClick()
+        assertTrue(deleted)
+    }
+
+    @Test
     fun masterPasswordInputsNeverUseRememberSaveable() {
         val repo = File(System.getProperty("qafl.repoRoot") ?: "../../..")
         val files = listOf(
             "mobile/android/app/src/main/java/app/qafl/ui/screens/UnlockScreen.kt",
             "mobile/android/app/src/main/java/app/qafl/ui/screens/FirstRunScreen.kt",
+            "mobile/android/app/src/main/java/app/qafl/ui/screens/EditSheets.kt",
             "mobile/android/app/src/main/java/app/qafl/autofill/AutofillSheet.kt",
         )
         val bad = Regex("""var\s+(?:password|confirm)\s+by\s+rememberSaveable""")

@@ -294,6 +294,16 @@ fun QaflAppUi(controller: AppController) {
                 onCancel = { controller.sheet = null },
             )
         }
+        is Sheet.OldEdits -> QaflSheet(onDismiss = controller::closeOldEdits) {
+            app.qafl.ui.screens.OldEditsContent(
+                keyFileName = controller.keyFileName,
+                working = controller.oldEditsWorking,
+                error = controller.oldEditsError,
+                onAdd = controller::bringInOldEdits,
+                onChooseKeyFile = { controller.host?.pickKeyFile() },
+                onDelete = controller::deleteOldEdits,
+            )
+        }
         is Sheet.Folders -> {
             val folders = remember(sheet) { controller.folderChoices() }
             val currentId = remember(sheet) { controller.currentFolderId(sheet.itemId) }
@@ -402,6 +412,7 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                                 scope.launch { vaultList.animateScrollToItem(vaultListHeaderIndex(vaultTabState)) }
                             },
                             onImport = { controller.push(Route.HowTo) },
+                            onBanner = controller::openOldEdits,
                         ),
                         bottomPadding = 0.dp,
                         listState = vaultList,

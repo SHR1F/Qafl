@@ -95,6 +95,9 @@ sealed interface Sheet {
     data object Category : Sheet
     data object Sort : Sheet
     data object Customise : Sheet
+
+    /** The edits this phone kept from before a password change. */
+    data object OldEdits : Sheet
 }
 
 /** Requests the activity carries out (pickers and the biometric prompt). */
@@ -146,6 +149,12 @@ class AppController(private val context: Context, val graph: AppGraph) {
         private set
     private var keyFile: ByteArray? = null
     var keyFileName by mutableStateOf<String?>(null)
+        private set
+
+    // The edits from before a password change (Sheet.OldEdits). Shares the picked key file.
+    var oldEditsWorking by mutableStateOf(false)
+        private set
+    var oldEditsError by mutableStateOf<String?>(null)
         private set
     private var autoPromptedFor: String? = null
     private val vaultMetaCache = mutableStateMapOf<String, String>()
@@ -249,6 +258,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val currentSheet = sheet
         if (currentSheet != null) {
             if (currentSheet is Sheet.ScanResult) clearScan()
+            if (currentSheet is Sheet.OldEdits) dropOldEditsInput()
             if (currentSheet is Sheet.Generator) {
                 dismissGenerator()
                 return true
@@ -269,12 +279,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     private fun onLocked() {
+        if (sheet == Sheet.OldEdits) dropOldEditsInput()
         clearScan()
         sheet = null
         revealed.clear()
         // Nothing from the vault stays in memory once it locks: an open edit and the
         // generator's last password go too. The next unlock says so if changes were lost.
-        droppedEdit = edit?.takeIf { it.dirty }?.title?.ifBlank { context.getString(R.string.untitled) }
+        // One that was already being saved is kept (VaultSession.change), so it isn't lost.
+        droppedEdit = edit?.takeIf { it.dirty && !it.saving }?.let(::titleOf)
         edit = null
         editFolderId = null
         editFolderChanged = false
@@ -328,6 +340,9 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
     }
 
+    private fun titleOf(edit: app.qafl.ui.screens.EditState): String =
+        edit.title.ifBlank { context.getString(R.string.untitled) }
+
     fun onKeyFilePicked(uri: Uri) {
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
@@ -343,13 +358,15 @@ class AppController(private val context: Context, val graph: AppGraph) {
                 }
             }
             if (loaded == null) {
-                unlockError = context.getString(R.string.error_key_file_unreadable)
+                val message = context.getString(R.string.error_key_file_unreadable)
+                if (sheet == Sheet.OldEdits) oldEditsError = message else unlockError = message
                 return@launch
             }
             keyFile?.fill(0)
             keyFile = loaded.first
             keyFileName = loaded.second
             unlockError = null
+            oldEditsError = null
         }
     }
 
@@ -629,6 +646,59 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun lock() = session.lock()
 
+    // ---------------------------------------------------------------- edits from before a password change
+
+    fun openOldEdits() {
+        dropOldEditsInput()
+        sheet = Sheet.OldEdits
+    }
+
+    fun closeOldEdits() {
+        sheet = null
+        dropOldEditsInput()
+    }
+
+    private fun dropOldEditsInput() {
+        oldEditsError = null
+        keyFile?.fill(0)
+        keyFile = null
+        keyFileName = null
+    }
+
+    /** Merges them, opened with the master password (and key file) of that time. */
+    fun bringInOldEdits(password: ByteArray) {
+        if (oldEditsWorking) {
+            password.fill(0)
+            return
+        }
+        oldEditsWorking = true
+        oldEditsError = null
+        val key = keyFile?.copyOf()
+        val withKeyFile = key != null
+        scope.launch {
+            try {
+                val result = session.bringInOldEdits(password.takeIf { it.isNotEmpty() }, key) ?: return@launch
+                val message = result.errorMessage(context, withKeyFile)
+                if (message != null) {
+                    oldEditsError = message
+                } else {
+                    if (sheet == Sheet.OldEdits) closeOldEdits()
+                    toast.show(context.getString(R.string.toast_old_edits_added))
+                }
+            } finally {
+                oldEditsWorking = false
+            }
+        }
+    }
+
+    fun deleteOldEdits() {
+        closeOldEdits()
+        scope.launch {
+            session.deleteOldEdits()
+            toast.show(context.getString(R.string.toast_old_edits_deleted))
+        }
+    }
+
     // ---------------------------------------------------------------- vault tab
 
     fun vaultIndex(items: List<ItemSummary>, locale: Locale = Locale.getDefault()): VaultIndex {
@@ -687,12 +757,13 @@ class AppController(private val context: Context, val graph: AppGraph) {
             query = query,
             results = results,
             attention = attention,
-            banner = when (open.banner) {
+            banner = if (open.oldPasswordEdits) context.getString(R.string.banner_old_edits) else when (open.banner) {
                 app.qafl.data.VaultBanner.OfflineCopy -> context.getString(R.string.banner_offline_copy, placeName(open.ref.place))
                 app.qafl.data.VaultBanner.SavedOnPhone -> context.getString(R.string.banner_saved_on_phone, placeName(open.ref.place))
                 app.qafl.data.VaultBanner.Merged -> context.getString(R.string.banner_merged)
                 null -> null
             },
+            bannerOpens = open.oldPasswordEdits,
             openKeyboard = openKeyboardSetting || focusSearchOnce,
             canCreate = true,
             filtered = filtered,
@@ -1022,6 +1093,8 @@ class AppController(private val context: Context, val graph: AppGraph) {
                     is QaflException.Invalid -> context.getString(R.string.error_invalid_code)
                     else -> context.getString(R.string.error_save_failed)
                 }
+                // Locked before the edit was made: say so after the next unlock.
+                if (edit == null) droppedEdit = titleOf(current)
                 edit = edit?.copy(saving = false, error = message)
                 return@launch
             }
