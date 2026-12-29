@@ -50,6 +50,8 @@ namespace Qafl::Motion
     namespace
     {
         std::optional<bool> g_override;
+        QPointer<QWidget> g_copiedWindow;
+        std::function<void(const QString&)> g_copiedPresenter;
 
         bool systemAnimationsOn()
         {
@@ -378,6 +380,13 @@ namespace Qafl::Motion
         return !qEnvironmentVariableIsSet("QAFL_NO_MOTION") && systemAnimationsOn();
     }
 
+    QEasingCurve settle()
+    {
+        QEasingCurve curve(QEasingCurve::BezierSpline);
+        curve.addCubicBezierSegment(QPointF(0.2, 0.9), QPointF(0.25, 1.0), QPointF(1.0, 1.0));
+        return curve;
+    }
+
     void setEnabledOverride(std::optional<bool> enabled)
     {
         g_override = enabled;
@@ -388,7 +397,7 @@ namespace Qafl::Motion
         fadeWindow(window, 0.0, 1.0, Duration::Palette);
     }
 
-    QString copiedText(CopiedField field)
+    static QString copiedWhat(CopiedField field)
     {
         const char* const context = "Qafl::Motion";
         QString what;
@@ -399,6 +408,13 @@ namespace Qafl::Motion
         case CopiedField::Website: what = QCoreApplication::translate(context, "Website copied"); break;
         case CopiedField::Value: what = QCoreApplication::translate(context, "Copied"); break;
         }
+        return what;
+    }
+
+    QString copiedText(CopiedField field)
+    {
+        const char* const context = "Qafl::Motion";
+        const QString what = copiedWhat(field);
         if (!config()->get(Config::Security_ClearClipboard).toBool()) {
             return what;
         }
@@ -411,9 +427,20 @@ namespace Qafl::Motion
 
     void showCopiedToast(QWidget* parent, CopiedField field)
     {
-        if (parent) {
-            showToast(parent, copiedText(field));
+        if (!parent) {
+            return;
         }
+        if (g_copiedWindow && g_copiedWindow == parent->window() && parent->window()->isVisible() && isActive()) {
+            g_copiedPresenter(copiedWhat(field));
+            return;
+        }
+        showToast(parent, copiedText(field));
+    }
+
+    void setCopiedPresenter(QWidget* window, std::function<void(const QString& what)> presenter)
+    {
+        g_copiedWindow = window;
+        g_copiedPresenter = std::move(presenter);
     }
 
     void showToast(QWidget* parent, const QString& message)

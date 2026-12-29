@@ -35,6 +35,7 @@
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/qafl/settings/QaflSettings.h"
@@ -219,49 +220,17 @@ namespace Qafl::Layout
             }
         };
 
-        class FieldsCard final : public QFrame
+        class FieldsCard final : public RowGroup
         {
         public:
             explicit FieldsCard(QWidget* parent)
-                : QFrame(parent)
+                : RowGroup(parent)
             {
                 setObjectName(QStringLiteral("qaflFieldsCard"));
-                setFrameShape(QFrame::NoFrame);
-            }
-
-        protected:
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
-                painter.setBrush(QColor(colors.bgElevated));
-                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.drawRoundedRect(
-                    QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10.0), Metrics::sf(10.0));
             }
         };
 
-        class HairlineDivider final : public QWidget
-        {
-        public:
-            explicit HairlineDivider(QWidget* parent)
-                : QWidget(parent)
-            {
-                setFixedHeight(1);
-                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-            }
-
-        protected:
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                // In Dark, border.subtle is almost the card colour (1.05:1), so the rows ran together.
-                // border.strong gives the same quiet step the light theme has (DESIGN.md v1.1).
-                const auto& tokens = current();
-                painter.fillRect(rect(), QColor(Qafl::isDark() ? tokens.borderStrong : tokens.borderSubtle));
-            }
-        };
+        using HairlineDivider = RowGap;
 
         class PasskeyPlate final : public QWidget
         {

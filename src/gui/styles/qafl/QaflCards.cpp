@@ -256,21 +256,20 @@ namespace Qafl::Cards
                                       ? QColor(colors.bgControl)
                                       : (isDown() || underMouse() ? QColor(colors.accentHover) : QColor(colors.accent));
                 const bool focus = Painter::shouldDrawFocusRing(this);
-                const qreal radius = Metrics::sf(Metrics::RadiusContainer);
+                const bool rtl = layoutDirection() == Qt::RightToLeft;
+                QRectF body(rect());
                 if (focus) {
-                    const int ringW = focusRingWidth();
-                    Painter::drawFocusRing(painter, QRectF(rect()), radius);
-                    const int inset = ringW + Metrics::FocusRingOffset;
-                    const QRect inner = rect().adjusted(inset, inset, -inset, -inset);
-                    painter.setPen(Qt::NoPen);
-                    painter.setBrush(bg);
-                    const qreal innerRadius = qMax<qreal>(0.0, radius - inset * 0.5);
-                    painter.drawRoundedRect(QRectF(inner), innerRadius, innerRadius);
-                } else {
-                    painter.setBrush(bg);
-                    painter.setPen(!isEnabled() ? QPen(QColor(colors.borderSubtle), 1.0) : Qt::NoPen);
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+                    const qreal ringW = focusRingWidth();
+                    const qreal half = ringW / 2.0;
+                    painter.setPen(QPen(QColor(colors.accent), ringW));
+                    painter.setBrush(Qt::NoBrush);
+                    painter.drawPath(Painter::boltPath(body.adjusted(half, half, -half, -half), rtl));
+                    const qreal inset = ringW + Metrics::FocusRingOffset;
+                    body.adjust(inset, inset, -inset, -inset);
                 }
+                painter.setBrush(bg);
+                painter.setPen(Qt::NoPen);
+                painter.drawPath(Painter::boltPath(body, rtl));
                 const int horizontalPadding = Metrics::s(12);
                 const int iconSide = iconSize().width();
                 const QRect iconRect = visual(QRect(horizontalPadding,

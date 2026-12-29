@@ -109,6 +109,8 @@ set(gui_SOURCES
         gui/styles/qafl/QaflPainter.cpp # QAFL-HOOK: Qafl styling
         gui/styles/qafl/QaflMotion.cpp # QAFL-HOOK: Qafl motion
         gui/styles/qafl/QaflIcons.cpp # QAFL-HOOK: Qafl icon theme
+        gui/styles/qafl/QaflMark.cpp # QAFL-HOOK: the live logo
+        gui/styles/qafl/QaflRows.cpp # QAFL-HOOK: the live logo
         gui/qafl/shell/QaflLayout.cpp # QAFL-HOOK: Qafl layout
         gui/qafl/shell/QaflLayoutPreviewCard.cpp # QAFL-HOOK: Qafl entry preview card construction
         gui/qafl/shell/QaflLayoutPreviewCardRefresh.cpp # QAFL-HOOK: Qafl entry preview card refresh
@@ -122,6 +124,7 @@ set(gui_SOURCES
         gui/qafl/entry/QaflEditCardSections.cpp # QAFL-HOOK: Qafl in-place editor card sections
         gui/qafl/entry/QaflEditCardSave.cpp # QAFL-HOOK: Qafl in-place editor card saving
         gui/qafl/shell/QaflShell.cpp # QAFL-HOOK: Qafl main window shell
+        gui/qafl/shell/QaflIsland.cpp # QAFL-HOOK: the live mark and its messages
         gui/qafl/shell/QaflShellSidebar.cpp # QAFL-HOOK: Qafl main window sidebar construction
         gui/qafl/shell/QaflShellSidebarPages.cpp # QAFL-HOOK: Qafl main window sidebar pages
         gui/qafl/shell/QaflShellSidebarEvents.cpp # QAFL-HOOK: Qafl main window sidebar events and refresh
@@ -281,7 +284,7 @@ set(gui_SOURCES
         ../share/icons/qaflicons.qrc # QAFL-HOOK: Qafl icon theme
         ../share/icons/qaflbrand.qrc
         ../share/qafl/qaflbrands.qrc
-        ../share/fonts/qaflfonts.qrc # QAFL-HOOK: Qafl bundled IBM Plex fonts
+        ../share/fonts/qaflfonts.qrc # QAFL-HOOK: the Qafl fonts
         ../share/qafl/sites/qaflsites.qrc # QAFL-HOOK: offline Security Radar directory
         ../share/wizard/wizard.qrc)
 

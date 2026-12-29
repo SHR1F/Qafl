@@ -18,6 +18,7 @@
 #ifndef QAFL_PAINTER_H
 #define QAFL_PAINTER_H
 
+#include <QPainterPath>
 #include <QStyle>
 #include <QStyleOptionButton>
 #include <QStyleOptionHeader>
@@ -50,9 +51,25 @@ namespace Qafl::Painter
                             bool outerOffset = true,
                             const QColor& color = QColor());
 
+    // The place you are in, for every sidebar: a strip that starts at the edge of the window and is
+    // round where it ends. `row` is the full width of the sidebar; `hover` runs from 0 to 1.
+    // `rail` is the narrow sidebar with icons only, where the strip is a rounded square.
+    void drawPlace(QPainter& painter,
+                   const QRectF& row,
+                   bool selected,
+                   qreal hover,
+                   bool focus,
+                   bool rightToLeft,
+                   bool rail = false);
+
     // Insets around the visible card reserve space for its painted shadow.
     inline const QMargins popoverShadowMargins{14, 4, 14, 20};
     void drawPopoverCard(QPainter& painter, const QRectF& cardRect);
+
+    // The bolt shape: `start` is the corner radius on the leading side, `end` on the trailing side
+    // (each is limited to half the height). Mirrored in a right-to-left layout.
+    QPainterPath boltPath(const QRectF& rect, qreal start, qreal end, bool rightToLeft);
+    QPainterPath boltPath(const QRectF& rect, bool rightToLeft);
 
     // Soft card shadow: blur Metrics::s(24), y offset Metrics::s(8), 8% black in light
     // themes and 30% black in dark themes. Drawn behind the card (the caller paints the
@@ -87,6 +104,10 @@ namespace Qafl::Painter
     const QStyleOption* adjustControlOption(QStyle::ControlElement element,
                                             const QStyleOption* option,
                                             OptionStorage& storage);
+
+    // Called at the end of BaseStyle::sizeFromContents (QAFL-HOOK): buttons and fields are never
+    // lower than Metrics::buttonHeight(), so they line up in every dialog.
+    QSize controlSize(QStyle::ContentsType type, const QSize& size, const QWidget* widget);
 
     // Called first in BaseStyle::drawComplexControl (QAFL-HOOK). Returns true when Qafl drew
     // the control (scrollbars). `style` is the calling style, for sub-control geometry.

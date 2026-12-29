@@ -18,6 +18,7 @@
 #ifndef QAFL_MOTION_H
 #define QAFL_MOTION_H
 
+#include <QEasingCurve>
 #include <QPointer>
 #include <QRectF>
 
@@ -37,9 +38,15 @@ namespace Qafl::Motion
         constexpr int Toast = 120;
         constexpr int SegmentSlide = 140;
         constexpr int UnlockError = 200;
+        // The lock's own moves (DESIGN.md section 14). The vault is ready before any of them starts.
+        constexpr int Bolt = 420;
+        constexpr int Island = 420;
+        constexpr int IslandLeave = 180;
     }
 
     bool enabled();
+    // Quick at first, then settling: how a bolt slides home.
+    QEasingCurve settle();
     void setEnabledOverride(std::optional<bool> enabled);
 
     void showPalette(QWidget* window);
@@ -50,6 +57,9 @@ namespace Qafl::Motion
     // clipboard settings and is left out when clearing is off.
     QString copiedText(CopiedField field);
     void showCopiedToast(QWidget* parent, CopiedField field);
+    // A window whose logo speaks for itself takes the copied message instead of a toast. The
+    // presenter gets the words without the countdown, which the logo shows on its own.
+    void setCopiedPresenter(QWidget* window, std::function<void(const QString& what)> presenter);
     QWidget* showActionToast(QWidget* owner,
                              const QString& message,
                              const QString& actionText,

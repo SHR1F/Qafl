@@ -15,6 +15,7 @@ EntryPreviewWidget *:disabled[blendIn="true"] {
     background-color: palette(window);
 }
 
+/* ${bolt-corners}: nearly square where the button starts, round where it ends (QaflPalette.cpp). */
 /* Buttons are painted in C++ (QaflPainter.cpp). No QPushButton rules here
  * (upstream ones are filtered out too, see Qafl::adjustAppStyleSheet). */
 
@@ -32,10 +33,10 @@ QRadioButton:disabled {
 QCheckBox[qaflToggleOnly="true"] {
     spacing: 0px;
     color: transparent;
-    min-width: 48px;
-    max-width: 48px;
-    min-height: 32px;
-    max-height: 32px;
+    min-width: 50px;
+    max-width: 50px;
+    min-height: 34px;
+    max-height: 34px;
 }
 
 QToolTip {
@@ -65,7 +66,7 @@ QToolButton[qaflShellButton="true"] {
     background: transparent;
     color: palette(window-text);
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 0 12px;
 }
 QToolButton[qaflShellButton="true"]:hover {
@@ -85,7 +86,7 @@ QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"] {
     background: palette(highlight);
     color: palette(highlighted-text);
     border: 1px solid palette(highlight);
-    border-radius: 8px;
+    ${bolt-corners}
     padding: 0 12px;
 }
 QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"]:hover,
@@ -111,12 +112,10 @@ QToolButton[qaflShellButton="true"][qaflPrimaryButton="true"]:disabled {
 QToolButton#qaflNewItem {
     qproperty-iconSize: 14px 14px;
 }
-QToolButton#qaflLock,
 QToolButton#qaflMore {
     qproperty-iconSize: 18px 18px;
     padding: 0;
 }
-QToolButton#qaflLockCountdown,
 QToolButton[qaflFilterChip="true"] {
     border: 1px solid palette(mid);
     border-radius: 13px;
@@ -124,11 +123,9 @@ QToolButton[qaflFilterChip="true"] {
     color: palette(window-text);
     padding: 3px 9px;
 }
-QToolButton#qaflLockCountdown:hover,
 QToolButton[qaflFilterChip="true"]:hover {
     background: palette(midlight);
 }
-QToolButton#qaflLockCountdown:focus,
 QToolButton[qaflFilterChip="true"]:focus {
     border: ${focus.border-width}px solid palette(highlight);
 }
@@ -185,7 +182,7 @@ QLabel[qaflSecondary="true"] {
 QAbstractButton[qaflWelcomeChoice="true"] {
     background: palette(light);
     border: 1px solid palette(mid);
-    border-radius: 8px;
+    border-radius: 14px;
 }
 QAbstractButton[qaflWelcomeChoice="true"]:hover {
     background: palette(midlight);
@@ -199,13 +196,13 @@ QAbstractButton[qaflWelcomeChoice="true"]:focus {
 WelcomeWidget QListWidget#recentListWidget {
     background: palette(light);
     border: 1px solid palette(mid);
-    border-radius: 8px;
+    border-radius: 14px;
 }
 QAbstractButton[qaflLinkButton="true"] {
     background: transparent;
     color: palette(link);
     border: 2px solid transparent;
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 3px 12px;
 }
 /* Identity C links: no underline at rest; hover shows the soft pill and the underline. */
@@ -226,7 +223,7 @@ QWidget[qaflUnlockCard="true"] {
 }
 #qaflUnlockMethods {
     border: 1px solid palette(mid);
-    border-radius: 10px;
+    border-radius: 14px;
 }
 QAbstractButton[qaflUnlockLink="true"] {
     color: palette(highlight);
@@ -247,7 +244,7 @@ QPlainTextEdit#downloadCommandInput {
     background: palette(base);
     color: palette(window-text);
     border: 1px solid palette(shadow);
-    border-radius: 5px;
+    border-radius: 10px;
     padding: 3px;
 }
 QPlainTextEdit#downloadCommandInput:focus {
@@ -256,13 +253,13 @@ QPlainTextEdit#downloadCommandInput:focus {
 }
 QFrame[qaflNote="info"] {
     background: palette(bright-text);
-    border: 1px solid palette(mid);
-    border-radius: 8px;
+    border: none;
+    border-radius: 14px;
 }
 QFrame[qaflNote="warning"] {
     background: palette(alternate-base);
-    border: 1px solid palette(mid);
-    border-radius: 8px;
+    border: none;
+    border-radius: 14px;
 }
 QFrame[qaflNote="info"] QLabel,
 QFrame[qaflNote="warning"] QLabel {
@@ -296,12 +293,12 @@ DatabaseWidget #SearchBanner, DatabaseWidget #KeeShareBanner {
 QWidget[qaflGeneratorField="true"] {
     background: palette(light);
     border: 1px solid palette(mid);
-    border-radius: 8px;
+    border-radius: 14px;
 }
 QLineEdit[qaflGeneratorText="true"] {
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 0 12px;
 }
 QLineEdit[qaflGeneratorText="true"]:focus {
@@ -313,7 +310,7 @@ QLabel[qaflGeneratorStat="true"] {
 QTabWidget[qaflGeneratorTabs="true"]::pane {
     background: palette(light);
     border: 1px solid palette(mid);
-    border-radius: 8px;
+    border-radius: 14px;
 }
 QGroupBox[qaflGeneratorClasses="true"] {
     background: transparent;
@@ -371,7 +368,7 @@ QAbstractButton[qaflDialogAction="ghost"] {
     background: transparent;
     color: palette(link-visited);
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: 10px;
     padding: 5px 8px;
 }
 QAbstractButton[qaflDialogAction="ghost"]:hover,
@@ -390,7 +387,7 @@ QAbstractButton[qaflDialogAction="primary"] {
     background: palette(highlight);
     color: palette(highlighted-text);
     border: 1px solid palette(highlight);
-    border-radius: 6px;
+    ${bolt-corners}
     min-height: 22px;
     padding: 4px 16px;
 }
@@ -424,7 +421,7 @@ QToolButton[qaflHomeQuickAction="true"] {
     background: palette(base);
     color: palette(window-text);
     border: 1px solid palette(mid);
-    border-radius: 10px;
+    border-radius: 14px;
     padding: 8px;
 }
 QToolButton[qaflHomeQuickAction="true"]:hover {
@@ -443,7 +440,7 @@ QToolButton[qaflHomeQuickAction="true"]:disabled {
 QAbstractScrollArea[qaflEditorField="true"] {
     background: palette(base);
     border: 1px solid palette(shadow);
-    border-radius: 6px;
+    border-radius: 10px;
     padding: 6px;
 }
 QAbstractScrollArea[qaflEditorField="true"]:focus {
@@ -473,19 +470,14 @@ QFrame[qaflSettingsDivider="true"] {
     min-height: 1px;
     max-height: 1px;
 }
-QFrame[qaflSettingsCard="true"] {
-    background: palette(base);
-    border: 1px solid palette(mid);
-    border-radius: 8px;
-}
 QFrame[qaflSettingsSheet="true"] {
     background: palette(base);
     border: 1px solid palette(mid);
-    border-radius: 8px;
+    border-radius: 14px;
 }
 QWidget[qaflSettingsNav="true"] {
     background: palette(alternate-base);
-    border-radius: 7px;
+    border-radius: 14px;
 }
 QScrollArea[qaflSettingsPage="true"] {
     background: transparent;
@@ -494,20 +486,16 @@ QScrollArea[qaflSettingsPage="true"] {
 QScrollArea[qaflSettingsPage="true"] > QWidget > QWidget {
     background: transparent;
 }
-QFrame[qaflSettingsCallout="info"] {
-    background: palette(alternate-base);
-    border: 1px solid palette(mid);
-    border-radius: 8px;
-}
+QFrame[qaflSettingsCallout="info"],
 QFrame[qaflSettingsCallout="warning"] {
     background: palette(alternate-base);
-    border: 1px solid palette(mid);
-    border-radius: 8px;
+    border: none;
+    border-radius: 14px;
 }
 QLineEdit#qaflSettingsSearch {
     background: palette(base);
     border: 1px solid palette(shadow);
-    border-radius: 6px;
+    border-radius: 10px;
     padding: 0 10px;
 }
 QLineEdit#qaflSettingsSearch:focus {
@@ -517,7 +505,7 @@ QAbstractButton[qaflSettingsBack="true"] {
     background: transparent;
     color: palette(window-text);
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: 10px;
     padding: 4px 10px;
 }
 QAbstractButton[qaflSettingsBack="true"]:hover {

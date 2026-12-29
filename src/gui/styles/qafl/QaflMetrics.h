@@ -51,7 +51,7 @@ namespace Qafl::Metrics
     constexpr int SettingsRowMinHeightCompact = 44;
     constexpr int HomeMaxColumnBase = 1040;
     constexpr int ButtonHeightSmallBase = 28;
-    constexpr int ButtonHeightBase = 32;
+    constexpr int ButtonHeightBase = 34;
     constexpr int IconSizeSmallBase = 16;
     constexpr int IconSizeMediumBase = 18;
     constexpr int IconSizeLargeBase = 24;
@@ -65,9 +65,13 @@ namespace Qafl::Metrics
     constexpr int Space8 = 32;
 
     // Corner radii (DESIGN.md section 4).
-    constexpr int RadiusSmall = 4;
-    constexpr int RadiusControl = 6;
-    constexpr int RadiusContainer = 8;
+    constexpr int RadiusSmall = 6;
+    constexpr int RadiusControl = 10;
+    constexpr int RadiusContainer = 14;
+    // The bolt: nearly square where it starts, round where it ends. Primary buttons, the selected
+    // place in the sidebar and the island share it.
+    constexpr int RadiusBoltStart = 9;
+    constexpr int RadiusBoltEnd = 20;
 
     // Repeated component sizes.
     constexpr int CardRowHeightBase = 56;
@@ -75,9 +79,9 @@ namespace Qafl::Metrics
     constexpr int DialogFieldHeightBase = 40;
     constexpr int UnlockFieldHeightBase = 44;
     constexpr int ChipHeightBase = 24;
-    constexpr int SearchHeightBase = 34;
-    constexpr int ToggleWidthBase = 48;
-    constexpr int ToggleHeightBase = 32;
+    constexpr int SearchHeightBase = 38;
+    constexpr int ToggleWidthBase = 50;
+    constexpr int ToggleHeightBase = 34;
     constexpr int FocusRingOffset = 2;
 
     inline qreal zoomFactor()

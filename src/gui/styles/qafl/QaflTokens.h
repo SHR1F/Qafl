@@ -45,14 +45,14 @@ namespace Qafl
     // All 16 combinations ({Warm Light, Cool Light, Night Dark, Cool Dark} x 4 accents)
     // are verified by docs/design/contrast_check.py against WCAG 2.1 AA and CIE76 separation.
     constexpr std::array<AccentTokens, 4> LightAccentPresets{{
-        {0x0B7F63, 0x096B54, 0xFFFFFF, 0xDDF1E9, 0x0A5C4E, 0xCDE9DE, 0xD6EEE6}, // Teal (default)
+        {0x007866, 0x00695A, 0xFFFFFF, 0xDDF1E9, 0x0A5C4E, 0xCDE9DE, 0xD6EEE6}, // Teal (default)
         {0x1B5EB8, 0x154D99, 0xFFFFFF, 0xEFF6FE, 0x124385, 0xCDE2FB, 0xD6E8FC}, // Blue
         {0x4A46B8, 0x3C389C, 0xFFFFFF, 0xF4F3FE, 0x36328E, 0xDCDCF9, 0xE0DFF9}, // Indigo
         {0x435361, 0x34424E, 0xFFFFFF, 0xE4E9ED, 0x2C3843, 0xD8E0E6, 0xDEE4E9}, // Slate
     }};
 
     constexpr std::array<AccentTokens, 4> DarkAccentPresets{{
-        {0x3FBF94, 0x5CCFA8, 0x04261C, 0x16382F, 0xA7F0D6, 0x174337, 0x1B4438}, // Teal (default)
+        {0x2CC9A0, 0x49D8B2, 0x04261C, 0x16382F, 0xA7F0D6, 0x174337, 0x1B4438}, // Teal (default)
         {0x6BB0FF, 0x8CC3FF, 0x081E38, 0x122642, 0xBFE0FF, 0x1C3B5E, 0x1A3757}, // Blue
         {0x9B96FF, 0xB3AFFF, 0x141142, 0x262352, 0xD5D3FF, 0x302C66, 0x2B285C}, // Indigo
         {0x9EB3C4, 0xB6C8D6, 0x121B22, 0x24313B, 0xD2E0EB, 0x2D3D4A, 0x293844}, // Slate
@@ -84,16 +84,16 @@ namespace Qafl
         0xF6F7F7, 0xF9FAFA, 0xFFFFFF, 0xF9FAFA, 0xF9FAFA, 0xFFFFFF, 0xF0F2F3, 0xE7EAEC, 0xFFFFFF, // bg
         0xE4E7E9, 0xCDD2D6, 0x80898F,                                         // border
         0x1A1D1F, 0x596167, 0x596167, 0x687076, 0xB3B9BE,                     // text
-        0x0B7F63, 0x096B54, 0xFFFFFF, 0xDDF3EC, 0x0A5C4E,                     // accent
+        0x007866, 0x00695A, 0xFFFFFF, 0xDDF3EC, 0x0A5C4E,                     // accent
         0xC6E6DA, 0xD6EEE6,                                                   // selected row, tag chip
         0xC23434, 0x8F5B00, 0xB87500, 0x1F6FB2,                               // status
         0xFBEAEA, 0xFBF2DE, 0xE6F0F9,                                         // banners
-        0x0B7F63, 0xE3F3EE,                                                   // success and its banner
+        0x007866, 0xE3F3EE,                                                   // success and its banner
         0x0A5C4E,                                                             // success text on its tint
-        0xC23434, 0xD9822B, 0xD8B000, 0x4C9F70, 0x0B7F63,                     // password health
+        0xC23434, 0xD9822B, 0xD8B000, 0x4C9F70, 0x007866,                     // password health
         0x9AA1A7, // disabled icons: darker than text.disabled so they look disabled, not missing
-        0x0B7F63, 0x8A6A28, // favorite and crest
-        0x1B1814, 0x0B7F63, 0xB25600, // password syntax
+        0x007866, 0x8A6A28, // favorite and crest
+        0x1B1814, 0x0E5FA8, 0xA8336F, // password syntax
         0xFFFFFF, 0xDFD8CC, // logo plate and border
         {{{0xCBE6EE, 0x0F5566},
           {0xD8E8F9, 0x194D7F},
@@ -109,16 +109,16 @@ namespace Qafl
         0x151719, 0x181A1C, 0x1C1F21, 0x1F2224, 0x1F2224, 0x24282B, 0x262A2D, 0x2E3337, 0x2E3337, // bg
         0x2A2F32, 0x3A4044, 0x6C747A,
         0xE7E9EA, 0x9CA4A9, 0xB3BBC0, 0x8A9297, 0x4F565B,
-        0x3FBF94, 0x5CCFA8, 0x04261C, 0x16382F, 0xA7F0D6,
+        0x2CC9A0, 0x49D8B2, 0x04261C, 0x16382F, 0xA7F0D6,
         0x1D4A3E, 0x1B4438,
         0xF47C7C, 0xF2C14E, 0xF2C14E, 0x6CB2F0,
         0x3A1F20, 0x3B2A14, 0x1A2C3D,
-        0x3FBF94, 0x173A31, // success and its banner
-        0x3FBF94, // success text on its tint
-        0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x3FBF94, // health, ~20% lighter for dark
+        0x2CC9A0, 0x173A31, // success and its banner
+        0x2CC9A0, // success text on its tint
+        0xE56B6B, 0xE8A15A, 0xE8C833, 0x70B88F, 0x2CC9A0, // health, ~20% lighter for dark
         0x4F565B, // disabled icons: same as text.disabled (already ~2.4:1 on bg.window)
-        0x3FBF94, 0xCDB27A, // favorite and crest
-        0xECF3F1, 0x4BD9B3, 0xF5C451, // password syntax
+        0x2CC9A0, 0xCDB27A, // favorite and crest
+        0xECF3F1, 0x8EC5FF, 0xF4A6CC, // password syntax
         0xF7F5F0, 0x2A3E3E, // logo plate and border
         {{{0x1D4A5A, 0xB9E6F5},
           {0x22384C, 0xB2D9FD},
@@ -135,11 +135,11 @@ namespace Qafl
         t.bgWindow = 0xF7F4EE;
         t.bgShell = 0xF8F5EE;
         t.bgSurface = 0xFFFDF9;
-        t.bgSurfaceAlt = 0xFAF7F0;
+        t.bgSurfaceAlt = 0xF5F1E9; // grouped rows on a surface
         t.bgSurface2 = t.bgSurfaceAlt;
-        t.bgElevated = 0xFFFFFF;
-        t.bgControl = 0xF1ECE3;
-        t.bgControlHover = 0xE6DFD2;
+        t.bgElevated = 0xFFFDF9;
+        t.bgControl = 0xEFE9DF;
+        t.bgControlHover = 0xE6DED1;
         t.borderSubtle = 0xE8E1D5;
         t.borderStrong = 0xD3C8B6;
         t.borderInput = 0x857B6C;
@@ -147,10 +147,14 @@ namespace Qafl
         t.textSecondary = 0x5E574D;
         t.textSelectedSecondary = t.textSecondary;
         t.textPlaceholder = 0x6B6357;
-        t.accent = 0x0B7F63;
-        t.accentHover = 0x096B54;
+        t.accent = 0x007866;
+        t.accentHover = 0x00695A;
         t.accentSubtle = 0xDDF1E9;
         t.accentSelected = 0xCDE9DE;
+        t.danger = 0xA6261C;
+        t.bannerDanger = 0xFBE4E1;
+        t.warning = 0x7A4B00;
+        t.bannerWarning = 0xFBEFD3;
         t.warningIcon = 0xA86C00;
         t.brass = 0x8A6A28;
         t.favoriteStar = t.brass;
@@ -163,26 +167,28 @@ namespace Qafl
         t.bgWindow = 0x0D1919;
         t.bgShell = 0x0F1C1C;
         t.bgSurface = 0x122121;
-        t.bgSurfaceAlt = 0x101E1E;
+        t.bgSurfaceAlt = 0x182A2A; // grouped rows on a surface
         t.bgSurface2 = t.bgSurfaceAlt;
         t.bgElevated = 0x182A2A;
-        t.bgControl = 0x1B2E2E;
-        t.bgControlHover = 0x223B3B;
+        t.bgControl = 0x1E3333;
+        t.bgControlHover = 0x284141;
         t.bgTooltip = t.bgElevated;
-        t.borderSubtle = 0x203434;
+        t.borderSubtle = 0x223737;
         t.borderStrong = 0x2E4545;
         t.borderInput = 0x6F837F;
         t.textPrimary = 0xE6EEEC;
         t.textSecondary = 0x9DB1AD;
         t.textSelectedSecondary = 0xB4C7C3;
         t.textPlaceholder = 0x8FA39F;
-        t.accent = 0x3FBF94;
-        t.accentHover = 0x5CCFA8;
+        t.accent = 0x2CC9A0;
+        t.accentHover = 0x49D8B2;
         t.accentOn = 0x04261C;
         t.accentSubtle = 0x16382F;
         t.accentSelected = 0x174337;
-        t.danger = 0xF87B7B;
+        t.danger = 0xF6A29A;
+        t.bannerDanger = 0x3A1D1B;
         t.warning = 0xF2C14E;
+        t.bannerWarning = 0x33290F;
         t.warningIcon = t.warning;
         t.info = 0x6CB7F5;
         t.brass = 0xCDB27A;
@@ -244,6 +250,23 @@ namespace Qafl
           {0x293A20, 0xEFFFE0}}},
     };
 
+    // The brand itself: the logo, the door (unlock, first run), the island and the Safety pins.
+    // These do not follow the accent someone picks, and only the door gets darker in a dark theme.
+    struct BrandTokens
+    {
+        QRgb tile; // the open logo
+        QRgb pin; // its two dots
+        QRgb door, doorRaised, doorText; // the locked logo, and every surface that is part of the lock
+        QRgb bolt; // closed over the dots; also the one bright colour on a door surface
+        QRgb lamp; // a pin that is still up
+    };
+
+    inline constexpr BrandTokens brandTokens(bool dark)
+    {
+        return dark ? BrandTokens{0x0B7F63, 0x7CF0D0, 0x0B3D35, 0x14564A, 0xD5F2E7, 0x5FE0BD, 0xFFC94D}
+                    : BrandTokens{0x0B7F63, 0x7CF0D0, 0x0A4A40, 0x12604F, 0xD5F2E7, 0x5FE0BD, 0xFFC94D};
+    }
+
     // Stylized payment card surface tokens (used by QaflTypeCards_p.h).
     struct PaymentCardTokens
     {
@@ -269,10 +292,10 @@ namespace Qafl
                     0xE7CE94, 0xB5924A, 0x5C4416, 0xF7FFFB, 0xD8EFEA, 255};
         }
         if (dark) {
-            return {0x0D352E, 0x102629, 0x1E2E2B, 0x3FBF94, 56, 0x3FBF94, 68,
+            return {0x0D352E, 0x102629, 0x1E2E2B, 0x2CC9A0, 56, 0x2CC9A0, 68,
                     0xE7CE94, 0xB5924A, 0x5C4416, 0xF7FFFB, 0xD6ECE7, 190};
         }
-        return {0x0A594C, 0x0D3A35, 0x162B2B, 0x3FBF94, 46, 0x3FBF94, 68,
+        return {0x0A594C, 0x0D3A35, 0x162B2B, 0x3FBF94, 46, 0x2CC9A0, 68,
                 0xE7CE94, 0xB5924A, 0x5C4416, 0xF7FFFB, 0xD6ECE7, 190};
     }
 } // namespace Qafl

@@ -35,8 +35,8 @@ THEMES = {
         "text.placeholder": "#687076",
         "text.disabled": "#B3B9BE",
         "icon.disabled": "#9AA1A7",
-        "accent.default": "#0B7F63",
-        "accent.hover": "#096B54",
+        "accent.default": "#007866",
+        "accent.hover": "#00695A",
         "accent.on": "#FFFFFF",
         "accent.subtle": "#DDF3EC",
         "accent.subtle-text": "#0A5C4E",
@@ -49,14 +49,14 @@ THEMES = {
         "banner.danger": "#FBEAEA",
         "banner.warning": "#FBF2DE",
         "banner.info": "#E6F0F9",
-        "success": "#0B7F63",
+        "success": "#007866",
         "banner.success": "#E3F3EE",
         "success.text": "#0A5C4E",
-        "favorite.star": "#0B7F63",
+        "favorite.star": "#007866",
         "brass": "#8A6A28",
         "pw.letter": "#1B1814",
-        "pw.digit": "#0B7F63",
-        "pw.symbol": "#B25600",
+        "pw.digit": "#0E5FA8",
+        "pw.symbol": "#A8336F",
         "logo.plate": "#FFFFFF",
         "logo.plate-border": "#DFD8CC",
     },
@@ -78,8 +78,8 @@ THEMES = {
         "text.placeholder": "#8A9297",
         "text.disabled": "#4F565B",
         "icon.disabled": "#4F565B",
-        "accent.default": "#3FBF94",
-        "accent.hover": "#5CCFA8",
+        "accent.default": "#2CC9A0",
+        "accent.hover": "#49D8B2",
         "accent.on": "#04261C",
         "accent.subtle": "#16382F",
         "accent.subtle-text": "#A7F0D6",
@@ -92,14 +92,14 @@ THEMES = {
         "banner.danger": "#3A1F20",
         "banner.warning": "#3B2A14",
         "banner.info": "#1A2C3D",
-        "success": "#3FBF94",
+        "success": "#2CC9A0",
         "banner.success": "#173A31",
-        "success.text": "#3FBF94",
-        "favorite.star": "#3FBF94",
+        "success.text": "#2CC9A0",
+        "favorite.star": "#2CC9A0",
         "brass": "#CDB27A",
         "pw.letter": "#ECF3F1",
-        "pw.digit": "#4BD9B3",
-        "pw.symbol": "#F5C451",
+        "pw.digit": "#8EC5FF",
+        "pw.symbol": "#F4A6CC",
         "logo.plate": "#F7F5F0",
         "logo.plate-border": "#2A3E3E",
     },
@@ -110,11 +110,11 @@ THEMES["warm light"] = {
     "bg.window": "#F7F4EE",
     "bg.shell": "#F8F5EE",
     "bg.surface": "#FFFDF9",
-    "bg.surface-alt": "#FAF7F0",
-    "bg.surface2": "#FAF7F0",
-    "bg.elevated": "#FFFFFF",
-    "bg.control": "#F1ECE3",
-    "bg.control-hover": "#E6DFD2",
+    "bg.surface-alt": "#F5F1E9",
+    "bg.surface2": "#F5F1E9",
+    "bg.elevated": "#FFFDF9",
+    "bg.control": "#EFE9DF",
+    "bg.control-hover": "#E6DED1",
     "border.subtle": "#E8E1D5",
     "border.strong": "#D3C8B6",
     "border.input": "#857B6C",
@@ -122,10 +122,14 @@ THEMES["warm light"] = {
     "text.secondary": "#5E574D",
     "text.selected-secondary": "#5E574D",
     "text.placeholder": "#6B6357",
-    "accent.default": "#0B7F63",
-    "accent.hover": "#096B54",
+    "accent.default": "#007866",
+    "accent.hover": "#00695A",
     "accent.subtle": "#DDF1E9",
     "accent.selected": "#CDE9DE",
+    "danger": "#A6261C",
+    "banner.danger": "#FBE4E1",
+    "warning": "#7A4B00",
+    "banner.warning": "#FBEFD3",
     "warning.icon": "#A86C00",
     "favorite.star": "#8A6A28",
     "brass": "#8A6A28",
@@ -135,24 +139,26 @@ THEMES["night dark"] = {
     "bg.window": "#0D1919",
     "bg.shell": "#0F1C1C",
     "bg.surface": "#122121",
-    "bg.surface-alt": "#101E1E",
-    "bg.surface2": "#101E1E",
+    "bg.surface-alt": "#182A2A",
+    "bg.surface2": "#182A2A",
     "bg.elevated": "#182A2A",
-    "bg.control": "#1B2E2E",
-    "bg.control-hover": "#223B3B",
-    "border.subtle": "#203434",
+    "bg.control": "#1E3333",
+    "bg.control-hover": "#284141",
+    "border.subtle": "#223737",
     "border.strong": "#2E4545",
     "border.input": "#6F837F",
     "text.primary": "#E6EEEC",
     "text.secondary": "#9DB1AD",
     "text.selected-secondary": "#B4C7C3",
     "text.placeholder": "#8FA39F",
-    "accent.default": "#3FBF94",
-    "accent.hover": "#5CCFA8",
+    "accent.default": "#2CC9A0",
+    "accent.hover": "#49D8B2",
     "accent.on": "#04261C",
     "accent.subtle": "#16382F",
     "accent.selected": "#174337",
-    "danger": "#F87B7B",
+    "danger": "#F6A29A",
+    "banner.danger": "#3A1D1B",
+    "banner.warning": "#33290F",
     "warning": "#F2C14E",
     "warning.icon": "#F2C14E",
     "info": "#6CB7F5",
@@ -163,8 +169,8 @@ THEMES["night dark"] = {
 ACCENT_PRESETS = {
     "light": {
         "teal": {
-            "accent.default": "#0B7F63",
-            "accent.hover": "#096B54",
+            "accent.default": "#007866",
+            "accent.hover": "#00695A",
             "accent.on": "#FFFFFF",
             "accent.subtle": "#DDF1E9",
             "accent.subtle-text": "#0A5C4E",
@@ -201,8 +207,8 @@ ACCENT_PRESETS = {
     },
     "dark": {
         "teal": {
-            "accent.default": "#3FBF94",
-            "accent.hover": "#5CCFA8",
+            "accent.default": "#2CC9A0",
+            "accent.hover": "#49D8B2",
             "accent.on": "#04261C",
             "accent.subtle": "#16382F",
             "accent.subtle-text": "#A7F0D6",
@@ -274,6 +280,15 @@ for theme, colors in TILE_COLORS.items():
     for hue, (bg, fg) in colors.items():
         THEMES[theme][f"tile.{hue}.bg"] = bg
         THEMES[theme][f"tile.{hue}.fg"] = fg
+
+# The lock's own colours (QaflTokens.h BrandTokens): text and marks on the door, in both themes.
+BRAND_PAIRS = [
+    ("#D5F2E7", "#0A4A40", 4.5, "text on the door"), ("#D5F2E7", "#12604F", 4.5, "text on a raised door part"),
+    ("#D5F2E7", "#0B3D35", 4.5, "text on the door, dark"), ("#D5F2E7", "#14564A", 4.5, "raised door part, dark"),
+    ("#5FE0BD", "#0A4A40", 4.5, "bolt and countdown on the door"), ("#5FE0BD", "#0B3D35", 4.5, "the same, dark"),
+    ("#FFC94D", "#0A4A40", 3.0, "a pin that is up"), ("#7CF0D0", "#0B7F63", 3.0, "the logo's pins on its tile"),
+    ("#FFFFFF", "#0B7F63", 4.5, "the logo's letter on its tile"),
+]
 
 TILE_SEPARATION = {"bg.window": 11, "bg.surface": 11, "accent.subtle": 7}
 TEXT, UI, INFO = 4.5, 3.0, 0.0
@@ -476,6 +491,11 @@ def main():
         for accent_name, accent_toks in ACCENT_PRESETS[polarity].items():
             merged = {**toks, **accent_toks}
             total += check(f"{name} + {accent_name}", merged, tile_key=name, is_dark=is_dark)
+    print("\n== the lock's own colours ==")
+    for fg, bg, need, label in BRAND_PAIRS:
+        got = ratio(fg, bg)
+        total += got < need
+        print(f"  {'ok  ' if got >= need else 'FAIL'} {got:5.2f}:1 (need {need})  {fg} on {bg}  {label}")
     print(f"\n{'ALL PASS' if total == 0 else f'{total} FAILURE(S)'}")
     return 1 if total else 0
 

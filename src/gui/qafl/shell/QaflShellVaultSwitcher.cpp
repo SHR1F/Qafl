@@ -122,6 +122,57 @@ namespace Qafl::Shell
 {
     namespace detail
     {
+#ifdef KPXC_FEATURE_NETWORK
+        namespace
+        {
+            // The mark speaks when something starts or ends, never on a routine check.
+            void speakSyncState(Island* island, Qafl::Cloud::SyncState state)
+            {
+                using Qafl::Cloud::SyncState;
+                if (!island) {
+                    return;
+                }
+                const auto last = static_cast<SyncState>(island->property("qaflSyncState").toInt());
+                if (last == state) {
+                    return;
+                }
+                island->setProperty("qaflSyncState", static_cast<int>(state));
+                Island::Message message;
+                switch (state) {
+                case SyncState::Downloading:
+                case SyncState::Merging:
+                case SyncState::Uploading:
+                    message.kind = Island::Kind::Syncing;
+                    message.text = Text::tr("Syncing…");
+                    message.stayMs = 0;
+                    if (state == SyncState::Merging) {
+                        island->setProperty("qaflMerged", true);
+                    }
+                    break;
+                case SyncState::OfflineQueued:
+                    message.kind = Island::Kind::Offline;
+                    message.text = Text::tr("Offline copy");
+                    message.stayMs = 4000;
+                    break;
+                case SyncState::Synced:
+                    if (island->property("qaflMerged").toBool()) {
+                        island->setProperty("qaflMerged", false);
+                        message.kind = Island::Kind::Merged;
+                        message.text = Text::tr("Merged, nothing lost");
+                        message.stayMs = 3500;
+                    }
+                    break;
+                case SyncState::Checking: return;
+                default: break;
+                }
+                if (message.kind != Island::Kind::Syncing) {
+                    island->quiet(Island::Kind::Syncing);
+                }
+                island->say(message);
+            }
+        } // namespace
+#endif
+
         void installVaultSwitcher(MainWindow* window, DatabaseTabWidget* tabs, VaultSwitcherButton* button)
         {
             auto* menu = new QMenu(button);
@@ -168,7 +219,7 @@ namespace Qafl::Shell
                 // The status line may be shortened to fit; the tooltip always carries all of it.
                 button->setToolTip(subtitle.isEmpty() ? switchTip : switchTip + QLatin1Char('\n') + subtitle);
             };
-            const auto watchVault = [button, saveStates, refreshLabel](DatabaseWidget* vault) {
+            const auto watchVault = [tabs, button, saveStates, refreshLabel](DatabaseWidget* vault) {
                 if (!vault || saveStates->contains(vault)) {
                     return;
                 }
@@ -178,9 +229,19 @@ namespace Qafl::Shell
                     vault,
                     &DatabaseWidget::saveStateChanged,
                     button,
-                    [vault, saveStates, refreshLabel](DatabaseWidget::SaveState state) {
+                    [vault, tabs, button, saveStates, refreshLabel](DatabaseWidget::SaveState state) {
+                        const bool finished = saveStates->value(vault) == DatabaseWidget::SaveState::Saving
+                                              && state == DatabaseWidget::SaveState::Saved;
                         (*saveStates)[vault] = state;
                         refreshLabel();
+                        if (finished && button->island() && !vault->isLocked()
+                            && tabs->currentDatabaseWidget() == vault) {
+                            Island::Message message;
+                            message.kind = Island::Kind::Saved;
+                            message.text = Text::tr("Saved");
+                            message.stayMs = 1800;
+                            button->island()->say(message);
+                        }
                     });
                 QObject::connect(vault, &DatabaseWidget::databaseModified, button, refreshLabel);
                 QObject::connect(vault, &DatabaseWidget::databaseSaved, button, refreshLabel);
@@ -263,6 +324,9 @@ namespace Qafl::Shell
                     }
                     if (safeTabs->currentDatabaseWidget() == vault) {
                         updatedCurrent = true;
+                        if (auto* engine = mgr->engineForVault(vault->database()->filePath())) {
+                            speakSyncState(safeButton->island(), engine->state());
+                        }
                     }
                 }
                 if (updatedCurrent) {

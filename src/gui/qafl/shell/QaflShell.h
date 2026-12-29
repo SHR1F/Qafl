@@ -52,6 +52,8 @@ namespace Qafl::Shell
     QString sidebarSearchTitle(const QString& query);
     void refreshCategoriesNow(DatabaseWidget* database);
     QString formatLockCountdown(int remainingMs);
+    // How long before the idle lock the mark starts to warn; negative for never.
+    int lockWarningMs(int idleTimeoutMs);
     // The vault switcher's status line is narrow. A long cloud status such as
     // "Synced · Google Drive · Cloud only · just now" keeps as many whole " · " parts as fit
     // instead of being cut inside a word. The full line goes in the tooltip.

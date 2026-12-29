@@ -17,6 +17,7 @@
 
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflMotion.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/Icons.h"
@@ -27,13 +28,16 @@
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
 #include <QAbstractSpinBox>
+#include <QComboBox>
 #include <QCursor>
 #include <QHash>
+#include <QLineEdit>
 #include <QList>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPixmapCache>
+#include <QSplitter>
 #include <QStyleOption>
 #include <QStyleOptionComboBox>
 #include <QStyleOptionFrame>
@@ -112,6 +116,69 @@ namespace Qafl::Painter
         painter.setPen(QPen(color.isValid() ? color : QColor(current().accent), width));
         painter.setBrush(Qt::NoBrush);
         painter.drawEllipse(rect.adjusted(-delta, -delta, delta, delta));
+        painter.restore();
+    }
+
+    QPainterPath boltPath(const QRectF& rect, qreal start, qreal end, bool rightToLeft)
+    {
+        const qreal limit = qMin(rect.width(), rect.height()) / 2.0;
+        const qreal left = 2.0 * qBound<qreal>(0.0, rightToLeft ? end : start, limit);
+        const qreal right = 2.0 * qBound<qreal>(0.0, rightToLeft ? start : end, limit);
+        QPainterPath path(QPointF(rect.left() + left / 2.0, rect.top()));
+        path.lineTo(rect.right() - right / 2.0, rect.top());
+        path.arcTo(QRectF(rect.right() - right, rect.top(), right, right), 90, -90);
+        path.lineTo(rect.right(), rect.bottom() - right / 2.0);
+        path.arcTo(QRectF(rect.right() - right, rect.bottom() - right, right, right), 0, -90);
+        path.lineTo(rect.left() + left / 2.0, rect.bottom());
+        path.arcTo(QRectF(rect.left(), rect.bottom() - left, left, left), 270, -90);
+        path.lineTo(rect.left(), rect.top() + left / 2.0);
+        path.arcTo(QRectF(rect.left(), rect.top(), left, left), 180, -90);
+        path.closeSubpath();
+        return path;
+    }
+
+    QPainterPath boltPath(const QRectF& rect, bool rightToLeft)
+    {
+        return boltPath(
+            rect, Metrics::sf(Metrics::RadiusBoltStart), Metrics::sf(Metrics::RadiusBoltEnd), rightToLeft);
+    }
+
+    void drawPlace(QPainter& painter,
+                   const QRectF& row,
+                   bool selected,
+                   qreal hover,
+                   bool focus,
+                   bool rightToLeft,
+                   bool rail)
+    {
+        if (!selected && !focus && hover <= 0.005) {
+            return;
+        }
+        const Tokens t = current();
+        const qreal end = Metrics::sf(6.0);
+        const QRectF body = rail ? row.adjusted(end, 1.0, -end, -1.0)
+                                 : row.adjusted(rightToLeft ? end : 0.0, 1.0, rightToLeft ? 0.0 : -end, -1.0);
+        const auto shape = [&](qreal inset) {
+            const QRectF rect = body.adjusted(inset, inset, -inset, -inset);
+            const qreal control = Metrics::sf(Metrics::RadiusControl);
+            return rail ? boltPath(rect, control, control, rightToLeft)
+                        : boltPath(rect, 0.0, Metrics::sf(Metrics::RadiusBoltEnd), rightToLeft);
+        };
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        QColor fill(selected ? t.accentSubtle : t.bgControlHover);
+        if (!selected) {
+            fill.setAlphaF(fill.alphaF() * qBound<qreal>(0.0, hover, 1.0));
+        }
+        painter.fillPath(shape(0.0), fill);
+        if (focus) {
+            const qreal width = focusRingWidth();
+            painter.strokePath(shape(width / 2.0 + 0.5), QPen(QColor(t.accent), width));
+        } else if (isHighContrast()) {
+            QColor edge(selected ? t.accent : t.borderStrong);
+            edge.setAlphaF(edge.alphaF() * (selected ? 1.0 : qBound<qreal>(0.0, hover, 1.0)));
+            painter.strokePath(shape(0.75), QPen(edge, 1.5));
+        }
         painter.restore();
     }
 
@@ -219,19 +286,24 @@ namespace Qafl::Painter
     namespace
     {
         // DESIGN.md section 4.
-        constexpr qreal RadiusSmall = 4.0; // checkbox
-        constexpr qreal RadiusControl = 6.0; // buttons, inputs
-        constexpr qreal RadiusSearch = 8.0; // the main search box (DESIGN.md section 5)
-        constexpr qreal RadiusUnlock = 10.0;
+        constexpr qreal RadiusSmall = Metrics::RadiusSmall; // checkbox
+        constexpr qreal RadiusControl = Metrics::RadiusControl; // buttons, inputs
+        constexpr qreal RadiusSearch = 12.0; // the main search box (DESIGN.md section 5)
+        constexpr qreal RadiusUnlock = 14.0;
+
+        bool isSearch(const QWidget* widget)
+        {
+            return widget && widget->objectName() == QLatin1String("searchEdit");
+        }
 
         qreal inputRadius(const QWidget* widget)
         {
             if (widget && widget->property("qaflUnlockPassword").toBool()) {
                 return RadiusUnlock;
             }
-            return widget && widget->objectName() == QLatin1String("searchEdit") ? RadiusSearch : RadiusControl;
+            return isSearch(widget) ? RadiusSearch : RadiusControl;
         }
-        constexpr qreal RadiusContainer = 8.0; // group boxes, cards
+        constexpr qreal RadiusContainer = Metrics::RadiusContainer; // group boxes, cards
         constexpr int SelectionBarWidth = 3;
 
         QColor c(QRgb rgb)
@@ -274,7 +346,7 @@ namespace Qafl::Painter
             const bool primary = unlock || (widget && widget->property("qaflPrimaryButton").toBool());
             const bool secondary = widget && widget->property("qaflSecondaryButton").toBool();
             const bool isDefault = (primary || (button->features & QStyleOptionButton::DefaultButton)) && enabled;
-            const qreal radius = unlock ? RadiusUnlock : ((primary || secondary) ? RadiusContainer : RadiusControl);
+            const qreal radius = RadiusControl;
             const bool isFlat = button->features & QStyleOptionButton::Flat;
             const bool on = option->state & QStyle::State_On;
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
@@ -284,7 +356,8 @@ namespace Qafl::Painter
             // Rest, hover and pressed fills.
             QColor rest = c(t.bgControl), hovered = c(t.bgControlHover);
             QColor pressed = c(isHighContrast() ? t.bgControlHover : t.borderSubtle);
-            QColor border = c(t.borderSubtle);
+            // Filled shapes, no outlines: only high contrast and a pressed-in toggle draw a border.
+            QColor border = isHighContrast() ? c(t.borderSubtle) : QColor(Qt::transparent);
             if (isDefault) {
                 rest = c(t.accent);
                 hovered = pressed = c(t.accentHover);
@@ -293,10 +366,7 @@ namespace Qafl::Painter
                 rest = c(t.accentSubtle);
                 hovered = pressed = c(t.accentSelected);
                 border = c(t.accent);
-            } else if (secondary) {
-                rest = Qt::transparent;
-                border = c(t.borderStrong);
-            } else if (isFlat) {
+            } else if (isFlat && !secondary) {
                 rest = Qt::transparent;
                 border = Qt::transparent;
                 if (!hover && !down && !focus) {
@@ -309,12 +379,33 @@ namespace Qafl::Painter
             }
             if (!enabled) {
                 fill = c(t.bgControl);
-                border = c(t.borderSubtle);
+                border = isHighContrast() ? c(t.borderSubtle) : QColor(Qt::transparent);
             }
 
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
             QRect r = option->rect;
+            if (isDefault || primary) {
+                // The one filled button on a screen has the bolt's shape.
+                const bool rtl = option->direction == Qt::RightToLeft;
+                QRectF body(r);
+                if (focus) {
+                    const qreal width = focusRingWidth();
+                    p->setPen(QPen(c(t.accent), width));
+                    p->setBrush(Qt::NoBrush);
+                    p->drawPath(boltPath(body.adjusted(width / 2, width / 2, -width / 2, -width / 2), rtl));
+                    const qreal inset = width + Metrics::FocusRingOffset;
+                    body.adjust(inset, inset, -inset, -inset);
+                } else if (down && Motion::enabled()) {
+                    const qreal inset = qMin(1.0, body.height() * 0.015 + 0.5);
+                    body.adjust(inset, inset, -inset, -inset);
+                }
+                p->setPen(border.alpha() > 0 && !focus && !isDefault ? QPen(border, 1.0) : QPen(Qt::NoPen));
+                p->setBrush(fill);
+                p->drawPath(boltPath(body, rtl));
+                p->restore();
+                return true;
+            }
             if (focus) {
                 // Leave a FocusRingOffset (2 px) gap between the focus ring and the button fill.
                 const int width = focusRingWidth();
@@ -327,7 +418,9 @@ namespace Qafl::Painter
                 fillRounded(p, QRectF(r), qMax<qreal>(0.0, radius - inset * 0.5), fill);
             } else {
                 fillRounded(p, QRectF(r), radius, fill);
-                strokeRounded(p, r, radius, border, 1.0);
+                if (border.alpha() > 0) {
+                    strokeRounded(p, r, radius, border, 1.0);
+                }
             }
             p->restore();
             return true;
@@ -352,7 +445,7 @@ namespace Qafl::Painter
                 p->restore();
                 return true;
             }
-            if (!focus) {
+            if (!focus && (!isSearch(widget) || isHighContrast())) {
                 const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
                 strokeRounded(p, option->rect, inputRadius(widget), hover ? c(t.textSecondary) : rest, 1.0);
             }
@@ -376,7 +469,12 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            fillRounded(p, QRectF(option->rect), inputRadius(widget), c(enabled ? t.bgSurface : t.bgWindow));
+            const bool search = isSearch(widget);
+            const bool hover = enabled && (option->state & QStyle::State_MouseOver);
+            fillRounded(p,
+                        QRectF(option->rect),
+                        inputRadius(widget),
+                        c(!enabled ? t.bgWindow : !search ? t.bgSurface : hover ? t.bgControlHover : t.bgControl));
             p->restore();
             if (panel->lineWidth > 0) {
                 drawLineEditFrame(option, p, widget);
@@ -416,10 +514,10 @@ namespace Qafl::Painter
 
             const qreal ringPad = focusRingWidth() + Metrics::FocusRingOffset + 0.5;
             const QRectF bounds(option->rect);
-            const qreal trackW = qMin(Metrics::sf(36.0), qMax<qreal>(16.0, bounds.width() - ringPad * 2.0));
-            const qreal trackH = qMin(Metrics::sf(20.0), qMax<qreal>(12.0, bounds.height() - ringPad * 2.0));
+            const qreal trackW = qMin(Metrics::sf(40.0), qMax<qreal>(16.0, bounds.width() - ringPad * 2.0));
+            const qreal trackH = qMin(Metrics::sf(24.0), qMax<qreal>(12.0, bounds.height() - ringPad * 2.0));
             const qreal trackRadius = trackH / 2.0;
-            const qreal thumbInset = Metrics::sf(2.0);
+            const qreal thumbInset = Metrics::sf(3.0);
             const qreal thumbSize = trackH - thumbInset * 2.0;
 
             QRectF track(0.0, 0.0, trackW, trackH);
@@ -432,7 +530,7 @@ namespace Qafl::Painter
                                         a.alphaF() + (b.alphaF() - a.alphaF()) * f);
             };
 
-            const QColor offTrack = c(!enabled ? t.bgControl : (hover ? t.borderInput : (isDark() ? t.bgControlHover : t.borderStrong)));
+            const QColor offTrack = c(!enabled ? t.bgControl : (hover ? t.textSecondary : t.borderInput));
             const QColor onTrack = c(!enabled ? t.borderStrong : (hover ? t.accentHover : t.accent));
             const QColor trackFill = lerpColor(offTrack, onTrack, progress);
 
@@ -443,10 +541,8 @@ namespace Qafl::Painter
             p->setBrush(trackFill);
             p->drawRoundedRect(track, trackRadius, trackRadius);
 
-            if (isHighContrast() || (progress < 0.5 && enabled)) {
-                const QColor border = c(isHighContrast() ? (checked ? t.accent : t.textPrimary)
-                                                         : (hover ? t.accent : t.borderStrong));
-                p->setPen(QPen(border, isHighContrast() ? 1.5 : 1.0));
+            if (isHighContrast()) {
+                p->setPen(QPen(c(checked ? t.accent : t.textPrimary), 1.5));
                 p->setBrush(Qt::NoBrush);
                 p->drawRoundedRect(track.adjusted(0.5, 0.5, -0.5, -0.5), trackRadius - 0.5, trackRadius - 0.5);
             }
@@ -464,7 +560,7 @@ namespace Qafl::Painter
                 p->setBrush(thumbShadow);
                 p->drawEllipse(thumbRect.translated(0.0, 0.8));
             }
-            const QColor offThumb = isDark() ? c(enabled ? t.textSecondary : t.textDisabled)
+            const QColor offThumb = isDark() ? c(enabled ? t.bgWindow : t.textDisabled)
                                              : c(enabled ? t.bgElevated : t.bgSurface2);
             const QColor onThumb = c(enabled ? t.accentOn : t.bgSurface2);
             const QColor thumbFill = lerpColor(offThumb, onThumb, progress);
@@ -662,44 +758,12 @@ namespace Qafl::Painter
                 return;
             }
             const QRect row(0, option->rect.y(), view->viewport()->width(), option->rect.height());
-            const auto t = current();
             p->save();
             // Qt paints a tree's branch and item separately. Clip each pass to its part of the unified pill.
             if (qobject_cast<const QTreeView*>(view)) {
                 p->setClipRect(option->rect, Qt::IntersectClip);
             }
-            p->setRenderHint(QPainter::Antialiasing);
-            const QRectF pillRect = QRectF(row).adjusted(Metrics::sf(4.0), 1.0, Metrics::sf(-4.0), -1.0);
-            const qreal radius = shellFolders ? 8.0 : RadiusControl;
-            if (selected) {
-                fillRounded(p, pillRect, radius, c(shellFolders ? t.accentSubtle : t.accentSelected));
-            } else if (shellFolders) {
-                const bool dark = isDark();
-                const bool highContrast = isHighContrast();
-                QColor lift = c(t.textPrimary);
-                lift.setAlpha(qRound((dark ? 12.0 : 8.0) * hoverT));
-                QColor tint = c(t.accent);
-                tint.setAlpha(qRound((dark ? 26.0 : 20.0) * hoverT));
-                fillRounded(p, pillRect, radius, lift);
-                fillRounded(p, pillRect, radius, tint);
-                QColor stroke = c(highContrast ? t.borderStrong : t.accent);
-                stroke.setAlpha(qRound((highContrast ? 210.0 : (dark ? 55.0 : 48.0)) * hoverT));
-                p->setPen(QPen(stroke, 1.0));
-                p->setBrush(Qt::NoBrush);
-                p->drawRoundedRect(pillRect.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
-            } else {
-                QColor fill = c(t.bgSurface2);
-                fill.setAlphaF(fill.alphaF() * hoverT);
-                fillRounded(p, pillRect, radius, fill);
-            }
-            if (shellFolders && selected) {
-                const bool rtl = option->direction == Qt::RightToLeft;
-                const int barX = rtl ? row.right() - 4 - SelectionBarWidth + 1 : row.left() + 4;
-                fillRounded(p,
-                            QRectF(barX, row.top() + 8, SelectionBarWidth, (std::max)(10, row.height() - 16)),
-                            SelectionBarWidth / 2.0,
-                            c(t.accent));
-            }
+            drawPlace(*p, QRectF(row), selected, hoverT, false, option->direction == Qt::RightToLeft);
             p->restore();
         }
 
@@ -1392,7 +1456,16 @@ namespace Qafl::Painter
             painter->fillRect(option->rect, c(current().bgWindow));
             return true;
         }
+        if (element == QStyle::CE_ToolBar) {
+            painter->fillRect(option->rect, c(current().bgWindow));
+            return true;
+        }
         if (element == QStyle::CE_Splitter) {
+            const auto* splitter = qobject_cast<const QSplitter*>(widget);
+            if (splitter && !isHighContrast() && !(option->state & QStyle::State_MouseOver)
+                && splitter->findChild<QWidget*>(QStringLiteral("qaflSheetHost"), Qt::FindDirectChildrenOnly)) {
+                return true; // the sheet's own edge already ends the sidebar
+            }
             const auto& rect = option->rect;
             const bool horizontal = option->state & QStyle::State_Horizontal;
             const QRect line = horizontal ? QRect(rect.center().x(), rect.y(), 1, rect.height())
@@ -1401,6 +1474,30 @@ namespace Qafl::Painter
             return true;
         }
         return false;
+    }
+
+    QSize controlSize(QStyle::ContentsType type, const QSize& size, const QWidget* widget)
+    {
+        if (!isActive() || !widget) {
+            return size;
+        }
+        switch (type) {
+        case QStyle::CT_PushButton:
+        case QStyle::CT_ComboBox:
+        case QStyle::CT_SpinBox:
+            break;
+        case QStyle::CT_LineEdit:
+            // An editor inside a spin box, a combo box or a table row gets its size from there.
+            if (qobject_cast<const QAbstractSpinBox*>(widget->parentWidget())
+                || qobject_cast<const QComboBox*>(widget->parentWidget())
+                || !qobject_cast<const QLineEdit*>(widget)) {
+                return size;
+            }
+            break;
+        default:
+            return size;
+        }
+        return {size.width(), qMax(size.height(), Metrics::buttonHeight())};
     }
 
     bool drawComplexControl(QStyle::ComplexControl control,

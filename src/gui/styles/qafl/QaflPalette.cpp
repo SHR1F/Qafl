@@ -830,7 +830,9 @@ namespace Qafl
 
     QString styleSheet(bool)
     {
-        const int key = (isHighContrast() ? 100000 : 0) + qRound(Metrics::zoomFactor() * 100.0);
+        const bool rtl = QGuiApplication::isRightToLeft();
+        const int key =
+            (isHighContrast() ? 100000 : 0) + (rtl ? 200000 : 0) + qRound(Metrics::zoomFactor() * 100.0);
         static QHash<int, QString> cache;
         const auto cached = cache.constFind(key);
         if (cached != cache.constEnd()) {
@@ -838,8 +840,19 @@ namespace Qafl
         }
         static const auto source = readStyleSheet(QStringLiteral(":/styles/qafl/qafl.qss"));
         QString qss = source;
+        // Qt caps a corner at half the height, so 17 px is a full round end on a 34 px button.
+        const QString starts = rtl ? QStringLiteral("right") : QStringLiteral("left");
+        const QString ends = rtl ? QStringLiteral("left") : QStringLiteral("right");
+        qss.replace(QStringLiteral("${bolt-corners}"),
+                    QStringLiteral("border-top-%1-radius: 9px; border-bottom-%1-radius: 9px;"
+                                   " border-top-%2-radius: 16px; border-bottom-%2-radius: 16px;")
+                        .arg(starts, ends));
         if (isHighContrast()) {
             qss += QStringLiteral(R"(
+QFrame[qaflNote="info"], QFrame[qaflNote="warning"],
+QFrame[qaflSettingsCallout="info"], QFrame[qaflSettingsCallout="warning"] {
+    border: 1px solid palette(shadow);
+}
 QAbstractSpinBox {
     background: palette(base);
     border: 1px solid palette(shadow);
@@ -902,7 +915,8 @@ QAbstractButton[qaflGeneratorPill="true"]:checked {
         if (auto view = qobject_cast<QAbstractItemView*>(widget)) {
             view->viewport()->setAttribute(Qt::WA_Hover, true);
         }
-        if (widget->property("qaflSettingsCallout").toString() == QLatin1String("warning")) {
+        if (widget->property("qaflSettingsCallout").toString() == QLatin1String("warning")
+            || widget->property("qaflNote").toString() == QLatin1String("warning")) {
             QPointer<QWidget> guard(widget);
             auto syncWarningCallout = [guard] {
                 if (!guard) {
@@ -1000,7 +1014,7 @@ QAbstractButton[qaflGeneratorPill="true"]:checked {
         closeButton->setIcon(icon);
         const bool highContrast = isHighContrast();
         const auto hover = highContrast ? QColor(t.bgControlHover) : mix(bg, status, 0.18);
-        const auto border = highContrast ? status : mix(bg, status, 0.35);
+        const auto border = highContrast ? status : bg;
         auto closeStyle = QStringLiteral("QToolButton { background: transparent; border: none; border-radius: %1px; }"
                                          "QToolButton:hover, QToolButton:focus { background: %2; }"
                                          "QToolButton:focus { border: %3px solid %4; }")

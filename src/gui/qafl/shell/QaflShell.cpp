@@ -25,6 +25,7 @@
 #include "gui/qafl/shell/QaflCommandPalette.h"
 #include "gui/qafl/entry/QaflEmergencySheet.h"
 #include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflMark.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflMetrics.h"
@@ -132,6 +133,7 @@ namespace Qafl::Shell
     using detail::bindButton;
     using detail::command;
     using detail::countdownMinutes;
+    using detail::tooltip;
     using detail::installMore;
     using detail::installSearch;
     using detail::installVaultSwitcher;
@@ -205,6 +207,109 @@ namespace Qafl::Shell
         };
     } // namespace
 
+    namespace
+    {
+        // Pressing the mark locks the vault. Its dots show the state, and shortly before the idle lock
+        // one of them drops and the mark says so.
+        void installLock(MainWindow* window, DatabaseTabWidget* tabs, Island* island)
+        {
+            auto* mark = island->mark();
+            auto* lockAction = command(window, "actionLockDatabase");
+            QObject::connect(mark, &QToolButton::clicked, lockAction, &QAction::trigger);
+            auto* inactivity = window->findChild<InactivityTimer*>();
+            const QPointer<QTimer> idleTimer = inactivity ? inactivity->findChild<QTimer*>() : nullptr;
+            auto* poll = new QTimer(mark);
+            const auto refresh = [tabs, island, mark, idleTimer, lockAction, poll] {
+                const auto* vault = tabs->currentDatabaseWidget();
+                const bool unlocked = isActive() && vault && !vault->isLocked();
+                const bool idleLock = config()->get(Config::Security_LockDatabaseIdle).toBool();
+                const int remaining = unlocked && idleLock && idleTimer ? idleTimer->remainingTime() : -1;
+                const bool warn = remaining >= 0 && remaining <= lockWarningMs(idleTimer->interval());
+
+                mark->setEnabled(unlocked && lockAction->isEnabled());
+                mark->setBolt(!unlocked ? Mark::Locked : warn ? Mark::Half : Mark::Open);
+                QString label = Text::tr("Vault locked");
+                QString tip = label;
+                if (unlocked) {
+                    label = Text::tr("Lock vault");
+                    tip = tooltip(Text::tr("Lock vault now"), lockAction->shortcut());
+                    if (remaining >= 0) {
+                        tip += QLatin1Char('\n') + formatLockCountdown(remaining);
+                    }
+                }
+                if (mark->accessibleName() != label) {
+                    mark->setAccessibleName(label);
+                }
+                if (mark->toolTip() != tip) {
+                    mark->setToolTip(tip);
+                }
+
+                if (warn) {
+                    Island::Message message;
+                    message.kind = Island::Kind::Locking;
+                    message.text = Text::tr("Locks in %1 s").arg(qMax(1, (remaining + 999) / 1000));
+                    message.actionText = Text::tr("Stay open");
+                    message.action = [idleTimer] {
+                        // The press itself already counts as activity; this covers any other way in.
+                        if (idleTimer) {
+                            idleTimer->start();
+                        }
+                    };
+                    message.stayMs = 0;
+                    island->say(message);
+                } else {
+                    island->quiet(Island::Kind::Locking);
+                }
+
+                // Look often only when it matters: never while locked, every second near the end.
+                if (remaining < 0) {
+                    poll->stop();
+                } else if (const int interval = remaining < 120000 ? 1000 : 5000;
+                           !poll->isActive() || poll->interval() != interval) {
+                    poll->start(interval);
+                }
+            };
+            QObject::connect(poll, &QTimer::timeout, mark, refresh);
+            QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, mark, refresh);
+            QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, mark, refresh);
+            QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, mark, refresh);
+            QObject::connect(config(), &Config::changed, mark, [refresh](Config::ConfigKey key) {
+                if (key == Config::Security_LockDatabaseIdle || key == Config::Security_LockDatabaseIdleSeconds) {
+                    refresh();
+                }
+            });
+            QObject::connect(tabs, &QTabWidget::tabCloseRequested, mark, [mark, refresh](int) {
+                QTimer::singleShot(0, mark, refresh);
+            });
+            QObject::connect(lockAction, &QAction::changed, mark, refresh);
+            refresh();
+
+            // What was copied, and how long it stays on the clipboard.
+            const auto copied = [island](const QString& what) {
+                Island::Message message;
+                message.kind = Island::Kind::Copied;
+                message.text = what;
+                message.stayMs = 5000;
+                island->say(message);
+            };
+            Motion::setCopiedPresenter(window, copied);
+            QObject::connect(clipboard(), &Clipboard::updateCountdown, island, [island, copied](int percentage, const QString&) {
+                const int total = config()->get(Config::Security_ClearClipboardTimeout).toInt();
+                const int left = percentage < 0 ? 0 : clipboard()->secondsToClear();
+                island->setCountdown(left, total);
+                if (left == total && total > 0 && isActive()) {
+                    copied(Text::tr("Copied"));
+                }
+            });
+        }
+    } // namespace
+
+    int lockWarningMs(int idleTimeoutMs)
+    {
+        // The last 40 seconds; less when the vault locks quickly anyway, and none under half a minute.
+        return idleTimeoutMs < 30000 ? -1 : qMin(40000, idleTimeoutMs / 3);
+    }
+
     void install(MainWindow* window, DatabaseTabWidget* tabs)
     {
         {
@@ -254,9 +359,12 @@ namespace Qafl::Shell
             }
         };
 
-        auto* switcher = new VaultSwitcherButton(toolbar);
+        // The live logo and the vault's name (DESIGN.md section 13).
+        auto* island = new Island(toolbar);
+        auto* switcher = new VaultSwitcherButton(island);
+        island->setNameButton(switcher);
         installVaultSwitcher(window, tabs, switcher);
-        toolbar->insertWidget(searchItem, switcher);
+        toolbar->insertWidget(searchItem, island);
         installSearch(tabs, search);
         auto* toolbarSpacer = new ToolbarSpacer(toolbar);
         auto* spacerItem = toolbar->addWidget(toolbarSpacer);
@@ -310,70 +418,7 @@ namespace Qafl::Shell
 #endif
         refreshSyncChip();
 
-        auto* lock = toolbarButton(toolbar, "qaflLock", Text::tr("Lock"));
-        lock->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        lock->setFixedHeight(Metrics::buttonHeight());
-        lock->setMinimumWidth(0);
-        lock->setMaximumWidth(QWIDGETSIZE_MAX);
-        bindButton(lock, command(window, "actionLockDatabase"), Text::tr("Lock"), true);
-        auto* lockItem = toolbar->addWidget(lock);
-        lock->setIconSize(Metrics::size(TopBarIconSize, TopBarIconSize));
-
-        auto* pill = toolbarButton(toolbar, "qaflLockCountdown", Text::tr("Lock vault"));
-        pill->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        pill->setToolTip(Text::tr("Lock vault now"));
-        pill->setFixedHeight(Metrics::buttonHeight());
-        auto* pillItem = toolbar->addWidget(pill);
-        auto* lockAction = command(window, "actionLockDatabase");
-        QObject::connect(pill, &QToolButton::clicked, lockAction, &QAction::trigger);
-        auto* inactivity = window->findChild<InactivityTimer*>();
-        const QPointer<QTimer> idleTimer = inactivity ? inactivity->findChild<QTimer*>() : nullptr;
-        auto* countdownUpdate = new QTimer(pill);
-        const auto updateCountdown = [tabs, lockItem, pill, pillItem, idleTimer, lockAction, countdownUpdate] {
-            const auto* vault = tabs->currentDatabaseWidget();
-            const bool unlocked = isActive() && vault && !vault->isLocked();
-            lockItem->setVisible(unlocked);
-            const int remaining = idleTimer ? idleTimer->remainingTime() : -1;
-            const bool idleLockEnabled = config()->get(Config::Security_LockDatabaseIdle).toBool();
-            const bool show = unlocked && remaining >= 0 && idleLockEnabled;
-            if (show) {
-                const int minutes = countdownMinutes(remaining);
-                const auto label = minutes ? Text::tr("%1m").arg(minutes) : Text::tr("< 1m");
-                const auto description = formatLockCountdown(remaining);
-                if (pill->text() != label || pill->accessibleName() != description) {
-                    pill->setText(label);
-                    pill->setToolTip(description);
-                    pill->setAccessibleName(description);
-                }
-                pill->setEnabled(lockAction->isEnabled());
-            }
-            pillItem->setVisible(show);
-            // State-driven refresh cadence: 0 Hz when locked/disabled, 5s when >=2m left, 1s when <2m.
-            if (!unlocked || !idleLockEnabled || !idleTimer) {
-                if (countdownUpdate->isActive()) {
-                    countdownUpdate->stop();
-                }
-            } else {
-                const int desiredInterval = (remaining >= 0 && remaining < 120000) ? 1000 : 5000;
-                if (!countdownUpdate->isActive() || countdownUpdate->interval() != desiredInterval) {
-                    countdownUpdate->start(desiredInterval);
-                }
-            }
-        };
-        QObject::connect(countdownUpdate, &QTimer::timeout, pill, updateCountdown);
-        QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, pill, updateCountdown);
-        QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, pill, updateCountdown);
-        QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, pill, updateCountdown);
-        QObject::connect(config(), &Config::changed, pill, [updateCountdown](Config::ConfigKey key) {
-            if (key == Config::Security_LockDatabaseIdle || key == Config::Security_LockDatabaseIdleSeconds) {
-                updateCountdown();
-            }
-        });
-        QObject::connect(tabs, &QTabWidget::tabCloseRequested, pill, [pill, updateCountdown](int) {
-            QTimer::singleShot(0, pill, updateCountdown);
-        });
-        QObject::connect(lockAction, &QAction::changed, pill, updateCountdown);
-        updateCountdown();
+        installLock(window, tabs, island);
 
         auto* focusMode = new QAction(Text::tr("Focus mode"), window);
         focusMode->setObjectName(QStringLiteral("qaflFocusMode"));
@@ -518,8 +563,9 @@ namespace Qafl::Shell
             }
             tabs->setFocusProxy(nullptr);
             tabs->setFocusPolicy(Qt::NoFocus);
-            if (separator && tabs->count() > 0) {
-                separator->setVisible(true);
+            if (separator) {
+                separator->setFixedHeight(isHighContrast() ? 1 : 0); // the sheet below has its own edge
+                separator->setVisible(tabs->count() > 0);
             }
         };
         QObject::connect(tabs, &DatabaseTabWidget::tabVisibilityChanged, tabs, hideTabBar);

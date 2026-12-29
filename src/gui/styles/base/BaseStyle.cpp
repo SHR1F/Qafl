@@ -4230,7 +4230,7 @@ QSize BaseStyle::sizeFromContents(ContentsType type,
     default:
         break;
     }
-    return newSize;
+    return Qafl::Painter::controlSize(type, newSize, widget); // QAFL-HOOK: comfortable buttons and fields
 }
 
 void BaseStyle::polish(QApplication* app)

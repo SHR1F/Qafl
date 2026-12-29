@@ -27,6 +27,7 @@
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "autotype/AutoType.h"
@@ -470,10 +471,9 @@ namespace Qafl::SettingsPages
             row->setProperty("qaflSettingsRow", true);
             row->setProperty("qaflBaseHidden", initiallyHidden);
             if (!indented && section.optionsLayout->count() > 0) {
-                auto* divider = new QFrame(section.card ? static_cast<QWidget*>(section.card) : section.widget);
+                auto* divider = new RowGap(section.card ? static_cast<QWidget*>(section.card) : section.widget);
                 divider->setProperty("qaflSettingsDivider", true);
                 divider->setProperty("qaflDividerForRow", QVariant::fromValue<QObject*>(row));
-                divider->setFixedHeight(1);
                 if (initiallyHidden) {
                     divider->hide();
                 }
@@ -703,10 +703,10 @@ namespace Qafl::SettingsPages
         Type::apply(heading, Type::subtitle);
         outer->addWidget(heading);
 
-        section.card = new QFrame(section.widget);
+        section.card = new RowGroup(section.widget);
         section.card->setProperty("qaflSettingsCard", true);
         section.optionsLayout = new QVBoxLayout(section.card);
-        section.optionsLayout->setContentsMargins(Metrics::margins(16, 8));
+        section.optionsLayout->setContentsMargins(Metrics::margins(16, 0));
         section.optionsLayout->setSpacing(0);
         outer->addWidget(section.card);
 

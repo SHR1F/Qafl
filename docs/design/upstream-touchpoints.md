@@ -92,6 +92,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::isActive()` guard in `PE_IndicatorHeaderArrow` | mirror the horizontal sort arrow's offset in RTL so it clears the header text |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawControl` + `adjustControlOption` at the top of `drawControl` | tab, splitter, and menu bar painting and control label colors |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawComplexControl` at the top of `drawComplexControl` | slim scrollbars |
+| `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::controlSize` at the end of `sizeFromContents` | one minimum height for buttons, fields and lists |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::adjustAppStyleSheet` in `polish(QApplication*)` | skip upstream `QPushButton` QSS rules so Qafl can paint (and later animate) buttons |
 | `src/gui/styles/StateColorPalette.cpp` | `Qafl::fillStateColors` | status colors from Qafl tokens |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::name()` in the two `setThemeName` calls | use the `qafl` icon theme (inherits `application`, so unreplaced icons stay upstream) |

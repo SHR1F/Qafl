@@ -21,6 +21,7 @@
 #include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
@@ -329,44 +330,16 @@ namespace Qafl::TypeCards
     // Internal helper widgets
     // -------------------------------------------------------------------------
 
-    class VisualHost::SurfaceCard final : public QFrame
+    class VisualHost::SurfaceCard final : public RowGroup
     {
     public:
-        explicit SurfaceCard(QWidget* parent)
-            : QFrame(parent)
-        {
-            setFrameShape(QFrame::NoFrame);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override
-        {
-            QPainter painter(this);
-            painter.setRenderHint(QPainter::Antialiasing);
-            const auto colors = current();
-            painter.setBrush(QColor(colors.bgElevated));
-            painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-            painter.drawRoundedRect(
-                QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10.0), Metrics::sf(10.0));
-        }
+        using RowGroup::RowGroup;
     };
 
-    class VisualHost::HairlineDivider final : public QWidget
+    class VisualHost::HairlineDivider final : public RowGap
     {
     public:
-        explicit HairlineDivider(QWidget* parent)
-            : QWidget(parent)
-        {
-            setFixedHeight(1);
-            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override
-        {
-            QPainter painter(this);
-            painter.fillRect(rect(), QColor(current().borderSubtle));
-        }
+        using RowGap::RowGap;
     };
 
     class VisualHost::PillBadge final : public QLabel
