@@ -13,7 +13,7 @@
 
 **Changes in v1.0:** describes the app as it ships rather than as planned. Adds the 2.0 code layout (feature screens in `src/gui/qafl/<area>/`, the design system alone in `src/gui/styles/qafl/`, no file over 1,500 lines) (§20), speed budgets enforced by tests (§21), and the keyboard-first rules (§22). §11 and §12 point to the new folders.
 
-**Motion policy v2:** immediate control and page feedback, with three optional animations (§14).
+**Motion (2026-12-30):** immediate control and page feedback; the few moments that move are the lock's own parts, pins, bolt and door (§14).
 
 **Changes in v0.8.3:** batch 5 approved; batch 6 (search radius, menus, cooler dark warning banner); legacy icons = option D (outline + classic switch); RTL tree elision note.
 
@@ -266,7 +266,7 @@ Qt's QSS looks like CSS but is much smaller. Also, giving a widget a QSS rule ma
 | CSS variables / tokens | ❌ | Tokens → `QPalette` roles; a few extra tokens substituted into the `.qss` text at load time in `src/gui/styles` (UI code only). |
 | `outline` / focus ring **offset** | ❌ (no `outline`, nothing outside the widget's box) | Paint the ring in `BaseStyle.cpp` *inside* the control, with a 1px surface-colored gap, so it looks offset. Same 2px accent ring. |
 | `box-shadow`, drop shadows, blur, glow | ❌ | No shadows. Elevation is a lighter surface plus a 1px border. |
-| Optional motion | ❌ in QSS | Palette and toast window opacity and the unlock error shake are implemented in C++ (§14). |
+| Optional motion | ❌ in QSS | The lock's moves, and the palette and toast fades, are implemented in C++ (§14). |
 | **Overlay scrollbars** (float over content, auto-hide) | ❌ (scrollbars always take layout space) | Slim permanent scrollbar: 10px lane, transparent track, 4px rounded thumb that paints to 8px on hover (paint-only change in `BaseStyle.cpp`, so there's no layout jump). |
 | Rounded **menus / tooltips / popups** | ⚠️ partial (corners show square window behind) | Try: translucent background + rounded painting in `BaseStyle::polish(QMenu)`. If it causes glitches on Windows, fall back to square corners with a 1px border. |
 | Windows 11 Mica / acrylic window backdrop | ❌ | Not used. Solid `bg.window`. |
@@ -442,22 +442,80 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
 - **Avoid:** keyhole in a circle (1Password), shields (Bitwarden), key in a circle (KeePassXC).
 - Review sheet: `docs/design/qafl-logo-review.png`. The approved artwork is wired into the app, Windows executable, tray, and About dialog in Phase 5.
 
-## 14. Motion policy v2
+## 14. Motion: the lock moves (v3, 2026-12-30)
 
-Hover, press, keyboard focus, selection, entry lists, detail content, tabs, settings pages, password edits, toggles, and strength meters update immediately.
+**The idea.** Qafl's mark is the oldest kind of lock: pins fall by their own weight into a bolt, a key lifts them, the bolt
+slides away, and the door opens. The two dots of the ق are the pins. Everything in Qafl that moves is one of these three
+parts, and each part means one thing. If a motion cannot be said with these parts, Qafl does not have it.
 
-| Interaction | Motion |
-|---|---|
-| The bolt in the logo | Slides over or off the pins in 420 ms when the lock's state changes. |
-| Messages beside the logo (the island) | Slide out of it in 420 ms and back in 180 ms. |
-| Pressed button | Shrinks to 97% while held (phone and browser). |
-| Command palette | Window opacity rises from 0 to 1 in 90 ms. It opens in place and closes immediately. |
-| Toast | Window opacity changes over 120 ms in each direction. |
-| Unlock error | The card shakes horizontally for 200 ms. Its graphics effect is removed when the shake ends. |
+| Part | It only | It means |
+|---|---|---|
+| **Pin** (a dot) | rises and falls | something is being checked, or was just done |
+| **Bolt** | slides sideways, in from the right and out to the right, as in the logo, also in Arabic | the lock's state changed, or the logo has something to say |
+| **Door** (the deep green) | opens by folding into the logo, and closes by covering at once | you went in, or you are out |
 
-**Work never waits for motion.** The vault is open and usable before the bolt starts to move, and the unlock budget (§21) does not change. All of it respects Windows "Animation effects" (`SPI_GETCLIENTAREAANIMATION`) and `QAFL_NO_MOTION=1`, and is off in High contrast; the phone and the browser follow their own reduced-motion setting. The implementations live in `src/gui/styles/qafl/QaflMotion.cpp`. The clipboard timeout and lock timers keep their existing behavior.
+The unlock screen is the locked logo at the size of the window. Opening folds it back into the logo's own place, so the
+eye is left on the button that locks it again.
 
-`testqaflmotion` checks immediate control feedback and both motion settings. `testqaflperf` measures interaction latency in a synthetic 500-entry vault under Qafl Light and Classic.
+### 14.1 Weights and times
+
+| Move | Time | Curve |
+|---|---|---|
+| Pin rises | 120 ms | `cubic-bezier(.2,.9,.25,1)` |
+| Pin falls | 200 ms | falls for 120 ms on `cubic-bezier(.5,0,.9,.5)`, rebounds by 14% of its height, rests |
+| Bolt, on the door | 220 ms | `cubic-bezier(.4,0,.1,1)` |
+| Bolt and messages, in the logo | 420 ms in, 180 ms out | `cubic-bezier(.2,.9,.25,1)` |
+| Door folds | 320 ms | `cubic-bezier(.4,0,.1,1)` |
+| Between the first and the second pin | 40 ms | the right pin is always first |
+
+In the logo's 256-unit box a pin rises 48 units. On the door the bolt is a band from y 25 to y 77 across the whole door,
+with the end that comes into view rounded, and it carries its two sockets (radius 19) with it, so it can be seen to move.
+
+### 14.2 The moments
+
+| Moment | What moves | Total |
+|---|---|---|
+| **Opening the vault** | While the key is worked out, the pins take turns rising 26 units and falling, once a second. When it is right: both pins rise (0 to 160), the bolt slides out (60 to 280), the door folds into the logo (200 to 520) and the pins fall home in it. | 520 ms after the vault is ready |
+| **Wrong password** | Both pins rise 22 units, find the lock shut and fall back. The bolt, the door and the field stay still; the field's ring turns red and the reason is written under it. | 360 ms |
+| **Locking** | The door covers everything in its first frame. Then the bolt slides in and the pins fall into it. | 400 ms |
+| **A new vault** | The person builds the lock. The first pin falls when the password is strong enough, the second when it was typed the same twice, and creating the vault slides the bolt home and then opens the door. | each on its own |
+| **First start ever** | The ق is written the way a hand writes it: the ring, the bowl, then the two dots fall. Once per device. | 960 ms |
+| **Copied, offline, about to lock** | The bolt comes out of the logo with the words (§23). About to lock: it covers one pin. The copy icon becomes a tick at once and does not travel. | 420 / 180 ms |
+| **Saved** | The two pins in the logo rise 14 units and fall, right then left. | 360 ms |
+| **A Safety problem fixed** | Its pin sinks until it is level with the others. When it was the last one, the bolt slides over all of them. | 200 ms, then 420 |
+| **A passkey used, a login filled from a prompt** | The opening in small, in the logo of that sheet: pins up, bolt out, pins home. | 520 ms |
+| **A new code** | Only for the one code a person has opened: its digits fall into place from the right, 24 ms apart. In a list of codes they change at once. | 320 ms |
+| Command palette, toast | Fade, as before: 90 ms and 120 ms. | |
+
+### 14.3 What never moves
+
+Hover, press, focus, selection, lists, scrolling, search, tabs, page changes, settings, password fields, switches, strength
+meters and filling a page change in the same frame. Something done many times a day has to feel like nothing at all; motion
+belongs to the few moments that open, close or finish something.
+
+### 14.4 Rules that protect the person
+
+1. **Typing moves nothing.** Nothing outside the field reacts to a master password being typed, so nobody watching the
+   screen learns its length or rhythm. The pins move only after it was submitted, and move the same way for every password,
+   key file, hardware key, fingerprint and Windows Hello.
+2. **The door tells only what the app already said.** Pins rise fully only once the vault is open; before that the motion is
+   the same whatever the answer will be.
+3. **Locking covers first and moves after.** No picture of an open vault is used, kept or faded when locking.
+4. **The vault is ready before the door moves.** The door is drawn over a vault that already takes keys and clicks. The first
+   key, click, touch or wheel ends the motion on the spot and still does its own job. No budget in §21 changes.
+5. **One at a time.** A new moment replaces the one that is running, from where it stands.
+6. **Off means finished.** With reduced motion, Windows "Animation effects" off, `QAFL_NO_MOTION=1`, High contrast, or a
+   phone in power saving, the last frame is shown at once. Every moment is also told in words, so nothing is lost.
+7. **Touch.** The phone answers with its own short vibrations, only where the system allows them: confirm when the door
+   opens, reject for a wrong password, one tick when the bolt closes.
+
+### 14.5 Where it lives
+
+Windows: `src/gui/styles/qafl/QaflMotion.*` (times and curves), `QaflDoor.*` (the lock and the fold). Phone:
+`ui/components/Door.kt`, `QaflMetrics.kt`. Browser: `src/shared/`, with the same names and numbers.
+`testqaflmotion` checks the times, both motion settings and that a key ends a motion; `testqaflperf` measures interaction
+latency in a synthetic 500-entry vault under Qafl Light and Classic. The clipboard timeout and lock timers keep their
+existing behavior.
 
 ## 15. Effortless setup (added v0.8)
 
@@ -550,7 +608,7 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 **The mashrabiya lattice**
 - **Pattern L1 (locked), a turned-wood grid:** straight bars, a round bead where bars cross, and a spindle bulge in the middle of each bar. **32px cells with a 1.33px line**, so it reads as woodwork, not graph paper (canvas board "L1 at 24px vs 32px"). L2 (diagonal) and L3 (tight spindles) were rejected. **No star motifs**: the earlier two-overlapping-squares star resembles Rub el Hizb, a Quran section marker, and was removed.
 - **Only in brand moments:** unlock, empty states, onboarding, About, and the Home greeting corner. **Never behind data**, never behind text, at 14% (light) / 20% (dark) of the accent, faded out toward the content.
-- **Lock motion:** lock and unlock switch immediately. A rejected attempt can shake for 200 ms (§14).
+- **Lock motion:** §14.
 
 **Shape and type**
 - The ق crest (approved app icon) sits in the vault switcher and title bar.
@@ -676,7 +734,7 @@ and everything that belongs to locking looks like that lock: the logo, the unloc
 | Quiet button and field | 34px, radius 10 | 34px, radius 10 | 54dp, radius 16 |
 | Letter tile | octagon, 24% cut | octagon, 24% cut | octagon, 24% cut |
 | Groups sit on | `bg.surface-alt` on the page | the surface that is not the page's | `card` on `screen` |
-| Bolt motion | 420 ms | 420 ms | 420 ms |
+| Motion | §14 | §14 | §14 |
 
 **Where it lives**
 
@@ -693,7 +751,8 @@ A colour, a font file, the logo's numbers and a word that all three show change 
 Everything else belongs to one app.
 
 **What must stay true**
-- The vault is ready before anything moves (§21 budgets), and nothing moves with reduced motion or High contrast.
+- The vault is ready before anything moves (§21 budgets), nothing moves with reduced motion or High contrast, and typing a
+  master password moves nothing (§14.4).
 - A message never adds, shows or hides a widget on Windows: something new under a resting mouse counts as activity and
   would keep the vault open. The island paints its words instead.
 - Codes, card numbers, dates, addresses and passwords read left to right inside Arabic.

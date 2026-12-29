@@ -85,7 +85,7 @@ The identity C tokens from `DESIGN.md` §18, unchanged: **warm sand** (light) an
 - **The mashrabiya lattice (L1, the turned-wood grid):** on the door at 5 % and behind empty states, faded out downwards. Never behind lists or secrets, and never a star motif (§18).
 
 ### 3.4 Motion
-The desktop policy (§14) applies: controls react immediately and nothing decorative moves. Allowed: the bolt sliding when the lock's state changes (420 ms) and breathing while the key is worked out, Android's own screen and sheet transitions (including **predictive back**), the unlock error shake (200 ms), the toast fading in and out (120 ms), and the code countdown rings, which move because they carry information. All of it stops when Android's "Remove animations" is on.
+The shared rules (`DESIGN.md` §14) apply as they stand: pins, bolt and door, the same times, and controls that react immediately. On the phone the door opens on the unlock screen and folds into the logo beside the vault's name. Also allowed: Android's own screen and sheet transitions (including **predictive back**), the toast fading in and out (120 ms), and the code countdown rings, which move because they carry information. All of it stops when Android's "Remove animations" is on.
 
 ### 3.5 Right-to-left
 Every screen mirrors in Arabic: the back arrow, chevrons, tiles at the start edge, chip order, the tab order, the + button's side. Emails, usernames, network names, codes, URLs and card numbers stay left-to-right inside the mirrored layout. Every screen gets an Arabic screenshot test (§10).
