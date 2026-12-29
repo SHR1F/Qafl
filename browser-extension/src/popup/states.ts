@@ -80,7 +80,7 @@ export function renderState(
   container.replaceChildren();
 
   if (session.connection.kind === 'locked') {
-    const logo = el('div', 'state-mark', mark(56));
+    const logo = el('div', 'state-mark', mark(56, 'locked'));
     const title = el('h1', 'state-title', env.t('lockedTitle'));
     const body = el('p', 'state-body', env.t('lockedBody'));
     const action = el('button', 'primary state-action', env.t('unlockQafl'));

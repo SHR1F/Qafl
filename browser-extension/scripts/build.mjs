@@ -90,12 +90,13 @@ async function main() {
   if (!firefox) {
     entries.push(['src/background/offscreen.ts', 'offscreen.js', 'esm']);
   }
+  const folders = new Set(['icons', 'fonts']);
   const copies = [
     ['src/popup/popup.html', 'popup.html'], ['src/popup/popup.css', 'popup.css'],
     ['src/options/options.html', 'options.html'], ['src/options/options.css', 'options.css'],
     ['src/inline/menu.html', 'menu.html'], ['src/inline/menu.css', 'menu.css'],
     ['src/shared/tokens.css', 'tokens.css'], ['src/shared/ui.css', 'ui.css'],
-    ['public/icons', 'icons'],
+    ['public/icons', 'icons'], ['public/fonts', 'fonts'],
   ];
   if (existsSync(resolve(root, 'src/prompt/prompt.html'))) {
     copies.push(['src/prompt/prompt.html', 'prompt.html']);
@@ -120,7 +121,7 @@ async function main() {
 
   const builtFiles = new Set([
     ...entries.map(([, output]) => output),
-    ...copies.map(([, output]) => output).filter(output => output !== 'icons'),
+    ...copies.map(([, output]) => output).filter(output => !folders.has(output)),
   ]);
   const outputManifest = chromiumManifest(firefox ? firefoxManifest(manifest) : manifest, builtFiles);
   if (firefox) {
@@ -134,15 +135,17 @@ async function main() {
 
   const iconFiles = ['qafl', 'qafl-locked', 'qafl-disconnected'].flatMap(name =>
     [16, 32, 48, 128].map(size => 'icons/' + name + '-' + size + '.png'));
+  const tokens = await readFile(resolve(root, 'src/shared/tokens.css'), 'utf8');
+  const fontFiles = [...tokens.matchAll(/url\("(fonts\/[^"]+)"\)/g)].map(match => match[1]);
   const files = ['manifest.json', ...entries.map(([, output]) => output), ...copies.map(([, output]) => output)
-    .filter(output => output !== 'icons'), ...iconFiles];
+    .filter(output => !folders.has(output)), ...iconFiles, ...fontFiles];
   for (const file of files) {
     const result = await stat(resolve(dist, file));
     if (!result.isFile() || !result.size) throw new Error('Missing build file ' + file);
   }
   console.log((firefox ? 'Firefox' : 'Chromium') + ' extension built in ' + (firefox ? 'dist-firefox/' : 'dist/') + '.');
   console.log('Verified ' + files.length + ' files (' + entries.length + ' JavaScript bundles, '
-    + iconFiles.length + ' PNG icons).');
+    + iconFiles.length + ' PNG icons, ' + fontFiles.length + ' fonts).');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -53,7 +53,7 @@ export function showSavePrompt(draft: SaveDraft): void {
     'margin: 0 !important',
     'padding: 0 !important',
     'border: 0 !important',
-    'border-radius: 12px',
+    'border-radius: 14px',
     'background: transparent',
     'overflow: hidden',
     'z-index: 2147483647 !important',

@@ -1,6 +1,7 @@
 """Build the fonts Qafl ships (share/fonts/qafl) from the Google Fonts originals.
 
     python -I docs/design/build_fonts.py <folder with the four variable fonts>
+    python -I docs/design/build_fonts.py --web        only the browser extension's copies
 
 All four are under the SIL Open Font License 1.1 and none reserves the name we would clash with, so
 they may be changed and renamed. The new names keep a copy of the same font that is installed on the
@@ -14,18 +15,20 @@ computer from being picked instead, with other metrics. What changes, and nothin
 * hinting for low-resolution screens (ttfautohint), so stems and the x-height land on whole pixels
   at 100 % scaling, where a password manager's 13 px text needs it most.
 
-Needs fontTools and ttfautohint-py.
+Needs fontTools, ttfautohint-py and brotli.
 """
 import hashlib
 import io
 import os
+import shutil
 import sys
 
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "share", "fonts", "qafl")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+OUT = os.path.join(ROOT, "share", "fonts", "qafl")
 WEIGHTS = {"Regular": 400, "Medium": 500, "SemiBold": 600}
 
 # source file, sha256 of the original, our family, file stem, weights, (ascent, descent) in em, fixed axes, script
@@ -134,5 +137,22 @@ def main(source):
             print(f"{stem}-{style}.ttf  {len(result) // 1024} KB  {actual[:12] if style == styles[0] else ''}")
 
 
+WEB = ["QaflUI-Regular", "QaflUI-Medium", "QaflUI-SemiBold", "QaflArabic-Regular", "QaflArabic-Medium",
+       "QaflArabic-SemiBold", "QaflCode-Regular", "QaflCode-SemiBold", "QaflDisplay-SemiBold"]
+
+
+def web():
+    """The browser extension's copies: the same files, compressed as WOFF2 (needs the brotli package)."""
+    target = os.path.join(ROOT, "browser-extension", "public", "fonts")
+    os.makedirs(target, exist_ok=True)
+    for stem in WEB:
+        font = TTFont(os.path.join(OUT, f"{stem}.ttf"), recalcTimestamp=False)
+        font.flavor = "woff2"
+        font.save(os.path.join(target, f"{stem}.woff2"))
+    shutil.copyfile(os.path.join(OUT, "LICENSE.OFL.txt"), os.path.join(target, "LICENSE.OFL.txt"))
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1:] != ["--web"]:
+        main(sys.argv[1])
+    web()

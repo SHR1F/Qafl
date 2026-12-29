@@ -15,7 +15,7 @@
 
 import type { EntrySummary, GeneratorOptions } from '../shared/contract';
 import type { UiLanguage } from '../shared/language';
-import { crest, icon as sharedIcon, node, tileLetter, type IconName } from '../shared/ui';
+import { crest, icon as sharedIcon, node, tileLetter, type IconName, type MarkState } from '../shared/ui';
 import { openableUrl } from '../shared/url';
 import type { Translator } from './strings';
 
@@ -64,9 +64,9 @@ export const el = node;
 
 const svgNS = 'http://www.w3.org/2000/svg';
 
-/** The Qafl mark: the approved app icon (20 px in header, 56 px on state screens). */
-export function mark(size = 20): SVGSVGElement {
-  const svg = crest(size);
+/** The Qafl mark: the app icon, with its bolt closed when the vault is locked. */
+export function mark(size = 20, state: MarkState = 'open'): SVGSVGElement {
+  const svg = crest(size, state);
   svg.classList.add('qafl-mark');
   return svg;
 }

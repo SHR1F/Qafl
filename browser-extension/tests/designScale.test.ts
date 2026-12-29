@@ -32,7 +32,7 @@ describe('one design scale', () => {
     const stray = Object.entries(sheets).flatMap(([file, css]) =>
       [...css.matchAll(/border-radius:\s*([^;}]+)/g)]
         .map(match => match[1].trim())
-        .filter(value => !/^var\(--radius(-xs|-sm|-lg|-pill)?\)$/.test(value) && value !== '50%' && value !== '0')
+        .filter(value => !/^var\(--radius(-xs|-sm|-lg|-pill|-bolt)?\)$/.test(value) && value !== '50%' && value !== '0')
         .map(value => `${file}: ${value}`));
     expect(stray).toEqual([]);
   });

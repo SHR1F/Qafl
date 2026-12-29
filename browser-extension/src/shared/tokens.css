@@ -1,16 +1,61 @@
+/* The same fonts as Qafl for Windows and Android, packed with the extension: nothing is fetched.
+   Built by docs/design/build_fonts.py. */
+@font-face {
+  font-family: "Qafl UI"; font-weight: 400; font-display: fallback;
+  src: url("fonts/QaflUI-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Qafl UI"; font-weight: 500; font-display: fallback;
+  src: url("fonts/QaflUI-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Qafl UI"; font-weight: 600; font-display: fallback;
+  src: url("fonts/QaflUI-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Qafl Arabic"; font-weight: 400; font-display: fallback;
+  src: url("fonts/QaflArabic-Regular.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Qafl Arabic"; font-weight: 500; font-display: fallback;
+  src: url("fonts/QaflArabic-Medium.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Qafl Arabic"; font-weight: 600; font-display: fallback;
+  src: url("fonts/QaflArabic-SemiBold.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Qafl Code"; font-weight: 400; font-display: fallback;
+  src: url("fonts/QaflCode-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Qafl Code"; font-weight: 600; font-display: fallback;
+  src: url("fonts/QaflCode-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Qafl Display"; font-weight: 600; font-display: fallback;
+  src: url("fonts/QaflDisplay-SemiBold.woff2") format("woff2");
+}
+
 :root, :host {
-  --font-sans: "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, monospace;
+  --font-sans: "Qafl UI", "Qafl Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --font-display: "Qafl Display", "Qafl UI", "Qafl Arabic", system-ui, sans-serif; /* titles only */
+  --font-mono: "Qafl Code", ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, monospace;
   --motion: 120ms cubic-bezier(0.22, 1, 0.36, 1);
   /* Letter tiles have softly cut, octagon-like corners (24% cut). */
   --tile-shape: polygon(24% 0, 76% 0, 100% 24%, 100% 76%, 76% 100%, 24% 100%, 0 76%, 0 24%);
   /* One standard for every surface (popup, inline menu, save card, options):
      corners, text sizes and control heights come only from this scale. */
-  --radius-xs: 4px;   /* keycaps, small badges */
-  --radius-sm: 6px;   /* quiet text buttons and links */
-  --radius: 8px;      /* controls, rows, inner panels */
-  --radius-lg: 12px;  /* outer surfaces: menu, card, popup panels, settings sections */
+  --radius-xs: 5px;   /* keycaps, small badges, the cut between grouped rows */
+  --radius-sm: 8px;   /* quiet text buttons and links */
+  --radius: 10px;     /* controls, rows, inner panels */
+  --radius-lg: 14px;  /* outer surfaces: menu, card, popup panels, settings sections */
   --radius-pill: 999px;
+  /* The bolt: nearly square where it starts, round where it ends. Only the one main action has it. */
+  --radius-bolt: 9px 20px 20px 9px;
   --text-xs: 11px;    /* captions, hints, badges, keycaps */
   --text-sm: 12px;    /* secondary lines */
   --text-md: 13px;    /* body */
@@ -20,13 +65,15 @@
   --text-code: 22px;  /* detail one-time code */
   --text-display: 24px; /* page display titles */
   --text-code-lg: 28px; /* inline menu one-time code */
-  --control-h: 32px;  /* buttons and fields */
-  --control-h-lg: 36px; /* the main action of a card or bar */
+  --control-h: 34px;  /* buttons and fields */
+  --control-h-lg: 38px; /* the main action of a card or bar */
   --row-h: 44px;      /* a login row: the touch target */
   --row-h-menu: 52px; /* a login row in the in-field menu and popup (polish §E) */
   --tile-md: 36px;    /* the letter tile on those rows */
   --text-row: 14.5px; /* a login row's title in the menu and popup */
 }
+
+[dir="rtl"] { --radius-bolt: 20px 9px 9px 20px; }
 
 /* Identity C (DESIGN.md section 18): warm sand (light) and night teal (dark).
    Every text and control pair is checked in tests/tokens.test.ts. */
@@ -35,11 +82,11 @@
   --bg-window: #F7F4EE;
   --bg-shell: #FBF8F3;
   --bg-surface: #FFFDF9;
-  --bg-surface-alt: #FAF7F1;
+  --bg-surface-alt: #F5F1E9;
   --bg-elevated: #FFFDF9;
-  --bg-control: #F1ECE3;
-  --bg-control-hover: #E8E1D5;
-  --bg-sunken: #F1ECE3;
+  --bg-control: #EFE9DF;
+  --bg-control-hover: #E6DED1;
+  --bg-sunken: #EFE9DF;
   --border-subtle: #E8E1D5;
   --border-strong: #D3C8B6;
   --border-input: #857B6C;
@@ -48,18 +95,18 @@
   --text-selected-secondary: #5E574D;
   --text-placeholder: #6B6357;
   --accent: #007866;
-  --accent-hover: #005F51;
+  --accent-hover: #00695A;
   --accent-on: #FFFFFF;
   --accent-subtle: #DDF1E9;
   --accent-subtle-text: #0A5C4E;
   --brass: #8A6A28;
-  --danger: #C23434;
-  --warning: #8F5B00;
+  --danger: #A6261C;
+  --warning: #7A4B00;
   --warning-icon: #A86C00;
   --success: #007866;
   --pw-letter: #1F1B16;
-  --pw-digit: #007866;
-  --pw-symbol: #A34F00;
+  --pw-digit: #0E5FA8;
+  --pw-symbol: #A8336F;
   --shadow-control: 0 1px 2px rgba(16, 40, 32, 0.08);
   --shadow-popover: 0 8px 24px rgba(14, 40, 32, 0.16);
   --shadow-menu: 0 12px 32px -12px rgba(14, 40, 32, 0.35), 0 0 0 1px rgba(14, 40, 32, 0.08);
@@ -74,9 +121,9 @@
   --tile-6-bg: #FCDFC6; --tile-6-fg: #7A3D0C;
   --tile-7-bg: #DCEFD6; --tile-7-fg: #2F5A26;
   /* Two-pane popup surfaces, semantic strength, and 6 calm deterministic host tints (>= 4.5:1). */
-  --bg-surface-2: #F5F1EA;
-  --bg-hover: #F0ECE4;
-  --bg-selected: #E4F2EC;
+  --bg-surface-2: #F5F1E9;
+  --bg-hover: #F1ECE3;
+  --bg-selected: #DDF1E9;
   --strength-good: #1D5B8A;
   --tint-0-bg: #DCEEE8; --tint-0-fg: #0B5A4D;
   --tint-1-bg: #DEE9F5; --tint-1-fg: #1D4C78;
@@ -91,12 +138,12 @@
   --bg-window: #0D1919;
   --bg-shell: #0F1D1D;
   --bg-surface: #122121;
-  --bg-surface-alt: #102020;
+  --bg-surface-alt: #182A2A;
   --bg-elevated: #182A2A;
-  --bg-control: #1B2E2E;
-  --bg-control-hover: #233A3A;
-  --bg-sunken: #1B2E2E;
-  --border-subtle: #203434;
+  --bg-control: #1E3333;
+  --bg-control-hover: #284141;
+  --bg-sunken: #1E3333;
+  --border-subtle: #223737;
   --border-strong: #2E4545;
   --border-input: #6F837F;
   --text-primary: #E6EEEC;
@@ -104,18 +151,18 @@
   --text-selected-secondary: #B4C7C3;
   --text-placeholder: #8FA39F;
   --accent: #2CC9A0;
-  --accent-hover: #4DD8B3;
+  --accent-hover: #49D8B2;
   --accent-on: #04261C;
   --accent-subtle: #16382F;
   --accent-subtle-text: #A7F0D6;
   --brass: #CDB27A;
-  --danger: #F47C7C;
+  --danger: #F6A29A;
   --warning: #F2C14E;
   --warning-icon: #F2C14E;
   --success: #2CC9A0;
   --pw-letter: #E6EEEC;
-  --pw-digit: #4BD9B3;
-  --pw-symbol: #F2C14E;
+  --pw-digit: #8EC5FF;
+  --pw-symbol: #F4A6CC;
   --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.30);
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.42);
   --shadow-menu: 0 12px 32px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
@@ -129,9 +176,9 @@
   --tile-6-bg: #493521; --tile-6-fg: #F5D0A3;
   --tile-7-bg: #2F4526; --tile-7-fg: #C9E6BD;
   /* Two-pane popup surfaces, semantic strength, and 6 calm deterministic host tints (>= 4.5:1). */
-  --bg-surface-2: #172929;
-  --bg-hover: #182C2C;
-  --bg-selected: #163630;
+  --bg-surface-2: #182A2A;
+  --bg-hover: #1E3333;
+  --bg-selected: #16382F;
   --strength-good: #6DB9F0;
   --tint-0-bg: #173B35; --tint-0-fg: #9DE4CF;
   --tint-1-bg: #1B334B; --tint-1-fg: #A9D2F8;
