@@ -200,6 +200,8 @@ namespace Qafl::Shell
             return;
         }
         const bool sameWords = m_message.kind == message.kind && m_message.text == message.text;
+        // A countdown changes its words every second; a screen reader hears it once.
+        const bool counting = m_message.kind == Kind::Locking && message.kind == Kind::Locking;
         m_message = message;
         if (message.stayMs > 0) {
             m_leave->start(message.stayMs);
@@ -210,9 +212,7 @@ namespace Qafl::Shell
         if (sameWords) {
             return;
         }
-        // A countdown changes its words every second; a screen reader hears it once.
-        const bool counting = message.kind == Kind::Locking && accessibleName() == message.actionText;
-        setAccessibleName(message.kind == Kind::Locking ? message.actionText : message.text);
+        setAccessibleName(message.actionText.isEmpty() ? message.text : message.actionText);
         if (!counting) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
             if (QAccessible::isActive()) {

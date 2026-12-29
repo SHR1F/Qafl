@@ -1917,14 +1917,14 @@ private slots:
                                                    {Kind::Syncing, QStringLiteral("Syncing…")},
                                                    {Kind::Copied, QStringLiteral("Password copied")},
                                                    {Kind::Locking, QStringLiteral("Locks in 30 s")}};
+        const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
         for (const auto& [kind, text] : messages) {
-            say(kind, text, 50);
+            say(kind, text, shotDir.isEmpty() ? 50 : 1500);
             QCOMPARE(island->kind(), kind);
             QCOMPARE(island->text(), text);
             QCOMPARE(widgets(), before);
             QCOMPARE(QApplication::focusWidget(), focused);
             QCOMPARE(island->size(), size);
-            const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
             if (!shotDir.isEmpty()) {
                 QTRY_COMPARE(island->reveal(), 1.0);
                 QVERIFY(island->grab().save(
