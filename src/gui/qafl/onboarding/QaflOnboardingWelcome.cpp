@@ -430,8 +430,6 @@ namespace Qafl
                     button->setProperty(primary ? "qaflPrimaryButton" : "qaflSecondaryButton", true);
                     button->setFixedHeight(Metrics::s(40));
                     button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                    button->setIcon(action->icon());
-                    button->setIconSize(Metrics::size(16, 16));
                     Type::apply(button, Type::controlLabelRegular);
                     QObject::connect(button, &QPushButton::clicked, action, &QAction::trigger);
                     QObject::connect(action, &QAction::changed, button, [action, button] {

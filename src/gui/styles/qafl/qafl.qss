@@ -477,8 +477,9 @@ QWidget[qaflSettingsNav="true"] {
     border-radius: 14px;
 }
 QScrollArea[qaflSettingsPage="true"] {
-    background: transparent;
+    background: palette(base);
     border: none;
+    border-radius: 14px;
 }
 QScrollArea[qaflSettingsPage="true"] > QWidget > QWidget {
     background: transparent;

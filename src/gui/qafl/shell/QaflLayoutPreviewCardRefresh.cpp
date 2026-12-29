@@ -365,7 +365,7 @@ namespace Qafl::Layout
                     totpCopy->setFixedSize(Metrics::s(28), Metrics::s(28));
                 }
                 m_safety->setAvailable(true);
-                m_ui->entryUsernameLabel->setTextMargins(0, 0, 0, 0);
+                m_ui->entryUsernameLabel->setTextMargins(-2, 0, -2, 0);
                 m_ui->entryAttributesTable->setMaximumHeight(Metrics::s(160));
                 m_ui->entryAttachmentsWidget->setMaximumHeight(Metrics::s(160));
                 m_ui->entryAutotypeTree->setMaximumHeight(Metrics::s(120));

@@ -19,6 +19,7 @@
 
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflMark.h"
 
 #include <QApplication>
 #include <QDir>
@@ -98,6 +99,45 @@ private slots:
 
         const auto viaPaint = paintIcon(icons()->applicationIcon(), logical, dpr);
         QCOMPARE(flat(viaPaint), expected);
+    }
+
+    // The live logo is drawn by code, so both its ends are held against the artwork files.
+    void liveMarkMatchesTheArtwork_data()
+    {
+        QTest::addColumn<QString>("file");
+        QTest::addColumn<qreal>("bolt");
+        QTest::addColumn<int>("side");
+        QTest::newRow("open") << QStringLiteral("qafl-app.svg") << Qafl::Mark::Open << 128;
+        QTest::newRow("locked") << QStringLiteral("qafl-app-locked.svg") << Qafl::Mark::Locked << 128;
+        QTest::newRow("open small") << QStringLiteral("qafl-app-small.svg") << Qafl::Mark::Open << 24;
+        QTest::newRow("locked small") << QStringLiteral("qafl-app-locked-small.svg") << Qafl::Mark::Locked << 24;
+    }
+
+    void liveMarkMatchesTheArtwork()
+    {
+        QFETCH(QString, file);
+        QFETCH(qreal, bolt);
+        QFETCH(int, side);
+        const QString path = QDir(QStringLiteral(QAFL_SOURCE_DIR)).filePath(QStringLiteral("docs/design/qafl-logo/") + file);
+        QVERIFY2(QFile::exists(path), qPrintable(path));
+        const QImage artwork = renderSvg(path, side).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        QImage live(side, side, QImage::Format_ARGB32_Premultiplied);
+        live.fill(Qt::transparent);
+        QPainter painter(&live);
+        Qafl::Mark::paint(painter, QRectF(0, 0, side, side), bolt);
+        painter.end();
+        QCOMPARE(artwork.size(), live.size());
+        // Edges may blend a shade differently; a part that moved or changed colour may not.
+        int wrong = 0;
+        for (int y = 0; y < side; ++y) {
+            for (int x = 0; x < side; ++x) {
+                const QRgb a = artwork.pixel(x, y);
+                const QRgb b = live.pixel(x, y);
+                wrong += qAbs(qRed(a) - qRed(b)) > 24 || qAbs(qGreen(a) - qGreen(b)) > 24
+                         || qAbs(qBlue(a) - qBlue(b)) > 24 || qAbs(qAlpha(a) - qAlpha(b)) > 24;
+            }
+        }
+        QVERIFY2(wrong * 200 <= side * side, qPrintable(QStringLiteral("%1 of %2 pixels differ").arg(wrong).arg(side * side)));
     }
 
     // Fails if desktop UI code draws the letter ق as a logo again. Words that contain the letter
