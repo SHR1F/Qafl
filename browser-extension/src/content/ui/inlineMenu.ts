@@ -52,6 +52,8 @@ export interface InlineMenuHooks {
   crossOrigin?: { frame: string; top: string };
   /** The account the page shows on this step ('' when none). */
   account?: string;
+  /** The form also asks for the current password: the new one replaces it. */
+  change?: boolean;
 }
 
 interface OpenMenu extends MenuGate {
@@ -107,6 +109,7 @@ export function openInlineMenu(
     params.xframe = hooks.crossOrigin.frame;
     params.xtop = hooks.crossOrigin.top;
   }
+  if (hooks.change) params.change = '1';
   iframe.src = extensionUrl('menu.html', params);
   iframe.style.cssText = [
     'position: fixed !important',

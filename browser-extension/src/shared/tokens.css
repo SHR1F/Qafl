@@ -45,6 +45,11 @@
   --font-display: "Qafl Display", "Qafl UI", "Qafl Arabic", system-ui, sans-serif; /* titles only */
   --font-mono: "Qafl Code", ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, monospace;
   --motion: 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* The bolt in the logo, and what the logo says (DESIGN.md 14.1): in, and out. */
+  --bolt-in: 420ms cubic-bezier(.2, .9, .25, 1);
+  --bolt-out: 180ms cubic-bezier(.2, .9, .25, 1);
+  /* The logo's tile, open and locked: the brand's own greens, the same in both themes. */
+  --mark-open: #0B7F63; --mark-locked: #0A4A40;
   /* Letter tiles have softly cut, octagon-like corners (24% cut). */
   --tile-shape: polygon(24% 0, 76% 0, 100% 24%, 100% 76%, 76% 100%, 24% 100%, 0 76%, 0 24%);
   /* One standard for every surface (popup, inline menu, save card, options):
@@ -64,11 +69,11 @@
   --text-xl: 20px;    /* large letter tiles */
   --text-code: 22px;  /* detail one-time code */
   --text-display: 24px; /* page display titles */
-  --text-code-lg: 28px; /* inline menu one-time code */
+  --text-code-lg: 25px; /* inline menu one-time code */
   --control-h: 34px;  /* buttons and fields */
   --control-h-lg: 38px; /* the main action of a card or bar */
   --row-h: 44px;      /* a login row: the touch target */
-  --row-h-menu: 52px; /* a login row in the in-field menu and popup (polish §E) */
+  --row-h-menu: 54px; /* a login row in the in-field menu and popup */
   --tile-md: 36px;    /* the letter tile on those rows */
   --text-row: 14.5px; /* a login row's title in the menu and popup */
 }
@@ -103,10 +108,15 @@
   --danger: #A6261C;
   --warning: #7A4B00;
   --warning-icon: #A86C00;
+  --warning-bg: #FBEFD3;
+  --danger-bg: #FBE4E1;
   --success: #007866;
   --pw-letter: #1F1B16;
   --pw-digit: #0E5FA8;
   --pw-symbol: #A8336F;
+  /* The door: the lock's own green, in both themes (DESIGN.md 18). Never the accent. */
+  --door: #0A4A40; --door-raised: #12604F; --door-text: #D5F2E7; --door-title: #FFFFFF;
+  --bolt: #5FE0BD; --bolt-on: #04261C; --pin: #7CF0D0; --lamp: #FFC94D;
   --shadow-control: 0 1px 2px rgba(16, 40, 32, 0.08);
   --shadow-popover: 0 8px 24px rgba(14, 40, 32, 0.16);
   --shadow-menu: 0 12px 32px -12px rgba(14, 40, 32, 0.35), 0 0 0 1px rgba(14, 40, 32, 0.08);
@@ -159,10 +169,14 @@
   --danger: #F6A29A;
   --warning: #F2C14E;
   --warning-icon: #F2C14E;
+  --warning-bg: #33290F;
+  --danger-bg: #3A1D1B;
   --success: #2CC9A0;
   --pw-letter: #E6EEEC;
   --pw-digit: #8EC5FF;
   --pw-symbol: #F4A6CC;
+  --door: #0B3D35; --door-raised: #14564A; --door-text: #D5F2E7; --door-title: #FFFFFF;
+  --bolt: #5FE0BD; --bolt-on: #04261C; --pin: #7CF0D0; --lamp: #FFC94D;
   --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.30);
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.42);
   --shadow-menu: 0 12px 32px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
@@ -188,6 +202,6 @@
   --tint-5-bg: #243B22; --tint-5-fg: #BDDFB1;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root, :host { --motion: 0ms; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  :root, :host { --motion: 0ms; --bolt-in: 0ms; --bolt-out: 0ms; }
 }

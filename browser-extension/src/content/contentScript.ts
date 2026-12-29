@@ -32,7 +32,9 @@ import { GestureTracker, fillFields, liveInput, refillRedrawn, verifyFill } from
 import { executePress, planSubmit, waitUntilReady } from './autoSubmit';
 import type { FillTarget } from './fill';
 import { startPasskeyRelay } from './passkeyRelay';
-import { attachFieldIcon, closeInlineMenu, closeSavePrompt, isInlineMenuOpen, openInlineMenu, showSavePrompt } from './ui/index';
+import {
+  attachFieldIcon, closeInlineMenu, closeSavePrompt, isInlineMenuOpen, openInlineMenu, setFieldIconsLocked, showSavePrompt,
+} from './ui/index';
 import { setUiLanguage } from './ui/strings';
 import { resolveLanguage } from '../shared/language';
 
@@ -122,10 +124,18 @@ function start() {
     return typed.length >= 2 && typed.length <= 254 ? typed : '';
   }
 
+  /** Whether this new-password field belongs to a form that changes an existing password. */
+  function changesPassword(input: HTMLInputElement, kind: FieldKind): boolean {
+    if (kind !== 'newPassword') return false;
+    const fields = fieldsIn(scopeFor(input), input);
+    return !!fields.password && fields.newPasswords.length > 0;
+  }
+
   function openMenu(input: HTMLInputElement, kind: FieldKind): void {
     openInlineMenu(input, kind, location.href, {
       crossOrigin,
       account: accountFor(input, kind),
+      change: changesPassword(input, kind),
       onSelect: anchor => {
         pinnedField = { input: anchor, until: Date.now() + 15_000 };
         quietMenu(2000);
@@ -200,7 +210,10 @@ function start() {
     }
     const request = Promise.resolve(reply).then(value => {
       const parsed = value as { ok?: boolean; value?: { count?: unknown; unavailable?: unknown } } | undefined;
-      if (!parsed?.ok || parsed.value?.unavailable === true) return 0;
+      if (!parsed?.ok) return 0;
+      const unavailable = parsed.value?.unavailable === true;
+      setFieldIconsLocked(unavailable);
+      if (unavailable) return 0;
       const count = parsed.value?.count;
       const total = typeof count === 'number' && Number.isFinite(count) ? count : 0;
       matchesCache.set(url, { at: Date.now(), count: total });
@@ -239,7 +252,12 @@ function start() {
         icons.delete(input);
       }
     }
-    if (settings && (!settings.fieldIcon || siteListed(settings.fieldIconOffSites))) return;
+    if (settings && (!settings.fieldIcon || siteListed(settings.fieldIconOffSites))) {
+      // Turned off while the page is open: the icons go now, not on the next visit.
+      for (const attached of icons.values()) attached.detach();
+      icons.clear();
+      return;
+    }
     for (const [input, kind] of detected) {
       if (icons.has(input)) continue;
       const detach = attachFieldIcon(input, kind, () => {
@@ -583,7 +601,9 @@ function start() {
       matchesCache.clear();
       matchesInFlight.clear();
       refreshSettings();
-      if (message.session.connection.kind === 'unlocked' && scanner.snapshot && scanner.snapshot.intent !== 'ignore') {
+      const unlocked = message.session.connection.kind === 'unlocked';
+      setFieldIconsLocked(!unlocked);
+      if (unlocked && scanner.snapshot && scanner.snapshot.intent !== 'ignore') {
         void matchesFor(location.href);
       }
       return;

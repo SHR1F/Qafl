@@ -104,6 +104,26 @@ for (const name of ['light', 'dark']) {
       }
     });
 
+    it('keeps the door readable: words at 4.5:1, its lock and lamp at 3:1', () => {
+      for (const surface of ['door', 'door-raised']) {
+        for (const text of ['door-text', 'door-title']) {
+          expect(contrast(tokens[text], tokens[surface]), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const part of ['bolt', 'pin', 'lamp']) {
+          expect(contrast(tokens[part], tokens[surface]), `${part} on ${surface}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+      expect(contrast(tokens['bolt-on'], tokens['bolt'])).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('keeps amber and red notes readable on their own ground', () => {
+      for (const note of ['warning', 'danger']) {
+        for (const text of [note, 'text-primary', 'text-secondary']) {
+          expect(contrast(tokens[text], tokens[`${note}-bg`]), `${text} on ${note}-bg`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+
     it('keeps every letter tile at 4.5:1', () => {
       for (let index = 0; index < 8; index++) {
         expect(contrast(tokens[`tile-${index}-fg`], tokens[`tile-${index}-bg`]), `tile ${index}`)

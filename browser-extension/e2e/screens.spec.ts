@@ -23,19 +23,23 @@ import {
 import { e2eDir, readState } from './state';
 
 /**
- * Pictures of every extension surface in light, dark and Arabic, for design
- * review: the popup (home, an entry, the generator, settings, locked, not
- * connected, not paired, empty, keyboard focus), the options page, the
- * inline menu (logins, a strong password, a one-time code, a frame from
- * another site, the account of step two, keyboard focus) and the save card.
+ * Pictures of every extension surface in light, dark, Arabic and Arabic in
+ * the dark, for design review: the popup (home, an entry, the generator,
+ * settings, locked, not connected, not paired, empty, keyboard focus), the
+ * options page, the inline menu (logins, search, a strong password, a
+ * one-time code, a login of another site, a frame from another site, the
+ * account of step two, nothing saved, locked, Qafl not running, keyboard
+ * focus) and the save card.
  * They are written to e2e/test-results/screens/ and the run checks only
  * that each surface appeared.
  */
 
 const LOGIN_HOST = 'login.qafl.test';
 const OUT = join(e2eDir, 'test-results', 'screens');
-type Look = 'light' | 'dark' | 'ar';
-const LOOKS: Look[] = ['light', 'dark', 'ar'];
+type Look = 'light' | 'dark' | 'ar' | 'ar-dark';
+const LOOKS: Look[] = ['light', 'dark', 'ar', 'ar-dark'];
+const isDark = (look: Look) => look.endsWith('dark');
+const isArabic = (look: Look) => look.startsWith('ar');
 
 function save(name: string, png: Buffer): void {
   mkdirSync(OUT, { recursive: true });
@@ -43,10 +47,10 @@ function save(name: string, png: Buffer): void {
 }
 
 async function dress(page: Page, look: Look): Promise<void> {
-  await page.emulateMedia({ colorScheme: look === 'dark' ? 'dark' : 'light' });
+  await page.emulateMedia({ colorScheme: isDark(look) ? 'dark' : 'light' });
   // Settings → Language decides every surface; the page's language never does.
-  await setLanguageSetting(page.context(), look === 'ar' ? 'ar' : 'en');
-  if (look === 'ar') {
+  await setLanguageSetting(page.context(), isArabic(look) ? 'ar' : 'en');
+  if (isArabic(look)) {
     await page.addInitScript(() => {
       const scope = globalThis as unknown as { chrome?: { i18n?: { getUILanguage?: () => string } } };
       if (scope.chrome?.i18n) scope.chrome.i18n.getUILanguage = () => 'ar';
@@ -144,7 +148,7 @@ for (const look of LOOKS) {
     try {
       await optionsPage.waitForLoadState('domcontentloaded');
       expect(optionsPage.url()).toContain('/options.html');
-      await optionsPage.emulateMedia({ colorScheme: look === 'dark' ? 'dark' : 'light' });
+      await optionsPage.emulateMedia({ colorScheme: isDark(look) ? 'dark' : 'light' });
       await expect(optionsPage.locator('.page-title svg')).toBeVisible({ timeout: 15_000 });
       await optionsPage.waitForTimeout(400);
       save(`popup-settings-${look}`, await optionsPage.screenshot());
@@ -184,10 +188,25 @@ for (const look of LOOKS) {
   test(`screens: inline menu (${look})`, async ({ sitePage: page }) => {
     test.setTimeout(120_000);
     await dress(page, look);
-    const file = look === 'ar' ? 'corpus/27-react-arabic-rtl.html' : 'corpus/24-react-dev-tools-login.html';
+    const file = isArabic(look) ? 'corpus/27-react-arabic-rtl.html' : 'corpus/24-react-dev-tools-login.html';
     await page.goto(fixtureUrl(LOGIN_HOST, file));
     await clickFieldIcon(page, page.locator('#email').first());
     await menuShot(page, `menu-logins-${look}`);
+
+    // Search over the whole vault, then a login saved for another site: the menu asks first.
+    const search = await menuFrame(page);
+    await search.locator('.footer-action').first().click();
+    await search.locator('.search-input').fill('shop');
+    await expect(search.locator('.result-row').first()).toBeVisible();
+    await menuShot(page, `menu-search-${look}`);
+    await search.locator('.result-row').first().click();
+    await expect(search.locator('.confirm-fill')).toBeVisible();
+    await menuShot(page, `menu-other-site-${look}`);
+
+    await page.goto(fixtureUrl('nothing.qafl.test', file));
+    await clickFieldIcon(page, page.locator('#email').first());
+    await expect((await menuFrame(page)).locator('.nothing-saved')).toBeVisible();
+    await menuShot(page, `menu-nothing-saved-${look}`);
 
     await page.goto(fixtureUrl(LOGIN_HOST, 'corpus/47-react-signup.html'));
     await clickFieldIcon(page, page.locator('#new-password'));
@@ -257,6 +276,33 @@ for (const look of LOOKS) {
       save(`popup-locked-${look}`, await popup.screenshot());
     } finally {
       await popup.close();
+      setHostLocked(false);
+    }
+  });
+}
+
+for (const look of LOOKS) {
+  test(`screens: inline menu, vault out of reach (${look})`, async ({ extContext }) => {
+    const file = isArabic(look) ? 'corpus/27-react-arabic-rtl.html' : 'corpus/24-react-dev-tools-login.html';
+    const shoot = async (name: string, state: PopupState, row: string) => {
+      const page = await extContext.newPage();
+      try {
+        await dress(page, look);
+        await forceState(page, state);
+        await page.goto(fixtureUrl(LOGIN_HOST, file));
+        await clickFieldIcon(page, page.locator('#email').first());
+        await expect((await menuFrame(page)).locator(row)).toBeVisible({ timeout: 10_000 });
+        await menuShot(page, `menu-${name}-${look}`);
+      } finally {
+        await page.close();
+      }
+    };
+    await shoot('not-running', 'disconnected', '.not-running');
+    await shoot('not-paired', 'unassociated', '.not-paired');
+    setHostLocked(true);
+    try {
+      await shoot('locked', 'live', '.locked-row');
+    } finally {
       setHostLocked(false);
     }
   });

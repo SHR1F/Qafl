@@ -57,9 +57,13 @@ async function loadMenu(kind: string, extra = '') {
 }
 
 let storedLanguage: 'en' | 'ar' | undefined;
+let storedSettings: Record<string, unknown> | undefined;
+let staysLocked = false;
 
 beforeEach(() => {
   storedLanguage = undefined;
+  storedSettings = undefined;
+  staysLocked = false;
   sent = [];
   posted = [];
   sessionKind = 'unlocked';
@@ -70,7 +74,7 @@ beforeEach(() => {
   entries = [entry({ uuid: 'u1' }), entry({ uuid: 'u2', title: 'Other', username: 'bob', hasTotp: true })];
   vi.stubGlobal('chrome', {
     storage: {
-      sync: { get: async () => ({ settings: storedLanguage ? { language: storedLanguage } : undefined }) },
+      sync: { get: async () => ({ settings: { ...storedSettings, ...(storedLanguage ? { language: storedLanguage } : {}) } }) },
       onChanged: { addListener: () => {}, removeListener: () => {} },
     },
     runtime: {
@@ -90,7 +94,9 @@ beforeEach(() => {
           case 'menuLogins': return reply(menuMatch ?? { mode: 'open', matches: entries, others: [] });
           case 'secrets': return reply({ uuid: message.uuid, totp, totpPeriod: 30, totpRemaining: 21 });
           case 'generate': return reply({ password: 'x7#Kq9mZ2w!', strengthBits: 60 });
+          case 'getSettings': return reply({ fieldIconOffSites: ['old.example'] });
           case 'unlock':
+            if (staysLocked) return reply({ connection: { kind: 'locked' }, protocol: 2, compatibility: 'ok' });
             sessionKind = 'unlocked';
             return reply({ connection: { kind: 'unlocked', databases: ['Vault'] }, protocol: 2, compatibility: 'ok' });
           default: return reply(undefined);
@@ -108,13 +114,19 @@ function parentMessages(type: string): Record<string, unknown>[] {
 const doc = () => win.document;
 
 describe('inline menu page', () => {
-  it('login kind lists up to 5 logins, then the search box', async () => {
+  const footer = () => [...doc().querySelectorAll<HTMLButtonElement>('.menu-footer button')];
+  const footerButton = (label: string) => footer().find(button => button.textContent === label)!;
+
+  it('login kind lists up to 5 logins; the first leads, and two quiet actions wait below', async () => {
     entries = Array.from({ length: 7 }, (_, i) => entry({ uuid: 'u' + i, username: 'user' + i }));
     await loadMenu('password');
     const rows = doc().querySelectorAll('.entry-row');
     expect(rows.length).toBe(5);
     expect(rows[0].textContent).toContain('user0');
-    expect(doc().querySelector<HTMLInputElement>('#menu-search')!.placeholder).toBe('Search Qafl…');
+    expect((rows[0] as HTMLElement).dataset.lead).toBe('true');
+    expect((rows[1] as HTMLElement).dataset.lead).toBe('false');
+    expect(footer().map(button => button.textContent)).toEqual(['Search', 'New password']);
+    expect(doc().querySelector('#menu-search')).toBeNull();
     expect(parentMessages('qafl:resize').length).toBeGreaterThan(0);
     expect(parentMessages('qafl:resize')[0].token).toBe(TOKEN);
   });
@@ -133,7 +145,7 @@ describe('inline menu page', () => {
   it('in a frame from another site, a choice asks first and only the confirm button sends it', async () => {
     await loadMenu('username', '&xframe=idp.example.net&xtop=shop.example.com');
     expect(doc().querySelector('.cross-notice')!.textContent)
-      .toBe('This sign-in form comes from idp.example.net, inside shop.example.com.');
+      .toBe('This form comes from idp.example.netIt sits inside shop.example.com. Qafl fills it for the form’s own site.');
     // Site names stay whole and left-to-right, so a hyphen never splits one.
     expect([...doc().querySelectorAll('.cross-notice bdi.host')].map(host => host.textContent))
       .toEqual(['idp.example.net', 'shop.example.com']);
@@ -158,23 +170,42 @@ describe('inline menu page', () => {
     expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u1', confirmed: false });
   });
 
-  it('newPassword kind puts Use a strong password first with a preview, logins after', async () => {
+  it('newPassword kind puts a strong password first, whole, and says it is kept; logins after', async () => {
     await loadMenu('newPassword');
     const generated = doc().querySelector('.generated-row')!;
     expect(generated).toBeTruthy();
-    expect(generated.textContent).toContain('Use a strong password');
-    expect(generated.querySelector('.password-preview')!.textContent).toContain('…');
+    expect(generated.textContent).toContain('Strong, made for this site');
+    expect(generated.querySelector('.password-preview')!.textContent).toBe('x7#Kq9mZ2w!');
+    expect(doc().querySelector('.kept-line')!.textContent).toContain('Saved as you use it');
     const container = doc().querySelector('#entries')!;
     expect(container.firstElementChild).toBe(generated);
     expect(doc().querySelectorAll('.entry-row').length).toBe(2);
     expect(sent.some(m => m.type === 'generate')).toBe(true);
   });
 
-  it('otp kind shows the large code with ring and Fill code selects the item', async () => {
+  it('a form that changes a password does not claim the new one is kept at once', async () => {
+    await loadMenu('newPassword', '&change=1');
+    await vi.waitFor(() => expect(doc().querySelector('.kept-line')).not.toBeNull());
+    expect(doc().querySelector('.kept-line')!.textContent).toContain('offers to update the saved login');
+  });
+
+  it('where Qafl may not save, nothing says it will', async () => {
+    storedSettings = { neverSaveSites: ['example.com'] };
+    await loadMenu('newPassword');
+    await vi.waitFor(() => expect(doc().querySelector('.generated-row')).not.toBeNull());
+    expect(doc().querySelector('.kept-line')).toBeNull();
+    storedSettings = { offerToSave: false };
+    entries = [];
+    await loadMenu('password');
+    expect(doc().querySelector('.nothing-saved')!.textContent).not.toContain('offers to save');
+  });
+
+  it('otp kind: the code is the button, with its time under it', async () => {
     await loadMenu('otp');
     const code = doc().querySelector('.otp-code')!;
     expect(code.textContent).toContain('123 456');
-    expect(doc().querySelector('.otp-ring')).toBeTruthy();
+    expect((code as HTMLElement).dir).toBe('ltr');
+    expect(doc().querySelector<HTMLElement>('.time-bar > i')!.style.width).toMatch(/^\d/);
     expect(sent).toContainEqual(expect.objectContaining({ type: 'secrets', uuid: 'u2' }));
     doc().querySelector<HTMLButtonElement>('.fill-code')!.click();
     const selects = parentMessages('qafl:menu-select');
@@ -207,9 +238,11 @@ describe('inline menu page', () => {
     sessionKind = 'locked';
     await loadMenu('password');
     const row = doc().querySelector('.locked-row')!;
-    expect(row.textContent).toBe('Unlock Qafl to fill');
+    expect(row.textContent).toContain('Your vault is locked');
+    expect(row.querySelector('.live-mark')!.getAttribute('data-state')).toBe('locked');
     expect(doc().querySelectorAll('.entry-row').length).toBe(0);
-    (row as HTMLButtonElement).click();
+    row.querySelector('button')!.click();
+    expect(row.textContent).toContain('Waiting for the Qafl app');
     await vi.waitFor(() => expect(doc().querySelectorAll('.entry-row').length).toBe(2));
     expect(sent.some(m => m.type === 'unlock')).toBe(true);
     // Two logins and no account to go by: the person picks.
@@ -220,7 +253,7 @@ describe('inline menu page', () => {
     sessionKind = 'locked';
     entries = [entry({ uuid: 'u1' })];
     await loadMenu('password');
-    doc().querySelector<HTMLButtonElement>('.locked-row')!.click();
+    doc().querySelector<HTMLButtonElement>('.locked-row button')!.click();
     await vi.waitFor(() => expect(parentMessages('qafl:menu-select')).toHaveLength(1));
     expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u1', confirmed: false });
   });
@@ -230,26 +263,61 @@ describe('inline menu page', () => {
     const [alice, bob] = entries;
     menuMatch = { mode: 'exact', basis: 'typed', identifier: 'bob', matches: [bob], others: [alice] };
     await loadMenu('password');
-    doc().querySelector<HTMLButtonElement>('.locked-row')!.click();
+    doc().querySelector<HTMLButtonElement>('.locked-row button')!.click();
     await vi.waitFor(() => expect(parentMessages('qafl:menu-select')).toHaveLength(1));
     expect(parentMessages('qafl:menu-select')[0].uuid).toBe('u2');
   });
 
-  it('a menu that opens already unlocked never fills by itself', async () => {
+  it('still locked after asking: says so and offers it again', async () => {
+    sessionKind = 'locked';
+    staysLocked = true;
+    await loadMenu('password');
+    doc().querySelector<HTMLButtonElement>('.locked-row button')!.click();
+    await vi.waitFor(() => expect(doc().querySelector('#status')!.textContent).toBe('The vault is still locked.'));
+    expect(doc().querySelector('.locked-row')!.textContent).toContain('Your vault is locked');
+    expect(doc().querySelector<HTMLElement>('.locked-row .state-actions')!.hidden).toBe(false);
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
+  });
+
+  it('Qafl not running, or not answering: one sentence and Try again', async () => {
+    sessionKind = 'disconnected';
+    await loadMenu('password');
+    expect(doc().querySelector('.not-running')!.textContent).toContain('Qafl is not running');
+    sessionKind = 'unlocked';
+    doc().querySelector<HTMLButtonElement>('.not-running button')!.click();
+    await vi.waitFor(() => expect(doc().querySelectorAll('.entry-row')).toHaveLength(2));
+  });
+
+  it('nothing saved: names the site, and can put the Qafl button away on this site', async () => {
+    entries = [];
+    await loadMenu('username');
+    const none = doc().querySelector('.nothing-saved')!;
+    expect(none.textContent).toContain('Nothing saved for example.com');
+    expect([...none.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Search the vault', 'Not on this site']);
+    none.querySelectorAll('button')[1].click();
+    await vi.waitFor(() => expect(doc().querySelector('.off-here')).not.toBeNull());
+    expect(sent).toContainEqual(expect.objectContaining({ type: 'setSettings', patch: { fieldIconOffSites: ['old.example', 'example.com'] } }));
+    expect(doc().querySelector('.off-here')!.textContent).toContain('off on example.com');
+  });
+
+  it('a menu that opens already unlocked never fills by itself, not even with Enter', async () => {
     entries = [entry({ uuid: 'u1' })];
     await loadMenu('password');
     await new Promise(resolve => setTimeout(resolve, 20));
+    // The row only leads: until ↓ or a click chose it, Enter does nothing.
+    doc().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(parentMessages('qafl:menu-select')).toHaveLength(0);
   });
 
   it('keyboard: arrows move selection and Enter activates it', async () => {
     await loadMenu('password');
     const key = (k: string) => doc().dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-    key('ArrowUp'); // wraps to last (search row)
-    let active = doc().querySelectorAll<HTMLElement>('#entries [data-active="true"]');
+    key('ArrowUp'); // wraps to the last action under the rows
+    let active = doc().querySelectorAll<HTMLElement>('#menu [data-active="true"]');
     expect(active).toHaveLength(1);
+    expect(active[0].textContent).toBe('New password');
     key('ArrowDown'); // wraps to first login row
-    active = doc().querySelectorAll<HTMLElement>('#entries [data-active="true"]');
+    active = doc().querySelectorAll<HTMLElement>('#menu [data-active="true"]');
     expect(active).toHaveLength(1);
     expect(active[0].textContent).toContain('alice');
     key('Enter');
@@ -269,7 +337,9 @@ describe('inline menu page', () => {
     await loadMenu('password');
     expect(doc().documentElement.dir).toBe('rtl');
     expect(doc().documentElement.lang).toBe('ar');
-    expect(doc().querySelector<HTMLInputElement>('#menu-search')!.placeholder).toBe('بحث في قفل…');
+    expect(footer().map(button => button.textContent)).toEqual(['بحث', 'كلمة جديدة']);
+    footerButton('بحث').click();
+    expect(doc().querySelector<HTMLInputElement>('#menu-search')!.placeholder).toBe('الاسم أو المستخدم أو الموقع');
   });
 });
 
@@ -283,7 +353,7 @@ describe('inline menu: the account being signed in to', () => {
     expect(rows()[0]).toContain('bob');
     expect(doc().querySelector('.account-for')!.textContent).toBe('Signing in as bob');
     const others = doc().querySelector<HTMLButtonElement>('.others-row')!;
-    expect(others.textContent).toContain('Other accounts');
+    expect(others.textContent).toBe('Another account (1)');
     // Step two: the matching login is already chosen, so ↓ then Enter fills it.
     expect(doc().querySelector('#entries [data-active="true"]')!.textContent).toContain('bob');
     expect(parentMessages('qafl:menu-select')).toHaveLength(0);
@@ -293,11 +363,10 @@ describe('inline menu: the account being signed in to', () => {
     expect(doc().querySelector('.others-row')).toBeNull();
   });
 
-  it('no account known: the site label, the login last used here first and tagged', async () => {
+  it('no account known: the login last used here comes first and says so', async () => {
     const [alice, bob] = entries;
     menuMatch = { mode: 'open', lastUsed: bob.uuid, matches: [bob, alice], others: [] };
     await loadMenu('password');
-    expect(doc().querySelector('.section-label')!.textContent).toBe('For example.com');
     const rows = [...doc().querySelectorAll<HTMLElement>('.entry-row')];
     expect(rows[0].dataset.uuid).toBe(bob.uuid);
     expect(rows[0].querySelector('.last-used-tag')!.textContent).toBe('Last used here');
@@ -306,18 +375,23 @@ describe('inline menu: the account being signed in to', () => {
     expect(doc().querySelector('#entries [data-active="true"]')).toBeNull();
   });
 
-  it('the footer opens Qafl, and offers Generate password on a new-password field', async () => {
+  it('the actions under the rows: Search and Open Qafl, or Search and New password on a password field', async () => {
     const openPopup = vi.fn(async () => {});
     (globalThis as unknown as { chrome: { action: { openPopup: unknown } } }).chrome.action.openPopup = openPopup;
-    await loadMenu('password');
-    const footer = () => [...doc().querySelectorAll<HTMLButtonElement>('.menu-footer .footer-action')]
-      .map(button => button.textContent);
-    expect(footer()).toEqual(['Open Qafl', 'Search all logins']);
-    doc().querySelector<HTMLButtonElement>('.menu-footer .footer-action')!.click();
+    await loadMenu('username');
+    const footer = () => [...doc().querySelectorAll<HTMLButtonElement>('.menu-footer .footer-action')];
+    expect(footer().map(button => button.textContent)).toEqual(['Search', 'Open Qafl']);
+    footer()[1].click();
     await vi.waitFor(() => expect(openPopup).toHaveBeenCalled());
     await vi.waitFor(() => expect(parentMessages('qafl:menu-close')).toHaveLength(1));
-    await loadMenu('newPassword');
-    expect(footer()).toEqual(['Open Qafl', 'Generate password']);
+    await loadMenu('password');
+    footer()[1].click();
+    await vi.waitFor(() => expect(doc().querySelector('.generated-row')).not.toBeNull());
+    expect(doc().querySelectorAll('.entry-row')).toHaveLength(0);
+    doc().querySelector<HTMLButtonElement>('.generated-main')!.click();
+    expect(parentMessages('qafl:menu-generated')[0]).toMatchObject({ password: 'x7#Kq9mZ2w!', isTrusted: false });
+    footer()[0].click(); // Back
+    await vi.waitFor(() => expect(doc().querySelectorAll('.entry-row')).toHaveLength(2));
   });
 
   it('no saved login for the account: says so, lists no login, never fills', async () => {
@@ -325,12 +399,13 @@ describe('inline menu: the account being signed in to', () => {
     await loadMenu('password');
     expect(doc().querySelector('.account-none')!.textContent).toBe('No saved password for name@example.com');
     expect(doc().querySelectorAll('.entry-row')).toHaveLength(0);
-    expect(doc().querySelector('#menu-search')).not.toBeNull();
-    expect(doc().body.textContent).toContain('Qafl will offer to save it');
+    expect(doc().body.textContent).toContain('Qafl offers to save it');
     const key = (k: string) => doc().dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-    key('ArrowDown');
     key('Enter');
     expect(parentMessages('qafl:menu-select')).toHaveLength(0);
+    // The other accounts are one action away, never listed first.
+    doc().querySelector<HTMLButtonElement>('.others-row')!.click();
+    expect(doc().querySelectorAll('.entry-row')).toHaveLength(2);
   });
 
   it('one-time codes come only from the matching account', async () => {
@@ -357,10 +432,13 @@ describe('inline menu: searching the whole vault', () => {
     target.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 
   async function search(text: string) {
+    // Typing a letter anywhere in the menu opens the search box.
+    if (!doc().querySelector('#menu-search')) key(doc(), text[0]!);
     const input = doc().querySelector<HTMLInputElement>('#menu-search')!;
     input.value = text;
     input.dispatchEvent(new win.Event('input', { bubbles: true }));
-    await vi.waitFor(() => expect(doc().querySelector('.search-results')!.children.length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(sent).toContainEqual(expect.objectContaining({ type: 'search', query: text })));
+    await new Promise(resolve => setTimeout(resolve, 5));
     return input;
   }
 
@@ -377,13 +455,19 @@ describe('inline menu: searching the whole vault', () => {
     rows()[1].click();
     expect(parentMessages('qafl:menu-select')).toHaveLength(0);
     const question = doc().querySelector('.other-site-question')!;
-    expect(question.textContent).toBe('This login is saved for mail.example.org. Fill it on example.com?');
-    expect([...question.querySelectorAll('bdi.host')].map(host => host.textContent)).toEqual(['mail.example.org', 'example.com']);
+    expect(question.textContent).toBe('This login belongs to mail.example.org');
+    const panel = doc().querySelector('.other-site-confirm')!;
+    expect([...panel.querySelectorAll('bdi.host')].map(host => host.textContent)).toEqual(['mail.example.org', 'example.com']);
+    // The safe way out holds the keyboard; filling here is the quiet one.
+    expect(doc().activeElement).toBe(panel.querySelector('.confirm-cancel'));
+    expect(panel.querySelector('.primary')).toBeNull();
     doc().querySelector<HTMLButtonElement>('.other-site-confirm .confirm-fill')!.click();
     expect(parentMessages('qafl:menu-select')).toEqual([
       expect.objectContaining({ uuid: 'far', confirmed: true, otherSite: true }),
     ]);
 
+    doc().querySelector<HTMLButtonElement>('.confirm-cancel')!.click();
+    expect(doc().querySelector('.other-site-confirm')).toBeNull();
     rows()[0].click();
     expect(parentMessages('qafl:menu-select')[1]).toMatchObject({ uuid: 'u2', confirmed: false });
     expect(parentMessages('qafl:menu-select')[1].otherSite).toBeUndefined();
@@ -392,10 +476,13 @@ describe('inline menu: searching the whole vault', () => {
   it('Esc clears the search before it closes the menu; nothing found says so', async () => {
     await loadMenu('password');
     const input = await search('zzz');
-    expect(doc().querySelector('.no-results')!.textContent).toBe('Nothing found');
+    expect(doc().querySelector('.no-results')!.textContent).toContain('Nothing found');
     key(input, 'Escape');
     expect(input.value).toBe('');
-    expect(doc().querySelectorAll('.result-row')).toHaveLength(0);
+    // An empty box shows this site's own logins again.
+    expect(doc().querySelectorAll('.result-row')).toHaveLength(2);
+    key(input, 'Enter');
+    expect(parentMessages('qafl:menu-select')).toHaveLength(0);
     expect(parentMessages('qafl:menu-close')).toHaveLength(0);
     key(input, 'Escape');
     expect(parentMessages('qafl:menu-close')).toHaveLength(1);
@@ -422,11 +509,10 @@ describe('inline menu: searching the whole vault', () => {
     expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u2' });
   });
 
-  it('Enter in the box takes a login row the person arrowed to, not the first result', async () => {
-    searchResults = [entry({ uuid: 'u1' })];
+  it('Enter in the box takes the row the person arrowed to, not the first result', async () => {
+    searchResults = [entry({ uuid: 'u1' }), entry({ uuid: 'u2', title: 'Other', username: 'bob' })];
     await loadMenu('password');
-    const input = await search('alice');
-    // The rows are u1, u2, the search box, then the results: arrow onto u2.
+    const input = await search('example');
     key(input, 'ArrowDown');
     key(input, 'ArrowDown');
     expect((doc().querySelector('.entry-row[data-active="true"]') as HTMLElement | null)?.dataset.uuid).toBe('u2');
@@ -449,7 +535,7 @@ describe('inline menu: searching the whole vault', () => {
     await search('carol');
     doc().querySelector<HTMLButtonElement>('.result-row')!.click();
     expect(doc().querySelector('.other-site-question')!.textContent)
-      .toBe('بيانات الدخول هذه محفوظة لـ mail.example.org. هل تملؤها في example.com؟');
-    expect(doc().querySelector('.confirm-fill')!.textContent).toBe('تعبئة هنا');
+      .toBe('بيانات الدخول هذه تخص mail.example.org');
+    expect(doc().querySelector('.confirm-fill')!.textContent).toBe('املأ هنا مع ذلك');
   });
 });
