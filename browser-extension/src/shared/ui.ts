@@ -44,44 +44,57 @@ const iconPaths = {
 
 export type IconName = keyof typeof iconPaths;
 
+/** The mark's state: `open` has two free pins, `locked` has the bolt closed over them. */
+export type MarkState = 'open' | 'locked';
+
+const MINT = '#7CF0D0';
+const BOLT = '#5FE0BD';
+const LOCKED_TILE = '#0A4A40';
+
+// Number for number, docs/design/qafl-logo/qafl-app[-locked].svg above 24 px and the -small files up
+// to 24 px (DESIGN.md section 13). tests/logo.test.ts fails if they diverge.
+const MASTER_MARK = {
+  rx: 58, stroke: 28, ring: [165, 119, 27], bowl: 'M192 119V146A64 64 0 0 1 64 146V127',
+  dots: [[141, 51], [189, 51]], dot: 17, bolt: [106, 32, 118, 38], hole: 8.5,
+};
+const SMALL_MARK = {
+  rx: 52, stroke: 32, ring: [168, 120, 24], bowl: 'M192 120V144A64 64 0 0 1 64 144V124',
+  dots: [[144, 48], [192, 48]], dot: 17, bolt: [112, 32, 112, 32], hole: 0,
+};
+
 /**
- * The approved Qafl app icon (DESIGN.md section 13): the letter ق in white
- * on the brand teal tile. Uses qafl-app-small.svg at 24 px or less (heavier
- * strokes and dots for small sizes) and qafl-app.svg above 24 px.
- * It keeps the brand colours in both themes, like the toolbar icon.
+ * The Qafl logo, element for element from the artwork: the letter ق in white on the
+ * brand green, its two dots drawn as mint lock pins. It keeps the brand colours in
+ * both themes, like the toolbar icon.
  */
-export function crest(size = 16): SVGSVGElement {
-  // Element for element, docs/design/qafl-logo/qafl-app-small.svg (<= 24 px)
-  // or docs/design/qafl-logo/qafl-app.svg (> 24 px); tests/logo.test.ts fails if they diverge.
-  const small = size <= 24;
+export function crest(size = 16, state: MarkState = 'open'): SVGSVGElement {
+  const mark = size <= 24 ? SMALL_MARK : MASTER_MARK;
   const svg = document.createElementNS(svgNS, 'svg');
   svg.setAttribute('viewBox', '0 0 256 256');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
   svg.setAttribute('aria-hidden', 'true');
-  const shape = (tag: string, attributes: Record<string, string>) => {
+  const shape = (tag: string, attributes: Record<string, string | number>) => {
     const element = document.createElementNS(svgNS, tag);
-    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
     return element;
   };
-  const letter = shape('g', {
-    transform: small
-      ? 'translate(128 134) scale(0.92) translate(-128 -134)'
-      : 'translate(128 134) scale(0.86) translate(-128 -134)',
-  });
-  letter.append(
-    shape('circle', {
-      cx: '166', cy: '104', r: '28', fill: 'none', stroke: '#FFFFFF',
-      'stroke-width': small ? '32' : '26',
-    }),
-    shape('path', {
-      d: 'M194 104 V146 A66 66 0 0 1 62 146 V128', fill: 'none', stroke: '#FFFFFF',
-      'stroke-width': small ? '34' : '28', 'stroke-linecap': 'round',
-    }),
-    shape('circle', { cx: small ? '139' : '140', cy: '44', r: small ? '19' : '16', fill: '#FFFFFF' }),
-    shape('circle', { cx: small ? '185' : '184', cy: '44', r: small ? '19' : '16', fill: '#FFFFFF' }),
+  const line = { fill: 'none', stroke: '#FFFFFF', 'stroke-width': mark.stroke };
+  const [cx, cy, r] = mark.ring as [number, number, number];
+  svg.append(
+    shape('rect', { width: 256, height: 256, rx: mark.rx, fill: state === 'locked' ? LOCKED_TILE : BRAND_TEAL }),
+    shape('circle', { cx, cy, r, ...line }),
+    shape('path', { d: mark.bowl, ...line, 'stroke-linecap': 'round' }),
   );
-  svg.append(shape('rect', { width: '256', height: '256', rx: small ? '56' : '58', fill: BRAND_TEAL }), letter);
+  const discs = (radius: number, fill: string) => mark.dots.map(dot =>
+    shape('circle', { cx: dot[0] ?? 0, cy: dot[1] ?? 0, r: radius, fill }));
+  if (state === 'open') {
+    svg.append(...discs(mark.dot, MINT));
+    return svg;
+  }
+  const [x, y, width, height] = mark.bolt as [number, number, number, number];
+  svg.append(shape('rect', { x, y, width, height, rx: height / 2, fill: BOLT }));
+  if (mark.hole) svg.append(...discs(mark.hole, LOCKED_TILE));
   return svg;
 }
 

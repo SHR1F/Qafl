@@ -29,7 +29,7 @@ import org.junit.Test
 /**
  * The logo is artwork, never the letter ق typed in a font (brief round 2, C). This
  * fails if app code or resources draw the letter on its own again, and checks that
- * the app's logo drawable still matches the master file's colour, corner and scale.
+ * the app's logo drawables are the artwork part for part.
  */
 class LogoGuardTest {
     private val repo = File(System.getProperty("qafl.repoRoot") ?: "../../..")
@@ -52,36 +52,58 @@ class LogoGuardTest {
         assertTrue("These files type ق as a logo; use the Crest or R.drawable.qafl_logo instead: $offenders", offenders.isEmpty())
     }
 
-    @Test
-    fun theLogoDrawableMatchesTheMaster() {
-        val master = File(repo, "docs/design/qafl-logo/qafl-app.svg").readText()
-        val drawable = File(app, "res/drawable/qafl_logo.xml").readText()
-        val fill = Regex("fill=\"(#[0-9A-Fa-f]{6})\"").find(master)!!.groupValues[1]
-        val corner = Regex("rx=\"(\\d+)\"").find(master)!!.groupValues[1]
-        val scale = Regex("scale\\(([0-9.]+)\\)").find(master)!!.groupValues[1]
-        assertTrue("tile colour $fill", drawable.contains("android:fillColor=\"$fill\"", ignoreCase = true))
-        assertTrue("tile corner $corner", drawable.contains("M$corner,0 "))
-        assertTrue("mark scale $scale", drawable.contains("android:scaleX=\"$scale\""))
-        for (part in listOf("A66,66 0 0,1 62,146 V128", "a28,28 0 1,0 56,0", "M124,44", "M168,44")) {
-            assertTrue("mark part $part", drawable.contains(part))
+    /** Every drawn part of an SVG or a vector drawable: shape, colour and stroke width, in order. */
+    private data class Part(val kind: String, val numbers: List<Double>, val color: String, val stroke: Double)
+
+    private fun numbers(text: String) = Regex("-?\\d+(?:\\.\\d+)?").findAll(text).map { it.value.toDouble() }.toList()
+
+    private fun svgParts(file: File): List<Part> {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val nodes = doc.documentElement.childNodes
+        return (0 until nodes.length).mapNotNull { nodes.item(it) as? org.w3c.dom.Element }.map { e ->
+            fun n(name: String) = e.getAttribute(name).ifEmpty { "0" }.toDouble()
+            val stroke = n("stroke-width")
+            val color = (if (stroke > 0) e.getAttribute("stroke") else e.getAttribute("fill")).uppercase()
+            when (e.tagName) {
+                "circle" -> Part("disc", listOf(n("cx"), n("cy"), n("r")), color, stroke)
+                "rect" -> Part("pill", listOf(n("x"), n("y"), n("width"), n("height"), n("rx")), color, stroke)
+                else -> Part("line", numbers(e.getAttribute("d")), color, stroke)
+            }
         }
-        val launcher = File(app, "res/values/launcher.xml").readText()
-        assertTrue("launcher plate $fill", launcher.contains(fill, ignoreCase = true))
+    }
+
+    private fun drawableParts(file: File): List<Part> {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val nodes = doc.getElementsByTagName("path")
+        return (0 until nodes.length).map { nodes.item(it) as org.w3c.dom.Element }.map { e ->
+            val data = e.getAttribute("android:pathData")
+            val n = numbers(data)
+            val stroke = e.getAttribute("android:strokeWidth").ifEmpty { "0" }.toDouble()
+            val color = (if (stroke > 0) e.getAttribute("android:strokeColor") else e.getAttribute("android:fillColor")).uppercase()
+            when {
+                // M(x-r),y a(r)...   the generator's circle
+                Regex("^M[\\d.]+,[\\d.]+ a").containsMatchIn(data) -> Part("disc", listOf(n[0] + n[2], n[1], n[2]), color, stroke)
+                // M(x+r),y H(x+w-r) A(r),(r) .. (x+w),(y+r) V(y+h-r)   the generator's rounded rectangle
+                Regex("^M[\\d.]+,[\\d.]+ H").containsMatchIn(data) -> {
+                    val r = n[3]
+                    Part("pill", listOf(n[0] - r, n[1], n[2] - n[0] + 2 * r, n[10] - n[1] + r, r), color, stroke)
+                }
+                else -> Part("line", n, color, stroke)
+            }
+        }
     }
 
     @Test
-    fun theSmallLogoDrawableMatchesTheSmallMaster() {
-        val master = File(repo, "docs/design/qafl-logo/qafl-app-small.svg").readText()
-        val drawable = File(app, "res/drawable/qafl_logo_small.xml").readText()
-        val fill = Regex("fill=\"(#[0-9A-Fa-f]{6})\"").find(master)!!.groupValues[1]
-        val corner = Regex("rx=\"(\\d+)\"").find(master)!!.groupValues[1]
-        val scale = Regex("scale\\(([0-9.]+)\\)").find(master)!!.groupValues[1]
-        assertTrue("small tile colour $fill", drawable.contains("android:fillColor=\"$fill\"", ignoreCase = true))
-        assertTrue("small tile corner $corner", drawable.contains("M$corner,0 "))
-        assertTrue("small mark scale $scale", drawable.contains("android:scaleX=\"$scale\""))
-        for (part in listOf("A66,66 0 0,1 62,146 V128", "a28,28 0 1,0 56,0", "strokeWidth=\"32\"", "strokeWidth=\"34\"", "M120,44", "M166,44")) {
-            assertTrue("small mark part $part", drawable.contains(part))
+    fun everyLogoDrawableIsTheArtworkPartForPart() {
+        for ((svg, xml) in listOf(
+            "qafl-app.svg" to "qafl_logo.xml",
+            "qafl-app-small.svg" to "qafl_logo_small.xml",
+            "qafl-app-locked.svg" to "qafl_logo_locked.xml",
+        )) {
+            assertEquals(xml, svgParts(File(repo, "docs/design/qafl-logo/$svg")), drawableParts(File(app, "res/drawable/$xml")))
         }
+        val tile = svgParts(File(repo, "docs/design/qafl-logo/qafl-app.svg")).first().color
+        assertTrue("launcher plate $tile", File(app, "res/values/launcher.xml").readText().contains(tile, ignoreCase = true))
     }
 
     @Test
@@ -148,28 +170,19 @@ class LogoGuardTest {
         assertEquals("108", vector.getAttribute("android:viewportWidth"))
         assertEquals("108", vector.getAttribute("android:viewportHeight"))
 
-        val paths = doc.getElementsByTagName("path")
-        assertEquals("foreground must contain only the 4 white mark paths (no background tile)", 4, paths.length)
-        for (i in 0 until paths.length) {
-            val attrs = paths.item(i).attributes
-            val data = attrs.getNamedItem("android:pathData")?.nodeValue.orEmpty()
-            val fill = attrs.getNamedItem("android:fillColor")?.nodeValue
-            val stroke = attrs.getNamedItem("android:strokeColor")?.nodeValue
-            assertFalse("no tile background path in foreground: $data", data.startsWith("M58,0") || data.startsWith("M56,0") || data.startsWith("M0,0"))
-            assertTrue("foreground path $i must be white", fill.equals("#FFFFFF", ignoreCase = true) || stroke.equals("#FFFFFF", ignoreCase = true))
-            if (fill != null) assertTrue("foreground fill must be white, was $fill", fill.equals("#FFFFFF", ignoreCase = true))
-        }
+        // Only the mark: everything the artwork draws on its tile, in the same colours.
+        val mark = svgParts(File(repo, "docs/design/qafl-logo/qafl-app.svg")).drop(1)
+        assertEquals("foreground is the mark without the tile", mark, drawableParts(fgFile))
 
-        // Verify the foreground outer group keeps the mark inside the 66 dp safe zone (radius 33 around 54,54).
+        // The outer group keeps the whole mark inside the 66 dp safe zone (radius 33 around 54,54).
         val outerGroup = doc.getElementsByTagName("group").item(0).attributes
         val scale = outerGroup.getNamedItem("android:scaleX").nodeValue.toDouble()
         val tx = outerGroup.getNamedItem("android:translateX").nodeValue.toDouble()
         val ty = outerGroup.getNamedItem("android:translateY").nodeValue.toDouble()
-        // Farthest point of the 0.86-scaled mark in 256 space: top-right dot center (176.16, 56.60) + r=13.76.
-        val dotX = tx + scale * (128.0 + 0.86 * (184.0 - 128.0))
-        val dotY = ty + scale * (134.0 + 0.86 * (44.0 - 134.0))
-        val dotR = scale * 0.86 * 16.0
-        val maxRadius = hypot(dotX - 54.0, dotY - 54.0) + dotR
-        assertTrue("foreground mark exceeds 66dp safe zone (radius $maxRadius > 33)", maxRadius <= 33.0)
+        for (disc in mark.filter { it.kind == "disc" }) {
+            val (x, y, r) = disc.numbers
+            val reach = hypot(tx + scale * x - 54.0, ty + scale * y - 54.0) + scale * (r + disc.stroke / 2)
+            assertTrue("the mark exceeds the 66 dp safe zone ($reach > 33)", reach <= 33.0)
+        }
     }
 }

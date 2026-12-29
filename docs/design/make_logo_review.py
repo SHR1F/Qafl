@@ -93,7 +93,7 @@ def main(s):
         wm = wm.resize((int(wm.width * scale), box_h - 40), Image.LANCZOS)
         sheet.paste(on(bg, wm), (wx + 24, y + i * (box_h + 24) + 20))
     y += 256 + 24
-    d.text((pad, y), "All logo shapes are original geometry (make_logo_sheet.py / make_logo_final.py). "
+    d.text((pad, y), "All logo shapes are original geometry (make_logo_sheet.py / qafl-logo/tools/build_brand_assets.py). "
            "No fonts, no third-party artwork.", font=font(13), fill=(89, 97, 103)); y += 30
 
     out = os.path.join(HERE, "qafl-logo-review.png")

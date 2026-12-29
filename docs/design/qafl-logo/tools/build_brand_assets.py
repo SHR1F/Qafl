@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Build every Qafl brand asset from one set of shapes.
+"""Build every Qafl brand asset from one set of shapes. This file is the only source of the logo's geometry.
 
 Writes (paths relative to the repo root):
+  docs/design/qafl-logo/qafl-app.svg               the app tile, above 24 px
+  docs/design/qafl-logo/qafl-app-small.svg         the app tile for 16 to 24 px, drawn on the 16 px grid
+  docs/design/qafl-logo/qafl-app-locked[-small].svg  the same tile with the bolt closed over the two dots
+  docs/design/qafl-logo/qafl-app-mono.svg          one colour, for places that tint the logo themselves
   docs/design/qafl-logo/qafl-wordmark-{light,dark}[-english|-arabic].svg
   docs/design/qafl-logo/qafl-tray-{light,dark}-{locked,unlocked}.svg
-  docs/design/qafl-logo/qafl-app-small.svg   (the app tile for 16 to 24 px; also copied to docs/site/assets)
       "light"/"dark" = glyph colour. Icons::trayIcon() picks "light" when the taskbar is dark.
   docs/design/qafl-logo/kdbx/qafl-kdbx-{256,48,32,16}.svg  + docs/design/qafl-logo/qafl-kdbx.ico
   docs/design/qafl-logo/installer/*.svg  + share/windows/qafl-wix-{banner,dialog}.bmp, qafl-nsis-wizard.bmp
+  copies in docs/site/assets and share/icons/application (packaging finds those by their upstream names)
+  mobile/android/app/src/main/res: qafl_logo, qafl_logo_small, qafl_logo_locked, ic_launcher_foreground, ic_qs_tile
+
+After a change also run docs/design/build_logo_ico.py and browser-extension/scripts/generate-icons.py.
+Code that draws the logo itself (QaflMark.cpp, shared/ui.ts) copies the numbers; its tests compare them with the files.
 
 Raster files need rsvg-convert (MSYS2: pacman -S mingw-w64-ucrt-x86_64-librsvg) and Pillow.
 Set RSVG_CONVERT if rsvg-convert is not on PATH. Run with --svg-only to skip rasters.
-
-The app tile (qafl-app.svg and its generated qafl.ico) is not changed here;
-TILE below copies its geometry so the wordmark matches it.
 """
 import io
 import os
@@ -34,29 +39,56 @@ BRASS = "#CDB27A"
 MONO_DARK = "#1A1D1F"   # tray glyph for light taskbars
 
 # ---------------------------------------------------------------- shared shapes (256-unit box)
-def qaf(color):
-    """The ق glyph of the app tile, in a 256 box."""
-    return (f'<g transform="translate(128 134) scale(0.86) translate(-128 -134)">'
-            f'<circle cx="166" cy="104" r="28" fill="none" stroke="{color}" stroke-width="26"/>'
-            f'<path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="{color}" stroke-width="28" stroke-linecap="round"/>'
-            f'<circle cx="140" cy="44" r="16" fill="{color}"/><circle cx="184" cy="44" r="16" fill="{color}"/></g>')
+# The mark is a lock: the ring is the cylinder, the bowl is the body, and the two dots of the ق are the
+# pins. Open, the pins stand free. Locked, a bolt closes over them. Pins and bolt are always mint.
+#
+# MASTER: the two dots together are exactly as wide as the ring under them, and the whole glyph is
+# centred in the tile. SMALL: every stroke, dot and gap is a whole number of 16-unit cells, so at 16 px
+# the edges land on pixels: two 2 px dots, 1 px apart, over a 5 px ring in a 10 px bowl.
+MINT = "#7CF0D0"        # the pins, on the brand green
+BOLT = "#5FE0BD"        # the bolt, on the locked tile
+LOCKED = "#0A4A40"      # locked tile
+LOCKED_RIM = "#2F8F78"  # keeps the locked tile visible on a dark taskbar
+
+MASTER = dict(rx=58, stroke=28, ring=(165, 119, 27), bowl="M192 119V146A64 64 0 0 1 64 146V127",
+              dots=((141, 51), (189, 51)), dot=17, bolt=(106, 32, 118, 38), hole=8.5)
+SMALL = dict(rx=52, stroke=32, ring=(168, 120, 24), bowl="M192 120V144A64 64 0 0 1 64 144V124",
+             dots=((144, 48), (192, 48)), dot=17, bolt=(112, 32, 112, 32), hole=0)
+
+def letter(g, color):
+    x, y, r = g["ring"]
+    return (f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="{color}" stroke-width="{g["stroke"]}"/>'
+            f'<path d="{g["bowl"]}" fill="none" stroke="{color}" stroke-width="{g["stroke"]}" stroke-linecap="round"/>')
+
+def pins(g, color):
+    return "".join(f'<circle cx="{x}" cy="{y}" r="{g["dot"]}" fill="{color}"/>' for x, y in g["dots"])
+
+def bolt(g):
+    x, y, w, h = g["bolt"]
+    holes = "".join(f'<circle cx="{cx}" cy="{cy}" r="{g["hole"]}" fill="{LOCKED}"/>' for cx, cy in g["dots"]) if g["hole"] else ""
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{h / 2:g}" fill="{BOLT}"/>' + holes
+
+def qaf(color, dots=MINT):
+    """The ق of the app tile, in a 256 box."""
+    return letter(MASTER, color) + pins(MASTER, dots)
 
 def placed(inner, x, y, size):
     return f'<g transform="translate({x} {y}) scale({size / 256:.6g})">{inner}</g>'
 
-TILE = f'<rect width="256" height="256" rx="58" fill="{TEAL}"/>' + qaf("#FFFFFF")
+def _tile(g, fill, inner):
+    return f'<rect width="256" height="256" rx="{g["rx"]}" fill="{fill}"/>' + inner
 
-# The small version of the app tile, for 16 to 24 px (title bar, taskbar list, favicon, ICO frames 16/20/24).
-# Same shape and colours; the glyph is drawn a little larger with heavier strokes and dots, so the bowl
-# stays open and the two dots stay apart at 16 px, where the master's 22 px strokes blur to 1.4 px.
-def qaf_small(color):
-    return (f'<g transform="translate(128 134) scale(0.92) translate(-128 -134)">'
-            f'<circle cx="166" cy="104" r="28" fill="none" stroke="{color}" stroke-width="32"/>'
-            f'<path d="M194 104 V146 A66 66 0 0 1 62 146 V128" fill="none" stroke="{color}" stroke-width="34" stroke-linecap="round"/>'
-            f'<circle cx="139" cy="44" r="19" fill="{color}"/><circle cx="185" cy="44" r="19" fill="{color}"/></g>')
+def _file(body):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">{body}</svg>\n'
 
-APP_SMALL = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
-             f'<rect width="256" height="256" rx="56" fill="{TEAL}"/>' + qaf_small("#FFFFFF") + '</svg>\n')
+TILE = _tile(MASTER, TEAL, qaf("#FFFFFF"))
+APP = {
+    "qafl-app.svg": _file(TILE),
+    "qafl-app-small.svg": _file(_tile(SMALL, TEAL, letter(SMALL, "#FFFFFF") + pins(SMALL, MINT))),
+    "qafl-app-locked.svg": _file(_tile(MASTER, LOCKED, letter(MASTER, "#FFFFFF") + bolt(MASTER))),
+    "qafl-app-locked-small.svg": _file(_tile(SMALL, LOCKED, letter(SMALL, "#FFFFFF") + bolt(SMALL))),
+    "qafl-app-mono.svg": _file(qaf(MONO_DARK, MONO_DARK)),
+}
 
 def lattice(pid, color):
     """L1 turned-wood lattice, 24-unit cell drawn at 32 px."""
@@ -132,25 +164,16 @@ WORDMARKS = {
     "qafl-wordmark-dark-arabic.svg": arabic_only(DARK_INK),
 }
 
-# ---------------------------------------------------------------- tray (emerald-teal ق tile + crisp lock badge)
+# ---------------------------------------------------------------- tray (the small tile; the bolt says locked)
+def _rim(color):
+    return f'<rect x="4" y="4" width="248" height="248" rx="48" fill="none" stroke="{color}" stroke-width="8"/>'
+
 def tray_unlocked(dark_taskbar):
-    """Full emerald-teal ق app tile for the system tray, with a subtle mint rim on dark taskbars."""
-    rim = '<rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="#2FC9A0" stroke-opacity=".42" stroke-width="6"/>' if dark_taskbar else ''
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
-            f'<rect x="8" y="8" width="240" height="240" rx="56" fill="{TEAL}"/>'
-            + rim + placed(qaf("#FFFFFF"), 8, 8, 240) + '</svg>\n')
+    return _file(_tile(SMALL, TEAL, letter(SMALL, "#FFFFFF") + pins(SMALL, MINT)))
 
 def tray_locked(dark_taskbar):
-    """Emerald-teal ق tile with a high-contrast warm-amber lock badge at bottom-right (crisp at 16–32 px)."""
-    rim = '<rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="#2FC9A0" stroke-opacity=".42" stroke-width="6"/>' if dark_taskbar else ''
-    ring_color = "#0D1919" if dark_taskbar else "#FFFFFF"
-    badge = (f'<circle cx="196" cy="196" r="60" fill="{ring_color}"/>'
-             '<circle cx="196" cy="196" r="46" fill="#E8A317"/>'
-             '<path d="M180 192 v-9 a16 16 0 0 1 32 0 v9" fill="none" stroke="#1A1D1F" stroke-width="10" stroke-linecap="round"/>'
-             '<rect x="172" y="191" width="48" height="34" rx="8" fill="#1A1D1F"/>')
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
-            f'<rect x="8" y="8" width="240" height="240" rx="56" fill="{TEAL}"/>'
-            + rim + placed(qaf("#FFFFFF"), 8, 8, 240) + badge + '</svg>\n')
+    rim = _rim(LOCKED_RIM) if dark_taskbar else ""
+    return _file(_tile(SMALL, LOCKED, rim + letter(SMALL, "#FFFFFF") + bolt(SMALL)))
 
 TRAY = {
     "qafl-tray-light-locked.svg": tray_locked(True),
@@ -162,7 +185,7 @@ TRAY = {
 # ---------------------------------------------------------------- .kdbx document icon
 PAGE = "M48 16 H170 L216 62 V228 a12 12 0 0 1 -12 12 H48 a12 12 0 0 1 -12 -12 V28 a12 12 0 0 1 12 -12Z"
 
-def kdbx(tile_x, tile_y, tile, radius, band):
+def kdbx(tile_x, tile_y, tile, radius, band, small=False):
     defs = ""
     band_svg = ""
     if band:
@@ -173,14 +196,15 @@ def kdbx(tile_x, tile_y, tile, radius, band):
             '<path d="M170 16 V50 a12 12 0 0 0 12 12 H216" fill="#E8E1D5" stroke="#BFB29C" stroke-width="6" stroke-linejoin="round"/>'
             + band_svg +
             f'<rect x="{tile_x}" y="{tile_y}" width="{tile}" height="{tile}" rx="{radius}" fill="{ACCENT}"/>'
-            + placed(qaf("#FFFFFF"), tile_x, tile_y, tile) + '</svg>\n')
+            + placed(letter(SMALL, "#FFFFFF") + pins(SMALL, MINT) if small else qaf("#FFFFFF"), tile_x, tile_y, tile)
+            + '</svg>\n')
 
 # Each tier is hand-sized for its pixel range: the tile grows as the icon shrinks, the lattice only shows at 48 px+.
 KDBX = {
     256: kdbx(76, 118, 100, 24, True),
     48: kdbx(70, 112, 112, 26, True),
-    32: kdbx(62, 104, 128, 30, False),
-    16: kdbx(52, 92, 152, 34, False),
+    32: kdbx(62, 104, 128, 30, False, small=True),
+    16: kdbx(52, 92, 152, 34, False, small=True),
 }
 ICO_SIZES = {16: 16, 20: 16, 24: 32, 32: 32, 40: 48, 48: 48, 64: 48, 128: 256, 256: 256}
 
@@ -239,6 +263,102 @@ BMP_OUT = {
     "inno-small.svg": ("qafl-inno-small.bmp", 55, 55),
 }
 
+# ---------------------------------------------------------------- Android vector drawables
+GPL = """<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 Qafl contributors
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 2 or (at your option)
+    version 3 of the License.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-->
+"""
+
+def _disc(x, y, r):
+    return f"M{x - r:g},{y:g} a{r:g},{r:g} 0 1,0 {2 * r:g},0 a{r:g},{r:g} 0 1,0 {-2 * r:g},0 Z"
+
+def _pill(x, y, w, h, r):
+    return (f"M{x + r:g},{y:g} H{x + w - r:g} A{r:g},{r:g} 0 0,1 {x + w:g},{y + r:g} V{y + h - r:g} "
+            f"A{r:g},{r:g} 0 0,1 {x + w - r:g},{y + h:g} H{x + r:g} A{r:g},{r:g} 0 0,1 {x:g},{y + h - r:g} "
+            f"V{y + r:g} A{r:g},{r:g} 0 0,1 {x + r:g},{y:g} Z")
+
+def _fill(data, color):
+    return f'<path\n    android:fillColor="{color}"\n    android:pathData="{data}" />\n'
+
+def _line(data, color, width):
+    return (f'<path\n    android:pathData="{data}"\n    android:strokeColor="{color}"\n'
+            f'    android:strokeWidth="{width}"\n    android:strokeLineCap="round" />\n')
+
+def _indent(text, by):
+    return "".join(" " * by + line + "\n" for line in text.splitlines())
+
+def vd_mark(g, color, dots, locked=False):
+    x, y, r = g["ring"]
+    body = _line(_disc(x, y, r), color, g["stroke"]) + _line(g["bowl"], color, g["stroke"])
+    if locked:
+        bx, by, bw, bh = g["bolt"]
+        body += _fill(_pill(bx, by, bw, bh, bh / 2), BOLT)
+        if g["hole"]:
+            body += "".join(_fill(_disc(cx, cy, g["hole"]), LOCKED) for cx, cy in g["dots"])
+        return body
+    return body + "".join(_fill(_disc(cx, cy, g["dot"]), dots) for cx, cy in g["dots"])
+
+def vd(note, dp, body, viewport=256):
+    return (GPL + f"<!-- {note}\n     Written by docs/design/qafl-logo/tools/build_brand_assets.py: change the shapes there. -->\n"
+            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+            f'    android:width="{dp}dp"\n    android:height="{dp}dp"\n'
+            f'    android:viewportWidth="{viewport}"\n    android:viewportHeight="{viewport}">\n'
+            + _indent(body, 4) + "</vector>\n")
+
+def vd_group(attrs, body):
+    return "<group\n" + "\n".join(f'    android:{k}="{v}"' for k, v in attrs) + ">\n" + _indent(body, 4) + "</group>\n"
+
+def vd_tile(g, fill, mark):
+    return _fill(_pill(0, 0, 256, 256, g["rx"]), fill) + mark
+
+ANDROID = {
+    "qafl_logo.xml": vd("The Qafl logo above 24 dp, path for path from qafl-app.svg.", 96,
+                        vd_tile(MASTER, TEAL, vd_mark(MASTER, "#FFFFFF", MINT))),
+    "qafl_logo_small.xml": vd("The Qafl logo for 16 to 24 dp, path for path from qafl-app-small.svg.", 24,
+                              vd_tile(SMALL, TEAL, vd_mark(SMALL, "#FFFFFF", MINT))),
+    "qafl_logo_locked.xml": vd("The Qafl logo with the bolt closed, path for path from qafl-app-locked.svg.", 96,
+                               vd_tile(MASTER, LOCKED, vd_mark(MASTER, "#FFFFFF", MINT, locked=True))),
+    # The launcher's visible 72 dp shows the master tile exactly: 256 units to 72 dp at an 18 dp inset.
+    # The monochrome layer uses this file too; the system only reads its shape.
+    "ic_launcher_foreground.xml": vd("The mark of qafl-app.svg without its tile, inside the 66 dp safe zone.", 108,
+        vd_group([("scaleX", "0.28125"), ("scaleY", "0.28125"), ("translateX", "18"), ("translateY", "18")],
+                 vd_mark(MASTER, "#FFFFFF", MINT)), viewport=108),
+    "ic_qs_tile.xml": vd("Quick Settings tile: the small mark alone. The system draws the tile and tints this.", 24,
+        vd_group([("pivotX", "128"), ("pivotY", "128"), ("scaleX", "1.2"), ("scaleY", "1.2")],
+                 vd_mark(SMALL, "#FFFFFF", "#FFFFFF"))),
+}
+
+# ---------------------------------------------------------------- copies under other names
+def copies():
+    hicolor = os.path.join(ROOT, "share", "icons", "application", "scalable")
+    site = os.path.join(ROOT, "docs", "site", "assets")
+    return {
+        os.path.join(site, "qafl-logo.svg"): APP["qafl-app.svg"],
+        os.path.join(site, "qafl-logo-small.svg"): APP["qafl-app-small.svg"],
+        os.path.join(hicolor, "apps", "keepassxc.svg"): APP["qafl-app.svg"],
+        os.path.join(hicolor, "apps", "keepassxc-locked.svg"): TRAY["qafl-tray-dark-locked.svg"],
+        os.path.join(hicolor, "apps", "keepassxc-unlocked.svg"): TRAY["qafl-tray-dark-unlocked.svg"],
+        os.path.join(hicolor, "apps", "keepassxc-monochrome-dark.svg"): TRAY["qafl-tray-dark-unlocked.svg"],
+        os.path.join(hicolor, "apps", "keepassxc-monochrome-dark-locked.svg"): TRAY["qafl-tray-dark-locked.svg"],
+        os.path.join(hicolor, "apps", "keepassxc-monochrome-light.svg"): TRAY["qafl-tray-light-unlocked.svg"],
+        os.path.join(hicolor, "apps", "keepassxc-monochrome-light-locked.svg"): TRAY["qafl-tray-light-locked.svg"],
+        os.path.join(hicolor, "mimetypes", "application-x-keepassxc.svg"): KDBX[256],
+    }
+
 # ---------------------------------------------------------------- output
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -257,8 +377,12 @@ def render(exe, svg_path, w, h):
     return Image.open(io.BytesIO(png)).convert("RGBA")
 
 def main():
-    for name, text in {**WORDMARKS, **TRAY, "qafl-app-small.svg": APP_SMALL}.items():
+    for name, text in {**APP, **WORDMARKS, **TRAY}.items():
         write(os.path.join(LOGO, name), text)
+    for path, text in copies().items():
+        write(path, text)
+    for name, text in ANDROID.items():
+        write(os.path.join(ROOT, "mobile", "android", "app", "src", "main", "res", "drawable", name), text)
     for size, text in KDBX.items():
         write(os.path.join(LOGO, "kdbx", f"qafl-kdbx-{size}.svg"), text)
     for name, text in INSTALLER.items():
