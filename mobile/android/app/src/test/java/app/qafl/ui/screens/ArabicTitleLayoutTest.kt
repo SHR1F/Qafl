@@ -19,6 +19,8 @@ package app.qafl.ui.screens
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import app.qafl.screenshots.SampleData
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
@@ -83,6 +85,33 @@ class ArabicTitleLayoutTest {
         compose.setContent { QaflTheme { FirstRunScreen({}, {}, {}) } }
         compose.waitForIdle()
         assertEquals(1, layoutOf(FIRST_RUN_TITLE_TAG).lineCount)
+    }
+
+    /** "482 913" once read "913 482" inside a right-to-left line; a code must keep its order. */
+    @Test
+    fun codesReadLeftToRightInsideArabic() {
+        val actions = ItemActions({}, {}, {}, {}, {}, {}, {}, {}, {})
+        compose.setContent {
+            QaflTheme {
+                ItemScreen(
+                    ItemScreenState(
+                        detail = SampleData.githubDetail(true),
+                        lastUsed = "",
+                        dates = "",
+                        code = CodeUi("482 913", "107 556", 18, 30, false),
+                    ),
+                    actions,
+                )
+            }
+        }
+        compose.waitForIdle()
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("482 913", useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val layout = results.first()
+        val first = layout.getBoundingBox(0).left
+        val second = layout.getBoundingBox(4).left
+        assertTrue("the first half ($first) must be left of the second ($second)", first < second)
     }
 
     @Test

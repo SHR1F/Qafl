@@ -37,6 +37,7 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflRows.h"
 #include "gui/widgets/ElidedLabel.h"
+#include "core/Totp.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 #include "QaflScreenshotFont.h"
@@ -46,6 +47,7 @@
 #include <QFontMetrics>
 #include <QImage>
 #include <QLabel>
+#include <QPainter>
 #include <QLayout>
 #include <QLocale>
 #include <QPushButton>
@@ -126,6 +128,12 @@ private slots:
                                QStringLiteral("buyer"),
                                QStringLiteral("shop-secret"),
                                QStringLiteral("http://shop.example.net/account"));
+        m_code = addEntry(root,
+                          QStringLiteral("F Mail"),
+                          QStringLiteral("mail"),
+                          QStringLiteral("mail-secret"),
+                          QStringLiteral("https://mail.example.net"));
+        m_code->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP"), 6, 86400));
         m_db->markAsClean();
 
         auto* tabs = m_window->findChild<DatabaseTabWidget*>();
@@ -158,6 +166,63 @@ private slots:
         QVERIFY(visible("qaflUsernameRow"));
         QVERIFY(visible("qaflPasswordRow"));
         QVERIFY(!visible("qaflNoPasswordRow"));
+    }
+
+    // "179 312" must never read "312 179" when the window runs right to left: the code draws the same
+    // picture in both directions.
+    void testCodeReadsLeftToRightInArabic()
+    {
+        QVERIFY(m_code->hasValidTotp());
+        const auto cleanUp = qScopeGuard([&] {
+            QApplication::setLayoutDirection(Qt::LeftToRight);
+            QCoreApplication::processEvents();
+        });
+        const auto ink = [this] {
+            auto* code = m_vault->findChild<QLabel*>(QStringLiteral("qaflTotpValue"));
+            const QImage image = code->grab().toImage().convertToFormat(QImage::Format_RGB32);
+            const QRgb paper = image.pixel(image.width() - 1, 0) == image.pixel(0, 0) ? image.pixel(0, 0) : 0;
+            QRect box;
+            for (int y = 0; y < image.height(); ++y) {
+                for (int x = 0; x < image.width(); ++x) {
+                    if (image.pixel(x, y) != paper) {
+                        box |= QRect(x, y, 1, 1);
+                    }
+                }
+            }
+            return image.copy(box);
+        };
+        select(m_code);
+        QVERIFY(visible("qaflTotpRow"));
+        const QImage english = ink();
+        QVERIFY(english.width() > 40);
+        QApplication::setLayoutDirection(Qt::RightToLeft);
+        QCoreApplication::processEvents();
+        select(m_onlyPassword);
+        select(m_code);
+        const QImage arabic = ink();
+
+        // Letters land on slightly different pixel fractions, so compare: the Arabic window's code must look
+        // far more like the English one than like one with its halves swapped.
+        const auto unlike = [](const QImage& a, const QImage& b) {
+            const QSize size(60, 12);
+            const QImage first = a.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            const QImage second = b.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            int sum = 0;
+            for (int y = 0; y < size.height(); ++y) {
+                for (int x = 0; x < size.width(); ++x) {
+                    sum += qAbs(qGray(first.pixel(x, y)) - qGray(second.pixel(x, y)));
+                }
+            }
+            return sum;
+        };
+        QImage swapped(english.size(), english.format());
+        const int half = english.width() / 2;
+        QPainter painter(&swapped);
+        painter.drawImage(0, 0, english.copy(english.width() - half, 0, half, english.height()));
+        painter.drawImage(half, 0, english.copy(0, 0, english.width() - half, english.height()));
+        painter.end();
+        QVERIFY2(unlike(arabic, english) * 2 < unlike(arabic, swapped),
+                 qPrintable(QStringLiteral("%1 against %2").arg(unlike(arabic, english)).arg(unlike(arabic, swapped))));
     }
 
     // Each pair of neighbouring rows in the fields card has exactly one gap between them, also
@@ -480,6 +545,7 @@ private:
     Entry* m_full = nullptr;
     Entry* m_untitled = nullptr;
     Entry* m_plainHttp = nullptr;
+    Entry* m_code = nullptr;
     Entry* m_noPassword = nullptr;
     Entry* m_onlyPassword = nullptr;
     Entry* m_localPath = nullptr;
