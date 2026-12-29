@@ -1125,7 +1125,7 @@ private slots:
                                     .arg(rightGap)));
 
             // Toggle sits strictly on the trailing edge of its SettingsRow with pill-only compact width.
-            QVERIFY2(save->width() <= 48,
+            QVERIFY2(save->width() <= Qafl::Metrics::s(Qafl::Metrics::ToggleWidthBase),
                      qPrintable(QStringLiteral("Toggle switch width %1 exceeds pill-only cap (duplicate label text?)")
                                     .arg(save->width())));
             if (direction == Qt::LeftToRight) {

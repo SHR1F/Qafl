@@ -565,7 +565,7 @@ namespace Qafl::Shell
             tabs->setFocusProxy(nullptr);
             tabs->setFocusPolicy(Qt::NoFocus);
             if (separator) {
-                separator->setFixedHeight(isHighContrast() ? 1 : 0); // the sheet below has its own edge
+                separator->setFixedHeight(0); // the sheet below draws its own edge when one is needed
                 separator->setVisible(tabs->count() > 0);
             }
         };

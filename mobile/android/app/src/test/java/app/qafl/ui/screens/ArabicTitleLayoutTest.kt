@@ -48,7 +48,7 @@ class ArabicTitleLayoutTest {
 
     private fun layoutOf(tag: String): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
-        val action = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
+        val action = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
         assertTrue("$tag reports its text layout", action?.invoke(results) == true)
         return results.first()
     }

@@ -24,6 +24,7 @@
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
 #include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/qafl/shell/QaflIsland.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -483,7 +484,7 @@ private slots:
         QVERIFY(palette()->isVisible());
         QVERIFY(countdown.isEmpty());
 
-        const auto verifyCopy = [&](Qt::Key key, const QString& expected, const QString& toastText)
+        const auto verifyCopy = [&](Qt::Key key, const QString& expected, const QString& message)
         {
             QVERIFY(palette()->isVisible() || openPalette());
             search()->setText(entry->title());
@@ -493,18 +494,22 @@ private slots:
             QCOMPARE(widget->currentSelectedEntry(), entry);
             QVERIFY(countdown.size() > previous);
             QCOMPARE(clipboard()->secondsToClear(), 10);
+            // The message slides out of the logo, not over the list; how long it stays is the bar under it.
+            const auto island = m_window->findChild<Qafl::Shell::Island*>("qaflIsland");
+            QVERIFY(island && island->isTalking());
+            QCOMPARE(island->kind(), Qafl::Shell::Island::Kind::Copied);
+            QCOMPARE(island->text(), message);
             const auto toast = m_window->findChild<QLabel*>("qaflToast");
-            QVERIFY(toast && toast->isVisible());
-            QCOMPARE(toast->text(), toastText);
+            QVERIFY(!toast || !toast->isVisible());
             if (QGuiApplication::platformName() == "offscreen") {
                 // Windows native clipboard content can be inaccessible to test processes in the sandbox.
                 QVERIFY(QApplication::clipboard()->text() == expected);
             }
         };
-        verifyCopy(Qt::Key_B, entry->username(), QStringLiteral("Username copied · clears in 10 s"));
-        verifyCopy(Qt::Key_C, entry->password(), QStringLiteral("Password copied · clears in 10 s"));
-        verifyCopy(Qt::Key_U, entry->url(), QStringLiteral("Website copied · clears in 10 s"));
-        verifyCopy(Qt::Key_T, entry->totp(), QStringLiteral("One-time code copied · clears in 10 s"));
+        verifyCopy(Qt::Key_B, entry->username(), QStringLiteral("Username copied"));
+        verifyCopy(Qt::Key_C, entry->password(), QStringLiteral("Password copied"));
+        verifyCopy(Qt::Key_U, entry->url(), QStringLiteral("Website copied"));
+        verifyCopy(Qt::Key_T, entry->totp(), QStringLiteral("One-time code copied"));
 
         QDesktopServices::setUrlHandler("https", this, "captureUrl");
         const auto restore = qScopeGuard([] { QDesktopServices::unsetUrlHandler("https"); });

@@ -749,12 +749,17 @@ namespace Qafl::IconTheme
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(colors.background));
         const qreal edge = rect.width();
-        const qreal radius = edge >= 56.0 ? edge * (14.0 / 60.0) : edge * 0.25;
-        painter.drawRoundedRect(rect, radius, radius);
+        // The octagon of the lattice's turned wood: Qafl's own tile shape in all three apps (DESIGN.md section 13).
+        const qreal cut = edge * 0.24;
+        painter.drawPolygon(QPolygonF{{cut, 0}, {edge - cut, 0}, {edge, cut}, {edge, edge - cut},
+                                      {edge - cut, edge}, {cut, edge}, {0, edge - cut}, {0, cut}});
 
         // Scale the glyph artwork with the icon so labels fit every tile size.
         QPainterPath glyphs;
-        glyphs.addText(QPointF(), Type::bodyStrong(), letters);
+        auto font = Type::bodyStrong();
+        font.setPixelSize(64); // drawn as a shape and scaled, so never from the hinted text sizes
+        font.setHintingPreference(QFont::PreferNoHinting);
+        glyphs.addText(QPointF(), font, letters);
         const auto bounds = glyphs.boundingRect();
         if (!bounds.isEmpty()) {
             const auto glyphScale = qMin(edge * 0.68 / bounds.width(), edge * 0.38 / bounds.height());

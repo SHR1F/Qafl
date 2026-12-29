@@ -58,9 +58,6 @@ QToolBar#toolBar {
     background: palette(alternate-base);
     border-bottom: 1px solid palette(mid);
 }
-#toolbarSeparator {
-    max-height: 0;
-}
 
 QToolButton[qaflShellButton="true"] {
     background: transparent;

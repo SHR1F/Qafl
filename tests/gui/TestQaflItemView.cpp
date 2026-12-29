@@ -35,6 +35,7 @@
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflShell.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/widgets/ElidedLabel.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -159,7 +160,7 @@ private slots:
         QVERIFY(!visible("qaflNoPasswordRow"));
     }
 
-    // Each pair of neighbouring rows in the fields card has exactly one hairline between them, also
+    // Each pair of neighbouring rows in the fields card has exactly one gap between them, also
     // when the item was chosen while the item pane was hidden.
     void testDividersBetweenEveryRow()
     {
@@ -189,7 +190,7 @@ private slots:
                 if (!widget || !widget->isVisible()) {
                     continue;
                 }
-                (widget->height() == 1 ? dividers : rows) += 1;
+                (dynamic_cast<Qafl::RowGap*>(widget) ? dividers : rows) += 1;
             }
             QVERIFY2(rows >= 3, qPrintable(QString::number(rows)));
             QVERIFY2(dividers == rows - 1,

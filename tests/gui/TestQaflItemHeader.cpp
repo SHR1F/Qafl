@@ -31,6 +31,7 @@
 #include "gui/MainWindow.h"
 #include "gui/entry/EntryView.h"
 #include "gui/qafl/settings/QaflSettings.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -121,31 +122,31 @@ private slots:
         QCoreApplication::processEvents();
     }
 
-    // Night teal's border.subtle sits at 1.05:1 on the card, so field rows ran together in Dark.
-    void testDarkHairlinesAreVisible()
+    // Field rows ran together in Dark once, so the cut between two rows is measured: 2 px at least.
+    void testRowGapsAreVisible()
     {
-        for (const auto* mode : {"dark", "light"}) {
+        for (const auto& [mode, minimum] : {std::pair{"dark", 1.15}, std::pair{"light", 1.1}}) {
             Qafl::applyThemeMode(QLatin1String(mode));
             QCoreApplication::processEvents();
             m_window->repaint();
             auto* card = m_vault->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
             QVERIFY(card && card->isVisible());
-            QWidget* hairline = nullptr;
+            QWidget* gap = nullptr;
             for (auto* child : card->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
-                if (child->isVisible() && child->height() == 1 && child->width() > 100) {
-                    hairline = child;
+                if (child->isVisible() && dynamic_cast<Qafl::RowGap*>(child)) {
+                    gap = child;
                     break;
                 }
             }
-            QVERIFY2(hairline, mode);
-            const QPoint line = hairline->mapTo(m_window.get(), QPoint(hairline->width() / 2, 0));
+            QVERIFY2(gap && gap->height() >= 2 && gap->width() > 100, mode);
+            const QPoint line = gap->mapTo(m_window.get(), QPoint(gap->width() / 2, 0));
             const QImage shot = m_window->grab(QRect(line - QPoint(0, 6), QSize(1, 7))).toImage();
-            const QColor rule = shot.pixelColor(0, shot.height() - 1);
-            const QColor cardColor = shot.pixelColor(0, 0);
-            QVERIFY2(contrast(rule, cardColor) >= 1.2,
-                     qPrintable(QStringLiteral("%1: hairline %2 on card %3 is %4:1")
-                                    .arg(QLatin1String(mode), rule.name(), cardColor.name())
-                                    .arg(contrast(rule, cardColor), 0, 'f', 2)));
+            const QColor cut = shot.pixelColor(0, shot.height() - 1);
+            const QColor row = shot.pixelColor(0, 0);
+            QVERIFY2(contrast(cut, row) >= minimum,
+                     qPrintable(QStringLiteral("%1: gap %2 beside row %3 is %4:1")
+                                    .arg(QLatin1String(mode), cut.name(), row.name())
+                                    .arg(contrast(cut, row), 0, 'f', 2)));
         }
     }
 

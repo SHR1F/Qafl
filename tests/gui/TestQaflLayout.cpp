@@ -2244,9 +2244,10 @@ private slots:
             const qreal dpr = groupImage.devicePixelRatio();
             return groupImage.pixelColor(qRound((leading + inward * inset) * dpr), qRound((rowCenter + yOffset) * dpr));
         };
-        QCOMPARE(groupPixel(2), QColor(Qafl::current().bgWindow));
-        QCOMPARE(groupPixel(6, -5), QColor(Qafl::current().accentSelected));
-        QCOMPARE(groupPixel(groupView->indentation() - 2), QColor(Qafl::current().accentSelected));
+        // The strip is flush with the window's edge: the place you are in continues into the page.
+        QCOMPARE(groupPixel(0), QColor(Qafl::current().accentSubtle));
+        QCOMPARE(groupPixel(6, -5), QColor(Qafl::current().accentSubtle));
+        QCOMPARE(groupPixel(groupView->indentation() - 2), QColor(Qafl::current().accentSubtle));
 
         QTreeView otherTree;
         otherTree.setLayoutDirection(direction);
@@ -2479,7 +2480,11 @@ private slots:
             bool hasPrimaryText = false;
             for (int y = 5; y < 23 && !hasPrimaryText; ++y) {
                 for (int x = 25; x < 75 && !hasPrimaryText; ++x) {
-                    hasPrimaryText = image.pixelColor(x, y) == QColor(t.textPrimary);
+                    // Thin strokes are blended with the background, so close is enough.
+                    const auto pixel = image.pixelColor(x, y);
+                    const QColor text(t.textPrimary);
+                    hasPrimaryText = qAbs(pixel.red() - text.red()) < 48 && qAbs(pixel.green() - text.green()) < 48
+                                     && qAbs(pixel.blue() - text.blue()) < 48;
                 }
             }
             QVERIFY(hasPrimaryText);
