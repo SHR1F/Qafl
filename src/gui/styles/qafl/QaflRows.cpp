@@ -15,8 +15,10 @@
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflPalette.h"
 
+#include <QEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QVBoxLayout>
 
 #include <algorithm>
 
@@ -50,6 +52,45 @@ namespace Qafl
         : QFrame(parent)
     {
         setFrameShape(QFrame::NoFrame);
+    }
+
+    bool RowGroup::event(QEvent* event)
+    {
+        if (event->type() == QEvent::LayoutRequest) {
+            tidyGaps();
+        }
+        return QFrame::event(event);
+    }
+
+    // A gap only ever stands between two rows that show: rows come and go with the item, and a gap
+    // left at an end or beside another gap would cut the group in the wrong place.
+    void RowGroup::tidyGaps()
+    {
+        auto* rows = qobject_cast<QVBoxLayout*>(layout());
+        if (!rows) {
+            return;
+        }
+        QWidget* waiting = nullptr;
+        bool rowAbove = false;
+        for (int i = 0; i < rows->count(); ++i) {
+            auto* item = rows->itemAt(i);
+            if (auto* gap = dynamic_cast<RowGap*>(item->widget())) {
+                if (rowAbove && !waiting) {
+                    waiting = gap;
+                } else {
+                    gap->hide();
+                }
+            } else if (!item->isEmpty() && item->sizeHint().height() > 0) {
+                if (waiting) {
+                    waiting->show();
+                    waiting = nullptr;
+                }
+                rowAbove = true;
+            }
+        }
+        if (waiting) {
+            waiting->hide();
+        }
     }
 
     void RowGroup::paintEvent(QPaintEvent*)

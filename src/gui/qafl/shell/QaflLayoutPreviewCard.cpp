@@ -614,7 +614,7 @@ namespace Qafl::Layout
             m_dividerBeforeTotp = new HairlineDivider(m_fieldsCard);
             m_dividerBeforeTotp->hide();
             {
-                const int websiteIndex = fieldsLayout->indexOf(m_websiteBlock);
+                const int websiteIndex = fieldsLayout->indexOf(m_dividerBeforeWebsite);
                 fieldsLayout->insertWidget(websiteIndex, m_dividerBeforeTotp);
                 fieldsLayout->insertWidget(websiteIndex + 1, m_totpRow);
             }

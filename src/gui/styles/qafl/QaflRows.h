@@ -20,14 +20,18 @@ namespace Qafl
 {
     // Rows that belong together (DESIGN.md section 5): one quiet block cut into segments by thin gaps,
     // instead of a bordered card with lines in it. Put the rows and a RowGap between each two of them
-    // straight into the group's layout. Hidden gaps are ignored, so showing and hiding rows just works.
+    // straight into the group's QVBoxLayout; the group shows only the gaps that stand between two rows.
     class RowGroup : public QFrame
     {
     public:
         explicit RowGroup(QWidget* parent = nullptr);
 
     protected:
+        bool event(QEvent* event) override;
         void paintEvent(QPaintEvent* event) override;
+
+    private:
+        void tidyGaps();
     };
 
     class RowGap : public QWidget
