@@ -224,7 +224,8 @@ namespace Qafl::Shell
                 const bool unlocked = isActive() && vault && !vault->isLocked();
                 const bool idleLock = config()->get(Config::Security_LockDatabaseIdle).toBool();
                 const int remaining = unlocked && idleLock && idleTimer ? idleTimer->remainingTime() : -1;
-                const bool warn = remaining >= 0 && remaining <= lockWarningMs(idleTimer->interval());
+                const int timeout = config()->get(Config::Security_LockDatabaseIdleSeconds).toInt() * 1000;
+                const bool warn = remaining >= 0 && remaining <= lockWarningMs(timeout);
 
                 mark->setEnabled(unlocked && lockAction->isEnabled());
                 mark->setBolt(!unlocked ? Mark::Locked : warn ? Mark::Half : Mark::Open);

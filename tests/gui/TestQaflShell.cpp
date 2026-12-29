@@ -54,9 +54,11 @@
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/home/QaflHome.h"
+#include "gui/qafl/shell/QaflIsland.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/qafl/home/QaflNewItem.h"
+#include "gui/styles/qafl/QaflMark.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
@@ -687,12 +689,10 @@ private slots:
         QVERIFY(!toolbar->findChild<QWidget*>("qaflNewItem"));
         QVERIFY(!toolbar->findChild<QWidget*>("qaflListNewItem"));
         const auto cleanWidgets = visibleToolbarWidgets(toolbar);
-        QCOMPARE(cleanWidgets.size(), 5);
-        QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflVaultSwitcher"));
+        QCOMPARE(cleanWidgets.size(), 3);
+        QCOMPARE(cleanWidgets.at(0)->objectName(), QString("qaflIsland"));
         QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
-        QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflLock"));
-        QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflLockCountdown"));
-        QCOMPARE(cleanWidgets.at(4)->objectName(), QString("qaflMore"));
+        QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflMore"));
 
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflCommandChip"));
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflSave"));
@@ -713,16 +713,16 @@ private slots:
         QCOMPARE(switcher->text(), QStringLiteral("Personal"));
         // Saved vault: no subtitle at all (and no KDBX format label).
         QTRY_COMPARE(switcher->accessibleDescription(), QString());
-        QVERIFY(!switcher->icon().isNull());
-        QCOMPARE(switcher->width(), 248);
+        QCOMPARE(cleanWidgets.at(0)->width(), 248);
+        QCOMPARE(switcher->width() + lock->width(), 248);
         QCOMPARE(switcher->height(), 42);
-        QCOMPARE(searchField->maximumWidth(), 640);
-        QCOMPARE(searchEdit->height(), 36);
+        QCOMPARE(searchField->maximumWidth(), 560);
+        QCOMPARE(searchEdit->height(), 38);
         QCOMPARE(searchEdit->placeholderText(), QString("Search in Personal"));
         QVERIFY(searchHint->isVisible());
         QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
         QVERIFY(searchHint->x() > searchEdit->width() / 2);
-        QCOMPARE(add->height(), 32);
+        QCOMPARE(add->height(), 34);
         QCOMPARE(add->text(), QString("New"));
         QCOMPARE(add->accessibleName(), QString("New item"));
         QVERIFY(add->toolTip().startsWith(QStringLiteral("New item")));
@@ -731,11 +731,9 @@ private slots:
         QCOMPARE(add->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
         QVERIFY(add->property("qaflPrimaryButton").toBool());
         QVERIFY(!add->property("qaflSoftButton").toBool());
-        QCOMPARE(lock->height(), 32);
-        QCOMPARE(lock->iconSize(), QSize(18, 18));
-        QCOMPARE(lock->toolButtonStyle(), Qt::ToolButtonTextBesideIcon);
-        QCOMPARE(lock->text(), QStringLiteral("Lock"));
-        QCOMPARE(more->size(), QSize(32, 32));
+        QCOMPARE(lock->size(), QSize(40, 40));
+        QCOMPARE(lock->accessibleName(), QStringLiteral("Lock vault"));
+        QCOMPARE(more->size(), QSize(34, 34));
         QCOMPARE(more->iconSize(), QSize(18, 18));
         QCOMPARE(more->toolButtonStyle(), Qt::ToolButtonIconOnly);
         QVERIFY(!more->icon().isNull());
@@ -767,18 +765,13 @@ private slots:
         // switcher subtitle shows "Unsaved changes" only in that state.
         db->markAsModified();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 3);
         QTRY_COMPARE(switcher->accessibleDescription(), QStringLiteral("Unsaved changes"));
         db->markAsClean();
         QCoreApplication::processEvents();
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 5);
+        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 3);
         QTRY_COMPARE(switcher->accessibleDescription(), QString());
 
-        auto* countdown = cleanWidgets.at(3);
-        config()->set(Config::Security_LockDatabaseIdle, false);
-        const auto restoreIdleLock = qScopeGuard([] { config()->set(Config::Security_LockDatabaseIdle, true); });
-        QTRY_VERIFY(countdown->isHidden());
-        QCOMPARE(visibleToolbarWidgets(toolbar).size(), 4);
 
         // Classic theme toolbar stays unchanged (upstream actions visible, no Qafl shell buttons).
         config()->set(Config::GUI_ApplicationTheme, "classic");
@@ -794,7 +787,8 @@ private slots:
         QVERIFY(classicToolbar);
         QVERIFY(!classicWindow.findChild<QWidget*>("qaflVaultSwitcher"));
         QVERIFY(!classicWindow.findChild<QWidget*>("qaflNewItem"));
-        QVERIFY(!classicWindow.findChild<QWidget*>("qaflLockCountdown"));
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflIsland"));
+        QVERIFY(!classicWindow.findChild<QWidget*>("qaflLock"));
         QVERIFY(!classicWindow.findChild<QWidget*>("qaflMore"));
         for (const auto* actionName : {"actionDatabaseOpen",
                                        "actionDatabaseSave",
@@ -1434,7 +1428,7 @@ private slots:
 
         // Every toolbar button (plus the D1 list-header New button) has an
         // accessible name & tooltip; shortcutted buttons include their shortcut.
-        for (const auto* name : {"qaflVaultSwitcher", "qaflLock", "qaflLockCountdown", "qaflMore", "qaflListNewItem"}) {
+        for (const auto* name : {"qaflVaultSwitcher", "qaflLock", "qaflMore", "qaflListNewItem"}) {
             auto* button = window.findChild<QToolButton*>(QLatin1String(name));
             QVERIFY2(button, name);
             QVERIFY2(!button->accessibleName().isEmpty(), name);
@@ -1454,24 +1448,18 @@ private slots:
             auto* preview = dbWidget->findChild<QWidget*>("previewWidget");
             QVERIFY(searchEdit && switcher && more && home && all && entryView && preview);
 
-            auto* countdown = window.findChild<QToolButton*>("qaflLockCountdown");
-            QVERIFY(countdown);
             QTest::keyClick(&window, Qt::Key_F6);
             QCOMPARE(QApplication::focusWidget(), static_cast<QWidget*>(home));
-            QList<QWidget*> firstStops{switcher, searchEdit};
+            QList<QWidget*> firstStops{lock, switcher, searchEdit};
             for (const auto* name : {"qaflThemeLight", "qaflThemeDark", "qaflThemeAuto", "qaflThemeCycle"}) {
                 if (auto* themeBtn = window.findChild<QWidget*>(QLatin1String(name));
                     themeBtn && themeBtn->isVisible()) {
                     firstStops.append(themeBtn);
                 }
             }
-            firstStops.append(lock);
-            if (countdown->isVisible()) {
-                firstStops.append(countdown);
-            }
             firstStops.append(QList<QWidget*>{more, home, all});
-            switcher->setFocus();
-            QTRY_VERIFY(switcher->hasFocus());
+            lock->setFocus();
+            QTRY_VERIFY(lock->hasFocus());
             for (qsizetype i = 1; i < firstStops.size(); ++i) {
                 QTest::keyClick(firstStops[i - 1], Qt::Key_Tab);
                 QCOMPARE(QApplication::focusWidget(), firstStops[i]);
@@ -1802,11 +1790,15 @@ private slots:
             QCOMPARE(Qafl::Shell::formatLockCountdown(120000), QStringLiteral("يُقفل خلال دقيقتين"));
             QCOMPARE(Qafl::Shell::formatLockCountdown(240000), QStringLiteral("يُقفل خلال 4 دقائق"));
             QCOMPARE(Qafl::Shell::formatLockCountdown(900000), QStringLiteral("يُقفل خلال 15 دقيقة"));
-            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "%1m").arg(15), QStringLiteral("15 د"));
-            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "< 1m"), QStringLiteral("< 1 د"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Shell", "Locks in %1 s").arg(15), QStringLiteral("تُقفل بعد 15 ث"));
         }
 
-        // The pill reads the real idle timer and invokes the existing lock action.
+        // The last 40 seconds get a warning; less when the vault locks quickly, none under half a minute.
+        QCOMPARE(Qafl::Shell::lockWarningMs(900000), 40000);
+        QCOMPARE(Qafl::Shell::lockWarningMs(60000), 20000);
+        QCOMPARE(Qafl::Shell::lockWarningMs(10000), -1);
+
+        // The mark reads the real idle timer and invokes the existing lock action.
         config()->set(Config::Security_LockDatabaseIdle, true);
         config()->set(Config::Security_LockDatabaseIdleSeconds, 240);
 
@@ -1819,12 +1811,14 @@ private slots:
         auto* vault = addOpenVault(window, db);
         window.show();
 
-        auto* countdown = window.findChild<QToolButton*>("qaflLockCountdown");
-        QVERIFY(countdown);
-        QTRY_VERIFY(countdown->isVisible());
-        QCOMPARE(countdown->text(), QStringLiteral("4m"));
-        QCOMPARE(countdown->toolTip(), QStringLiteral("Locks in 4 min"));
-        QCOMPARE(countdown->accessibleName(), countdown->toolTip());
+        auto* island = window.findChild<Qafl::Shell::Island*>("qaflIsland");
+        QVERIFY(island);
+        auto* mark = island->mark();
+        QTRY_VERIFY(mark->isEnabled());
+        QTRY_COMPARE(mark->bolt(), Qafl::Mark::Open);
+        QVERIFY2(mark->toolTip().contains(QStringLiteral("Locks in 4 min")), qPrintable(mark->toolTip()));
+        QCOMPARE(mark->accessibleName(), QStringLiteral("Lock vault"));
+        QVERIFY(!island->isTalking());
 
         auto* inactivity = window.findChild<InactivityTimer*>(QString(), Qt::FindDirectChildrenOnly);
         QVERIFY(inactivity);
@@ -1838,18 +1832,128 @@ private slots:
         QVERIFY(inactivityTimer);
         QVERIFY(inactivityTimer->isActive());
         QCOMPARE(inactivityTimer->interval(), 240000);
+        const auto refreshMark = [&] {
+            config()->set(Config::Security_LockDatabaseIdle, false);
+            config()->set(Config::Security_LockDatabaseIdle, true);
+        };
+
+        // Shortly before the lock one pin drops and the mark says so. Pressing it keeps the vault open.
         inactivityTimer->start(30000);
-        QTRY_COMPARE(countdown->text(), QStringLiteral("< 1m"));
-        QCOMPARE(countdown->toolTip(), QStringLiteral("Locks in under a minute"));
-        QCOMPARE(countdown->accessibleName(), countdown->toolTip());
+        refreshMark();
+        if (inactivityTimer->interval() != 30000) {
+            inactivityTimer->start(30000);
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(island->kind(), Qafl::Shell::Island::Kind::Locking, 7000);
+        QTRY_COMPARE(mark->bolt(), Qafl::Mark::Half);
+        QVERIFY2(island->text().startsWith(QStringLiteral("Locks in ")), qPrintable(island->text()));
+        QVERIFY(mark->toolTip().contains(QStringLiteral("Locks in under a minute")));
+        inactivityTimer->setInterval(240000);
+        auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+        QTest::mouseClick(switcher, Qt::LeftButton);
+        QVERIFY(!switcher->menu() || !switcher->menu()->isVisible());
+        QTRY_VERIFY(!island->isTalking());
+        QVERIFY(inactivityTimer->remainingTime() > 200000);
+        QTRY_COMPARE_WITH_TIMEOUT(mark->bolt(), Qafl::Mark::Open, 7000);
+        QVERIFY(!vault->isLocked());
+
+        // Without an idle lock there is nothing to count.
         config()->set(Config::Security_LockDatabaseIdle, false);
-        QTRY_VERIFY(countdown->isHidden());
+        QTRY_VERIFY(!mark->toolTip().contains(QStringLiteral("Locks in")));
         config()->set(Config::Security_LockDatabaseIdle, true);
-        QTRY_VERIFY(countdown->isVisible());
-        countdown->click();
+
+        // Pressing the mark locks at once, and it stays in place with its bolt closed.
+        mark->click();
         QTRY_VERIFY(vault->isLocked());
-        QTRY_VERIFY(countdown->isHidden());
+        QTRY_COMPARE(mark->bolt(), Qafl::Mark::Locked);
+        QVERIFY(!mark->isEnabled());
+        QVERIFY(!mark->isHidden());
+        QCOMPARE(mark->accessibleName(), QStringLiteral("Vault locked"));
         QCOMPARE(window.findChild<QLabel*>("statusBarLabel")->text(), QStringLiteral("Vault locked"));
+    }
+
+    void testIslandMessages()
+    {
+        using Qafl::Shell::Island;
+        using Kind = Island::Kind;
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1280, 800);
+        Entry* selected = nullptr;
+        auto db = makeDemoVault("Personal", selected);
+        db->markAsClean();
+        addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+
+        auto* island = window.findChild<Island*>("qaflIsland");
+        auto* switcher = window.findChild<QToolButton*>("qaflVaultSwitcher");
+        QVERIFY(island && switcher);
+        const auto say = [island](Kind kind, const QString& text, int stayMs) {
+            Island::Message message;
+            message.kind = kind;
+            message.text = text;
+            message.stayMs = stayMs;
+            island->say(message);
+        };
+
+        // No message adds, shows or hides a widget: something new under a resting pointer would count as
+        // activity and keep the vault open. Nothing takes the focus either.
+        const auto widgets = [island] {
+            QList<QPair<QWidget*, bool>> all;
+            for (auto* widget : island->findChildren<QWidget*>()) {
+                all.append({widget, widget->isVisible()});
+            }
+            return all;
+        };
+        const auto before = widgets();
+        switcher->setFocus();
+        auto* focused = QApplication::focusWidget();
+        const QSize size = island->size();
+
+        QSignalSpy spoken(island, &Island::spoke);
+        const QList<QPair<Kind, QString>> messages{{Kind::Saved, QStringLiteral("Saved")},
+                                                   {Kind::Merged, QStringLiteral("Merged, nothing lost")},
+                                                   {Kind::Offline, QStringLiteral("Offline copy")},
+                                                   {Kind::Syncing, QStringLiteral("Syncing…")},
+                                                   {Kind::Copied, QStringLiteral("Password copied")},
+                                                   {Kind::Locking, QStringLiteral("Locks in 30 s")}};
+        for (const auto& [kind, text] : messages) {
+            say(kind, text, 50);
+            QCOMPARE(island->kind(), kind);
+            QCOMPARE(island->text(), text);
+            QCOMPARE(widgets(), before);
+            QCOMPARE(QApplication::focusWidget(), focused);
+            QCOMPARE(island->size(), size);
+            const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR");
+            if (!shotDir.isEmpty()) {
+                QTRY_COMPARE(island->reveal(), 1.0);
+                QVERIFY(island->grab().save(
+                    QDir(shotDir).filePath(QStringLiteral("island-%1.png").arg(static_cast<int>(kind)))));
+            }
+            QTRY_VERIFY(!island->isTalking());
+            QCOMPARE(island->reveal(), 0.0);
+            QCOMPARE(widgets(), before);
+        }
+        QCOMPARE(spoken.size(), messages.size());
+
+        // One at a time: what matters more stays, and takes over.
+        say(Kind::Locking, QStringLiteral("Locks in 30 s"), 0);
+        say(Kind::Saved, QStringLiteral("Saved"), 50);
+        QCOMPARE(island->kind(), Kind::Locking);
+        island->quiet(Kind::Saved);
+        QCOMPARE(island->kind(), Kind::Locking);
+        island->quiet(Kind::Locking);
+        QTRY_VERIFY(!island->isTalking());
+        say(Kind::Saved, QStringLiteral("Saved"), 0);
+        say(Kind::Copied, QStringLiteral("Password copied"), 0);
+        QCOMPARE(island->kind(), Kind::Copied);
+
+        // The clipboard countdown takes its message along when it ends.
+        island->setCountdown(20, 30);
+        QCOMPARE(island->kind(), Kind::Copied);
+        island->setCountdown(0, 30);
+        QTRY_VERIFY(!island->isTalking());
+        QCOMPARE(window.findChild<QToolButton*>("qaflVaultSwitcher")->text(), QStringLiteral("Personal"));
     }
 
     void testNewItemPickerPlacement_data()
@@ -5267,21 +5371,20 @@ private slots:
         // D1: there is no New item button in the top bar in any state.
         QVERIFY(!window.findChild<QToolButton*>(QStringLiteral("qaflNewItem")));
         auto* lockBtn = window.findChild<QToolButton*>(QStringLiteral("qaflLock"));
-        auto* countdownBtn = window.findChild<QToolButton*>(QStringLiteral("qaflLockCountdown"));
         auto* search = window.findChild<SearchWidget*>();
-        QVERIFY(lockBtn && countdownBtn && search);
+        QVERIFY(lockBtn && search);
 
-        // On welcome screen (no unlocked vault), Lock and countdown are hidden.
-        QVERIFY(lockBtn->isHidden());
-        QVERIFY(countdownBtn->isHidden());
+        // On the welcome screen (no unlocked vault) the mark shows a closed bolt and cannot be pressed.
+        QVERIFY(!lockBtn->isEnabled());
+        QCOMPARE(lockBtn->accessibleName(), QStringLiteral("Vault locked"));
         QVERIFY(search->isHidden());
 
-        // Unlock a vault -> Lock appears, and the list-header New button appears with the list.
+        // Unlock a vault -> the mark opens, and the list-header New button appears with the list.
         auto db = makeVault(QStringLiteral("LockStateVault"));
         db->markAsClean();
         auto* dbWidget = addOpenVault(window, db);
         QVERIFY(dbWidget);
-        QTRY_VERIFY(lockBtn->isVisible());
+        QTRY_VERIFY(lockBtn->isEnabled());
         QVERIFY(search->isVisible());
         auto* allBtn = dbWidget->findChild<QToolButton*>("qaflAllItems");
         auto* listNewBtn = dbWidget->findChild<QToolButton*>("qaflListNewItem");
@@ -5290,13 +5393,12 @@ private slots:
         QCoreApplication::processEvents();
         QTRY_VERIFY(listNewBtn->isVisible());
 
-        // Lock vault -> Lock, countdown, and the list-header New button hide again.
+        // Lock vault -> the bolt closes, and the list-header New button hides again.
         db->markAsClean();
         QVERIFY(dbWidget->lock());
         QCoreApplication::processEvents();
         QTRY_VERIFY(!listNewBtn->isVisible());
-        QVERIFY(lockBtn->isHidden());
-        QVERIFY(countdownBtn->isHidden());
+        QVERIFY(!lockBtn->isEnabled());
         QVERIFY(search->isHidden());
     }
 
@@ -5588,7 +5690,7 @@ private slots:
         auto* listNew = dbWidget->findChild<QToolButton*>("qaflListNewItem");
         QVERIFY(listNew);
         QTRY_VERIFY(listNew->isVisible());
-        QCOMPARE(listNew->height(), 32);
+        QCOMPARE(listNew->height(), 34);
         QCOMPARE(listNew->text(), QStringLiteral("New"));
         QVERIFY(listNew->property("qaflPrimaryButton").toBool());
     }

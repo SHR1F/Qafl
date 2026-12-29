@@ -13807,6 +13807,34 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::Shell</name>
     <message>
+        <source>Vault locked</source>
+        <translation>الخزنة مقفلة</translation>
+    </message>
+    <message>
+        <source>Locks in %1 s</source>
+        <translation>تُقفل بعد %1 ث</translation>
+    </message>
+    <message>
+        <source>Stay open</source>
+        <translation>أبقِها مفتوحة</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>نُسخ</translation>
+    </message>
+    <message>
+        <source>Offline copy</source>
+        <translation>نسخة بلا اتصال</translation>
+    </message>
+    <message>
+        <source>Merged, nothing lost</source>
+        <translation>دُمجت، ولم يضِع شيء</translation>
+    </message>
+    <message>
+        <source>Saved</source>
+        <translation>حُفظت</translation>
+    </message>
+    <message>
         <source>Settings</source>
         <translation>الإعدادات</translation>
     </message>
@@ -13945,14 +13973,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>Locks in %n min</source>
         <translation><numerusform>يُقفل خلال %n دقيقة</numerusform><numerusform>يُقفل خلال دقيقة واحدة</numerusform><numerusform>يُقفل خلال دقيقتين</numerusform><numerusform>يُقفل خلال %n دقائق</numerusform><numerusform>يُقفل خلال %n دقيقة</numerusform><numerusform>يُقفل خلال %n دقيقة</numerusform></translation>
-    </message>
-    <message>
-        <source>%1m</source>
-        <translation>%1 د</translation>
-    </message>
-    <message>
-        <source>&lt; 1m</source>
-        <translation>&lt; 1 د</translation>
     </message>
     <message>
         <source>⋯ More</source>
