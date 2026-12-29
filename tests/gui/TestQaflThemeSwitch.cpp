@@ -310,8 +310,9 @@ private:
             const QImage image = grab(widget);
             const QColor background = dominantColor(image);
             const double ink = strongestInk(image, background);
-            // A primary button paints its own fill; everything else sits on its host surface.
-            const bool ownFill = widget->property("qaflPrimaryButton").toBool();
+            // A primary button and the logo (which is the lock button) paint their own fill; everything else
+            // sits on its host surface.
+            const bool ownFill = widget->property("qaflPrimaryButton").toBool() || name == QLatin1String("qaflLock");
             // The offscreen platform can leave a control marked as hovered; its hover fill is fine.
             if (!ownFill && !widget->underMouse()) {
                 const QColor host = widget->parentWidget() == header ? headerBg : toolbarBg;
