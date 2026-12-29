@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   entry,
@@ -41,7 +40,7 @@ describe('popup RTL mirroring', () => {
 
   // "482 913" must never read "913 482": every value in the detail pane is laid out left to right.
   it('keeps usernames, passwords and codes left to right', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/shared/ui.css'), 'utf8');
+    const css = readFileSync('src/shared/ui.css', 'utf8');
     expect(css).toMatch(/\.tech\s*\{[^}]*direction:\s*ltr;[^}]*unicode-bidi:\s*isolate/);
     const values = document.querySelectorAll('.detail-value');
     expect(values.length).toBeGreaterThanOrEqual(2);
