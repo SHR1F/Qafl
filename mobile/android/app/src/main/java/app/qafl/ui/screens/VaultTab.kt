@@ -24,7 +24,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,7 +92,6 @@ import app.qafl.ui.vault.ListSection
 import app.qafl.ui.vault.TopSection
 import app.qafl.ui.vault.VaultLayout
 import app.qafl.ui.vault.VaultSort
-import kotlinx.coroutines.launch
 
 /** A category of the Vault tab: "all", "passkeys" or an item type id. */
 const val FILTER_ALL = "all"
@@ -392,7 +390,7 @@ private fun LazyListScope.collapsibleSection(
         if (footer != null) {
             item(key = "foot_$prefix", contentType = "footer") {
                 val c = Qafl.colors
-                Box(Modifier.groupedRow(first = false, last = true, c.card, c.hairline)) { footer() }
+                Box(Modifier.groupedRow(first = false, last = true, c.card)) { footer() }
             }
         }
     }
@@ -465,7 +463,6 @@ private fun SafetySummaryCard(summary: SafetySummary, onClick: () -> Unit) {
             .focusRing(m.radiusCard)
             .clip(shape)
             .background(c.card)
-            .border(m.borderThin, c.hairline, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = m.space16, vertical = m.space14)
             .testTag(VAULT_SAFETY_TAG),
@@ -601,8 +598,7 @@ private fun LazyListScope.rows(
             onOpen = { actions.onOpen(item) },
             onLongPress = { actions.onLongPress(item) },
             onCopy = { actions.onCopy(item) },
-            showDivider = index > 0,
-            modifier = Modifier.groupedRow(index == 0, lastIsCardEnd && index == list.lastIndex, c.card, c.hairline),
+            modifier = Modifier.groupedRow(index == 0, lastIsCardEnd && index == list.lastIndex, c.card),
         )
     }
 }
@@ -623,7 +619,6 @@ internal fun EmptyCard(
             .fillMaxWidth()
             .clip(shape)
             .background(c.card)
-            .border(m.borderThin, c.hairline, shape)
             .padding(horizontal = m.space24, vertical = m.space28),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(m.space8),
@@ -666,7 +661,6 @@ private fun ImportNudge(onImport: () -> Unit) {
             .focusRing(m.radiusCard)
             .clip(shape)
             .background(c.card)
-            .border(m.borderThin, c.hairline, shape)
             .clickable(role = Role.Button, onClick = onImport)
             .padding(horizontal = m.space16, vertical = m.space14),
         verticalAlignment = Alignment.CenterVertically,

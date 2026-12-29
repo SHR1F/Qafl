@@ -18,7 +18,6 @@
 package app.qafl.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +62,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,14 +78,11 @@ import app.qafl.ui.components.GroupCard
 import app.qafl.ui.components.LetterTile
 import app.qafl.ui.components.LtrText
 import app.qafl.ui.components.QIcon
-import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
-import app.qafl.ui.components.RowDivider
 import app.qafl.ui.components.SectionLabel
 import app.qafl.ui.components.fieldLabel
 import app.qafl.ui.components.focusRing
 import app.qafl.ui.components.tapRow
-import app.qafl.ui.components.DirectionalIcon
 import app.qafl.ui.theme.Qafl
 
 /** A one-time code as shown (the bytes from Rust become text only while on screen). */
@@ -260,8 +255,7 @@ fun ItemScreen(state: ItemScreenState, actions: ItemActions) {
         if (d.attachments.isNotEmpty()) {
             SectionLabel(stringResource(R.string.attachments))
             GroupCard {
-                d.attachments.forEachIndexed { i, name ->
-                    if (i > 0) RowDivider(m.space16)
+                for (name in d.attachments) {
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = m.buttonHeight).padding(horizontal = m.space16),
                         verticalAlignment = Alignment.CenterVertically,
@@ -408,10 +402,7 @@ private fun FieldsCard(state: ItemScreenState, actions: ItemActions) {
     }
     if (rows.isEmpty()) return
     GroupCard {
-        rows.forEachIndexed { i, row ->
-            if (i > 0) RowDivider(m.space16)
-            row()
-        }
+        for (row in rows) row()
     }
 }
 

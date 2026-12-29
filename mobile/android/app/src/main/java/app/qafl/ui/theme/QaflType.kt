@@ -43,12 +43,14 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 
 /**
- * IBM Plex, bundled unmodified (OFL 1.1) so Qafl looks the same on every phone (MOBILE.md §3.2).
- * The build copies the desktop's files from `share/fonts/qafl` into the app's assets.
+ * Qafl's own fonts (OFL 1.1, built by docs/design/build_fonts.py), so Qafl looks the same on every
+ * phone and on the computer (MOBILE.md §3.2). The build copies the desktop's files from
+ * `share/fonts/qafl` into the app's assets.
  *
- * Text uses IBM Plex Sans with IBM Plex Sans Arabic as its fallback, so an Arabic title in an
- * English interface is still Plex; in Arabic the order is reversed. Android 9 has no custom
- * fallback chains, so there the whole interface uses Plex Sans Arabic, which includes Latin.
+ * Text uses Qafl UI with Qafl Arabic as its fallback, so an Arabic title in an English interface
+ * keeps its font; in Arabic the order is reversed. Titles use Qafl Display, which has both
+ * scripts. Android 9 has no custom fallback chains, so there text in the other script uses the
+ * phone's own font.
  */
 object QaflFonts {
     private val weights = listOf(400 to "Regular", 500 to "Medium", 600 to "SemiBold")
@@ -64,21 +66,21 @@ object QaflFonts {
     }
 
     /**
-     * The interface family for the current script direction: one fallback chain (Plex Sans,
-     * then Plex Sans Arabic, or the reverse) per weight, so Medium and SemiBold text really
+     * The interface family for the current script direction: one fallback chain (Qafl UI,
+     * then Qafl Arabic, or the reverse) per weight, so Medium and SemiBold text really
      * uses the Medium and SemiBold files. A single chained typeface would draw every weight
      * as Regular, because Compose doesn't re-select inside a typeface it is handed.
      */
     fun sans(assets: AssetManager, arabicFirst: Boolean): FontFamily {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val latin = platformFamily(assets, "IBMPlexSans")
-            val arabic = platformFamily(assets, "IBMPlexSansArabic")
+            val latin = platformFamily(assets, "QaflUI")
+            val arabic = platformFamily(assets, "QaflArabic")
             if (latin != null && arabic != null) {
                 val (first, second) = if (arabicFirst) arabic to latin else latin to arabic
                 return FontFamily(weights.map { (weight, _) -> ChainedFont(FontWeight(weight), chain(first, second, weight)) })
             }
         }
-        return assetFamily(assets, "IBMPlexSansArabic")
+        return assetFamily(assets, if (arabicFirst) "QaflArabic" else "QaflUI")
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
@@ -108,35 +110,38 @@ object QaflFonts {
 
     /**
      * The type scale, built once per process for each script direction. Building it reads
-     * nine font files (about 2 MB) into memory, so it must never happen per composable.
+     * eleven font files (about 0.8 MB) into memory, so it must never happen per composable.
      */
     @Synchronized
     fun type(assets: AssetManager, arabicFirst: Boolean): QaflType =
-        types.getOrPut(arabicFirst) { qaflTypeFor(sans(assets, arabicFirst), mono(assets)) }
+        types.getOrPut(arabicFirst) { qaflTypeFor(sans(assets, arabicFirst), mono(assets), display(assets)) }
 
-    /** Plex Mono for passwords and codes. */
-    fun mono(assets: AssetManager): FontFamily = assetFamily(assets, "IBMPlexMono")
+    /** Qafl Code for passwords and codes: letters that look alike elsewhere stay apart. */
+    fun mono(assets: AssetManager): FontFamily = assetFamily(assets, "QaflCode")
+
+    /** Qafl Display for titles, in both scripts. */
+    fun display(assets: AssetManager): FontFamily = assetFamily(assets, "QaflDisplay", weights.drop(1))
 
     @OptIn(ExperimentalTextApi::class)
-    private fun assetFamily(assets: AssetManager, name: String): FontFamily = FontFamily(
-        weights.map { (weight, style) -> Font(path = "fonts/$name-$style.ttf", assetManager = assets, weight = FontWeight(weight)) },
+    private fun assetFamily(assets: AssetManager, name: String, from: List<Pair<Int, String>> = weights): FontFamily = FontFamily(
+        from.map { (weight, style) -> Font(path = "fonts/$name-$style.ttf", assetManager = assets, weight = FontWeight(weight)) },
     )
 }
 
 /** The phone type scale (MOBILE.md §3.2). */
 @Immutable
 data class QaflType(
-    /** 32/38, SemiBold: tab titles (Codes, Safety). */
+    /** 30/40, Display SemiBold: tab titles (Codes, Safety). */
     val largeTitle: TextStyle,
-    /** 28/36, SemiBold: item name, vault name on Unlock. */
+    /** 26/36, Display SemiBold: item name, vault name on Unlock. */
     val hero: TextStyle,
-    /** 24/30, SemiBold: an item's title on its page. */
+    /** 23/32, Display SemiBold: an item's title on its page. */
     val itemTitle: TextStyle,
-    /** 32/38, SemiBold: big counts on the Safety cards and the score. */
+    /** 30/40, Display SemiBold: big counts on the Safety cards and the score. */
     val stat: TextStyle,
-    /** 22/28, SemiBold: the vault name in the top bar. */
+    /** 20/28, Display SemiBold: the vault name in the top bar. */
     val screenTitle: TextStyle,
-    /** 18/24, SemiBold: sheet titles. */
+    /** 17/24, Display SemiBold: sheet titles. */
     val sheetTitle: TextStyle,
     /** 16/24, SemiBold: primary buttons, Save action, active vault title. */
     val actionStrong: TextStyle,
@@ -160,23 +165,23 @@ data class QaflType(
     val tab: TextStyle,
     /** 11/11, SemiBold: countdown ring seconds label. */
     val micro: TextStyle,
-    /** 26/32, Plex Mono Medium: a code on the item page. */
+    /** 26/32, Qafl Code Medium: a code on the item page. */
     val code: TextStyle,
-    /** 28/34, Plex Mono Medium: a code on its own card in the Codes tab. */
+    /** 28/34, Qafl Code Medium: a code on its own card in the Codes tab. */
     val codeLarge: TextStyle,
-    /** 24/30, Plex Mono Medium: a code in the Codes tab. */
+    /** 24/30, Qafl Code Medium: a code in the Codes tab. */
     val codeList: TextStyle,
     /** 18/24, +2.5: hidden password dots. */
     val secretDots: TextStyle,
-    /** 18/26, Plex Mono: a revealed password. */
+    /** 18/26, Qafl Code: a revealed password. */
     val secret: TextStyle,
-    /** 34/44, Plex Mono: large-type password inspection characters. */
+    /** 34/44, Qafl Code: large-type password inspection characters. */
     val secretLarge: TextStyle,
 )
 
 private val trim = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
-fun qaflTypeFor(sans: FontFamily, mono: FontFamily): QaflType {
+fun qaflTypeFor(sans: FontFamily, mono: FontFamily, display: FontFamily): QaflType {
     fun s(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0, family: FontFamily = sans) = TextStyle(
         fontFamily = family,
         fontSize = size.sp,
@@ -188,12 +193,12 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily): QaflType {
     return QaflType(
         // No negative tracking: Android measures joined Arabic letters with it and then
         // breaks a short Arabic word (a title such as "قفل") across two lines.
-        largeTitle = s(32, 38, FontWeight.SemiBold),
-        hero = s(28, 36, FontWeight.SemiBold),
-        itemTitle = s(24, 30, FontWeight.SemiBold),
-        stat = s(32, 38, FontWeight.SemiBold),
-        screenTitle = s(22, 28, FontWeight.SemiBold),
-        sheetTitle = s(18, 24, FontWeight.SemiBold),
+        largeTitle = s(30, 40, FontWeight.SemiBold, family = display),
+        hero = s(26, 36, FontWeight.SemiBold, family = display),
+        itemTitle = s(23, 32, FontWeight.SemiBold, family = display),
+        stat = s(30, 40, FontWeight.SemiBold, family = display),
+        screenTitle = s(20, 28, FontWeight.SemiBold, family = display),
+        sheetTitle = s(17, 24, FontWeight.SemiBold, family = display),
         actionStrong = s(16, 24, FontWeight.SemiBold),
         bodyStrong = s(16, 24, FontWeight.Medium),
         body = s(16, 24, FontWeight.Normal),
@@ -220,8 +225,8 @@ val LocalQaflType = staticCompositionLocalOf<QaflType?> { null }
 /**
  * The type scale for this composition: the one [QaflTheme] provides, or (outside the
  * theme) the process-wide one for the current script. The fonts are loaded once per
- * process. They used to be loaded again at every place that read `Qafl.type`, about
- * 2 MB per list row, which ran a Safety list of a few hundred items out of memory.
+ * process. They used to be loaded again at every place that read `Qafl.type`, once
+ * per list row, which ran a Safety list of a few hundred items out of memory.
  */
 @Composable
 fun qaflType(): QaflType {

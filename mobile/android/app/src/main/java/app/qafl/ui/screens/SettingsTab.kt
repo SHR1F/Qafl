@@ -72,6 +72,7 @@ import app.qafl.data.AppSettings
 import app.qafl.data.VaultRef
 import app.qafl.ui.components.DirectionalIcon
 import app.qafl.ui.components.GhostIconButton
+import app.qafl.ui.components.GroupCard
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
@@ -167,7 +168,7 @@ private fun ChoiceContent(choice: Choice, onDone: () -> Unit) {
         color = c.text,
         modifier = Modifier.padding(start = m.space4, end = m.space4, bottom = m.space12).semantics { heading() },
     )
-    SettingsCard {
+    GroupCard {
         choice.labels.forEachIndexed { index, label ->
             Row(
                 Modifier
@@ -466,21 +467,9 @@ private fun Hint(text: String) {
 
 /** A section header above its card, then the card (polish guide C: headers sit outside). */
 @Composable
-private fun Group(title: String?, content: @Composable ColumnScope.() -> Unit) {
+private fun Group(title: String?, content: @Composable () -> Unit) {
     if (title != null) Label(title) else androidx.compose.foundation.layout.Spacer(Modifier.padding(top = Qafl.metrics.space8))
-    SettingsCard(content)
-}
-
-/** A grouped card whose rows are separated by inset hairlines, never above the first or below the last. */
-@Composable
-private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    val shape = RoundedCornerShape(m.radiusCard)
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(c.card).border(m.borderThin, c.hairline, shape).padding(vertical = m.space4),
-        content = content,
-    )
+    GroupCard(content = content)
 }
 
 @Composable

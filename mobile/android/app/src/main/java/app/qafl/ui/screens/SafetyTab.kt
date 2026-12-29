@@ -25,7 +25,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -145,7 +144,6 @@ private fun ScoreCard(state: SafetyTabState) {
             .fillMaxWidth()
             .clip(shape)
             .background(c.card)
-            .border(m.borderThin, c.hairline, shape)
             .padding(horizontal = m.space20, vertical = m.space24)
             .testTag(SAFETY_SCORE_TAG),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -242,7 +240,6 @@ private fun CheckCard(
             .focusRing(m.radiusCard)
             .clip(shape)
             .background(c.card)
-            .border(m.borderThin, c.hairline, shape)
             .then(if (canOpen) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.show_items)) { onOpen(check) } else Modifier)
             .testTag(safetyCheckTag(check)),
     ) {

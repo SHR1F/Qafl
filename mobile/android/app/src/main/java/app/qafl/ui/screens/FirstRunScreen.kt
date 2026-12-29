@@ -24,16 +24,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -75,9 +78,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.R
 import app.qafl.core.PasswordQuality
 import app.qafl.ui.components.BarRow
-import app.qafl.ui.components.Crest
+import app.qafl.ui.components.Bolt
 import app.qafl.ui.components.DirectionalIcon
+import app.qafl.ui.components.DoorMark
 import app.qafl.ui.components.GhostIconButton
+import app.qafl.ui.components.GroupCard
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
@@ -86,51 +91,58 @@ import app.qafl.ui.components.focusRing
 import app.qafl.ui.components.lattice
 import app.qafl.ui.theme.Qafl
 
-/** First run (MOBILE.md §5.8): three large choices on the lattice. */
+/** First run (MOBILE.md §5.8): the closed door, then three ways in. */
 @Composable
 fun FirstRunScreen(onOpen: () -> Unit, onCreate: () -> Unit, onHowTo: () -> Unit) {
     val c = Qafl.colors
     val t = Qafl.type
     val m = Qafl.metrics
-    Box(Modifier.fillMaxSize().background(c.screen)) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).lattice(c.lattice))
+    val door = Qafl.door
+    DoorSystemBars(navigation = false)
+    Column(Modifier.fillMaxSize().background(c.screen).verticalScroll(rememberScrollState())) {
         Column(
             Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = m.screenHorizontal)
-                .padding(top = m.space68, bottom = m.space24),
+                .fillMaxWidth()
+                .background(door.surface)
+                .lattice(door.text.copy(alpha = 0.05f))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(horizontal = m.space24)
+                .padding(top = m.space40, bottom = m.space28),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Crest(m.crestFirstRun)
-            val title = stringResource(R.string.first_run_title)
+            DoorMark(Bolt.Closed, m.doorMarkFirstRun)
             Text(
-                title,
+                stringResource(R.string.first_run_title),
                 style = t.hero,
-                color = c.text,
+                color = door.text,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = m.space26).semantics { heading() }.testTag(FIRST_RUN_TITLE_TAG),
+                modifier = Modifier.padding(top = m.space28).semantics { heading() }.testTag(FIRST_RUN_TITLE_TAG),
             )
             Text(
                 stringResource(R.string.first_run_sub),
                 style = t.subtitle,
-                color = c.textSecondary,
+                color = door.soft,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = m.space8),
+                modifier = Modifier.padding(top = m.space6),
             )
-            Spacer(Modifier.height(m.space40))
-            Column(verticalArrangement = Arrangement.spacedBy(m.space12)) {
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .padding(horizontal = m.screenHorizontal, vertical = m.space20),
+        ) {
+            GroupCard {
                 Choice(QaflIcons.File, stringResource(R.string.first_run_open), stringResource(R.string.first_run_open_sub), true, onOpen)
                 Choice(QaflIcons.Plus, stringResource(R.string.first_run_create), stringResource(R.string.first_run_create_sub), false, onCreate)
                 Choice(QaflIcons.Info, stringResource(R.string.first_run_howto), stringResource(R.string.first_run_howto_sub), false, onHowTo)
             }
-            Spacer(Modifier.height(m.space28))
             Text(
                 stringResource(R.string.skeleton_line),
                 style = t.bodySmall,
                 color = c.textSecondary,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = m.space20),
             )
         }
     }
@@ -141,14 +153,10 @@ private fun Choice(icon: ImageVector, title: String, subtitle: String, primary: 
     val c = Qafl.colors
     val t = Qafl.type
     val m = Qafl.metrics
-    val shape = RoundedCornerShape(m.radiusCard)
     Row(
         Modifier
             .fillMaxWidth()
-            .focusRing(m.radiusCard)
-            .clip(shape)
-            .background(if (primary) c.tint else c.card)
-            .border(if (primary) m.borderStrong else m.borderThin, if (primary) c.accent else c.hairline, shape)
+            .focusRing(m.radiusRow)
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = m.choiceHeight)
             .padding(horizontal = m.space16, vertical = m.space14),

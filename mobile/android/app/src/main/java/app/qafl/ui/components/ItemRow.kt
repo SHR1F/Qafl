@@ -31,49 +31,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.core.ItemSummary
+import app.qafl.ui.theme.DefaultQaflMetrics
 import app.qafl.ui.theme.Qafl
 
 /**
- * One row of a grouped card drawn as its own lazy item: the card's border and corners
- * appear only on the first and last rows, so a long list scrolls as one card.
+ * One row of a [GroupCard] drawn as its own lazy item, so a long list scrolls as one block: round
+ * corners at the ends, a thin gap above every row but the first.
  */
-fun Modifier.groupedRow(first: Boolean, last: Boolean, card: Color, line: Color): Modifier {
-    val r = 20.dp
-    return this
-        .clip(
-            RoundedCornerShape(
-                topStart = if (first) r else 0.dp,
-                topEnd = if (first) r else 0.dp,
-                bottomStart = if (last) r else 0.dp,
-                bottomEnd = if (last) r else 0.dp,
-            ),
-        )
-        .background(card)
-        .drawBehind {
-            val stroke = 1.dp.toPx()
-            val radius = r.toPx()
-            val top = if (first) stroke / 2 else -radius * 2
-            val bottom = if (last) size.height - stroke / 2 else size.height + radius * 2
-            drawRoundRect(
-                color = line,
-                topLeft = Offset(stroke / 2, top),
-                size = Size(size.width - stroke, bottom - top),
-                cornerRadius = CornerRadius(radius),
-                style = Stroke(stroke),
-            )
-        }
-}
+fun Modifier.groupedRow(first: Boolean, last: Boolean, card: Color): Modifier = this
+    .padding(top = if (first) 0.dp else DefaultQaflMetrics.rowGap)
+    .clip(rowShape(first, last))
+    .background(card)
 
 /** The label for an item's copy button: "Copy password", "Copy card number", … */
 @Composable
@@ -92,12 +66,10 @@ fun ItemRow(
     onLongPress: () -> Unit,
     onCopy: () -> Unit,
     modifier: Modifier = Modifier,
-    showDivider: Boolean = false,
 ) {
     val c = Qafl.colors
     val t = Qafl.type
     Column(modifier) {
-        if (showDivider) RowDivider()
         Row(
             Modifier
                 .fillMaxWidth()

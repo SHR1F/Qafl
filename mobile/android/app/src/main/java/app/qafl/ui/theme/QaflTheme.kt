@@ -44,9 +44,9 @@ data class QaflColors(
     val screen: Color,
     /** Grouped lists, search, chips, bottom bar. */
     val card: Color,
-    /** Bottom sheets. */
+    /** Bottom sheets: the screen's own colour, so the groups on them read the same. */
     val sheet: Color,
-    /** The bottom bar: a step off the screen background, no line above it. */
+    /** The bottom bar: the screen's own colour, no line above it. */
     val container: Color,
     /** Search pills and segmented tracks (a filled field on the screen background). */
     val field: Color,
@@ -99,6 +99,54 @@ data class QaflColors(
     val scrim: Color,
 )
 
+/**
+ * The locked door and everything that is part of the lock: Unlock, the first screen, the closed
+ * logo (DESIGN.md §18). The brand's own colours, so they ignore the chosen accent.
+ */
+@Immutable
+data class DoorColors(
+    val surface: Color,
+    /** Buttons and chips on the door. */
+    val raised: Color,
+    val text: Color,
+    /** Quieter words on the door. */
+    val soft: Color,
+    /** The bolt over the two dots; also the one bright button on the door. */
+    val bolt: Color,
+    val onBolt: Color,
+    /** The two dots of the ق, and the ring around the field you type in. */
+    val pin: Color,
+    /** The password field: the same cream paper in both themes. */
+    val field: Color,
+    val fieldText: Color,
+    val fieldHint: Color,
+    /** The open arrow inside the field. */
+    val go: Color,
+    val onGo: Color,
+    val error: Color,
+    val errorRing: Color,
+)
+
+private val lightDoor = DoorColors(
+    surface = Color(0xFF0A4A40),
+    raised = Color(0xFF12604F),
+    text = Color.White,
+    soft = Color(0xFFD5F2E7),
+    bolt = Color(0xFF5FE0BD),
+    onBolt = Color(0xFF04261C),
+    pin = Color(0xFF7CF0D0),
+    field = Color(0xFFFFFDF9),
+    fieldText = Color(0xFF1F1B16),
+    fieldHint = Color(0xFF5E574D),
+    go = Color(0xFF007866),
+    onGo = Color.White,
+    error = Color(0xFFFFC6BE),
+    errorRing = Color(0xFFFF9C8F),
+)
+private val darkDoor = lightDoor.copy(surface = Color(0xFF0B3D35), raised = Color(0xFF14564A))
+
+fun doorColors(dark: Boolean): DoorColors = if (dark) darkDoor else lightDoor
+
 /** One of the six curated desktop accents (DESIGN.md §16). */
 enum class QaflAccent { Teal, Blue, Indigo, Violet, Berry, Graphite }
 
@@ -133,9 +181,9 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             isDark = false,
             screen = Color(0xFFF7F4EE),
             card = Color(0xFFFFFDF9),
-            sheet = Color(0xFFFFFDF9),
-            container = Color(0xFFF0EBE2),
-            field = Color(0xFFECE6DB),
+            sheet = Color(0xFFF7F4EE),
+            container = Color(0xFFF7F4EE),
+            field = Color(0xFFEFE9DF),
             hairline = Color(0xFFE8E1D5),
             strong = Color(0xFFD3C8B6),
             inputBorder = Color(0xFF857B6C),
@@ -145,11 +193,11 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             onAccent = a.onAccent,
             tint = a.tint,
             tintText = a.tintText,
-            attention = Color(0xFFFBF2DE),
-            attentionText = Color(0xFF8F5B00),
-            danger = Color(0xFFC23434),
+            attention = Color(0xFFFBEFD3),
+            attentionText = Color(0xFF7A4B00),
+            danger = Color(0xFFA6261C),
             onDanger = Color.White,
-            disabledContainer = Color(0xFFF1ECE3),
+            disabledContainer = Color(0xFFEFE9DF),
             disabledContent = Color(0xFF857B6C),
             brass = Color(0xFF8A6A28),
             toast = Color(0xFF1F1B16),
@@ -170,10 +218,10 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             isDark = true,
             screen = Color(0xFF0D1919),
             card = Color(0xFF122121),
-            sheet = Color(0xFF182A2A),
-            container = Color(0xFF102020),
-            field = Color(0xFF182A2A),
-            hairline = Color(0xFF203434),
+            sheet = Color(0xFF0D1919),
+            container = Color(0xFF0D1919),
+            field = Color(0xFF1E3333),
+            hairline = Color(0xFF223737),
             strong = Color(0xFF2E4545),
             inputBorder = Color(0xFF6F837F),
             text = Color(0xFFE6EEEC),
@@ -182,11 +230,11 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             onAccent = a.onAccent,
             tint = a.tint,
             tintText = a.tintText,
-            attention = Color(0xFF3B2A14),
+            attention = Color(0xFF33290F),
             attentionText = Color(0xFFF2C14E),
-            danger = Color(0xFFF47C7C),
+            danger = Color(0xFFF6A29A),
             onDanger = Color(0xFF0D1919),
-            disabledContainer = Color(0xFF1B2E2E),
+            disabledContainer = Color(0xFF1E3333),
             disabledContent = Color(0xFF6F837F),
             brass = Color(0xFFCDB27A),
             toast = Color(0xFFE6EEEC),
@@ -205,19 +253,19 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
     }
 }
 
-/** The desktop tile palette (DESIGN.md §18), solid on the phone (MOBILE.md §3.3). */
+/** The tile palette, the same eight pairs as on the desktop (DESIGN.md §18, MOBILE.md §3.3). */
 @Immutable
 data class TileColors(val background: Color, val letter: Color)
 
 private val lightTiles = listOf(
-    TileColors(Color(0xFF0F5566), Color.White), // lagoon
-    TileColors(Color(0xFF194D7F), Color.White), // blue
-    TileColors(Color(0xFF393E88), Color.White), // indigo
-    TileColors(Color(0xFF5B3A8A), Color.White), // violet
-    TileColors(Color(0xFF822F63), Color.White), // pink
-    TileColors(Color(0xFF8A2E28), Color.White), // red
-    TileColors(Color(0xFF7A3D0C), Color.White), // orange
-    TileColors(Color(0xFF2F5A26), Color.White), // green
+    TileColors(Color(0xFFCBE6EE), Color(0xFF0F5566)), // lagoon
+    TileColors(Color(0xFFD8E8F9), Color(0xFF194D7F)), // blue
+    TileColors(Color(0xFFE0E5FB), Color(0xFF393E88)), // indigo
+    TileColors(Color(0xFFEEE5FA), Color(0xFF5B3A8A)), // violet
+    TileColors(Color(0xFFF8E3EF), Color(0xFF822F63)), // pink
+    TileColors(Color(0xFFFADCD8), Color(0xFF8A2E28)), // red
+    TileColors(Color(0xFFFCDFC6), Color(0xFF7A3D0C)), // orange
+    TileColors(Color(0xFFDCEFD6), Color(0xFF2F5A26)), // green
 )
 
 private val darkTiles = listOf(
@@ -275,7 +323,7 @@ private fun materialScheme(c: QaflColors): ColorScheme {
 
 /**
  * Qafl's theme: identity C colours mapped into Material 3 (no dynamic colour, MOBILE.md §3.1)
- * and IBM Plex type (§3.2).
+ * and Qafl's own fonts (§3.2).
  */
 @Composable
 fun QaflTheme(
@@ -317,6 +365,8 @@ object Qafl {
         @Composable get() = LocalQaflColors.current
     val type: QaflType
         @Composable get() = qaflType()
+    val door: DoorColors
+        @Composable get() = doorColors(LocalQaflColors.current.isDark)
     val metrics: QaflMetrics
         @Composable get() = LocalQaflMetrics.current
     val reducedMotion: Boolean

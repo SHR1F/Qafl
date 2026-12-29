@@ -58,7 +58,6 @@ data class QaflMetrics(
     val screenVertical: Dp = 12.dp,
     val sheetHorizontal: Dp = 16.dp,
     val sheetBottom: Dp = 24.dp,
-    val rowDividerStart: Dp = 66.dp,
 
     // Corner radii.
     val radiusXs: Dp = 3.dp,
@@ -70,10 +69,16 @@ data class QaflMetrics(
     val radiusBanner: Dp = 14.dp,
     val radiusInput: Dp = 16.dp,
     val radiusButton: Dp = 16.dp,
+    /** The cut between two grouped rows, and their inner corners. */
+    val rowGap: Dp = 3.dp,
+    val radiusRow: Dp = 7.dp,
+    /** The bolt: nearly square where it starts, round where it ends (the one main button, the door's field). */
+    val radiusBolt: Dp = 12.dp,
+    val radiusBoltField: Dp = 18.dp,
     val radiusChip: Dp = 18.dp,
     val radiusField: Dp = 18.dp,
     val radiusTileHero: Dp = 18.dp,
-    val radiusCard: Dp = 20.dp,
+    val radiusCard: Dp = 22.dp,
     val radiusViewfinder: Dp = 22.dp,
     val radiusTileLarge: Dp = 23.dp,
     val radiusToast: Dp = 23.dp,
@@ -103,9 +108,10 @@ data class QaflMetrics(
     val crestSheet: Dp = 42.dp,
     val tileSizeHero: Dp = 64.dp,
     val tileLargeThreshold: Dp = 70.dp,
-    val crestHero: Dp = 72.dp,
+    val doorMarkMin: Dp = 64.dp,
+    val doorMarkMax: Dp = 200.dp,
     val tileSizeLarge: Dp = 76.dp,
-    val crestFirstRun: Dp = 78.dp,
+    val doorMarkFirstRun: Dp = 150.dp,
     val qrSize: Dp = 232.dp,
 
     // Touch targets & component heights.
@@ -117,7 +123,7 @@ data class QaflMetrics(
     val squareButtonInner: Dp = 44.dp,
     val toastHeight: Dp = 46.dp,
     val toastElevation: Dp = 12.dp,
-    val buttonHeight: Dp = 52.dp,
+    val buttonHeight: Dp = 54.dp,
     val searchHeight: Dp = 52.dp,
     val inputHeight: Dp = 56.dp,
     val sheetActionHeight: Dp = 56.dp,
@@ -144,6 +150,8 @@ data class QaflMetrics(
     val motionToastMs: Int = 120,
     val motionCardMs: Int = 200,
     val motionScreenMs: Int = 250,
+    val motionBoltMs: Int = 420,
+    val motionBreathMs: Int = 900,
     val motionShakeStepMs: Int = 40,
 )
 

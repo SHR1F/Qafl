@@ -30,7 +30,7 @@ On a desktop, people manage a vault. On a phone, they mostly **find one item and
 
 ## 3. Look and feel
 
-The phone takes the identity C colours from the desktop and gives them more room: large titles, generous spacing, grouped cards, and the two or three actions people need on each screen as real buttons. The aim is the quality of the best phone apps, made recognisably Qafl by its colours, tiles, crest and lattice.
+The phone takes the identity C colours from the desktop and gives them more room: large titles, generous spacing, grouped cards, and the two or three actions people need on each screen as real buttons. The aim is the quality of the best phone apps, made recognisably Qafl by its door: the deep green unlock screen, the big ق with its bolt, the bolt-shaped main button and the cut-corner tiles (`DESIGN.md` §18).
 
 ### 3.1 Colours
 The identity C tokens from `DESIGN.md` §18, unchanged: **warm sand** (light) and **night teal** (dark), teal accent `#007866` / `#2CC9A0`, brass only for favorite stars, and the danger/warning colours. They are mapped into a Material 3 `ColorScheme` in one file, `QaflTheme.kt`.
@@ -38,14 +38,17 @@ The identity C tokens from `DESIGN.md` §18, unchanged: **warm sand** (light) an
 | Role | Light | Dark | Used for |
 |---|---|---|---|
 | Screen | `#F7F4EE` | `#0D1919` | Background |
-| Card | `#FFFDF9` | `#122121` | Grouped lists, search, chips, bottom bar |
-| Sheet | `#FFFDF9` | `#182A2A` | Bottom sheets (autofill, quick actions) |
-| Hairline | `#E8E1D5` | `#203434` | Card borders, dividers |
+| Card | `#FFFDF9` | `#122121` | The rows of a group, chips, the quick actions |
+| Sheet, bottom bar | `#F7F4EE` | `#0D1919` | The screen's own colour, so groups read the same everywhere |
+| Field | `#EFE9DF` | `#1E3333` | Search and quiet buttons |
+| Door | `#0A4A40` | `#0B3D35` | Unlock and the top of the first screen; words on it `#FFFFFF`, quieter `#D5F2E7` |
+| Bolt / pins | `#5FE0BD` / `#7CF0D0` | same | The mark on the door, and the one bright button on it |
+| Hairline | `#E8E1D5` | `#223737` | Edges of sheets, menus and fields only. Groups have no border and no divider |
 | Input border | `#857B6C` | `#6F837F` | Text fields you type into (4.1:1, ≥ 3:1 required) |
 | Text / secondary | `#1F1B16` / `#5E574D` | `#E6EEEC` / `#9DB1AD` | |
 | Accent / on accent | `#007866` / `#FFFFFF` | `#2CC9A0` / `#04261C` | Primary button, Fill, + button, active tab text |
 | Tint / tint text | `#DDF1E9` / `#0A5C4E` | `#16382F` / `#A7F0D6` | Active tab pill, best match, reassurance notes, row copy icons |
-| Attention / its text | `#FBF2DE` / `#8F5B00` | `#3B2A14` / `#F2C14E` | "Needs attention" card, a code about to change |
+| Attention / its text | `#FBEFD3` / `#7A4B00` | `#33290F` / `#F2C14E` | "Needs attention" card, a code about to change |
 | Toast / its text | `#1F1B16` / `#F7F4EE` | `#E6EEEC` / `#0D1919` | "Code copied" (inverted, so it stands out on any screen) |
 | Selected chip | text colour fill, screen-colour label | same | The active filter chip |
 
@@ -53,32 +56,36 @@ The identity C tokens from `DESIGN.md` §18, unchanged: **warm sand** (light) an
 - **Measured** (the formula of `contrast_check.py`): every text pair is at least 5.15:1 (attention text on its card, light); white letters on tiles 8.0–9.5:1; the toast 15.6 / 15.2:1, its secondary part 8.6 / 6.6:1; ink on accent 5.4 / 7.7:1; the input border 4.1 / 4.1:1 on its card. `contrast_check.py` gains these pairs and runs in CI.
 
 ### 3.2 Type
-- **IBM Plex Sans** and **IBM Plex Sans Arabic** for the whole interface, **IBM Plex Mono** for passwords and codes. They are bundled in the app (OFL 1.1, files unmodified, about 1.3 MB), so Qafl looks the same on every phone instead of taking the phone maker's font. Plex is already Qafl's desktop greeting face (§18).
+- **Qafl's own font set**, the same as the desktop (`DESIGN.md` §3): Qafl UI and Qafl Arabic for the interface, Qafl Display for titles, Qafl Code for passwords and codes. They are bundled in the app (OFL 1.1), so Qafl looks the same on every phone instead of taking the phone maker's font.
 - Secrets and codes: always left-to-right; codes shown as `482 913`; revealed passwords grouped in blocks of 4.
 - Sizes follow the user's Android font scale up to 200%. Nothing may clip at 200%: long titles wrap to two lines, then end in an ellipsis.
 
 | Style | Size / line | Weight | Use |
 |---|---|---|---|
-| Large title | 32 / 38 sp, −0.6 tracking | SemiBold | Tab titles (Codes, Safety) |
-| Hero | 28–30 / 36 sp, −0.4 tracking | SemiBold | Item name, vault name on unlock |
-| Screen title | 22 / 28 sp | SemiBold | Vault name in the top bar |
+| Large title | 30 / 40 sp, no tracking | Display SemiBold | Tab titles (Codes, Safety) |
+| Hero | 26 / 36 sp, no tracking | Display SemiBold | First screen, the pages behind Safety |
+| Item title | 23 / 32 sp | Display SemiBold | The item's name |
+| Screen title | 20 / 28 sp | Display SemiBold | Vault name in the top bar and on the door |
 | Body | 16 / 24 sp | Medium for titles, Regular for values | List rows, fields |
 | Label | 13 / 18 sp | SemiBold | Section labels ("Recently used"), field labels (Regular) |
 | Caption | 13 / 18 sp | Regular | Usernames in lists, metadata |
-| Code | 24–26 sp | Plex Mono Medium | One-time codes |
+| Code | 24–26 sp | Qafl Code Medium | One-time codes |
 | Secret | 18 sp, +2.5 tracking | Regular | Hidden password dots |
 
 ### 3.3 Shape and spacing
 - **Grid:** 4 dp. Spacing: 4, 8, 12, 16, 20, 24, 32. Screen margins 20 dp (24 dp from 600 dp width).
 - **Touch targets:** at least 44 × 44 dp drawn, 48 × 48 dp touch area, always.
-- **Corners:** chips 18, fields and buttons 16–18, cards 20, sheets 30 (top corners), icon buttons 14, tiles 12 (40 dp) or 23 (76 dp). The + button is a 60 dp rounded square (20).
-- **Letter tiles:** solid tiles from the desktop tile palette (§18): in light, the palette's deep tone with a white letter; in dark, the dark tile with its light letter. Same hue for the same item on desktop and phone. Site logos are not fetched in 1.0 (that would be a network call).
-- **Elevation:** no shadows on cards. Only the + button and the toast have a soft shadow, and sheets sit on a scrim.
-- **The crest (the logo):** the real Qafl logo, drawn from the only master, `docs/design/qafl-logo/qafl-app.svg`: the hand-drawn ق on the brand green tile (`#0B7F63`, corner 58 of 256, mark at 86 %). It is artwork, never the letter typed in a font, and it keeps the brand green whatever accent is chosen. 36 dp in the top bar, 42 dp on the sheets, 78 dp on Unlock and first run; at 24 dp and below the small version (`qafl-tray-dark-unlocked.svg`, inset tile) is used, as in the inline autofill chips. The launcher icon (round and themed) is the same tile and mark. In code: `Crest()` and `R.drawable.qafl_logo`; `LogoGuardTest` fails if the letter is typed as a logo again.
-- **The mashrabiya lattice (L1, the turned-wood grid):** only behind the top of the unlock screen and empty states, faded out before any text. Never behind lists or secrets, and never a star motif (§18).
+- **Corners:** group 22 outside and 7 between its rows, sheets 30 (top corners), fields and quiet buttons 16, icon buttons 14.
+- **Groups:** rows of one group are cut apart by a 3 dp gap, with no border and no divider. In code: `GroupCard`, or `groupedRow` for a long lazy list. A row hidden by a condition leaves no gap.
+- **The main button is a bolt:** 12 dp corners at the start and a full round end, so it mirrors in Arabic. One filled button per screen. In code: `boltShape()`, and `QaflButton` uses it when `primary`.
+- **Letter tiles:** an octagon (corners cut at 24 %) in the same soft colours as the desktop: a pale tile with a deep letter in light, a deep tile with a pale letter in dark. The same item has the same hue on every device. In code: `TileShape`.
+- **Elevation:** no shadows on groups. Only the + button and the toast have a soft shadow, and sheets sit on a scrim.
+- **The crest (the logo):** the real Qafl logo, drawn from the only master, `docs/design/qafl-logo/qafl-app.svg`: the hand-drawn ق on the brand green tile (`#0B7F63`, corner 58 of 256), with two mint pins for its dots. It is artwork, never the letter typed in a font, and it keeps the brand green whatever accent is chosen. 36 dp in the top bar and 42 dp on the sheets; at 24 dp and below the small version (`qafl-app-small.svg`) is used, as in the inline autofill chips. The launcher icon (round and themed) is the same tile and mark. In code: `Crest()` and `R.drawable.qafl_logo`; `LogoGuardTest` fails if the letter is typed as a logo again.
+- **The mark on the door:** the ق without its tile, 64 to 200 dp by the room there is: pins free = open, the bolt over one pin = working, the bolt over both = locked. In code: `DoorMark(Bolt.…)`; `LogoGuardTest` compares its numbers with the artwork.
+- **The mashrabiya lattice (L1, the turned-wood grid):** on the door at 5 % and behind empty states, faded out downwards. Never behind lists or secrets, and never a star motif (§18).
 
 ### 3.4 Motion
-The desktop policy (§14) applies: controls react immediately and nothing decorative moves. Allowed: Android's own screen and sheet transitions (including **predictive back**), the unlock error shake (200 ms), the toast fading in and out (120 ms), and the code countdown rings, which move because they carry information. All of it stops when Android's "Remove animations" is on.
+The desktop policy (§14) applies: controls react immediately and nothing decorative moves. Allowed: the bolt sliding when the lock's state changes (420 ms) and breathing while the key is worked out, Android's own screen and sheet transitions (including **predictive back**), the unlock error shake (200 ms), the toast fading in and out (120 ms), and the code countdown rings, which move because they carry information. All of it stops when Android's "Remove animations" is on.
 
 ### 3.5 Right-to-left
 Every screen mirrors in Arabic: the back arrow, chevrons, tiles at the start edge, chip order, the tab order, the + button's side. Emails, usernames, network names, codes, URLs and card numbers stay left-to-right inside the mirrored layout. Every screen gets an Arabic screenshot test (§10).
@@ -103,11 +110,12 @@ Settings                                 Vault switcher (tap the vault name)
 ## 5. Screens
 
 ### 5.1 Unlock
-- Top: the lattice, fading out above the crest (78 dp). Then the vault name as a hero ("Personal") and its state: "Updated 2 min ago · Google Drive".
-- Middle: a **136 dp biometric button** with a tint halo, "Touch to unlock" and "Your vault stays encrypted on this phone". The system biometric prompt also opens on its own when the screen appears.
-- Bottom, always visible: the **master password field** with a lock icon and an accent arrow button inside it (Enter works too), and "Switch vault".
-- A key file row appears under the field only for a vault that uses one.
-- While the key is being derived, the arrow becomes a spinner and the field is disabled. This is the user's KDF setting and the only wait in the app.
+- The whole screen is **the door**: deep green in both themes, the lattice at 5 %.
+- **Top:** the vault's name (tap: another vault) and its state, "Updated 2 min ago · Google Drive".
+- **Middle:** the big ق, its bolt closed. It shrinks to give the keyboard room and never leaves.
+- **Bottom:** one cream **master password field** shaped like the bolt, with a round arrow button inside its end (Enter works too). The keyboard opens at once. Under it one line that never changes height: what to know, "Opening…", or the error. Then **Fingerprint** and **Key file**.
+- The system fingerprint prompt also opens on its own when the screen appears.
+- While the key is worked out the bolt is half drawn and breathes, the arrow becomes a spinner and the field is disabled. This is the user's KDF setting and the only wait in the app.
 - A wrong password shakes the field and shows "That password doesn't open this vault."
 
 ### 5.2 Vault (the main tab)
@@ -116,7 +124,7 @@ In order:
 2. **Search**, 52 dp, "Search 214 items". Setting: *Open the keyboard on Vault* (off by default).
 3. **Filter chips:** All, Logins, Cards, Passkeys, Notes, Wi-Fi, then the other types the vault has. One chip at a time; the active one is filled with the text colour.
 4. **Needs attention card** (only when something needs fixing): "3 passwords need attention · 2 reused · 1 weak". It opens Safety.
-5. **Recently used** and **Favorites** as grouped cards. Each row: tile, title, username (or the type's main field), and a **copy button** that copies the password (or the type's main secret). Dividers start after the tile.
+5. **Recently used** and **Favorites** as grouped cards. Each row: tile, title, username (or the type's main field), and a **copy button** that copies the password (or the type's main secret). Rows of a group are cut apart by a 2 dp gap, with no lines.
 - While the search field has text, results replace the sections, with the same matching as desktop: titles, usernames, URLs, tags and notes; case- and accent-insensitive; Arabic normalised (alef forms, taa marbuta, tashkeel). A secret field is never searched.
 - **Long-press a row:** quick sheet with Copy username, Copy password, Copy code, Open website, Favorite.
 
@@ -124,14 +132,14 @@ In order:
 - **Top bar:** back; the brass **star** and **Edit** on the trailing side.
 - **Hero:** the 76 dp tile, the name (28 sp), then "Last used today" and the folder chip.
 - **Two buttons:** **Copy password** (primary) and **Open site** (secondary). For other types the pair changes: Card → Copy number / Copy code; Wi-Fi → Copy password / Show QR code; Note → Copy note / Edit. No type offers Share: a secret never goes to the share sheet.
-- **Fields card:** Username (copy), Password with a strength word and eye toggle, One-time code (Plex Mono 26 sp, a countdown ring; tap copies), Passkey ("Saved for github.com"), Website. Tapping any row copies it. **Long-press the password** opens Large type: full screen, grouped in 4s, with a character index under each group.
+- **Fields card:** Username (copy), Password with a strength word and eye toggle, One-time code (Qafl Code 26 sp, a countdown ring; tap copies), Passkey ("Saved for github.com"), Website. Tapping any row copies it. **Long-press the password** opens Large type: full screen, grouped in 4s, with a character index under each group.
 - **Reassurance note** in tint: "Strong and unique: used nowhere else in your vault". When there is a problem, the same place shows it in the attention colours with a Fix button.
 - Then notes, attachments (open through the share sheet after a warning that the file leaves Qafl), and dates. **⋯ in the top bar:** Duplicate, Move to folder, Password history, Delete (last, danger red).
 - Type fields (card, Wi-Fi, identity and so on) use the desktop names, labels and protected flags. Wi-Fi gets **Show QR code** for guests (the standard `WIFI:` format, made on the phone).
 
 ### 5.4 Codes
 - Large title "Codes", a **scan** button (add a code from a QR code with the camera; the camera image never leaves the phone and is not stored), and "Tap a code to copy it. A new code every 30 seconds."
-- A search field, then one grouped card with every item that has a one-time code: tile, the item name in small text, **the code large in Plex Mono**, and a countdown ring with the seconds left.
+- A search field, then one grouped card with every item that has a one-time code: tile, the item name in small text, **the code large in Qafl Code**, and a countdown ring with the seconds left.
 - In the last 5 seconds the code and its ring turn to the attention colour, and tapping copies the **next** code.
 - Steam codes (5 characters) show as they are.
 - **Copy feedback** everywhere is the **toast**: a pill above the bottom bar, "✓ Code copied · clears in 30 s".
@@ -158,7 +166,7 @@ Short, in this order:
 - **About:** version, licences, verify release.
 
 ### 5.8 First run
-Three large choices on a lattice background:
+The top half is the door with the closed ق and the title; under it one group of three choices:
 - **Open my vault**, which opens the Android file picker.
 - **Create a new vault.** This asks for a name, a place and a master password with a strength meter, like desktop §15. It uses Argon2id with a 64 MiB memory cost, iterations measured on the phone for about one second, and ChaCha20, which KeePassXC opens without change.
 - **How do I get my vault onto this phone?** This explains putting the vault in Google Drive, Dropbox or OneDrive from Qafl desktop, then choosing it here.
@@ -222,7 +230,7 @@ The phone writes the same file that a desktop may change at the same time. Every
 | Milestone | Contents | Done when |
 |---|---|---|
 | **M1 · Core and skeleton** | `qafl-core`: merge, search with Arabic normalisation, TOTP (RFC 6238 and Steam), the password generator, the domain/app index, the Argon2 memory check. `qafl-ffi` with UniFFI. `mobile/android` Gradle project, theme, CI (Rust tests, Kotlin unit tests, a debug APK build). | CI green. An instrumented test opens a KeePassXC fixture through the bindings. |
-| **M2 · Read and copy** | First run, open from file picker, unlock (password, key file, biometric), Vault tab with search and chips, item page, Codes tab, copy with toast, Large type, Wi-Fi QR, auto-lock, Settings, light/dark/Arabic, bundled Plex fonts. | All screens match the mockups. Screenshot tests pass in light, dark and Arabic. Speed budgets (§10) are met. |
+| **M2 · Read and copy** | First run, open from file picker, unlock (password, key file, biometric), Vault tab with search and chips, item page, Codes tab, copy with toast, Large type, Wi-Fi QR, auto-lock, Settings, light/dark/Arabic, bundled fonts. | All screens match the mockups. Screenshot tests pass in light, dark and Arabic. Speed budgets (§10) are met. |
 | **M3 · Autofill** | The autofill service, inline suggestions, the Qafl sheet (locked, several accounts, search), app linking with Digital Asset Links, the save prompt. | The fill test matrix passes: the top 20 apps from a fixed list, Chrome, Firefox and Samsung Internet, on Android 9, 11, 14 and the newest. |
 | **M4 · Edit and sync** | Edit, new item, all item types, the generator, the save pipeline with merge, the offline copy. | Merge corpus equals KeePassXC. A conflict test (desktop and phone edit the same vault) loses nothing. |
 | **M5 · Release 1.0** | Safety tab, QR scanning for new codes, a passkey provider (Android 14+, KeePassXC's `KPEX_PASSKEY_*` format, so passkeys work on desktop too), polish, store listing. | Signed release on GitHub (with the Ed25519 `SHA256SUMS`) and Google Play internal testing. |
@@ -250,7 +258,7 @@ The owner must create the Android **app signing key** (an upload keystore) befor
 
 1. Android first, minimum Android 9. iOS later with the same design.
 2. Four tabs: Vault, Codes, Safety, Settings. Codes is a tab so Qafl can replace an authenticator app.
-3. Identity C colours only: no dynamic colour. IBM Plex bundled for every language, so Qafl looks the same on every phone.
+3. Identity C colours only: no dynamic colour. Qafl's own fonts bundled for every language, so Qafl looks the same on every phone.
 4. Solid letter tiles from the desktop palette; no site logos, breach checks or direct cloud APIs in 1.0, so 1.0 makes **no network calls at all**.
 5. Autofill opens a Qafl sheet over the app whenever a single tap isn't enough.
 6. Screenshots are off by default. Biometric unlock asks for the master password every 14 days by default.

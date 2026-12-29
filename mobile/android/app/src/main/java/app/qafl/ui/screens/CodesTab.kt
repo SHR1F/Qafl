@@ -20,7 +20,6 @@ package app.qafl.ui.screens
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -240,7 +239,6 @@ private fun CodeCard(
             .focusRing(m.radiusCard)
             .clip(shape)
             .background(c.card)
-            .border(m.borderThin, c.hairline, shape)
             .tapRow(onClick = onCopy, label = stringResource(R.string.copy_code))
             .heightIn(min = m.choiceHeight)
             .padding(start = m.space16, end = m.space12, top = m.space12, bottom = m.space12)

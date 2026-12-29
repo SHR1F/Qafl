@@ -216,7 +216,7 @@ private fun LazyListScope.createPart(state: PasskeyUiState, onChoose: (String?) 
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(if (selected) c.tint else c.sheet)
+                .background(if (selected) c.tint else c.card)
                 .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.hairline, RoundedCornerShape(18.dp))
                 .selectable(selected = selected, role = Role.RadioButton) { onChoose(choice.itemId) }
                 .heightIn(min = 64.dp)

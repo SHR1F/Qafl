@@ -95,7 +95,7 @@ fun QaflNavBar(selected: Tab, settingsBadge: Boolean = false, onSelect: (Tab) ->
         Triple(Tab.Safety, QaflIcons.ShieldOk, R.string.tab_safety),
         Triple(Tab.Settings, QaflIcons.Gear, R.string.tab_settings),
     )
-    // The bar sits a step off the screen colour, with no line above it (polish guide C).
+    // The bar is the screen's own colour; the page above it is cut off, with no line (DESIGN.md §18).
     Column(Modifier.fillMaxWidth().background(c.container)) {
         Row(
             Modifier

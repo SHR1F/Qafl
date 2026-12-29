@@ -43,8 +43,8 @@ The build runs Rust itself:
 1. `cargoHost` builds `qafl-ffi` for your computer. UniFFI reads it to write
    the Kotlin bindings (`app.qafl.core`), and the JVM tests load it.
 2. `cargoNdk` builds `libqafl_ffi.so` for both phone ABIs.
-3. `copyFonts` copies IBM Plex Sans, Plex Sans Arabic and Plex Mono, and their
-   OFL licence, unmodified from `share/fonts/qafl`.
+3. `copyFonts` copies Qafl's own fonts (made by `docs/design/build_fonts.py`)
+   and their OFL licence, unmodified from `share/fonts/qafl`.
 
 ## Screenshots
 

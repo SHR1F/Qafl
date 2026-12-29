@@ -100,6 +100,28 @@ class ContrastTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** The door (DESIGN.md §18) in both themes: words, field, button, bolt, pins and the error. */
+    @Test
+    fun everyDoorPairPasses() {
+        for (dark in listOf(false, true)) {
+            val d = doorColors(dark)
+            val t = if (dark) "dark door" else "light door"
+            check("$t text", d.text, d.surface, 4.5)
+            check("$t soft words", d.soft, d.surface, 4.5)
+            check("$t error", d.error, d.surface, 4.5)
+            check("$t text on raised", d.text, d.raised, 4.5)
+            check("$t soft words on raised", d.soft, d.raised, 4.5)
+            check("$t words on bolt", d.onBolt, d.bolt, 4.5)
+            check("$t typed text", d.fieldText, d.field, 4.5)
+            check("$t field hint", d.fieldHint, d.field, 4.5)
+            check("$t arrow", d.onGo, d.go, 4.5)
+            check("$t bolt", d.bolt, d.surface, 3.0)
+            check("$t pins", d.pin, d.surface, 3.0)
+            check("$t error ring", d.errorRing, d.surface, 3.0)
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
     @Test
     fun designTableValuesAreUnchanged() {
         val light = qaflColors(false)
@@ -107,12 +129,12 @@ class ContrastTest {
         val table = mapOf(
             "screen" to Pair(light.screen, dark.screen) to (0xFFF7F4EE to 0xFF0D1919),
             "card" to Pair(light.card, dark.card) to (0xFFFFFDF9 to 0xFF122121),
-            "sheet" to Pair(light.sheet, dark.sheet) to (0xFFFFFDF9 to 0xFF182A2A),
-            "hairline" to Pair(light.hairline, dark.hairline) to (0xFFE8E1D5 to 0xFF203434),
+            "sheet" to Pair(light.sheet, dark.sheet) to (0xFFF7F4EE to 0xFF0D1919),
+            "hairline" to Pair(light.hairline, dark.hairline) to (0xFFE8E1D5 to 0xFF223737),
             "input" to Pair(light.inputBorder, dark.inputBorder) to (0xFF857B6C to 0xFF6F837F),
             "accent" to Pair(light.accent, dark.accent) to (0xFF007866 to 0xFF2CC9A0),
             "tint" to Pair(light.tint, dark.tint) to (0xFFDDF1E9 to 0xFF16382F),
-            "attention" to Pair(light.attention, dark.attention) to (0xFFFBF2DE to 0xFF3B2A14),
+            "attention" to Pair(light.attention, dark.attention) to (0xFFFBEFD3 to 0xFF33290F),
             "toast" to Pair(light.toast, dark.toast) to (0xFF1F1B16 to 0xFFE6EEEC),
         )
         for ((named, expected) in table) {
@@ -140,7 +162,7 @@ class ContrastTest {
 
     @Test
     fun arabicTextDropsLetterSpacing() {
-        val base = qaflTypeFor(FontFamily.SansSerif, FontFamily.Monospace)
+        val base = qaflTypeFor(FontFamily.SansSerif, FontFamily.Monospace, FontFamily.SansSerif)
         assertEquals(0.sp, base.largeTitle.letterSpacing)
         assertEquals(0.sp, base.hero.letterSpacing)
         assertEquals(0.sp, base.label.trackedFor("المفضلة").letterSpacing)

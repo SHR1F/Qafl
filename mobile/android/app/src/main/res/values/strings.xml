@@ -231,7 +231,7 @@
     <string name="update_error_install">The update couldn\'t be installed.</string>
     <string name="update_badge_description">Update available</string>
     <string name="verify_later">Compare this build\'s SHA-256 with the signed SHA256SUMS file from Qafl\'s releases page.</string>
-    <string name="licence_intro">Qafl is free software under the GNU General Public License, version 2 or 3. It is based on KeePassXC. IBM Plex is used under the SIL Open Font License, below.</string>
+    <string name="licence_intro">Qafl is free software under the GNU General Public License, version 2 or 3. It is based on KeePassXC. Its fonts are built from Figtree, Vazirmatn, Readex Pro and Atkinson Hyperlegible Mono, under the SIL Open Font License, below.</string>
     <string name="type_login">Login</string>
     <string name="type_note">Secure note</string>
     <string name="type_card">Card</string>

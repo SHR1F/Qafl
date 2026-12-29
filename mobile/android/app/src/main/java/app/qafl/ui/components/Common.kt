@@ -24,8 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +36,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,16 +58,20 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -103,25 +107,28 @@ import app.qafl.ui.theme.trackedFor
  * (DESIGN.md §4, §22). Must be placed before the focusable/clickable modifier in the chain.
  */
 fun Modifier.focusRing(radius: Dp = DefaultQaflMetrics.radiusInput): Modifier =
-    this then FocusRingElement(radius)
+    this then FocusRingElement(RoundedCornerShape(radius))
 
-private data class FocusRingElement(val radius: Dp) : ModifierNodeElement<FocusRingNode>() {
-    override fun create(): FocusRingNode = FocusRingNode(radius)
+/** The same ring around a control whose corners differ (the bolt). */
+fun Modifier.focusRing(shape: Shape): Modifier = this then FocusRingElement(shape)
+
+private data class FocusRingElement(val shape: Shape) : ModifierNodeElement<FocusRingNode>() {
+    override fun create(): FocusRingNode = FocusRingNode(shape)
 
     override fun update(node: FocusRingNode) {
-        if (node.radius != radius) {
-            node.radius = radius
+        if (node.shape != shape) {
+            node.shape = shape
             if (node.isAttached) node.invalidateDraw()
         }
     }
 
     override fun InspectorInfo.inspectableProperties() {
         name = "focusRing"
-        properties["radius"] = radius
+        properties["shape"] = shape
     }
 }
 
-private class FocusRingNode(var radius: Dp) :
+private class FocusRingNode(var shape: Shape) :
     Modifier.Node(),
     FocusEventModifierNode,
     DrawModifierNode,
@@ -145,15 +152,9 @@ private class FocusRingNode(var radius: Dp) :
         if (focused) {
             val accent = currentValueOf(LocalQaflColors).accent
             val stroke = currentValueOf(LocalQaflMetrics).focusRingWidth.toPx()
-            val inset = stroke / 2f
-            val corner = (radius.toPx() - inset).coerceAtLeast(0f)
-            drawRoundRect(
-                color = accent,
-                topLeft = Offset(inset, inset),
-                size = Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(corner, corner),
-                style = Stroke(stroke),
-            )
+            inset(stroke / 2f) {
+                drawOutline(shape.createOutline(size, layoutDirection, this), accent, style = Stroke(stroke))
+            }
         }
     }
 }
@@ -189,17 +190,19 @@ fun DirectionalIcon(
 
 private fun Modifier.mirror(): Modifier = this.graphicsLayer { scaleX = -1f }
 
-/** The solid letter tile (MOBILE.md §3.3): 40 dp with 12 dp corners, or 76 dp with 23. */
+/** The octagon cut from the logo's lattice: the shape of every letter tile (MOBILE.md §3.3). */
+val TileShape: Shape = CutCornerShape(percent = 24)
+
+/** The letter tile (MOBILE.md §3.3). */
 @Composable
 fun LetterTile(letter: String, hue: Int, modifier: Modifier = Modifier, size: Dp = DefaultQaflMetrics.tileSize) {
     val m = Qafl.metrics
     val colors = tileColors(hue, Qafl.colors.isDark)
-    val corner = if (size >= m.tileLargeThreshold) m.radiusTileLarge else m.radiusTile
     val fontSize = with(LocalDensity.current) { (size * if (size >= m.tileLargeThreshold) 0.42f else 0.425f).toSp() }
     Box(
         modifier
             .size(size)
-            .clip(RoundedCornerShape(corner))
+            .clip(TileShape)
             .background(colors.background)
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
@@ -215,34 +218,50 @@ fun LetterTile(letter: String, hue: Int, modifier: Modifier = Modifier, size: Dp
     }
 }
 
-/** A grouped card: card colour, hairline border, 20 dp corners, no shadow. */
+/**
+ * Rows that belong together: one quiet block with round outer corners, cut into segments by thin
+ * gaps instead of lines (DESIGN.md §5). Every child is one row; a child that draws nothing (a row
+ * hidden by a condition) leaves no gap.
+ */
 @Composable
-fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val c = Qafl.colors
+fun GroupCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val m = Qafl.metrics
-    val shape = RoundedCornerShape(m.radiusCard)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.card)
-            .border(m.borderThin, c.hairline, shape),
-        content = content,
-    )
+    val fill = Qafl.colors.card
+    var heights by remember { mutableStateOf(emptyList<Int>()) }
+    val behind = Modifier.drawBehind {
+        val gap = m.rowGap.roundToPx()
+        var y = 0f
+        heights.forEachIndexed { i, height ->
+            val row = rowShape(first = i == 0, last = i == heights.lastIndex)
+                .createOutline(Size(size.width, height.toFloat()), layoutDirection, this)
+            translate(top = y) { drawOutline(row, fill) }
+            y += height + gap
+        }
+    }
+    Layout(content, modifier.fillMaxWidth().then(behind)) { measurables, constraints ->
+        val rows = measurables.map { it.measure(constraints.copy(minHeight = 0)) }.filter { it.height > 0 }
+        heights = rows.map { it.height }
+        val gap = m.rowGap.roundToPx()
+        val height = rows.sumOf { it.height } + gap * (rows.size - 1).coerceAtLeast(0)
+        layout(constraints.maxWidth, height.coerceAtLeast(constraints.minHeight)) {
+            var y = 0
+            rows.forEachIndexed { i, row ->
+                row.placeWithLayer(0, y) {
+                    shape = rowShape(first = i == 0, last = i == rows.lastIndex)
+                    clip = true
+                }
+                y += row.height + gap
+            }
+        }
+    }
 }
 
-/** The divider between rows, starting after the tile ([start] from the card edge). */
-@Composable
-fun RowDivider(start: Dp = DefaultQaflMetrics.rowDividerStart) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = start)
-            .height(m.borderThin)
-            .background(c.hairline),
-    )
+/** The corners of one row in a group: round at the group's ends, a small cut between rows. */
+fun rowShape(first: Boolean, last: Boolean): RoundedCornerShape {
+    val m = DefaultQaflMetrics
+    val top = if (first) m.radiusCard else m.radiusRow
+    val bottom = if (last) m.radiusCard else m.radiusRow
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
 
 /** A section label above a card ("Recently used"). */
@@ -448,7 +467,15 @@ fun GhostIconButton(
     }
 }
 
-/** Primary (accent) or secondary (card) button, 52 dp tall, 16 dp corners. */
+/** The bolt: nearly square where it starts, round where it ends. The one main button of a screen has it. */
+@Composable
+fun boltShape(start: Dp = Qafl.metrics.radiusBolt): Shape {
+    val lead = CornerSize(start)
+    val end = CornerSize(percent = 50)
+    return RoundedCornerShape(topStart = lead, topEnd = end, bottomEnd = end, bottomStart = lead)
+}
+
+/** The main button (accent, shaped like the bolt) or a quiet one (a filled field colour), 54 dp tall. [onDoor]: on the deep green door. */
 @Composable
 fun QaflButton(
     text: String,
@@ -458,29 +485,32 @@ fun QaflButton(
     primary: Boolean = true,
     enabled: Boolean = true,
     loading: Boolean = false,
+    onDoor: Boolean = false,
 ) {
     val c = Qafl.colors
+    val door = Qafl.door
     val m = Qafl.metrics
-    val shape = RoundedCornerShape(m.radiusButton)
+    val shape = if (primary) boltShape() else RoundedCornerShape(m.radiusButton)
     val interactive = enabled && !loading
     val disabledVisual = !enabled && !loading
     val containerColor = when {
-        disabledVisual -> c.disabledContainer
+        disabledVisual -> if (onDoor) door.raised else c.disabledContainer
+        onDoor -> if (primary) door.bolt else door.raised
         primary -> c.accent
-        else -> c.card
+        else -> c.field
     }
     val contentColor = when {
-        disabledVisual -> c.disabledContent
+        disabledVisual -> if (onDoor) door.soft else c.disabledContent
+        onDoor -> if (primary) door.onBolt else door.text
         primary -> c.onAccent
         else -> c.text
     }
     Row(
         modifier
             .heightIn(min = m.buttonHeight)
-            .focusRing(m.radiusButton)
+            .focusRing(shape)
             .clip(shape)
             .background(containerColor)
-            .then(if (primary) Modifier else Modifier.border(m.borderThin, c.hairline, shape))
             .clickable(enabled = interactive, role = Role.Button, onClick = onClick)
             .then(if (loading) Modifier.semantics { contentDescription = text } else Modifier)
             .padding(horizontal = m.space14, vertical = m.space8),

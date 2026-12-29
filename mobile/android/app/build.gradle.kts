@@ -85,10 +85,10 @@ val cargoNdk by tasks.registering(Exec::class) {
     outputs.dir(out)
 }
 
-// IBM Plex, copied unmodified (with its licence) from the desktop's fonts.
+// The same fonts as the desktop (docs/design/build_fonts.py), with their licence.
 val copyFonts by tasks.registering(Copy::class) {
     from(repoRoot.resolve("share/fonts/qafl")) {
-        include("IBMPlexSans-*.ttf", "IBMPlexSansArabic-*.ttf", "IBMPlexMono-*.ttf", "LICENSE.OFL.txt")
+        include("QaflUI-*.ttf", "QaflArabic-*.ttf", "QaflDisplay-*.ttf", "QaflCode-*.ttf", "LICENSE.OFL.txt")
     }
     into(qaflFonts.resolve("fonts"))
 }

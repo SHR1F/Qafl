@@ -231,7 +231,7 @@
     <string name="update_error_install">تعذّر تثبيت التحديث.</string>
     <string name="update_badge_description">يتوفر تحديث</string>
     <string name="verify_later">قارن بصمة SHA-256 لهذا الإصدار مع ملف SHA256SUMS الموقّع في صفحة إصدارات قفل.</string>
-    <string name="licence_intro">قفل برنامج حر بموجب رخصة جنو العمومية، الإصدار 2 أو 3، ومبني على KeePassXC. يُستخدم خط IBM Plex بموجب رخصة SIL للخطوط المفتوحة أدناه.</string>
+    <string name="licence_intro">قفل برنامج حر بموجب رخصة جنو العمومية، الإصدار 2 أو 3، ومبني على KeePassXC. خطوطه مبنية على Figtree وVazirmatn وReadex Pro وAtkinson Hyperlegible Mono بموجب رخصة SIL للخطوط المفتوحة أدناه.</string>
     <string name="type_login">تسجيل دخول</string>
     <string name="type_note">ملاحظة آمنة</string>
     <string name="type_card">بطاقة</string>

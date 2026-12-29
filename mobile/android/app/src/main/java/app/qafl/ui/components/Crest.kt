@@ -30,16 +30,22 @@ import androidx.compose.ui.unit.dp
 import app.qafl.R
 
 /**
- * The Qafl logo: the hand-drawn ق on the brand green tile, drawn from the master
- * artwork (docs/design/qafl-logo/qafl-app.svg) and never typed in a font (MOBILE.md
- * §3.3). 40 dp in the top bar, 42 dp on the sheets, 72–78 dp on Unlock and first run;
+ * The Qafl logo: the ق on the brand green tile, drawn from the master artwork
+ * (docs/design/qafl-logo/qafl-app.svg) and never typed in a font (MOBILE.md §3.3); with
+ * [locked] the bolt is closed over its two dots. 40 dp in the top bar, 42 dp on the sheets;
  * the small version at 24 dp and below. Decorative: no TalkBack label (the screen
  * title says where you are).
  */
 @Composable
-fun Crest(size: Dp, modifier: Modifier = Modifier) {
+fun Crest(size: Dp, modifier: Modifier = Modifier, locked: Boolean = false) {
     Image(
-        imageVector = ImageVector.vectorResource(if (size <= SMALL_LOGO_MAX) R.drawable.qafl_logo_small else R.drawable.qafl_logo),
+        imageVector = ImageVector.vectorResource(
+            when {
+                locked -> R.drawable.qafl_logo_locked
+                size <= SMALL_LOGO_MAX -> R.drawable.qafl_logo_small
+                else -> R.drawable.qafl_logo
+            },
+        ),
         contentDescription = null,
         contentScale = ContentScale.Fit,
         modifier = modifier

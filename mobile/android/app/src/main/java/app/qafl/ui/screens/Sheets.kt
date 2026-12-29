@@ -275,7 +275,7 @@ fun VaultSwitcherContent(
                     .fillMaxWidth()
                     .focusRing(m.radiusField)
                     .clip(rowShape)
-                    .background(if (current) c.tint else c.sheet)
+                    .background(if (current) c.tint else c.card)
                     .border(if (current) m.borderStrong else m.borderThin, if (current) c.accent else c.hairline, rowShape)
                     .selectable(selected = current, role = Role.RadioButton) { onPick(v) }
                     .heightIn(min = m.switcherRowHeight)
@@ -445,9 +445,8 @@ fun SafetyListScreen(
                     onLongPress = { onLongPress(item) },
                     onCopy = { onCopy(item) },
                     modifier = Modifier
-                        .groupedRow(i == 0, i == group.lastIndex, c.card, c.hairline)
+                        .groupedRow(i == 0, i == group.lastIndex, c.card)
                         .testTag(safetyRowTag(g, i)),
-                    showDivider = i > 0,
                 )
             }
         }

@@ -220,7 +220,7 @@ private fun OptionRow(item: ItemSummary, best: Boolean, onFill: (ItemSummary) ->
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(if (best) c.tint else c.sheet)
+            .background(if (best) c.tint else c.card)
             .border(if (best) 2.dp else 1.dp, if (best) c.accent else c.hairline, RoundedCornerShape(18.dp))
             .clickable(role = Role.Button) { onFill(item) }
             .heightIn(min = 70.dp)
