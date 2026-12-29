@@ -37,7 +37,7 @@ vcpkg_installed*/
 cmake/QaflOAuthConfig.cmake
 
 # Qafl Browser extension build outputs & dependencies
-browser-extension/node_modules/
+browser-extension/node_modules
 browser-extension/dist/
 
 
