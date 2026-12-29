@@ -225,6 +225,14 @@ for (const look of LOOKS) {
     // The menu for a field inside a frame lives in that frame's document.
     await menuShot(page, `menu-cross-site-${look}`, idp);
 
+    // Keyboard focus inside the menu: ArrowDown from the field moves into it.
+    await page.goto(fixtureUrl(LOGIN_HOST, file));
+    await clickFieldIcon(page, page.locator('#email').first());
+    await menuFrame(page);
+    await page.locator('#email').first().focus();
+    await page.keyboard.press('ArrowDown');
+    await menuShot(page, `menu-focus-${look}`);
+
     // Two-step sign-in with two saved accounts: only the typed one.
     for (const [account, name] of [['shefo.home@qafl.test', 'account'], ['new.person@qafl.test', 'no-account']]) {
       await page.goto(siteUrl('accounts.qafl.test', '/accounts-step1.html'));
@@ -235,14 +243,6 @@ for (const look of LOOKS) {
       await clickFieldIcon(page, page.locator('#password'));
       await menuShot(page, `menu-${name}-${look}`);
     }
-
-    // Keyboard focus inside the menu: ArrowDown from the field moves into it.
-    await page.goto(fixtureUrl(LOGIN_HOST, file));
-    await clickFieldIcon(page, page.locator('#email').first());
-    await menuFrame(page);
-    await page.locator('#email').first().focus();
-    await page.keyboard.press('ArrowDown');
-    await menuShot(page, `menu-focus-${look}`);
   });
 
   test(`screens: save card (${look})`, async ({ sitePage: page }) => {

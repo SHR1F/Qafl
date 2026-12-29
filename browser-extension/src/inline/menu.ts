@@ -337,7 +337,10 @@ function stateBlock(className: string, look: LiveMarkState, title: HTMLElement, 
 
 /** A button of a state or of the footer: also reached with the arrows, after the rows. */
 function action(className: string, label: string, run: (isTrusted: boolean) => void, iconName?: IconName): HTMLButtonElement {
-  const element = button(className, ...(iconName ? [icon(iconName, 16)] : []), node('span', '', label));
+  const glyph = iconName && icon(iconName, 16);
+  // The way back points to where the text started: right in Arabic.
+  if (iconName === 'back') glyph?.classList.add('mirror');
+  const element = button(className, ...(glyph ? [glyph] : []), node('span', '', label));
   element.addEventListener('click', event => run(event.isTrusted));
   selectables.push({ element, activate: run });
   return element;
@@ -405,16 +408,16 @@ function confirmOtherSite(entry: EntrySummary): void {
   const warning = note('warn', 'warn',
     withHosts(node('strong', 'other-site-question'), t(language, 'otherSiteTitle', { saved }), [saved]),
     withHosts(node('p'), t(language, 'otherSiteBody', { site }), [site]));
-  const fill = button('quiet confirm-fill', t(language, 'fillHereAnyway'));
+  const fill = button('ghost confirm-fill', t(language, 'fillHereAnyway'));
   wireConfirm(fill, trusted => postToParent({
     type: 'qafl:menu-select', uuid: entry.uuid, isTrusted: trusted, confirmed: true, otherSite: true,
   }));
-  const cancel = button('ghost confirm-cancel', t(language, 'goBack'));
+  const cancel = button('quiet confirm-cancel', t(language, 'goBack'));
   cancel.addEventListener('click', () => {
     clearConfirm();
     searchInput?.focus();
   });
-  const panel = node('div', 'other-site-confirm', warning, node('div', 'state-actions', fill, cancel));
+  const panel = node('div', 'other-site-confirm', warning, node('div', 'state-actions', cancel, fill));
   panel.setAttribute('role', 'group');
   menuEl.append(panel);
   confirmEl = panel;
