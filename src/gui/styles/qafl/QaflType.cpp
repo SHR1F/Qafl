@@ -73,6 +73,15 @@ namespace Qafl::Type
             return font;
         }
 
+        // Headings use the display face, which draws Latin and Arabic with one hand.
+        QFont heading(QFont font)
+        {
+            if (useBundledFonts()) {
+                font.setFamilies(QStringList{QStringLiteral("Qafl Display")} + font.families());
+            }
+            return font;
+        }
+
         class WidgetFont : public QObject
         {
         public:
@@ -126,13 +135,14 @@ namespace Qafl::Type
     {
         static const bool loaded = [] {
             initQaflFontResources();
-            for (const auto* family : {"IBMPlexSans", "IBMPlexSansArabic", "IBMPlexMono"}) {
-                for (const auto* weight : {"Regular", "Medium", "SemiBold"}) {
-                    const auto path = QStringLiteral(":/fonts/qafl/%1-%2.ttf")
-                                          .arg(QLatin1String(family), QLatin1String(weight));
-                    if (QFontDatabase::addApplicationFont(path) < 0) {
-                        qWarning("Could not load bundled Qafl font %s", qPrintable(path));
-                    }
+            // docs/design/build_fonts.py writes these files.
+            for (const auto* file : {"QaflUI-Regular", "QaflUI-Medium", "QaflUI-SemiBold",
+                                     "QaflArabic-Regular", "QaflArabic-Medium", "QaflArabic-SemiBold",
+                                     "QaflDisplay-Medium", "QaflDisplay-SemiBold",
+                                     "QaflCode-Regular", "QaflCode-Medium", "QaflCode-SemiBold"}) {
+                const auto path = QStringLiteral(":/fonts/qafl/%1.ttf").arg(QLatin1String(file));
+                if (QFontDatabase::addApplicationFont(path) < 0) {
+                    qWarning("Could not load bundled Qafl font %s", qPrintable(path));
                 }
             }
             return true;
@@ -161,8 +171,8 @@ namespace Qafl::Type
 #endif
         if (useBundledFonts()) {
             ensureBundledFontsLoaded();
-            font.setFamilies({QStringLiteral("IBM Plex Sans"),
-                              QStringLiteral("IBM Plex Sans Arabic"),
+            font.setFamilies({QStringLiteral("Qafl UI"),
+                              QStringLiteral("Qafl Arabic"),
                               QStringLiteral("Segoe UI Variable Text"),
                               QStringLiteral("Microsoft YaHei UI"),
                               QStringLiteral("Microsoft JhengHei UI"),
@@ -214,12 +224,12 @@ namespace Qafl::Type
 
     QFont title()
     {
-        return uiFont(4, QFont::DemiBold);
+        return heading(uiFont(4, QFont::DemiBold));
     }
 
     QFont display()
     {
-        return uiFont(10, QFont::DemiBold);
+        return heading(uiFont(10, QFont::DemiBold));
     }
 
     QFont mono()
@@ -231,7 +241,7 @@ namespace Qafl::Type
 #endif
         if (useBundledFonts()) {
             ensureBundledFontsLoaded();
-            families.prepend(QStringLiteral("IBM Plex Mono"));
+            families.prepend(QStringLiteral("Qafl Code"));
         }
         font.setFamilies(families);
         font.setStyleHint(QFont::Monospace);
@@ -279,7 +289,7 @@ namespace Qafl::Type
 
     QFont detailTitle()
     {
-        return scaledPxFont(24.0, QFont::DemiBold);
+        return heading(scaledPxFont(24.0, QFont::DemiBold));
     }
 
     QFont fieldLabel()
@@ -324,14 +334,19 @@ namespace Qafl::Type
         return scaledPxFont(13.5, QFont::DemiBold);
     }
 
+    QFont vaultName()
+    {
+        return heading(scaledPxFont(15.0, QFont::DemiBold));
+    }
+
     QFont pageTitle()
     {
-        return scaledPxFont(20.0, QFont::DemiBold);
+        return heading(scaledPxFont(20.0, QFont::DemiBold));
     }
 
     QFont sectionHeading()
     {
-        return scaledPxFont(15.0, QFont::DemiBold);
+        return heading(scaledPxFont(15.0, QFont::DemiBold));
     }
 
     QFont badge()

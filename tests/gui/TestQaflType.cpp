@@ -69,9 +69,13 @@ private slots:
             Application::applyFontSize();
         });
 
-        const auto plex = QStringLiteral("IBM Plex Sans");
-        const auto arabic = QStringLiteral("IBM Plex Sans Arabic");
-        const auto mono = QStringLiteral("IBM Plex Mono");
+        const auto latin = QStringLiteral("Qafl UI");
+        const auto arabic = QStringLiteral("Qafl Arabic");
+        const auto mono = QStringLiteral("Qafl Code");
+        const auto display = QStringLiteral("Qafl Display");
+        // Nothing saved yet: the Qafl font. A saved "system" choice is kept.
+        QCOMPARE(Settings::fontMode(), Settings::FontMode::Qafl);
+        Settings::setFontMode(Settings::FontMode::System);
         QCOMPARE(Settings::fontMode(), Settings::FontMode::System);
         Qafl::setTheme(true, false);
         Application::applyFontSize();
@@ -93,12 +97,24 @@ private slots:
         Settings::setFontMode(Settings::FontMode::Qafl);
         QCOMPARE(stored.value("Appearance/FontMode").toString(), QStringLiteral("qafl"));
         QCOMPARE(changes.count(), 1);
-        QCOMPARE(QApplication::font().families().first(2), QStringList({plex, arabic}));
-        for (const auto& family : {plex, arabic, mono}) {
+        QCOMPARE(QApplication::font().families().first(2), QStringList({latin, arabic}));
+        for (const auto& family : {latin, arabic, mono, display}) {
             QVERIFY2(QFontDatabase::hasFamily(family), qPrintable(family));
             QCOMPARE(QFontInfo(QFont(family)).family(), family);
         }
-        QCOMPARE(QFontInfo(Type::body()).family(), plex);
+        QCOMPARE(QFontInfo(Type::body()).family(), latin);
+        for (const auto& heading : {Type::title(), Type::display(), Type::detailTitle(), Type::pageTitle()}) {
+            QCOMPARE(QFontInfo(heading).family(), display);
+            QCOMPARE(heading.weight(), QFont::DemiBold);
+        }
+        // Every weight is its own file, and a line is as tall as the layouts expect (1.3 em).
+        for (const auto weight : {QFont::Normal, QFont::Medium, QFont::DemiBold}) {
+            QFont font(latin);
+            font.setWeight(weight);
+            font.setPixelSize(100);
+            QCOMPARE(QFontInfo(font).weight(), int(weight));
+            QCOMPARE(QFontMetrics(font).height(), 130);
+        }
         QCOMPARE(QFontInfo(Type::mono()).family(), mono);
         QCOMPARE(QFontInfo(secret.font()).family(), mono);
         QCOMPARE(QFontInfo(Type::verificationCode()).family(), mono);
@@ -229,6 +245,9 @@ private:
     static void verifyScale(qreal baseSize)
     {
         const auto family = QApplication::font().family();
+        const auto headingFamily = Qafl::isActive() && Settings::fontMode() == Settings::FontMode::Qafl
+                                       ? QStringLiteral("Qafl Display")
+                                       : family;
         const struct {
             QFont font;
             qreal size;
@@ -241,7 +260,8 @@ private:
                       {Type::title(), baseSize + 4, QFont::DemiBold},
                       {Type::display(), baseSize + 10, QFont::DemiBold}};
         for (const auto& style : styles) {
-            QCOMPARE(style.font.family(), family);
+            const bool heading = style.size >= baseSize + 4;
+            QCOMPARE(style.font.family(), heading ? headingFamily : family);
             QCOMPARE(style.font.pointSizeF(), style.size);
             QCOMPARE(style.font.weight(), style.weight);
         }

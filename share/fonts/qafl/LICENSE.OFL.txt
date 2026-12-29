@@ -1,8 +1,20 @@
-Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+Qafl ships four typefaces under the SIL Open Font License 1.1. docs/design/build_fonts.py builds the files
+from the originals: one file per weight, a new name, line height, hinting, and only the Arabic letters of Vazirmatn.
+
+Qafl UI (QaflUI-*.ttf), built from Figtree
+  Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+Qafl Arabic (QaflArabic-*.ttf), built from Vazirmatn
+  Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
+Qafl Display (QaflDisplay-*.ttf), built from Readex Pro
+  Copyright 2018 The Readex Pro Project Authors (https://github.com/ThomasJockin/readexpro),
+  with Reserved Font Name "RevReading Lexend".
+Qafl Code (QaflCode-*.ttf), built from Atkinson Hyperlegible Mono
+  Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors
+  (https://github.com/googlefonts/atkinson-hyperlegible-next-mono)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-
-This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
 
 
 -----------------------------------------------------------

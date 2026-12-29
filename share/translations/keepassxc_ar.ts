@@ -392,8 +392,8 @@
         <translation>الخط:</translation>
     </message>
     <message>
-        <source>Qafl font (IBM Plex)</source>
-        <translation>خط قفل (IBM Plex)</translation>
+        <source>Qafl font</source>
+        <translation>خط قفل</translation>
     </message>
     <message>
         <source>System font</source>
@@ -15260,8 +15260,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>عمليات البحث المدمجة (كلاسيكي)</translation>
     </message>
     <message>
-        <source>Use the bundled IBM Plex font family or fall back to your system font.</source>
-        <translation>استخدم خط IBM Plex المدمج أو عُد إلى خط النظام.</translation>
+        <source>Use the font drawn for Qafl, or your system font.</source>
+        <translation>استخدم الخط المصمّم لقفل أو خط النظام.</translation>
     </message>
     <message>
         <source>Download missing website logos for items in the current vault.</source>

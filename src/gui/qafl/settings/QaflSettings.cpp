@@ -253,8 +253,9 @@ namespace Qafl::Settings
 
     FontMode fontMode()
     {
-        return store().value(QLatin1String(FontModeKey)).toString() == QLatin1String("qafl") ? FontMode::Qafl
-                                                                                             : FontMode::System;
+        // The Qafl font is part of the look, so it is on until someone picks the system font.
+        return store().value(QLatin1String(FontModeKey)).toString() == QLatin1String("system") ? FontMode::System
+                                                                                               : FontMode::Qafl;
     }
 
     void setFontMode(FontMode mode)
@@ -718,7 +719,7 @@ namespace Qafl::Settings
         addChoice(interfaceLayout,
                   FontModeControl,
                   ApplicationSettingsWidget::tr("Font:"),
-                  {ApplicationSettingsWidget::tr("Qafl font (IBM Plex)"), ApplicationSettingsWidget::tr("System font")});
+                  {ApplicationSettingsWidget::tr("Qafl font"), ApplicationSettingsWidget::tr("System font")});
         addChoice(interfaceLayout,
                   LetterTilesControl,
                   ApplicationSettingsWidget::tr("Letter tiles:"),

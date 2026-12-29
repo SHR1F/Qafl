@@ -311,7 +311,7 @@ void Application::applyFontSize()
     } else {
         font.setPointSizeF(static_cast<qreal>(g_OriginalFontSize + offset) * zoom);
     }
-    Qafl::Type::applyApplicationFont(font); // QAFL-HOOK: apply Qafl IBM Plex font cascade
+    Qafl::Type::applyApplicationFont(font); // QAFL-HOOK: apply the Qafl font cascade
     const bool fontChanged = (font != QApplication::font()) || (font != QApplication::font("QWidget"));
     if (fontChanged) { // QAFL-HOOK: avoid theme-switch font relayout when the font is unchanged
         QApplication::setFont(font);

@@ -52,6 +52,7 @@ namespace Qafl::Type
     QFont sidebarLabel();
     QFont sidebarLabelStrong();
     QFont pageTitle();
+    QFont vaultName();
     QFont sectionHeading();
     QFont badge();
     QFont keycap();
