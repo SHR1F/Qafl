@@ -756,10 +756,7 @@ namespace Qafl::IconTheme
 
         // Scale the glyph artwork with the icon so labels fit every tile size.
         QPainterPath glyphs;
-        auto font = Type::bodyStrong();
-        font.setPixelSize(64); // drawn as a shape and scaled, so never from the hinted text sizes
-        font.setHintingPreference(QFont::PreferNoHinting);
-        glyphs.addText(QPointF(), font, letters);
+        glyphs.addText(QPointF(), Type::tileLetters(), letters);
         const auto bounds = glyphs.boundingRect();
         if (!bounds.isEmpty()) {
             const auto glyphScale = qMin(edge * 0.68 / bounds.width(), edge * 0.38 / bounds.height());

@@ -57,6 +57,7 @@ namespace Qafl::Type
     QFont badge();
     QFont keycap();
     QFont keycapMono();
+    QFont tileLetters(); // for letter tiles: turned into a shape and scaled, never drawn as text
     QFont largeTypeChar();
     QFont largeTypeIndex();
 

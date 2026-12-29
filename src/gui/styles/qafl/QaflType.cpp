@@ -367,6 +367,15 @@ namespace Qafl::Type
         return font;
     }
 
+    // One big size without hinting, so the outline does not depend on the text size in use.
+    QFont tileLetters()
+    {
+        auto font = bodyStrong();
+        font.setPixelSize(64);
+        font.setHintingPreference(QFont::PreferNoHinting);
+        return font;
+    }
+
     QFont largeTypeChar()
     {
         auto font = mono();
