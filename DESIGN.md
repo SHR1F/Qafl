@@ -1,9 +1,11 @@
 # Qafl Design System & Redesign Plan
 
-> Status: **v1.2** (2026-12-12). The design system as shipped in Qafl 1.2, plus the rules for Qafl 2.0: code layout, speed budgets and keyboard-first use (§20–§22).
+> Status: **v2.0** (2026-12-29). The third design, "the door", being built on the branch `redesign/v3` for all three apps. **§23 holds the rules the apps share, and it wins wherever an older section says otherwise.**
 > Qafl (قفل, Arabic for "lock") is an unofficial, AI-assisted UI redesign fork of [KeePassXC](https://keepassxc.org).
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
+
+**Changes in v2.0:** a new logo geometry with a locked state (§13); Qafl's own fonts for everyone who never chose one (§3); the logo in the window is the lock button and shows short messages (§14, §17, §23); grouped rows instead of bordered cards, the bolt-shaped main button, softer control shapes (§4, §5); warmer warning and danger colours, one step more contrast between surfaces (§18); octagon letter tiles everywhere (§18).
 
 **Changes in v1.2:** Settings regrouped by what people look for (§17.1). Every option that only lived in the hidden KeePassXC tabs now has a row on the page where people expect it; the Advanced page lists the rare options as normal rows instead of opening old tabs; Browser & passkeys is a real Qafl page; every row has one plain sentence under its title; High contrast is picked only in Appearance › Theme; options that did nothing in Qafl (classic toolbar, "show notifications", the KeePassHTTP migration prompt, the tray icon colour on Windows and macOS) are no longer shown. Config keys are unchanged, and `TestQaflSettingsAudit` checks that every control saves, survives a reopen and a restart, and that old settings files still load.
 
@@ -42,7 +44,7 @@
 0. **Delight, then get out of the way.** People should be impressed the first time they use Qafl and never slowed down after that: immediate feedback on everyday interactions (§14), a setup that takes under a minute (§15), and nothing that ever hides or delays a secret.
 1. **Calm by default.** Neutral surfaces, one accent color, few borders. Color is used to say something (selected, primary action, warning), never just to decorate.
 2. **Trust through clarity.** A password manager must look precise. Aligned edges, a consistent 4px grid, no visual noise around secrets.
-3. **Native on Windows 11.** Segoe UI Variable, Fluent-like 6–8px radii, a real dark mode, and the Windows light/dark setting is followed automatically.
+3. **At home on Windows 11.** Its own face, but Windows' own habits: standard shortcuts and title bar, a real dark mode, and the Windows light/dark setting is followed automatically.
 4. **Balanced density.** Two-line rows with calm, even spacing (Balanced is the default): easy to scan, still efficient for vaults with thousands of entries.
 5. **Accessible and bidirectional.** WCAG 2.1 AA contrast (script-verified), visible keyboard focus everywhere, Windows High Contrast still goes to "classic" mode, and every screen works mirrored right-to-left (Arabic).
 6. **One word for one thing.** The six-digit code from an authenticator is a **one-time code** everywhere (sidebar, menus, palette, toasts, Safety Check; Arabic «رمز لمرة واحدة»). "2FA" names the sign-in method ("2FA Directory", "logins without 2FA", "2FA QR code"), never the code itself.
@@ -127,17 +129,18 @@ Fixes made by the script run (v0.1 → v0.2):
 
 ## 3. Typography
 
-- **Font:** system font, so **Segoe UI Variable** on Windows 11 (falls back to Segoe UI). Other OSes use their system font. Arabic text uses the system font's Arabic glyphs.
-- 0.1 beta: system font (owner decision 2026-12-01). The Plex vs Readex comparison happens after the beta.
+- **Font (v2.0): Qafl's own set**, the same files in all three apps, built by `docs/design/build_fonts.py` from open fonts (all OFL 1.1, licence next to the files in `share/fonts/qafl`):
 
-  | Option | Files | Size | License |
-  |---|---|---|---|
-  | A · IBM Plex | Plex Sans (variable), Plex Sans Arabic Regular + SemiBold, Plex Mono Regular + SemiBold | ~1.3 MB | OFL 1.1, Reserved Font Name "Plex": ship the files unmodified (a subset must be renamed) |
-  | B · Readex Pro | Readex Pro variable (Latin + Arabic) + Plex Mono for secrets/codes | ~0.55 MB | OFL 1.1 |
-  | Fallback | Noto Sans for scripts the Qafl font doesn't cover | only the needed scripts | OFL 1.1 |
+  | Family | Built from | Used for |
+  |---|---|---|
+  | Qafl UI | Figtree 400 / 500 / 600 | The interface, Latin |
+  | Qafl Arabic | Vazirmatn 400 / 500 / 600, Arabic letters only | The interface, Arabic |
+  | Qafl Display | Readex Pro 500 / 600 | Titles in both languages: item, page, dialog and vault names |
+  | Qafl Code | Atkinson Hyperlegible Mono 400 / 500 / 600 | Passwords, one-time codes, card numbers, keys |
 
-  Sharpness test (real Qt render on Windows, 100% scale, 11–14px): Segoe UI is sharpest at 11–12px (hinted). Plex Latin is slightly soft and thin at 11–12px, and Plex Arabic looks small and thin at 12–14px. Readex Pro is crisp with the most legible Arabic, but its Latin is ~15% wider and a bit heavy, and final ي can look dotless. Whichever wins, body text stays ≥ 13px.
-- **Setting:** "Font: Qafl font / System font" in Settings › Appearance, plus text size. Secrets and one-time codes always use the mono font, always LTR.
+  Why these: Latin and Arabic sit at one height with one line height, 0 and O or 1, l and I cannot be confused, and the set is about half the size of the one it replaces.
+- **Default:** the Qafl set for everyone who never chose a font. Someone who chose "System font" keeps it, and the setting stays in Settings › Appearance.
+- **Secrets, codes, card numbers and dates always read left to right**, also inside Arabic, and always use Qafl Code (dates use the UI font).
 - **CI font note:** GitHub's runner is Windows Server, which may not have Segoe UI Variable. The screenshot script logs which fonts are installed and which font Qt actually used. If CI falls back, decide whether to accept that for CI (regression/before-after only) and do the real visual review on a Windows 11 PC.
 - The user's existing "font size" setting keeps working (`Application::applyFontSize`). All sizes below are relative to the base.
 
@@ -149,14 +152,14 @@ Fixes made by the script run (v0.1 → v0.2):
 | Subtitle | base + 1pt | Semibold | Section headers, group box titles |
 | Title | base + 4pt | Semibold | Dialog/page titles |
 | Display | base + 10pt | Semibold | Unlock screen and welcome screen headline |
-| Mono | Cascadia Mono / Consolas, base | Regular | Passwords, TOTP codes (always LTR, even in RTL layouts) |
+| Mono | Qafl Code (Cascadia Mono / Consolas with the system font), base | Regular | Passwords, TOTP codes (always LTR, even in RTL layouts) |
 
 ---
 
 ## 4. Spacing, size and shape
 
 - **Grid:** 4px. Allowed spacing values: `4, 8, 12, 16, 24, 32`.
-- **Control height:** 32px (buttons, inputs, combo boxes). Compact controls: 28px.
+- **Control height:** 34px (buttons, inputs, combo boxes), 38px for the search field. Compact controls: 28px.
 - **Row heights by density (v1.1):**
 
   | Row | Compact | Balanced (default) | Comfortable |
@@ -167,8 +170,9 @@ Fixes made by the script run (v0.1 → v0.2):
   | Settings row | 44 | 50 | 56 |
 
   New installs get Balanced; an existing install with no saved density keeps Comfortable (`Appearance/DefaultsVersion` in `qafl.ini` records that this was decided once).
-- **Radius:** `4px` small (checkbox), **`6px` controls**, **`8px` containers** (cards, dialogs, menus, unlock card). Tags are pill-shaped.
-- **Borders:** 1px. Inputs use `border.input`, containers use `border.subtle`/`border.strong`. No grooves, no bevels, no 3D.
+- **Radius:** `6px` small (checkbox), **`10px` controls**, **`14px` containers** (groups, dialogs, menus, notes), `5px` between the rows of one group. Tags are pill-shaped. **The bolt** has 9px corners where it starts and 20px where it ends, and mirrors in RTL.
+- **Borders:** only around a field you type into (`border.input`) and around things that float (menus, dialogs). Groups, notes, buttons and sheets have none; High contrast gives them all one.
+- **Groups:** rows that belong together sit on `bg.surface-alt` and are cut apart by a 2px gap. No divider lines. In Dark the gap shows the window colour, because the surface is too close to the rows. Code: `RowGroup` and `RowGap` in `QaflRows.h`.
 - **Focus:** 2px `accent.default` ring drawn *inside* the control's bounds with a 1px surface-colored gap (see §9 for why).
 - **Elevation:** no drop shadows inside the window. Elevation = `bg.elevated` + border.
 - **Direction:** use logical sides (leading/trailing), never hard-coded left/right, so layouts mirror correctly in RTL.
@@ -179,24 +183,26 @@ Fixes made by the script run (v0.1 → v0.2):
 
 | Component | Spec |
 |---|---|
-| **Primary button** | `accent.default` fill, `accent.on` text, 6px radius, 32px tall, 16px horizontal padding. Hover `accent.hover`. One per dialog max. |
-| **Secondary button** | `bg.control` fill, no border, `text.primary`. Hover `bg.control-hover`. |
+| **Primary button** | The bolt: `accent.default` fill, `accent.on` text, 34px tall, 9px corners at the start and 20px at the end. Hover `accent.hover`. **One per screen**, and it is the only filled green on it. |
+| **Secondary button** | `bg.control` fill, no border, 10px radius, `text.primary`. Hover `bg.control-hover`. |
 | **Ghost / tool button** | Transparent; hover `bg.control-hover`; checked = `accent.subtle` + accent icon. |
 | **Toggle button** (e.g. generator A-Z / a-z / 0-9) | Off = secondary button. On = `accent.subtle` fill, 1px `accent.default` border, `accent.subtle-text` label (not a full accent fill: calm, not neon). |
 | **Tag chip** | `chip.bg` fill (light `#D6EEE6`, dark `#1B4438`), `text.primary` text. |
-| **Text input** | `bg.surface`, 1px `border.input`, 6px radius, 32px tall, 8px leading padding. Focus = accent ring. Error = `danger` border. |
+| **Text input** | `bg.surface`, 1px `border.input`, 10px radius, 34px tall, 8px leading padding. Focus = accent ring. Error = `danger` border. |
 | **Password field** | Same as input + mono font + inline reveal / generate icon buttons. |
 | **Checkbox / radio** | 16px, `border.input` outline, 4px radius (radio round). Checked = accent fill + `accent.on` check. |
 | **Combo box / spin box** | Same metrics as input; chevron in `text.secondary`. |
 | **Tabs** | Flat underline: selected = `text.primary` + 2px accent underline. |
 | **Lists / tables** | No grid lines, no outer frame on main views, 32px rows, hover `bg.control-hover`, selected `accent.selected` (light `#C8E7DC`, dark `#173A31`) + `text.primary`, plus a 3px `accent.default` bar on the leading edge (left, or right in RTL). Header: caption, `text.secondary`, bottom border only. |
-| **Sidebar (group tree)** | `bg.window` background, 6px-radius selection pill inset 4px. |
-| **Menus / popups** | `bg.elevated`, 8px radius (see §9), 1px `border.subtle`, 28px items, 6px item highlight. |
+| **Sidebar** | `bg.window` background. The place you are in is a soft `accent.subtle` strip, flush with the window's edge and round where it ends, with its label in bold. Places and folders share one drawing (`Painter::drawPlace`). |
+| **Switch** | 40×24px, no outline when on. |
+| **Notes and banners** | Tinted by meaning (`banner.*`), 14px radius, no outline, an icon and words. |
+| **Menus / popups** | `bg.elevated`, 14px radius (see §9), 1px `border.subtle`, 28px items, 6px item highlight. |
 | **Tooltips** | `bg.elevated` (dark `#2E3337`), `text.primary`, 6px radius. |
 | **Message banners** (`KMessageWidget`) | Status-tinted bg, 8px radius, icon + text. |
 | **Scrollbars** | Slim, no arrows, rounded thumb (see §9). |
 | **Toolbar** | Flat, icon-only, 32px buttons, groups split by 8px space. |
-| **Search box** | 8px-radius input with leading search icon. |
+| **Search box** | Filled with `bg.control`, no outline at rest, 12px radius, 38px tall, leading search icon. |
 | **Progress / strength bar** | 4px tall, rounded, status colors + text label. |
 | **Item with no title** | Reads "Untitled" everywhere (item list in `text.secondary`, details card heading with its folder path underneath, Home, Quick Access, command palette). The folder path is never used as the heading. |
 | **Item pane with nothing chosen** | Closes, so the list (and its empty state) takes the width. The KeePassXC folder details page is a Classic-theme view only. Empty-list messages say what goes there and how to add it, wrapped at 440px. |
@@ -411,14 +417,17 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
 6. **Merge rule:** outside `src/gui/styles/qafl/`, `src/gui/qafl/`, `share/icons/qafl/` and branding files, upstream wins. Hooks are re-applied by hand if they conflict.
 7. **Layout phases (2–4)** have to edit `.ui` files in place (there's no hook mechanism for Qt Designer files). Those are the expected conflict hot spots, so we keep each `.ui` change focused and note it in the touch-points list.
 
-## 13. Brand (logo chosen 2026-11-27)
+## 13. Brand (logo chosen 2026-11-27, drawn again 2026-12-29)
 
-- **App icon: the letter ق** (concept B), white on the teal tile (`#0B7F63`, radius 58/256). The master,
-  `docs/design/qafl-logo/qafl-app.svg`, is the only source of the shape.
-- **Small version (2026-12-12):** `qafl-logo/qafl-app-small.svg`, the same tile and colours with the glyph a
-  little larger and heavier, so the bowl stays open and the two dots stay apart at 16 to 24 px. It is generated
-  by `qafl-logo/tools/build_brand_assets.py`. `Qafl::IconTheme::appIcon()` (behind `icons()->applicationIcon()`)
-  draws it at 24 device pixels or less and the master above that; the docs site favicon uses it too.
+- **App icon: the letter ق** on the teal tile (`#0B7F63`, radius 58/256). The letter is white and its two dots are
+  **mint lock pins** (`#7CF0D0`): they are always coloured, on every size and theme, so the mark is the lock itself.
+  The master, `docs/design/qafl-logo/qafl-app.svg`, is the only source of the shape.
+- **Two states.** Open: the pins are free (`qafl-app.svg`). Locked: a mint bolt (`#5FE0BD`) lies over both pins on the
+  door's deep green `#0A4A40` (`qafl-app-locked.svg`). In between, the bolt covers one pin: about to lock, or working.
+- **Small version:** `qafl-app-small.svg` and `qafl-app-locked-small.svg`, placed on a 16px grid so the pins stay two
+  separate dots at 16 to 24px. `Qafl::IconTheme::appIcon()` draws it at 24 device pixels or less and the master above that.
+- All files are generated by `qafl-logo/tools/build_brand_assets.py`. The mark drawn live by code (`Qafl::Mark` on
+  Windows, `DoorMark` on Android) uses the same numbers, and tests compare them with the artwork.
 - **Never type the letter as a logo.** Every place that shows the logo draws `icons()->applicationIcon()`.
   `TestQaflLogo` fails if desktop UI code draws a lone ق, and `TestQaflQuickAccess` checks the Quick Access mark.
 - **Windows icon:** `qafl-logo/qafl.ico`, 16/20/24/32/40/48/64/128/256px. The 16, 20 and 24 px frames come from
@@ -426,8 +435,9 @@ Most styling is C++, so we keep our code **out of upstream's files** wherever po
 - **Leftover KeePassXC artwork:** the Linux hicolor files under `share/icons/application/` keep their upstream
   names (packaging looks them up by name) but now hold the Qafl tile, tray and document icons. The
   "Based on KeePassXC" credits in About and the README stay.
-- **Tray icon: concept A's padlock** (body = bowl of ق, keyhole = its two dots, stacked), monochrome,
-  locked/unlocked, dark glyph on light taskbars and white on dark. B's unlocked state was too faint at 16px.
+- **Tray icon (2026-12-29): the ق tile itself**, its state told by the bolt. The padlock is retired: with the new small
+  geometry the bolt reads clearly at 16px, and a coloured tile is found faster than one more grey glyph. On a dark
+  taskbar the locked tile has a thin light rim (`#2F8F78`).
 - **Wordmark:** hand-drawn "Qafl" + "قفل" (no font, so no font license). Arabic checked by a native reader 2026-11-27: reads correctly. **Logo approved.**
 - **Avoid:** keyhole in a circle (1Password), shields (Bitwarden), key in a circle (KeePassXC).
 - Review sheet: `docs/design/qafl-logo-review.png`. The approved artwork is wired into the app, Windows executable, tray, and About dialog in Phase 5.
@@ -438,11 +448,14 @@ Hover, press, keyboard focus, selection, entry lists, detail content, tabs, sett
 
 | Interaction | Motion |
 |---|---|
+| The bolt in the logo | Slides over or off the pins in 420 ms when the lock's state changes. |
+| Messages beside the logo (the island) | Slide out of it in 420 ms and back in 180 ms. |
+| Pressed button | Shrinks to 97% while held (phone and browser). |
 | Command palette | Window opacity rises from 0 to 1 in 90 ms. It opens in place and closes immediately. |
 | Toast | Window opacity changes over 120 ms in each direction. |
 | Unlock error | The card shakes horizontally for 200 ms. Its graphics effect is removed when the shake ends. |
 
-All three respect Windows "Animation effects" (`SPI_GETCLIENTAREAANIMATION`) and `QAFL_NO_MOTION=1`. The implementations live in `src/gui/styles/qafl/QaflMotion.cpp`. The clipboard timeout and lock timers keep their existing behavior.
+**Work never waits for motion.** The vault is open and usable before the bolt starts to move, and the unlock budget (§21) does not change. All of it respects Windows "Animation effects" (`SPI_GETCLIENTAREAANIMATION`) and `QAFL_NO_MOTION=1`, and is off in High contrast; the phone and the browser follow their own reduced-motion setting. The implementations live in `src/gui/styles/qafl/QaflMotion.cpp`. The clipboard timeout and lock timers keep their existing behavior.
 
 `testqaflmotion` checks immediate control feedback and both motion settings. `testqaflperf` measures interaction latency in a synthetic 500-entry vault under Qafl Light and Classic.
 
@@ -481,7 +494,7 @@ Settings › Appearance offers a small set of tested choices, not endless knobs 
 
 ## 17. Where features live (added 2026-12-01)
 
-The redesigned toolbar keeps vault switcher, search, + New item, lock and ⋯ More. Nothing KeePassXC can do becomes unreachable:
+The toolbar keeps the live logo with the vault's name, search and ⋯ More; + New sits on the list. **The logo is the lock button** (`Ctrl+L` too): its tooltip says when the vault will lock, and the separate lock button and countdown are gone. Nothing KeePassXC can do becomes unreachable:
 - **+ New item:** Type picker, website-to-Login suggestions, and import. Ctrl+N opens the editor directly.
 - **⋯ More:** 4 groups separated by dividers — (1) New item ▸ (new entry, new group), New vault…, Open vault…; (2) Import ▸, Export ▸; (3) Settings…, Hide/Show sidebar, Help ▸, More ▸ (Vault ▸ with recent, save, save as, backup, merge, remote sync, vault settings, vault security, reports, emergency sheet, lock, close; Safety check, Passkeys, Password generator, SSH agent ▸ when enabled, View ▸, Entries ▸, Groups ▸, and any Tools leftovers); (4) Lock Qafl, Close vault, Quit.
 - **Item ⋯ / right-click:** Copy ▸, One-time code ▸, Auto-Type, Open website, Tags ▸, Passkey ▸, SSH agent ▸, Download icon, Duplicate, Expire now, Move up/down, Delete.
@@ -515,12 +528,17 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 |---|---|---|
 | bg.window | #F7F4EE | #0D1919 |
 | bg.surface | #FFFDF9 | #122121 |
-| bg.control | #F1ECE3 | #1B2E2E |
-| border.subtle / strong | #E8E1D5 / #D3C8B6 | #203434 / #2E4545 |
+| bg.surface-alt (grouped rows) | #F5F1E9 | #182A2A |
+| bg.control / hover | #EFE9DF / #E6DED1 | #1E3333 / #284141 |
+| border.subtle / strong | #E8E1D5 / #D3C8B6 | #223737 / #2E4545 |
 | border.input (≥ 3:1) | #857B6C (4.1:1) | #6F837F (3.7:1) |
 | text.primary / secondary | #1F1B16 / #5E574D (7.0:1) | #E6EEEC / #9DB1AD (7.4:1) |
 | text.selected-secondary | #5E574D | #B4C7C3 |
+| warning / its note | #7A4B00 / #FBEFD3 | #F2C14E / #33290F |
+| danger / its note | #A6261C / #FBE4E1 | #F6A29A / #3A1D1B |
 | warning.icon | #A86C00 | #F2C14E |
+| the door / raised / quiet words | #0A4A40 / #12604F / #D5F2E7 | #0B3D35 / #14564A / #D5F2E7 |
+| bolt / pins | #5FE0BD / #7CF0D0 | same |
 | accent (more confident teal) | #007866, white text 5.4:1 | #2CC9A0, text #04261C 7.7:1 |
 | accent.subtle / selected text | #DDF1E9 / #0A5C4E (6.7:1) | #16382F / #A7F0D6 (9.8:1) |
 | brass (favorite star, crest ring only) | #8A6A28 (4.95:1) | #CDB27A (8.1:1) |
@@ -536,7 +554,7 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 
 **Shape and type**
 - The ق crest (approved app icon) sits in the vault switcher and title bar.
-- Letter tiles have softly cut, octagon-like corners (24% cut). Arabic titles get one letter.
+- Letter tiles are octagons (corners cut at 24%) in all three apps. Arabic titles get one letter.
 - **Tiles always use the coloured tile palette, never a beige or neutral tile** (owner decision). Both light themes share the same palette. The table also shows the Night teal palette. `contrast_check.py` checks every Neutrals option for CIE76 ΔE ≥ 11 from `bg.window` and `bg.surface`, ΔE ≥ 7 from `accent.subtle`, and letter contrast ≥ 4.5:1.
 
   | Hue | Light bg / letter | Dark bg / letter |
@@ -550,8 +568,8 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
   | orange (stronger, the old one looked beige on sand) | #FCDFC6 / #7A3D0C | #493521 / #F5D0A3 |
   | green | #DCEFD6 / #2F5A26 | #2F4526 / #C9E6BD |
 
-- The selected row has a 3px teal bar at its start edge.
-- **Display font:** Reem Kufi (OFL 1.1, bundled unmodified) is used only for the **Arabic** Home greeting and the Arabic unlock "أهلًا بعودتك", at 24px and up. The English equivalents use IBM Plex Sans SemiBold, because Reem Kufi's Latin letters look like a logo rather than a greeting. Everything else uses the UI font.
+- The selected item in the list has a 3px teal bar at its start edge until the joined row replaces it (`redesign/v3`, Windows step 4).
+- **Display font:** Qafl Display (§3) for every title in both languages. Reem Kufi stays only for the Arabic greeting on Home until that page is rebuilt.
 
 **Home (default view)**
 - Shows the greeting, the safety score with "Open Safety check", backup / 2FA / auto-lock status, recently used items (each with Fill), and favorites.
@@ -630,3 +648,54 @@ Everything can be done without a mouse, and the keyboard is never a second-class
 - **Tab order follows reading order,** mirrored in RTL.
 - **Typing in the list starts a search;** Enter opens the selected item; Ctrl+C / Ctrl+B copy password / username, exactly as in KeePassXC, so existing habits keep working.
 
+## 23. The door: rules all three apps share (added v2.0)
+
+This section is what a person building one app needs from the other two. The interactive design it comes from has 250
+screens and states; the build order is in the project's build plan. Where an older section differs, this one wins.
+
+**The idea.** Qafl means lock, and its first letter ق carries two dots. The dots are lock pins, the bolt slides over them,
+and everything that belongs to locking looks like that lock: the logo, the unlock screen, the main button.
+
+**Say it once**
+1. **One filled green per screen.** It is the bolt-shaped main button. Everything else is a quiet filled button or words.
+2. **Groups, not cards.** Rows that belong together are one block cut by thin gaps. No outlines, no divider lines.
+3. **A row is the button.** Clicking a field copies it; the copy icon only shows that. Dragging still selects text.
+4. **Tell it beside the logo.** Saved, merged, offline, syncing, copied, about to lock: one short message at a time slides
+   out of the logo, the more important one wins, and nothing covers the page. It never takes the focus.
+5. **The logo is the lock.** Pressing it locks. Open, about to lock and locked look different without reading a word.
+6. **The door is deep green in both themes.** Unlock, first run and the locked state use `door.*`, never the accent.
+7. **A sentence first.** Every settings page and every empty page starts by saying in one plain sentence what it is.
+8. **Amber means "yours to look at", red means "you will lose something".** Nothing else is amber or red.
+
+**Numbers**
+
+| | Windows | Browser | Phone |
+|---|---|---|---|
+| Group: outside / inside corner, gap | 14 / 5, 2px | 14 / 5, 2px | 22 / 7, 3dp |
+| Main button | 34px, bolt 9 → 20 | 34 or 38px, bolt 9 → 20 | 54dp, bolt 12 → round |
+| Quiet button and field | 34px, radius 10 | 34px, radius 10 | 54dp, radius 16 |
+| Letter tile | octagon, 24% cut | octagon, 24% cut | octagon, 24% cut |
+| Groups sit on | `bg.surface-alt` on the page | the surface that is not the page's | `card` on `screen` |
+| Bolt motion | 420 ms | 420 ms | 420 ms |
+
+**Where it lives**
+
+| | Windows | Browser | Phone |
+|---|---|---|---|
+| Colours | `QaflTokens.h` | `src/shared/tokens.css` | `ui/theme/QaflTheme.kt` |
+| Sizes | `QaflMetrics.h` | `src/shared/tokens.css` | `ui/theme/QaflMetrics.kt` |
+| Fonts | `QaflType.cpp`, `share/fonts/qafl` | `tokens.css`, `public/fonts` | `ui/theme/QaflType.kt` |
+| The mark | `QaflMark.h`, `QaflIsland.h` | `mark()` in `src/shared` | `ui/components/QaflMark.kt`, `Crest.kt` |
+| Groups | `QaflRows.h` | grids with a 2px gap in `popup.css`, `options.css` | `GroupCard`, `groupedRow` in `Common.kt`, `ItemRow.kt` |
+| Shapes | `Painter::boltPath`, `Painter::drawPlace` | `--radius-bolt` | `boltShape()`, `TileShape` |
+
+A colour, a font file, the logo's numbers and a word that all three show change in **all three apps in one pull request**.
+Everything else belongs to one app.
+
+**What must stay true**
+- The vault is ready before anything moves (§21 budgets), and nothing moves with reduced motion or High contrast.
+- A message never adds, shows or hides a widget on Windows: something new under a resting mouse counts as activity and
+  would keep the vault open. The island paints its words instead.
+- Codes, card numbers, dates, addresses and passwords read left to right inside Arabic.
+- Every string exists in English and Arabic; every saved setting keeps its key and its meaning.
+- Text pairs 4.5:1, icons and edges that matter 3:1, checked by a test in each app.
