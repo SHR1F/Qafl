@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -137,6 +139,13 @@ fun QaflAppUi(controller: AppController) {
     }
     BackHandler(enabled = controller.routes.isEmpty() && controller.sheet == null && open != null && controller.tab != Tab.Vault) {
         controller.tab = Tab.Vault
+    }
+
+    val accessibility = LocalAccessibilityManager.current
+    SideEffect {
+        controller.toast.stay = { ms, hasAction ->
+            accessibility?.calculateRecommendedTimeoutMillis(ms, containsIcons = true, containsText = true, containsControls = hasAction) ?: ms
+        }
     }
 
     CompositionLocalProvider(LocalDoor provides door, LocalToasts provides controller.toast) {

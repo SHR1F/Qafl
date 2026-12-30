@@ -20,11 +20,8 @@ package app.qafl.ui.theme
 import android.animation.ValueAnimator
 import android.content.Context
 import android.provider.Settings
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -63,10 +60,8 @@ data class QaflMetrics(
     val radiusXs: Dp = 3.dp,
     val radiusSm: Dp = 10.dp,
     val radiusIconButton: Dp = 12.dp,
-    val radiusTile: Dp = 12.dp,
     val radiusCountPill: Dp = 13.dp,
     val radiusSquareButton: Dp = 14.dp,
-    val radiusBanner: Dp = 14.dp,
     val radiusInput: Dp = 16.dp,
     val radiusButton: Dp = 16.dp,
     /** The cut between two grouped rows, and their inner corners. */
@@ -75,13 +70,8 @@ data class QaflMetrics(
     /** The bolt: nearly square where it starts, round where it ends (the one main button, the door's field). */
     val radiusBolt: Dp = 12.dp,
     val radiusBoltField: Dp = 18.dp,
-    val radiusChip: Dp = 18.dp,
-    val radiusField: Dp = 18.dp,
-    val radiusTileHero: Dp = 18.dp,
     val radiusDock: Dp = 20.dp,
     val radiusCard: Dp = 22.dp,
-    val radiusViewfinder: Dp = 22.dp,
-    val radiusTileLarge: Dp = 23.dp,
     val radiusToast: Dp = 23.dp,
     val radiusSheet: Dp = 32.dp,
 
@@ -92,7 +82,6 @@ data class QaflMetrics(
     val progressStroke: Dp = 2.dp,
     val ringStroke: Dp = 2.5.dp,
     val viewfinderStroke: Dp = 5.dp,
-    val viewfinderCorner: Dp = 46.dp,
     val viewfinderSize: Dp = 250.dp,
 
     // Icon & artwork sizes.
@@ -102,7 +91,6 @@ data class QaflMetrics(
     val iconNav: Dp = 23.dp,
     val iconBar: Dp = 24.dp,
     val stepBadge: Dp = 32.dp,
-    val softIconCircle: Dp = 32.dp,
     val countdownRing: Dp = 34.dp,
     val softIcon: Dp = 40.dp,
     /** The logo in a header: the button that locks. */
@@ -114,12 +102,10 @@ data class QaflMetrics(
     /** The tallest and the widest such a prompt gets. */
     val promptMaxHeight: Dp = 640.dp,
     val tileSize: Dp = 42.dp,
-    val crestSheet: Dp = 42.dp,
     val tileSizeHero: Dp = 68.dp,
     val tileLargeThreshold: Dp = 70.dp,
     val doorMarkMin: Dp = 64.dp,
     val doorMarkMax: Dp = 200.dp,
-    val tileSizeLarge: Dp = 76.dp,
     val doorMarkFirstRun: Dp = 150.dp,
     val doorMarkCreate: Dp = 96.dp,
     val qrSize: Dp = 232.dp,
@@ -136,17 +122,14 @@ data class QaflMetrics(
     val buttonHeight: Dp = 54.dp,
     val searchHeight: Dp = 52.dp,
     val inputHeight: Dp = 56.dp,
-    val sheetActionHeight: Dp = 56.dp,
     val navItemHeight: Dp = 58.dp,
     /** Search and the + button at the bottom of the vault. */
     val dockHeight: Dp = 58.dp,
     val dockButtonWidth: Dp = 66.dp,
     val dockElevation: Dp = 8.dp,
     val editBoxHeight: Dp = 60.dp,
-    val rowHeight: Dp = 68.dp,
     val lineHeight: Dp = 64.dp,
     val switchWidth: Dp = 52.dp,
-    val switcherRowHeight: Dp = 70.dp,
     val choiceHeight: Dp = 76.dp,
     val navPillWidth: Dp = 62.dp,
     val navPillHeight: Dp = 33.dp,
@@ -175,8 +158,6 @@ data class QaflMetrics(
 
     // Motion durations in ms (redesign-spec-2026-12.md §1.9). The lock's own are in LockMotion.
     val motionToastMs: Int = 120,
-    val motionCardMs: Int = 200,
-    val motionScreenMs: Int = 250,
 )
 
 val DefaultQaflMetrics = QaflMetrics()
@@ -192,13 +173,6 @@ fun isReducedMotion(context: Context): Boolean {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }.getOrDefault(1f)
     return scale <= 0f || !ValueAnimator.areAnimatorsEnabled()
-}
-
-/** Composable check for Android's "Remove animations" preference. */
-@Composable
-fun rememberReducedMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) { isReducedMotion(context) }
 }
 
 /** Returns 0 ms when reduced motion is enabled so transitions become instant. */

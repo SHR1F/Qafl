@@ -18,8 +18,6 @@
 package app.qafl
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.dp
 import app.qafl.core.EditField
 import app.qafl.core.ItemEdit

@@ -159,7 +159,6 @@ class ContrastTest {
         val m = DefaultQaflMetrics
         assertEquals(m.motionToastMs, motionDurationMs(m.motionToastMs, reducedMotion = false))
         assertEquals(0, motionDurationMs(m.motionToastMs, reducedMotion = true))
-        assertEquals(0, motionDurationMs(m.motionScreenMs, reducedMotion = true))
     }
 
     @Test

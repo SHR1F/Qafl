@@ -218,6 +218,9 @@ class ToastState(private val scope: CoroutineScope) {
         private set
     private var hide: Job? = null
 
+    /** How long a message stays: some people asked Android for more time to read, or to press what it offers. */
+    internal var stay: (ms: Long, hasAction: Boolean) -> Long = { ms, _ -> ms }
+
     /** How many logos on the screen can tell a message. */
     internal var logos by mutableIntStateOf(0)
 
@@ -228,7 +231,7 @@ class ToastState(private val scope: CoroutineScope) {
         current = ToastMessage(text, detail, isError = isError, told = told, action = action)
         hide?.cancel()
         hide = scope.launch {
-            delay(if (action != null) MESSAGE_WITH_ACTION_MS else MESSAGE_MS)
+            delay(stay(if (action != null) MESSAGE_WITH_ACTION_MS else MESSAGE_MS, action != null))
             current = null
         }
     }
@@ -362,6 +365,3 @@ fun SoftIcon(icon: ImageVector, background: Color, tint: Color) {
     ) { QIcon(icon, tint) }
 }
 
-/** Width spacer shortcut. */
-@Composable
-fun HSpace(width: Int) = Box(Modifier.width(width.dp))

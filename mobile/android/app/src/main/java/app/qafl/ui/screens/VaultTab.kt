@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.R
 import app.qafl.core.ItemSummary
-import app.qafl.ui.components.DirectionalIcon
 import app.qafl.ui.components.ItemRow
 import app.qafl.ui.components.LiveLogo
 import app.qafl.ui.components.LogoIsland
@@ -88,7 +87,6 @@ import app.qafl.ui.theme.Qafl
 import app.qafl.ui.vault.ListSection
 import app.qafl.ui.vault.TopSection
 import app.qafl.ui.vault.VaultLayout
-import app.qafl.ui.vault.VaultSort
 
 /** What the vault list shows: "all", "favorites", "passkeys", an item type id, or a folder ([folderFilter]). */
 const val FILTER_ALL = "all"
