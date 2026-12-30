@@ -14,12 +14,30 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { FieldKind } from '../../shared/contract';
-import { BRAND_TEAL, icon } from '../../shared/ui';
+import { BRAND_TEAL, LOCKED_TILE, liveMark, setMarkState } from '../../shared/ui';
 import { overlayParent } from './layer';
 import { languageOf, t } from './strings';
 
+/** The mark is 16 px in a 24 px target; a field this tall has room for 20 in 28. */
+const ROOMY_FIELD = 40;
+
+/** Every mark on this page shows the same thing: whether the vault is open. */
+const marks = new Set<SVGSVGElement>();
+let vaultLocked = false;
+
 /**
- * The 16 px Qafl mark shown inside the trailing edge of a detected field.
+ * Shows the vault as locked or open on every field icon of this page. The
+ * bolt slides over the two dots when that changes while an icon is on show.
+ * It lives in the icon's closed shadow root, out of the page's reach.
+ */
+export function setFieldIconsLocked(locked: boolean): void {
+  if (locked === vaultLocked) return;
+  vaultLocked = locked;
+  for (const mark of marks) setMarkState(mark, locked ? 'locked' : 'open');
+}
+
+/**
+ * The Qafl mark shown inside the trailing edge of a detected field.
  *
  * The host element is reset with `all: initial` and every layout property is
  * set inline with `!important`, so page styles cannot move or restyle it; the
@@ -53,15 +71,25 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
   const style = doc.createElement('style');
   style.textContent = `
     button {
-      all: initial; display: grid; place-items: center; width: 24px; height: 24px;
+      all: initial; display: grid; place-items: center; width: 100%; height: 100%;
       margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
       border-radius: 6px; color: inherit; font: inherit; pointer-events: auto;
     }
     button:focus-visible { outline: 2px solid ${BRAND_TEAL}; outline-offset: 2px; }
+    .live-mark { display: block; }
+    .mark-tile { fill: ${BRAND_TEAL}; transition: fill 420ms; }
+    .mark-bolt { transform: translateX(var(--bolt-travel)); transition: transform 420ms cubic-bezier(.4, 0, .1, 1); }
+    .live-mark[data-state="locked"] .mark-tile { fill: ${LOCKED_TILE}; }
+    .live-mark[data-state="locked"] .mark-bolt { transform: none; }
+    @media (prefers-reduced-motion: reduce), (forced-colors: active) {
+      .mark-tile, .mark-bolt { transition: none; }
+    }
   `;
   const button = doc.createElement('button');
   button.type = 'button';
-  button.append(icon('crest', 16));
+  const mark = liveMark(16, vaultLocked ? 'locked' : 'open');
+  marks.add(mark);
+  button.append(mark);
   const label = () => t(languageOf(doc), 'openQafl');
   button.setAttribute('aria-label', label());
   button.setAttribute('aria-haspopup', 'dialog');
@@ -143,12 +171,14 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     // icon widths, rather than leaving the field without a Qafl icon.
     const inset = 4;
     const rtl = isRtl();
-    const y = rect.top + (rect.height - 24) / 2;
+    const roomy = rect.height >= ROOMY_FIELD;
+    const box = roomy ? 28 : 24;
+    const y = rect.top + (rect.height - box) / 2;
     let x: number | undefined;
     for (let step = 0; step < 3; step++) {
-      const candidate = rtl ? rect.left + inset + step * 32 : rect.right - 24 - inset - step * 32;
-      if (candidate < rect.left || candidate + 24 > rect.right) break;
-      if (!overlapsPageIcon(candidate + 12, y + 12)) {
+      const candidate = rtl ? rect.left + inset + step * (box + 8) : rect.right - box - inset - step * (box + 8);
+      if (candidate < rect.left || candidate + box > rect.right) break;
+      if (!overlapsPageIcon(candidate + box / 2, y + box / 2)) {
         x = candidate;
         break;
       }
@@ -161,6 +191,11 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     }
     // !important is required on every dynamic property: the host's
     // `all: initial !important` reset would otherwise win over inline styles.
+    host.style.setProperty('width', box + 'px', 'important');
+    host.style.setProperty('height', box + 'px', 'important');
+    const markSize = String(roomy ? 20 : 16);
+    mark.setAttribute('width', markSize);
+    mark.setAttribute('height', markSize);
     host.style.setProperty('left', x + 'px', 'important');
     host.style.setProperty('top', y + 'px', 'important');
     host.style.setProperty('visibility', 'visible', 'important');
@@ -211,6 +246,7 @@ export function attachFieldIcon(input: HTMLInputElement, kind: FieldKind, onOpen
     if (detached) return;
     detached = true;
     pending = false;
+    marks.delete(mark);
     if (rafId !== undefined) {
       view?.cancelAnimationFrame(rafId);
       rafId = undefined;

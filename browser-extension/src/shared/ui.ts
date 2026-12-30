@@ -39,6 +39,16 @@ const iconPaths = {
   eyeOff: 'M3 3l18 18M10 5.2a10.5 10.5 0 0 1 2-.2c6 0 10 7 10 7a17 17 0 0 1-3 3.7M6 7a17 17 0 0 0-4 5s4 7 10 7a9 9 0 0 0 4-.9',
   x: 'm6 6 12 12M18 6 6 18',
   plus: 'M12 5v14M5 12h14',
+  dice: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3.5 5.5h.01M12 12h.01M15.5 15.5h.01M15.5 8.5h.01M8.5 15.5h.01',
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z',
+  chevron: 'm9 6 6 6-6 6',
+  down: 'm6 9 6 6 6-6',
+  info: 'M12 11v5m0-8.5h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z',
+  warn: 'M12 9v4.5m0 3.5h.01M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
+  shield: 'M12 2.5 20 5.5v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10v-6l8-3Zm-3.5 9.3 2.5 2.5 4.5-4.8',
+  passkey: 'M14 8a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM2 20.5a7.5 7.5 0 0 1 11-6.6M21 13.5a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0ZM18.25 16.25v5.25m0-2h1.75',
+  folder: 'M3 6.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11Z',
+  vault: 'M5 3.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Zm10.5 8.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM12 8.5v7M8.5 12h7',
   more: 'M4 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M10.5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M17 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
 } as const;
 
@@ -49,7 +59,7 @@ export type MarkState = 'open' | 'locked';
 
 const MINT = '#7CF0D0';
 const BOLT = '#5FE0BD';
-const LOCKED_TILE = '#0A4A40';
+export const LOCKED_TILE = '#0A4A40';
 
 // Number for number, docs/design/qafl-logo/qafl-app[-locked].svg above 24 px and the -small files up
 // to 24 px (DESIGN.md section 13). tests/logo.test.ts fails if they diverge.
@@ -96,6 +106,66 @@ export function crest(size = 16, state: MarkState = 'open'): SVGSVGElement {
   svg.append(shape('rect', { x, y, width, height, rx: height / 2, fill: BOLT }));
   if (mark.hole) svg.append(...discs(mark.hole, LOCKED_TILE));
   return svg;
+}
+
+/** How far each part travels in the logo's 256-unit box (DESIGN.md section 14.1). */
+const LIVE_BOLT_TRAVEL = 160;
+
+/** The live logo: all its parts at once, so its pins and bolt can move. `half` covers one pin. */
+export type LiveMarkState = MarkState | 'half';
+
+/**
+ * The logo as a working lock (DESIGN.md sections 14 and 23): two pins, and the bolt that
+ * closes over them. At rest it shows what `crest` draws; `setMarkState` slides the bolt, and
+ * the moments in shared/motion.ts move the pins. The styles are in ui.css (`.live-mark`).
+ */
+export function liveMark(size = 24, state: LiveMarkState = 'open'): SVGSVGElement {
+  const mark = size <= 24 ? SMALL_MARK : MASTER_MARK;
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 256 256');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'live-mark');
+  const shape = (tag: string, className: string, attributes: Record<string, string | number>) => {
+    const element = document.createElementNS(svgNS, tag);
+    if (className) element.setAttribute('class', className);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
+    return element;
+  };
+  const line = { fill: 'none', stroke: '#FFFFFF', 'stroke-width': mark.stroke };
+  const [cx, cy, r] = mark.ring as [number, number, number];
+  const [x, y, width, height] = mark.bolt as [number, number, number, number];
+  const clip = 'qafl-tile-' + Math.random().toString(36).slice(2, 8);
+  const clipPath = shape('clipPath', '', { id: clip });
+  clipPath.append(shape('rect', '', { width: 256, height: 256, rx: mark.rx }));
+  // Left pin, right pin, as in the artwork. The right one always moves first.
+  const pins = mark.dots.map((dot, index) => shape('circle', 'mark-pin ' + (index ? 'pin-right' : 'pin-left'), {
+    cx: dot[0] ?? 0, cy: dot[1] ?? 0, r: mark.dot, fill: MINT,
+  }));
+  const bolt = shape('g', 'mark-bolt', {});
+  bolt.append(shape('rect', 'bolt-bar', { x, y, width, height, rx: height / 2, fill: BOLT }));
+  if (mark.hole) {
+    bolt.append(...mark.dots.map(dot =>
+      shape('circle', 'bolt-socket', { cx: dot[0] ?? 0, cy: dot[1] ?? 0, r: mark.hole, fill: LOCKED_TILE })));
+  }
+  const inside = shape('g', '', { 'clip-path': `url(#${clip})` });
+  inside.append(
+    shape('rect', 'mark-tile', { width: 256, height: 256, rx: mark.rx, fill: state === 'locked' ? LOCKED_TILE : BRAND_TEAL }),
+    shape('circle', '', { cx, cy, r, ...line }),
+    shape('path', '', { d: mark.bowl, ...line, 'stroke-linecap': 'round' }),
+    ...pins,
+    bolt,
+  );
+  svg.append(clipPath, inside);
+  svg.style.setProperty('--bolt-travel', LIVE_BOLT_TRAVEL + 'px');
+  svg.dataset.state = state;
+  return svg;
+}
+
+/** Slides the bolt of a live logo over or off its pins (420 ms in, at once with reduced motion). */
+export function setMarkState(mark: SVGSVGElement, state: LiveMarkState): void {
+  mark.dataset.state = state;
 }
 
 export function icon(name: IconName | 'crest', size = 16): SVGSVGElement {

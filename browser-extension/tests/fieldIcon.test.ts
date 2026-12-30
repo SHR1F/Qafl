@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attachFieldIcon } from '../src/content/ui/fieldIcon';
+import { attachFieldIcon, setFieldIconsLocked } from '../src/content/ui/fieldIcon';
 
 const shadows = new Map<Element, ShadowRoot>();
 
@@ -219,5 +219,30 @@ describe('field icon', () => {
     el.dispatchEvent(new Event('pointerenter'));
     detach();
     expect(cancelSpy).toHaveBeenCalledWith(42);
+  });
+
+  it('shows whether the vault is open, on icons already there and on new ones', () => {
+    const el = input();
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    const mark = () => shadows.get(hostOf(el))!.querySelector<SVGSVGElement>('.live-mark')!;
+    expect(mark().dataset.state).toBe('open');
+    setFieldIconsLocked(true);
+    expect(mark().dataset.state).toBe('locked');
+    detach();
+    const again = attachFieldIcon(el, 'password', vi.fn());
+    expect(mark().dataset.state).toBe('locked');
+    setFieldIconsLocked(false);
+    expect(mark().dataset.state).toBe('open');
+    again();
+  });
+
+  it('keeps its lock state out of the page: nothing on the element the page can see changes', () => {
+    const el = input();
+    const detach = attachFieldIcon(el, 'password', vi.fn());
+    const before = hostOf(el).outerHTML;
+    setFieldIconsLocked(true);
+    expect(hostOf(el).outerHTML).toBe(before);
+    setFieldIconsLocked(false);
+    detach();
   });
 });

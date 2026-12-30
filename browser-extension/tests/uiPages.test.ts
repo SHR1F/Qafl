@@ -141,8 +141,8 @@ describe('inline menu and save prompt UI regressions', () => {
 
     const preview = document.querySelector<HTMLElement>('.password-preview');
     expect(preview?.dir).toBe('ltr');
-    const bdis = Array.from(document.querySelectorAll<HTMLElement>('.entry-row small.tech bdi'));
-    expect(bdis.map(el => el.textContent)).toEqual(['alice@example.com', 'example.com']);
+    const bdis = Array.from(document.querySelectorAll<HTMLElement>('.entry-row small.row-caption bdi'));
+    expect(bdis.map(el => el.textContent)).toEqual(['alice@example.com']);
     expect(bdis.every(el => el.dir === 'ltr')).toBe(true);
     window.dispatchEvent(new Event('pagehide'));
   });

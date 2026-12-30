@@ -15,9 +15,11 @@
 
 import { request } from '../shared/contract';
 import type {
-  AccountMatch, BackgroundEvent, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState,
+  AccountMatch, BackgroundEvent, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState, Settings,
 } from '../shared/contract';
-import { avatar, icon } from '../shared/ui';
+import { avatar, icon, liveMark, node } from '../shared/ui';
+import type { IconName, LiveMarkState } from '../shared/ui';
+import { codeCells, digitsMoment, refusedMoment, waitingMoment } from '../shared/motion';
 import { tokenizePassword } from '../shared/generator';
 import { t } from './strings';
 import type { MenuLanguage } from './strings';
@@ -26,16 +28,22 @@ import { loadSettings } from '../shared/settings';
 
 /**
  * Inline menu page. Runs in an extension-origin iframe: it asks the
- * background for the logins itself (`siteLogins`, `secrets` for the code,
+ * background for the logins itself (`menuLogins`, `secrets` for the code,
  * `generate`, `getSession`, `unlock`), so neither the page nor the content
  * script ever sees a secret. Selection is posted to the content script,
  * which applies the clickjacking gate before relaying it to the background.
+ *
+ * What it shows is one of: the logins for this field, a new password, the
+ * one-time code, a search over the vault, or one plain sentence about why
+ * it cannot fill. Below them at most two quiet actions.
  */
 
 const params = new URLSearchParams(location.hash.replace(/^#/, ''));
 const token = params.get('token') ?? '';
 const kind = (params.get('kind') ?? 'password') as FieldKind;
 const url = params.get('url') ?? '';
+// The form changes a saved password: a new one is offered as an update later, not kept at once.
+const changesPassword = params.get('change') === '1';
 // Set when the field sits in a frame from another site than the page: the
 // person sees both sites and confirms before anything is filled there.
 const crossFrame = params.get('xframe') ?? '';
@@ -44,6 +52,7 @@ const paramLang = params.get('lang');
 // Settings → Language (Automatic follows the browser); never the page's language.
 let language: MenuLanguage = paramLang === 'en' || paramLang === 'ar' ? paramLang : resolveLanguage('auto');
 
+const menuEl = document.querySelector<HTMLElement>('#menu')!;
 const entriesEl = document.querySelector<HTMLElement>('#entries')!;
 const statusEl = document.querySelector<HTMLElement>('#status')!;
 
@@ -58,6 +67,7 @@ let otpTimer: ReturnType<typeof setInterval> | undefined;
 let loadSeq = 0;
 let lastSessionKind: SessionState['connection']['kind'] | undefined;
 let unlockingInMenu = false;
+let settings: Settings | undefined;
 
 const parentOrigin = () => location.ancestorOrigins?.[0] ?? '*';
 
@@ -67,8 +77,7 @@ function postToParent(message: Record<string, unknown>): void {
 
 function reportHeight(): void {
   // Measure the card, not the document: scrollHeight floors at the viewport.
-  const card = document.querySelector('#menu');
-  const height = card ? card.getBoundingClientRect().height : document.body.getBoundingClientRect().height;
+  const height = menuEl.getBoundingClientRect().height;
   if (height > 0) postToParent({ type: 'qafl:resize', height });
 }
 
@@ -79,13 +88,6 @@ function applyAppearance(): void {
   entriesEl.setAttribute('aria-label', t(language, 'menuLabel'));
 }
 
-function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.append(...children);
-  return element;
-}
-
 function hostOf(entry: EntrySummary): string {
   try {
     return new URL(entry.url).hostname;
@@ -94,11 +96,38 @@ function hostOf(entry: EntrySummary): string {
   }
 }
 
+function pageHost(): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}
+
+const plainHost = (host: string) => host.replace(/^www\./i, '');
+
+/** Whether a per-site list names this page's site (the host, or a domain above it). */
+function siteIn(list: string[] | undefined): boolean {
+  const host = pageHost().toLowerCase();
+  return !!host && !!list?.some(entry => host === entry || host.endsWith('.' + entry));
+}
+
+/** Qafl offers to save a login after a sign-in here. */
+function offersToSave(): boolean {
+  return (settings?.offerToSave ?? true) && !siteIn(settings?.neverSaveSites);
+}
+
+/**
+ * The chosen row. Until the keyboard is in the menu nothing is chosen: the
+ * first row only leads (it looks ready and says ↓), and Enter does nothing.
+ */
 function paintSelection(): void {
+  const leads = selected < 0 && !confirmEl;
   selectables.forEach((item, index) => {
     const active = index === selected;
     item.element.dataset.active = String(active);
-    item.element.setAttribute('aria-selected', String(active));
+    item.element.dataset.lead = String(leads && index === 0);
+    if (item.element.getAttribute('role') === 'option') item.element.setAttribute('aria-selected', String(active));
   });
   if (selected >= 0) selectables[selected]?.element.scrollIntoView?.({ block: 'nearest' });
 }
@@ -111,12 +140,34 @@ function moveSelection(delta: number): void {
   paintSelection();
 }
 
+function button(className: string, ...children: (Node | string)[]): HTMLButtonElement {
+  const element = node('button', className, ...children);
+  element.type = 'button';
+  return element;
+}
+
 let confirmEl: HTMLElement | undefined;
 
 function clearConfirm(): void {
-  confirmEl?.remove();
+  if (!confirmEl) return;
+  confirmEl.remove();
   confirmEl = undefined;
+  entriesEl.hidden = false;
+  footerEl.hidden = footerEl.childElementCount === 0;
+  paintSelection();
   reportHeight();
+}
+
+/** A confirm button sends the choice on a click or on Enter, with that event's own trust. */
+function wireConfirm(element: HTMLButtonElement, send: (isTrusted: boolean) => void): void {
+  element.addEventListener('click', event => send(event.isTrusted));
+  element.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      send(event.isTrusted);
+    }
+  });
 }
 
 /**
@@ -133,23 +184,15 @@ function confirmThen(send: (isTrusted: boolean, confirmed: boolean) => void, isT
   const bar = node('div', 'cross-confirm');
   bar.setAttribute('role', 'group');
   // One inline label inside the button, so the flex gap never doubles the space before the site name.
-  const fill = node('button', 'primary confirm-fill',
+  const fill = button('primary confirm-fill',
     withHosts(node('span', 'confirm-label'), t(language, 'crossFill', { frame: crossFrame }), [crossFrame]));
-  fill.type = 'button';
-  fill.addEventListener('click', event => send(event.isTrusted, true));
-  fill.addEventListener('keydown', event => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      event.stopPropagation();
-      send(event.isTrusted, true);
-    }
-  });
-  const cancel = node('button', 'ghost confirm-cancel', t(language, 'cancel'));
-  cancel.type = 'button';
+  wireConfirm(fill, trusted => send(trusted, true));
+  const cancel = button('ghost confirm-cancel', t(language, 'cancel'));
   cancel.addEventListener('click', () => clearConfirm());
   bar.append(fill, cancel);
-  document.querySelector('#menu')?.append(bar);
+  menuEl.append(bar);
   confirmEl = bar;
+  footerEl.hidden = true;
   fill.focus();
   reportHeight();
 }
@@ -192,10 +235,19 @@ function withHosts(element: HTMLElement, text: string, hosts: string[]): HTMLEle
   return element;
 }
 
+/** A short message that asks for a look (amber) or only informs. */
+function note(tone: 'warn' | 'quiet', iconName: IconName, title: HTMLElement, body: HTMLElement): HTMLElement {
+  return node('div', 'note note-' + tone, icon(iconName, 18), node('div', 'note-text', title, body));
+}
+
 function crossNotice(): HTMLElement | undefined {
   if (!crossFrame) return undefined;
-  const text = t(language, 'crossNotice', { frame: crossFrame, top: crossTop || '?' });
-  return withHosts(node('p', 'cross-notice'), text, [crossFrame, crossTop]);
+  const hosts = [crossFrame, crossTop];
+  const notice = note('warn', 'info',
+    withHosts(node('strong'), t(language, 'crossNoticeTitle', { frame: crossFrame }), hosts),
+    withHosts(node('p'), t(language, 'crossNoticeBody', { top: crossTop || '?' }), hosts));
+  notice.classList.add('cross-notice');
+  return notice;
 }
 
 function closeMenu(): void {
@@ -207,63 +259,50 @@ function status(message: string): void {
   reportHeight();
 }
 
-/** The uuid of the login last picked on this site, tagged "Last used here". */
+/** The uuid of the login last picked on this site, listed first and said so. */
 let lastUsedUuid: string | undefined;
 
-function captionNode(username: string, host: string): HTMLElement {
-  const small = node('small', 'tech');
-  const parts = [username, host].filter(Boolean);
+/** The account, and the site only when it is not simply this page's. */
+function captionNode(entry: EntrySummary): HTMLElement {
+  const small = node('small', 'row-caption');
+  const host = plainHost(hostOf(entry));
+  const parts: (HTMLElement | string)[] = [];
+  const ltr = (text: string) => {
+    const bdi = node('bdi', 'tech', text);
+    bdi.dir = 'ltr';
+    return bdi;
+  };
+  if (entry.username) parts.push(ltr(entry.username));
+  if (host && host !== plainHost(pageHost())) parts.push(ltr(host));
+  if (entry.uuid === lastUsedUuid) parts.push(node('span', 'last-used-tag', t(language, 'lastUsedHere')));
   parts.forEach((part, index) => {
     if (index > 0) small.append(' · ');
-    const bdi = node('bdi', '', part);
-    bdi.dir = 'ltr';
-    small.append(bdi);
+    small.append(part);
   });
   return small;
 }
 
-function loginRow(entry: EntrySummary, register = true): HTMLElement {
-  const row = node('button', 'row entry-row');
-  row.type = 'button';
+/** "Fill ↓" while the keyboard is still in the page's field, "Fill ↵" once it is here (CSS picks one). */
+function fillHint(): HTMLElement {
+  const hint = node('span', 'fill-hint', t(language, 'fill'), node('kbd', 'key-down', '↓'), node('kbd', 'key-enter', '↵'));
+  hint.setAttribute('aria-hidden', 'true');
+  return hint;
+}
+
+function optionRow(className: string, ...children: (Node | string)[]): HTMLButtonElement {
+  const row = button('row ' + className, ...children);
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
-  const host = hostOf(entry);
-  const info = node('span', 'row-info',
-    node('strong', '', entry.title || entry.username),
-    captionNode(entry.username, host));
-  row.append(avatar(entry.title || entry.username), info);
-  if (entry.uuid === lastUsedUuid) row.append(node('small', 'last-used-tag', t(language, 'lastUsedHere')));
-  // Shown on the row that Enter fills (CSS, on the active row only).
-  row.append(node('kbd', 'fill-hint', t(language, 'fillHint')));
-  row.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
-  row.dataset.uuid = entry.uuid;
-  if (register) selectables.push({ element: row, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
   return row;
 }
 
-/**
- * "Other accounts": the site's remaining logins, folded away. They are
- * listed only after the person asks, and never first.
- */
-function otherAccountsRow(others: EntrySummary[]): HTMLElement {
-  const row = node('button', 'row others-row');
-  row.type = 'button';
-  row.setAttribute('aria-expanded', 'false');
-  row.append(node('span', 'others-label', t(language, 'otherAccounts')), node('small', 'others-count', String(others.length)));
-  const expand = () => {
-    const at = Math.max(0, selectables.findIndex(item => item.element === row));
-    const shown = others.slice(0, 8);
-    const rows = shown.map(entry => loginRow(entry, false));
-    row.replaceWith(...rows);
-    selectables.splice(at, 1, ...rows.map((element, index) => ({
-      element, activate: (isTrusted: boolean) => selectEntry(shown[index].uuid, isTrusted),
-    })));
-    selected = at;
-    paintSelection();
-    reportHeight();
-  };
-  row.addEventListener('click', expand);
-  selectables.push({ element: row, activate: () => expand() });
+function loginRow(entry: EntrySummary, register = true): HTMLElement {
+  const name = entry.title || entry.username;
+  const row = optionRow('entry-row', avatar(name),
+    node('span', 'row-info', node('strong', '', name), captionNode(entry)), fillHint());
+  row.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
+  row.dataset.uuid = entry.uuid;
+  if (register) selectables.push({ element: row, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
   return row;
 }
 
@@ -275,6 +314,61 @@ function accountHeader(match: AccountMatch): HTMLElement | undefined {
   return withHosts(node('p', 'account-for'), t(language, 'signingInAs', { account: match.identifier }), [match.identifier]);
 }
 
+// --- One plain sentence, the logo, and what to do about it ---
+
+interface StateParts {
+  root: HTMLElement;
+  mark: SVGSVGElement;
+  title: HTMLElement;
+  body: HTMLElement;
+  actions: HTMLElement;
+}
+
+function stateBlock(className: string, look: LiveMarkState, title: HTMLElement, body: string, actions: HTMLElement[]): StateParts {
+  const mark = liveMark(36, look);
+  const bodyEl = node('p', 'state-body', body);
+  title.classList.add('state-title');
+  const actionsEl = node('div', 'state-actions', ...actions);
+  const root = node('div', 'state ' + className,
+    node('div', 'state-head', mark, node('div', 'state-text', title, bodyEl)), actionsEl);
+  actionsEl.hidden = !actions.length;
+  return { root, mark, title, body: bodyEl, actions: actionsEl };
+}
+
+/** A button of a state or of the footer: also reached with the arrows, after the rows. */
+function action(className: string, label: string, run: (isTrusted: boolean) => void, iconName?: IconName): HTMLButtonElement {
+  const glyph = iconName && icon(iconName, 16);
+  // The way back points to where the text started: right in Arabic.
+  if (iconName === 'back') glyph?.classList.add('mirror');
+  const element = button(className, ...(glyph ? [glyph] : []), node('span', '', label));
+  element.addEventListener('click', event => run(event.isTrusted));
+  selectables.push({ element, activate: run });
+  return element;
+}
+
+const footerEl = (() => {
+  const footer = node('div', 'menu-footer');
+  footer.hidden = true;
+  menuEl.append(footer);
+  return footer;
+})();
+
+function setFooter(...actions: HTMLElement[]): void {
+  footerEl.replaceChildren(...actions);
+  footerEl.hidden = !actions.length;
+}
+
+async function openQafl(): Promise<void> {
+  try {
+    await chrome.action.openPopup();
+    closeMenu();
+  } catch {
+    status(t(language, 'openQaflFailed'));
+  }
+}
+
+// --- Search over the whole vault ---
+
 /** Where search results go; replaced on each query. */
 let resultsEl: HTMLElement | undefined;
 let searchInput: HTMLInputElement | undefined;
@@ -284,19 +378,17 @@ let searchSeq = 0;
 let searchWaiting = false;
 /** Enter pressed while waiting (with that key press's trust): the first result runs it. */
 let pendingEnter: boolean | undefined;
+/** Opens the search view; set only where a login can be filled. */
+let openSearch: (() => void) | undefined;
 
-/** Results come after the search box in the keyboard order. */
-function resultsStart(): number {
-  const box = selectables.findIndex(item => item.element.classList.contains('search-box'));
-  return box < 0 ? selectables.length : box + 1;
-}
-
-function pageHost(): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return '';
-  }
+function resetSearch(): void {
+  clearTimeout(searchTimer);
+  searchTimer = undefined;
+  searchSeq += 1;
+  searchWaiting = false;
+  pendingEnter = undefined;
+  resultsEl = undefined;
+  searchInput = undefined;
 }
 
 function matchesQuery(entry: EntrySummary, query: string): boolean {
@@ -306,54 +398,59 @@ function matchesQuery(entry: EntrySummary, query: string): boolean {
 
 /**
  * A login saved for another site: filled here only after the person
- * confirms on a bar naming both sites, never pressed for them, and never
- * inside a frame from another site.
+ * confirms on a note naming both sites, never pressed for them, and never
+ * inside a frame from another site. The keyboard starts on "Go back".
  */
 function confirmOtherSite(entry: EntrySummary): void {
   clearConfirm();
   const saved = hostOf(entry) || entry.title;
   const site = pageHost();
-  const bar = node('div', 'cross-confirm other-site-confirm');
-  bar.setAttribute('role', 'group');
-  const question = withHosts(node('p', 'other-site-question'), t(language, 'otherSiteFill', { saved, site }), [saved, site]);
-  const fill = node('button', 'primary confirm-fill', t(language, 'fillHere'));
-  fill.type = 'button';
-  const send = (trusted: boolean) => postToParent({
+  const warning = note('warn', 'warn',
+    withHosts(node('strong', 'other-site-question'), t(language, 'otherSiteTitle', { saved }), [saved]),
+    withHosts(node('p'), t(language, 'otherSiteBody', { site }), [site]));
+  const fill = button('ghost confirm-fill', t(language, 'fillHereAnyway'));
+  wireConfirm(fill, trusted => postToParent({
     type: 'qafl:menu-select', uuid: entry.uuid, isTrusted: trusted, confirmed: true, otherSite: true,
+  }));
+  const cancel = button('quiet confirm-cancel', t(language, 'goBack'));
+  cancel.addEventListener('click', () => {
+    clearConfirm();
+    searchInput?.focus();
   });
-  fill.addEventListener('click', event => send(event.isTrusted));
-  fill.addEventListener('keydown', event => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      event.stopPropagation();
-      send(event.isTrusted);
-    }
-  });
-  const cancel = node('button', 'ghost confirm-cancel', t(language, 'cancel'));
-  cancel.type = 'button';
-  cancel.addEventListener('click', () => clearConfirm());
-  bar.append(question, node('span', 'confirm-actions', fill, cancel));
-  document.querySelector('#menu')?.append(bar);
-  confirmEl = bar;
-  fill.focus();
+  const panel = node('div', 'other-site-confirm', warning, node('div', 'state-actions', cancel, fill));
+  panel.setAttribute('role', 'group');
+  menuEl.append(panel);
+  confirmEl = panel;
+  entriesEl.hidden = true;
+  footerEl.hidden = true;
+  cancel.focus();
   reportHeight();
 }
 
 function resultRow(entry: EntrySummary, forSite: boolean): HTMLElement {
-  const row = node('button', 'row entry-row result-row');
-  row.type = 'button';
-  row.setAttribute('role', 'option');
-  row.setAttribute('aria-selected', 'false');
-  const host = hostOf(entry);
-  row.append(avatar(entry.title || entry.username), node('span', 'row-info',
-    node('strong', '', entry.title || entry.username),
-    captionNode(entry.username, host)));
-  if (!forSite) row.append(node('small', 'other-site-tag', t(language, 'otherSite')));
+  const name = entry.title || entry.username;
+  const row = optionRow('entry-row result-row', avatar(name),
+    node('span', 'row-info', node('strong', '', name), captionNode(entry)),
+    forSite ? fillHint() : node('small', 'other-site-tag', t(language, 'otherSite')));
   const activate = (isTrusted: boolean) => (forSite ? selectEntry(entry.uuid, isTrusted) : confirmOtherSite(entry));
   row.addEventListener('click', event => activate(event.isTrusted));
   row.dataset.uuid = entry.uuid;
   selectables.push({ element: row, activate });
   return row;
+}
+
+function showResults(rows: EntrySummary[], siteIds: Set<string>, query: string): void {
+  if (!resultsEl) return;
+  selectables = [];
+  selected = -1;
+  resultsEl.replaceChildren(...rows.map(entry => resultRow(entry, siteIds.has(entry.uuid))));
+  if (!rows.length && query) {
+    resultsEl.append(node('div', 'empty no-results',
+      node('strong', '', t(language, 'noResults')), node('p', '', t(language, 'noResultsBody'))));
+  }
+  setFooter(action('footer-action', t(language, 'back'), () => void load(), 'back'));
+  paintSelection();
+  reportHeight();
 }
 
 async function runSearch(query: string, siteEntries: EntrySummary[]): Promise<void> {
@@ -371,129 +468,66 @@ async function runSearch(query: string, siteEntries: EntrySummary[]): Promise<vo
   const seen = new Set<string>();
   const merged = [...local, ...found].filter(entry => !seen.has(entry.uuid) && !!seen.add(entry.uuid));
   // Another site's login is never offered inside a frame from another site.
-  const offered = merged.filter(entry => siteIds.has(entry.uuid) || !crossFrame).slice(0, 6);
-  selectables = selectables.slice(0, resultsStart());
-  // A login above the box that the person arrowed to meanwhile stays chosen.
-  if (selected >= resultsStart()) selected = -1;
-  resultsEl.replaceChildren();
-  if (!offered.length) {
-    resultsEl.append(node('p', 'empty no-results', t(language, 'noResults')));
-  } else {
-    for (const entry of offered) resultsEl.append(resultRow(entry, siteIds.has(entry.uuid)));
-  }
-  paintSelection();
-  reportHeight();
+  showResults(merged.filter(entry => siteIds.has(entry.uuid) || !crossFrame).slice(0, 6), siteIds, query);
   searchWaiting = false;
   const enter = pendingEnter;
   pendingEnter = undefined;
-  if (enter !== undefined) selectables[resultsStart()]?.activate(enter);
+  if (enter !== undefined && resultsEl.querySelector('.result-row')) selectables[0]?.activate(enter);
 }
 
-function clearSearch(): void {
-  clearTimeout(searchTimer);
-  searchSeq += 1;
-  searchWaiting = false;
-  pendingEnter = undefined;
-  if (searchInput) searchInput.value = '';
-  resultsEl?.replaceChildren();
-  selectables = selectables.slice(0, resultsStart());
+/** The search view: one box, and this site's logins until something is typed. */
+function showSearch(siteEntries: EntrySummary[]): void {
+  resetSearch();
+  clearInterval(otpTimer);
+  otpTimer = undefined;
   clearConfirm();
-  reportHeight();
-}
-
-/** A search box over the whole vault; matches for another site ask before filling. */
-function searchBox(siteEntries: EntrySummary[]): HTMLElement {
-  const box = node('div', 'search-box');
+  statusEl.textContent = '';
+  const siteIds = new Set(siteEntries.map(entry => entry.uuid));
   const input = node('input', 'search-input');
   input.type = 'search';
   input.id = 'menu-search';
   input.autocomplete = 'off';
   input.spellcheck = false;
-  input.placeholder = t(language, 'searchQafl');
+  input.placeholder = t(language, 'searchHint');
   input.setAttribute('aria-label', t(language, 'searchLabel'));
   input.addEventListener('input', () => {
     clearTimeout(searchTimer);
-    clearConfirm();
     pendingEnter = undefined;
     selected = -1;
     paintSelection();
     const query = input.value.trim();
     if (!query) {
-      clearSearch();
+      searchSeq += 1;
+      searchWaiting = false;
+      showResults(siteEntries.slice(0, 5), siteIds, '');
       return;
     }
     searchWaiting = true;
     searchTimer = setTimeout(() => void runSearch(query, siteEntries), 120);
   });
   searchInput = input;
-  resultsEl = node('div', 'search-results');
+  resultsEl = node('div', 'search-results rows');
   resultsEl.setAttribute('role', 'group');
-  box.append(input);
-  selectables.push({ element: box, activate: () => input.focus() });
-  const wrap = node('div', 'search-wrap', box, resultsEl);
-  return wrap;
+  entriesEl.replaceChildren(node('label', 'search-box', icon('search', 16), input), resultsEl);
+  showResults(siteEntries.slice(0, 5), siteIds, '');
+  input.focus();
 }
 
-/** The site's own label above its logins: "FOR EXAMPLE.COM" (open mode only). */
-function siteLabel(match: AccountMatch): HTMLElement | undefined {
-  const host = pageHost();
-  if (match.mode !== 'open' || !match.matches.length || !host) return undefined;
-  return withHosts(node('p', 'section-label'), t(language, 'forSite', { site: host }), [host]);
-}
-
-const footerEl = (() => {
-  const footer = node('div', 'menu-footer');
-  footer.hidden = true;
-  document.querySelector('#menu')?.append(footer);
-  return footer;
-})();
-
-async function openQafl(): Promise<void> {
-  try {
-    await chrome.action.openPopup();
-    closeMenu();
-  } catch {
-    status(t(language, 'openQaflFailed'));
-  }
-}
-
-/** Two halves of one bar: "Open Qafl" | "Generate password" (new-password fields) or "Search all logins". */
-function footerActions(): HTMLElement[] {
-  const open = node('button', 'footer-action', t(language, 'openQaflAction'));
-  open.type = 'button';
-  open.addEventListener('click', () => void openQafl());
-  const second = node('button', 'footer-action',
-    t(language, kind === 'newPassword' ? 'generatePassword' : 'searchAll'));
-  second.type = 'button';
-  second.addEventListener('click', () => {
-    if (kind === 'newPassword') {
-      document.querySelector<HTMLButtonElement>('.generated-row .regenerate')?.click();
-      selected = selectables.findIndex(item => item.element.classList.contains('generated-row'));
-      paintSelection();
-    } else {
-      searchInput?.focus();
-    }
-  });
-  return [open, node('span', 'footer-sep'), second];
-}
-
-function divider(): HTMLElement {
-  return node('div', 'divider');
-}
+// --- A new password ---
 
 const generatorOptions: GeneratorOptions = {
   mode: 'password', length: 20, letters: true, digits: true, symbols: true,
   avoidLookAlikes: true, words: 3, separator: '-', capitalize: true,
 };
 
+/** The password itself, so the person can see what goes into the page and the vault. */
 function passwordPreview(password: string): HTMLElement {
   const preview = node('span', 'password-preview tech');
   preview.dir = 'ltr';
-  for (const character of password.slice(0, 5)) {
+  for (const character of password) {
     const part = tokenizePassword(character)[0];
     preview.append(node('span', part.kind, character));
   }
-  preview.append(node('span', 'preview-dots', '…'));
   return preview;
 }
 
@@ -503,31 +537,57 @@ async function renderGenerated(seq: number, prefetched?: string): Promise<void> 
   const row = node('div', 'row generated-row');
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
-  const main = node('button', 'generated-main');
-  main.type = 'button';
+  const tile = node('span', 'avatar tile-0', icon('dice', 18));
+  tile.setAttribute('aria-hidden', 'true');
   const previewSlot = node('span', 'preview-slot');
   const paintPreview = () => previewSlot.replaceChildren(passwordPreview(generated));
   paintPreview();
-  main.append(node('strong', '', t(language, 'strongPassword')), previewSlot);
+  const main = button('generated-main', tile,
+    node('span', 'row-info', node('small', '', t(language, 'strongPassword')), previewSlot), fillHint());
   main.addEventListener('click', event => selectGenerated(generated, event.isTrusted));
-  const regenerate = node('button', 'ghost icon-button regenerate');
-  regenerate.type = 'button';
-  regenerate.setAttribute('aria-label', t(language, 'generateAnother'));
-  regenerate.title = t(language, 'generateAnother');
-  regenerate.append(icon('refresh', 16));
-  regenerate.addEventListener('click', async () => {
+  const again = button('ghost icon-button regenerate', icon('refresh', 16));
+  again.setAttribute('aria-label', t(language, 'generateAnother'));
+  again.title = t(language, 'generateAnother');
+  again.addEventListener('click', async () => {
     try {
       generated = (await request('generate', { options: generatorOptions })).password;
       paintPreview();
       reportHeight();
     } catch {
-      status(t(language, 'error'));
+      status(t(language, 'errorTitle'));
     }
   });
-  row.append(main, regenerate);
+  row.append(main, again);
   selectables.unshift({ element: row, activate: isTrusted => selectGenerated(generated, isTrusted) });
-  entriesEl.prepend(row);
+  const rows: HTMLElement[] = [row];
+  // Said only where it is true: Qafl keeps it at once, except on a form that changes a password.
+  if (offersToSave()) {
+    rows.push(node('p', 'kept-line', icon('shield', 15), t(language, changesPassword ? 'keptAfterChange' : 'keptAsUsed')));
+  }
+  entriesEl.prepend(...rows);
 }
+
+/** "New password" on a sign-in field: for a sign-up form that Qafl took for a sign-in. */
+async function showNewPassword(): Promise<void> {
+  const seq = ++loadSeq;
+  resetSearch();
+  selectables = [];
+  selected = -1;
+  try {
+    const { password } = await request('generate', { options: generatorOptions });
+    if (seq !== loadSeq) return;
+    entriesEl.replaceChildren();
+    await renderGenerated(seq, password);
+    setFooter(action('footer-action', t(language, 'back'), () => void load(), 'back'));
+  } catch {
+    if (seq === loadSeq) renderError();
+  }
+  if (seq !== loadSeq) return;
+  paintSelection();
+  reportHeight();
+}
+
+// --- The one-time code ---
 
 function groupCode(code: string): string {
   // Steam codes hold letters, so only spaces go.
@@ -552,30 +612,24 @@ async function renderOtp(seq: number, entries: EntrySummary[]): Promise<boolean>
   let expiresAt = Date.now() + remaining * 1000;
   let refreshing = false;
 
-  const box = node('div', 'otp-box');
-  box.setAttribute('role', 'option');
-  box.setAttribute('aria-selected', 'false');
-  const code = node('div', 'otp-code tech', groupCode(secrets.totp));
+  const name = entry.title || entry.username;
+  const code = node('span', 'otp-code tech', ...codeCells(groupCode(secrets.totp)));
   code.dir = 'ltr';
-  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  ring.setAttribute('viewBox', '0 0 36 36');
-  ring.classList.add('otp-ring');
-  ring.setAttribute('aria-hidden', 'true');
-  const track = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-  track.setAttribute('cx', '18'); track.setAttribute('cy', '18'); track.setAttribute('r', '15.5');
-  track.classList.add('ring-track');
-  const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-  arc.setAttribute('cx', '18'); arc.setAttribute('cy', '18'); arc.setAttribute('r', '15.5');
-  arc.classList.add('ring-arc');
-  const circumference = 2 * Math.PI * 15.5;
-  arc.style.strokeDasharray = String(circumference);
-  ring.append(track, arc);
-  const fill = node('button', 'primary fill-code', t(language, 'fillCode'));
-  fill.type = 'button';
-  fill.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
-  box.append(code, node('span', 'otp-meta', ring, fill));
+  const whose = node('small', 'otp-title', name);
+  if (entries.length > 1 && entry.username && entry.username !== name) {
+    // Several accounts have a code: say whose this one is.
+    const account = node('bdi', 'tech account-for', entry.username);
+    account.dir = 'ltr';
+    whose.append(' · ', account);
+  }
+  const box = optionRow('otp-box fill-code', avatar(name), node('span', 'row-info', whose, code), fillHint());
+  box.setAttribute('aria-label', t(language, 'fillCode', { title: name }) + ', ' + groupCode(secrets.totp));
+  box.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
   selectables.push({ element: box, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
-  entriesEl.append(box);
+  const left = node('i');
+  const bar = node('div', 'time-bar', left);
+  bar.setAttribute('aria-hidden', 'true');
+  entriesEl.append(box, bar);
 
   const paint = () => {
     if (seq !== loadSeq) {
@@ -583,8 +637,9 @@ async function renderOtp(seq: number, entries: EntrySummary[]): Promise<boolean>
       otpTimer = undefined;
       return;
     }
-    remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-    arc.style.strokeDashoffset = String(circumference * (1 - remaining / period));
+    const ms = Math.max(0, expiresAt - Date.now());
+    remaining = Math.ceil(ms / 1000);
+    left.style.width = Math.min(100, ms / (period * 10)).toFixed(1) + '%';
     code.title = t(language, 'codeRefreshes', { seconds: remaining });
     if (remaining <= 0 && !refreshing) {
       refreshing = true;
@@ -593,7 +648,12 @@ async function renderOtp(seq: number, entries: EntrySummary[]): Promise<boolean>
           const fresh = await request('secrets', { uuid: entry.uuid, fields: ['totp'] });
           if (seq !== loadSeq) return;
           if (fresh.totp) {
-            code.textContent = groupCode(fresh.totp);
+            const text = groupCode(fresh.totp);
+            if (text !== code.textContent) {
+              code.replaceChildren(...codeCells(text));
+              digitsMoment(code);
+              box.setAttribute('aria-label', t(language, 'fillCode', { title: name }) + ', ' + text);
+            }
             const freshPeriod = fresh.totpPeriod && fresh.totpPeriod > 0 ? fresh.totpPeriod : period;
             const freshRemaining = typeof fresh.totpRemaining === 'number' && fresh.totpRemaining > 0
               ? fresh.totpRemaining : freshPeriod;
@@ -616,30 +676,91 @@ async function renderOtp(seq: number, entries: EntrySummary[]): Promise<boolean>
   return true;
 }
 
-async function renderLocked(): Promise<void> {
-  const row = node('button', 'row locked-row');
-  row.type = 'button';
-  row.append(t(language, 'unlockToFill'));
+// --- Why it cannot fill, and the way on ---
+
+function renderLocked(): void {
+  let parts: StateParts;
   const unlockThenFill = async (isTrusted: boolean) => {
+    if (unlockingInMenu) return;
     unlockingInMenu = true;
+    parts.title.textContent = t(language, 'waitingTitle');
+    parts.body.textContent = t(language, 'waitingBody');
+    parts.actions.hidden = true;
+    statusEl.textContent = '';
+    waitingMoment(parts.mark);
+    reportHeight();
+    const stillLocked = () => {
+      parts.title.textContent = t(language, 'lockedTitle');
+      parts.body.textContent = t(language, 'lockedBody');
+      parts.actions.hidden = false;
+      refusedMoment(parts.mark);
+      status(t(language, 'unlockFailed'));
+    };
     try {
-      await request('unlock', {});
-      // "Unlock Qafl to fill": once unlocked, carry on with the fill the
+      const session = await request('unlock', {});
+      // "Open the vault": once it is open, carry on with the fill the
       // person asked for when one login is clearly the one.
-      await load(isTrusted);
+      if (session.connection.kind === 'locked') stillLocked();
+      else await load(isTrusted);
     } catch {
-      status(t(language, 'error'));
+      stillLocked();
     } finally {
       unlockingInMenu = false;
     }
   };
-  row.addEventListener('click', event => void unlockThenFill(event.isTrusted));
-  selectables.push({ element: row, activate: isTrusted => void unlockThenFill(isTrusted) });
-  entriesEl.append(row);
+  parts = stateBlock('locked-row', 'locked', node('strong', '', t(language, 'lockedTitle')), t(language, 'lockedBody'),
+    [action('primary', t(language, 'openVault'), isTrusted => void unlockThenFill(isTrusted))]);
+  entriesEl.append(parts.root);
+}
+
+function renderNotRunning(): void {
+  entriesEl.append(stateBlock('empty not-running', 'locked', node('strong', '', t(language, 'notRunningTitle')),
+    t(language, 'notRunningBody'), [action('primary', t(language, 'tryAgain'), () => void load())]).root);
+}
+
+function renderNotPaired(): void {
+  entriesEl.append(stateBlock('empty not-paired', 'open', node('strong', '', t(language, 'notPairedTitle')),
+    t(language, 'notPairedBody'), [action('primary', t(language, 'openQafl'), () => void openQafl())]).root);
+}
+
+function renderError(): void {
+  selectables = [];
+  selected = -1;
+  setFooter();
+  entriesEl.replaceChildren(stateBlock('empty not-answered', 'open', node('strong', '', t(language, 'errorTitle')),
+    t(language, 'errorBody'), [action('primary', t(language, 'tryAgain'), () => void load())]).root);
+}
+
+/** The Qafl button is not wanted on this site: off here, and how to have it back. */
+async function turnOffHere(): Promise<void> {
+  const site = plainHost(pageHost());
+  try {
+    const current = await request('getSettings', {});
+    await request('setSettings', { patch: { fieldIconOffSites: [...new Set([...current.fieldIconOffSites, site])] } });
+  } catch {
+    status(t(language, 'errorTitle'));
+    return;
+  }
+  selectables = [];
+  selected = -1;
+  setFooter();
+  const text = withHosts(node('p', 'kept-line off-here'), t(language, 'offHere', { site }), [site]);
+  text.setAttribute('role', 'status');
+  entriesEl.replaceChildren(text);
+  reportHeight();
+}
+
+function renderNothingSaved(siteEntries: EntrySummary[]): void {
+  const site = plainHost(pageHost());
+  const actions = [action('quiet', t(language, 'searchVault'), () => showSearch(siteEntries))];
+  if (!crossFrame) actions.push(action('ghost', t(language, 'notOnThisSite'), () => void turnOffHere()));
+  entriesEl.append(stateBlock('empty nothing-saved', 'open',
+    withHosts(node('strong'), t(language, 'noLogins', { site }), [site]),
+    t(language, offersToSave() ? 'noLoginsBody' : 'noLoginsQuiet'), actions).root);
 }
 
 /**
- * After "Unlock Qafl to fill": the login to fill without asking again, when
+ * After "Open the vault": the login to fill without asking again, when
  * exactly one fits (the signing-in account's, or the site's only login).
  */
 function soleLogin(match: AccountMatch): EntrySummary | undefined {
@@ -648,25 +769,79 @@ function soleLogin(match: AccountMatch): EntrySummary | undefined {
   return undefined;
 }
 
+/** The site's other logins, listed only after the person asks, and never first. */
+function showOthers(others: EntrySummary[]): void {
+  const rows = others.slice(0, 8).map(entry => loginRow(entry, false));
+  const at = selectables.findIndex(item => !item.element.classList.contains('entry-row'));
+  const where = at < 0 ? selectables.length : at;
+  footerEl.querySelector('.others-row')?.remove();
+  footerEl.hidden = footerEl.childElementCount === 0;
+  selectables = selectables.filter(item => !item.element.classList.contains('others-row'));
+  selectables.splice(where, 0, ...rows.map((element, index) => ({
+    element, activate: (isTrusted: boolean) => selectEntry(others[index]!.uuid, isTrusted),
+  })));
+  entriesEl.append(...rows);
+  if (selected < 0) selected = where;
+  paintSelection();
+  reportHeight();
+}
+
+async function renderLogins(seq: number, match: AccountMatch, generated: Promise<{ password: string } | undefined>): Promise<void> {
+  const siteEntries = [...match.matches, ...match.others];
+  openSearch = () => showSearch(siteEntries);
+  const offered = match.mode === 'open' ? match.matches.slice(0, 5) : match.matches;
+  const header = accountHeader(match);
+  if (header) entriesEl.append(header);
+  lastUsedUuid = match.mode === 'open' && match.matches.length > 1 ? match.lastUsed : undefined;
+  if (kind !== 'newPassword' && match.mode === 'open' && !offered.length) {
+    renderNothingSaved(siteEntries);
+  } else {
+    for (const entry of offered) entriesEl.append(loginRow(entry));
+    if (match.mode === 'none') {
+      entriesEl.append(node('p', 'empty save-later', t(language, offersToSave() ? 'noLoginsBody' : 'noLoginsQuiet')));
+    }
+  }
+  if (kind === 'newPassword') {
+    const ready = await generated;
+    if (seq !== loadSeq) return;
+    await renderGenerated(seq, ready?.password).catch(() => {});
+    if (seq !== loadSeq) return;
+  }
+  // Step two of a sign-in: the one account being signed in to is already chosen,
+  // so ↓ then Enter (or one click) fills it. Nothing is filled until then.
+  if (match.mode === 'exact' && offered.length === 1 && kind !== 'newPassword') {
+    selected = selectables.findIndex(item => item.element.dataset.uuid === offered[0]!.uuid);
+  }
+  const actions: HTMLElement[] = [];
+  const others = match.mode === 'open' ? [] : match.others;
+  if (others.length) {
+    actions.push(action('footer-action others-row',
+      t(language, 'anotherAccount', { count: others.length }), () => showOthers(others), 'user'));
+  }
+  const nothingSaved = !!entriesEl.querySelector('.nothing-saved');
+  if (!nothingSaved) actions.push(action('footer-action', t(language, 'search'), () => showSearch(siteEntries), 'search'));
+  if (kind === 'password' && !others.length) {
+    actions.push(action('footer-action', t(language, 'newPassword'), () => void showNewPassword(), 'dice'));
+  } else if (kind === 'username' && !others.length && !nothingSaved) {
+    actions.push(action('footer-action', t(language, 'openQafl'), () => void openQafl(), 'vault'));
+  }
+  setFooter(...actions);
+}
+
 /** `afterUnlock`: set when the person just unlocked from this menu (with that click's trust). */
 async function load(afterUnlock?: boolean): Promise<void> {
   const seq = ++loadSeq;
   clearInterval(otpTimer);
   otpTimer = undefined;
-  clearTimeout(searchTimer);
-  searchTimer = undefined;
-  searchSeq += 1;
-  searchWaiting = false;
-  pendingEnter = undefined;
-  resultsEl = undefined;
-  searchInput = undefined;
+  resetSearch();
+  openSearch = undefined;
+  clearConfirm();
   selectables = [];
   selected = -1;
   entriesEl.replaceChildren();
-  footerEl.hidden = true;
-  footerEl.replaceChildren();
+  setFooter();
   statusEl.textContent = '';
-  document.querySelector('.cross-notice')?.remove();
+  menuEl.querySelector('.cross-notice')?.remove();
   const notice = crossNotice();
   if (notice) entriesEl.before(notice);
   applyAppearance();
@@ -678,66 +853,38 @@ async function load(afterUnlock?: boolean): Promise<void> {
     const genPromise = kind === 'newPassword'
       ? request('generate', { options: generatorOptions }).catch(() => undefined)
       : Promise.resolve(undefined);
+    const settingsPromise = loadSettings().catch(() => undefined);
 
     const session: SessionState = await sessionPromise;
     if (seq !== loadSeq) return;
     lastSessionKind = session.connection.kind;
     if (session.connection.kind === 'locked') {
-      await renderLocked();
-    } else if (session.connection.kind !== 'unlocked') {
-      entriesEl.append(node('p', 'empty', t(language,
-        session.connection.kind === 'disconnected' ? 'connectDesktop' : 'unavailable')));
-    } else if (kind === 'otp') {
-      const loginsResult = await loginsPromise;
-      if (seq !== loadSeq) return;
-      if ('__err' in loginsResult) throw loginsResult.__err;
-      const match = loginsResult;
-      const withCode = match.matches.filter(item => item.hasTotp);
-      const renderedOtp = await renderOtp(seq, withCode);
-      if (seq !== loadSeq) return;
-      if (renderedOtp && withCode.length > 1) {
-        // Several accounts have a code: say whose this one is, and offer the others.
-        const shown = withCode[0].username || withCode[0].title;
-        entriesEl.prepend(withHosts(node('p', 'account-for'), shown, [shown]));
-        for (const entry of withCode.slice(1, 5)) entriesEl.append(loginRow(entry));
-      }
-      if (!renderedOtp) entriesEl.append(node('p', 'empty', t(language, 'noCode')));
-      else if (afterUnlock !== undefined) {
-        if (withCode.length === 1) selectEntry(withCode[0].uuid, afterUnlock);
-      }
+      renderLocked();
+    } else if (session.connection.kind === 'disconnected') {
+      renderNotRunning();
+    } else if (session.connection.kind === 'unassociated') {
+      renderNotPaired();
     } else {
-      // Only the account being signed in to, when one is known; the site's
-      // other logins wait behind "Other accounts" and are never first.
-      const [loginsResult, genResult] = await Promise.all([loginsPromise, genPromise]);
+      const [match, stored] = await Promise.all([loginsPromise, settingsPromise]);
       if (seq !== loadSeq) return;
-      if ('__err' in loginsResult) throw loginsResult.__err;
-      const match = loginsResult;
-      if (kind === 'newPassword') {
-        await renderGenerated(seq, genResult?.password).catch(() => {});
+      if ('__err' in match) throw match.__err;
+      settings = stored;
+      if (kind === 'otp') {
+        const withCode = match.matches.filter(item => item.hasTotp);
+        const renderedOtp = await renderOtp(seq, withCode);
         if (seq !== loadSeq) return;
-      }
-      lastUsedUuid = match.mode === 'open' ? match.lastUsed : undefined;
-      const header = accountHeader(match) ?? siteLabel(match);
-      if (header) entriesEl.append(header);
-      const offered = match.mode === 'open' ? match.matches.slice(0, 5) : match.matches;
-      if (!offered.length && match.mode !== 'none') {
-        entriesEl.append(node('p', 'empty', t(language, 'noLogins')));
+        if (renderedOtp) {
+          for (const entry of withCode.slice(1, 5)) entriesEl.append(loginRow(entry));
+          if (afterUnlock !== undefined && withCode.length === 1) selectEntry(withCode[0]!.uuid, afterUnlock);
+        } else {
+          entriesEl.append(stateBlock('empty', 'open', node('strong', '', t(language, 'noCode')), t(language, 'noCodeBody'), []).root);
+        }
       } else {
-        for (const entry of offered) entriesEl.append(loginRow(entry));
+        await renderLogins(seq, match, genPromise);
+        if (seq !== loadSeq) return;
+        const sole = afterUnlock !== undefined && kind !== 'newPassword' ? soleLogin(match) : undefined;
+        if (sole) selectEntry(sole.uuid, afterUnlock === true);
       }
-      // Step two of a sign-in: the one account being signed in to is already chosen,
-      // so ↓ then Enter (or one click) fills it. Nothing is filled until then.
-      if (match.mode === 'exact' && offered.length === 1 && kind !== 'newPassword') {
-        selected = selectables.findIndex(item => item.element.dataset.uuid === offered[0].uuid);
-      }
-      if (match.mode === 'none') entriesEl.append(node('p', 'empty save-later', t(language, 'saveAfterSignIn')));
-      if (match.mode !== 'open' && match.others.length) entriesEl.append(otherAccountsRow(match.others));
-      entriesEl.append(divider());
-      entriesEl.append(searchBox([...match.matches, ...match.others]));
-      footerEl.replaceChildren(...footerActions());
-      footerEl.hidden = false;
-      const sole = afterUnlock !== undefined && kind !== 'newPassword' ? soleLogin(match) : undefined;
-      if (sole) selectEntry(sole.uuid, afterUnlock === true);
     }
   } catch (error) {
     if (seq !== loadSeq) return;
@@ -745,9 +892,10 @@ async function load(afterUnlock?: boolean): Promise<void> {
       lastSessionKind = 'locked';
       entriesEl.replaceChildren();
       selectables = [];
-      await renderLocked();
+      setFooter();
+      renderLocked();
     } else {
-      entriesEl.replaceChildren(node('p', 'empty', t(language, 'error')));
+      renderError();
     }
   }
   if (seq !== loadSeq) return;
@@ -756,14 +904,22 @@ async function load(afterUnlock?: boolean): Promise<void> {
   try { performance.mark('qafl:menu-rows-ready'); } catch {}
 }
 
+/** Whether the keyboard is in the menu or still in the page's field; the hints follow it. */
+function paintKeyboard(inMenu: boolean): void {
+  document.body.dataset.keys = inMenu ? 'menu' : 'page';
+}
+
 applyAppearance();
+paintKeyboard(document.hasFocus?.() ?? false);
+window.addEventListener('focus', () => paintKeyboard(true));
+window.addEventListener('blur', () => paintKeyboard(false));
 if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(reportHeight).observe(document.body);
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyAppearance);
 if (paramLang === 'en' || paramLang === 'ar') {
   // Language arrived in the iframe URL from the content script: load right away.
-  if (token) void load(); else status(t(language, 'error'));
+  if (token) void load(); else renderError();
   void loadSettings().catch(() => undefined).then(stored => {
     const resolved = resolveLanguage(stored?.language);
     if (resolved !== language) {
@@ -778,7 +934,7 @@ if (paramLang === 'en' || paramLang === 'ar') {
 } else {
   void loadSettings().catch(() => undefined).then(stored => {
     language = resolveLanguage(stored?.language);
-    if (token) void load(); else status(t(language, 'error'));
+    if (token) void load(); else renderError();
     watchLanguage(next => {
       language = next;
       if (token) void load();
@@ -816,9 +972,15 @@ document.addEventListener('keydown', event => {
   const inSearch = !!searchInput && event.target === searchInput;
   if (event.key === 'Escape') {
     event.preventDefault();
-    if (confirmEl) clearConfirm();
-    else if (searchInput?.value) clearSearch();
-    else closeMenu();
+    if (confirmEl) {
+      clearConfirm();
+      searchInput?.focus();
+    } else if (searchInput?.value) {
+      searchInput.value = '';
+      searchInput.dispatchEvent(new window.Event('input'));
+    } else {
+      closeMenu();
+    }
     return;
   }
   if (confirmEl) return;
@@ -829,24 +991,25 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     moveSelection(-1);
   } else if (event.key === 'Enter' && inSearch) {
-    // Enter in the box activates whichever row the user highlighted (including
-    // a login row above the search box), else the first search result.
+    // Enter in the box takes the row the person arrowed to, else the first
+    // result of what was typed. An empty box takes nothing.
     event.preventDefault();
-    const start = resultsStart();
-    const boxIndex = start - 1;
-    if (searchWaiting && !(selected >= 0 && selected < boxIndex)) {
+    if (selected >= 0) {
+      selectables[selected]?.activate(event.isTrusted);
+    } else if (searchWaiting) {
       pendingEnter = event.isTrusted;
-      return;
+    } else if (searchInput?.value.trim() && resultsEl?.querySelector('.result-row')) {
+      selectables[0]?.activate(event.isTrusted);
     }
-    const pick = selected >= 0 && selected !== boxIndex
-      ? selected
-      : (selectables.length > start ? start : -1);
-    if (pick >= 0) selectables[pick]?.activate(event.isTrusted);
   } else if (event.key === 'Enter' && selected >= 0) {
+    // A button reached with Tab does its own job.
+    const focused = (event.target as Element | null)?.closest?.('button');
+    if (focused && !selectables[selected]?.element.contains(focused)) return;
     event.preventDefault();
     selectables[selected]?.activate(event.isTrusted);
-  } else if (searchInput && !inSearch && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    // Typing anywhere in the menu starts a search.
-    searchInput.focus();
+  } else if (openSearch && !inSearch && event.key.length === 1 && event.key !== ' '
+    && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    // Typing anywhere in the menu starts a search with that letter.
+    openSearch();
   }
 });

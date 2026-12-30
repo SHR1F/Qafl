@@ -8,7 +8,7 @@ declare global {
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { crest } from '../src/shared/ui';
+import { crest, liveMark, setMarkState } from '../src/shared/ui';
 
 const artwork = import.meta.glob<string>('../../docs/design/qafl-logo/qafl-app*.svg', {
   query: '?raw', import: 'default', eager: true,
@@ -50,6 +50,26 @@ describe('the real Qafl logo in the extension', () => {
     for (const size of [25, 32, 48]) {
       matches('qafl-app', size, 'open');
       matches('qafl-app-locked', size, 'locked');
+    }
+  });
+
+  it('the logo that moves is the same artwork: its ring, bowl, dots and bolt sit where the file puts them', () => {
+    const places = (svg: Element) => [...svg.querySelectorAll('circle, path')].map(node =>
+      ['cx', 'cy', 'r', 'd'].map(key => node.getAttribute(key) ?? '').join(' '));
+    for (const size of [16, 24, 32, 48]) {
+      const live = liveMark(size, 'locked');
+      const still = new Set(places(live));
+      for (const state of ['open', 'locked'] as const) {
+        const drawn = crest(size, state);
+        for (const place of places(drawn)) expect(still.has(place), `${state} ${size}: ${place}`).toBe(true);
+        if (state === 'open') continue;
+        const bolt = live.querySelector('.bolt-bar');
+        const bars = [...drawn.querySelectorAll('rect')].map(rect => rect.getAttribute('x'));
+        expect(bars).toContain(bolt?.getAttribute('x'));
+      }
+      expect(live.dataset.state).toBe('locked');
+      setMarkState(live, 'open');
+      expect(live.dataset.state).toBe('open');
     }
   });
 
