@@ -448,7 +448,7 @@ internal fun InputField(
                 textStyle = (if (mono && !secret) t.secret else t.body).copy(
                     color = c.text,
                     textDirection = if (ltr || secret) TextDirection.Ltr else TextDirection.Content,
-                    textAlign = if ((ltr || secret) && rtl) TextAlign.Right else TextAlign.Unspecified,
+                    textAlign = if (rtl) TextAlign.Right else TextAlign.Left,
                 ),
                 cursorBrush = SolidColor(c.accent),
                 visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
