@@ -15,9 +15,9 @@
 
 import { request } from '../shared/contract';
 import type { BackgroundEvent, Group, SaveDraft, SaveTarget } from '../shared/contract';
-import { usualFolder } from '../shared/folders';
+import { folderLabel, usualFolder } from '../shared/folders';
 import { endMotion, openMoment, refusedMoment, savedMoment, waitingMoment } from '../shared/motion';
-import { avatar, icon, liveMark } from '../shared/ui';
+import { avatar, icon, liveMark, savedText } from '../shared/ui';
 import type { IconName } from '../shared/ui';
 import { t } from './strings';
 import type { PromptLanguage } from './strings';
@@ -250,7 +250,7 @@ function draw(focus?: string): void {
       const folder = node('select');
       folder.name = 'folder';
       for (const group of state.groups) {
-        const option = node('option', '', group.path || t(language, 'topLevel'));
+        const option = node('option', '', folderLabel(group, state.groups) || t(language, 'topLevel'));
         option.value = group.uuid;
         folder.append(option);
       }
@@ -269,9 +269,9 @@ function draw(focus?: string): void {
     for (const item of state.targets) {
       const chosen = item.uuid === state.chosen;
       const name = item.title || state.draft.site;
-      const account = node('bdi', 'line-detail', item.username || t(language, 'noUsername'));
+      const account = savedText('bdi', 'line-detail', 'auto', item.username || t(language, 'noUsername'));
       const choice = node('button', 'line line-button choice', avatar(name),
-        node('span', 'line-text', node('span', 'choice-name', name), account),
+        node('span', 'line-text', savedText('span', 'choice-name', 'auto', name), account),
         node('span', 'choice-check', ...(chosen ? [icon('check', 18)] : [])));
       choice.type = 'button';
       choice.dataset.uuid = item.uuid;

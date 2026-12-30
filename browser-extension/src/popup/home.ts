@@ -15,7 +15,7 @@
 
 import type { EntrySummary, PopupHome, LookAlike } from '../shared/contract';
 import {
-  copyBadge, displayHost, el, icon, lineRow, nameOf, showCopied, siteTile, type CopyField, type PopupEnv,
+  copyBadge, displayHost, el, icon, lineRow, nameOf, savedText, showCopied, siteTile, type CopyField, type PopupEnv,
 } from './kit';
 import { mountRows, type MountedRows, type RowHandlers } from './results';
 import { watchCode } from './totp';
@@ -77,9 +77,9 @@ export function browseBuckets(home: PopupHome, items: readonly EntrySummary[] | 
 function siteCard(entry: EntrySummary, env: PopupEnv, onDetails: () => void, onFill: () => void):
 { element: HTMLElement; setSelected(selected: boolean): void; destroy(): void } {
   const title = nameOf(entry);
-  const who = el('span', 'site-card-who', el('strong', 'site-card-title', title));
+  const who = el('span', 'site-card-who', savedText('strong', 'site-card-title', 'auto', title));
   const account = entry.username || displayHost(entry.url);
-  if (account && account !== title) who.append(el('small', 'site-card-account', el('bdi', 'tech', account)));
+  if (account && account !== title) who.append(savedText('small', 'site-card-account', 'ltr', el('bdi', 'tech', account)));
   const more = icon('chevron', 18);
   more.classList.add('mirror');
   const details = el('button', 'ghost icon-button site-card-details', more);

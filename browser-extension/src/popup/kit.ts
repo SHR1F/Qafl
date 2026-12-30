@@ -15,7 +15,7 @@
 
 import type { EntrySummary, GeneratorOptions } from '../shared/contract';
 import type { UiLanguage } from '../shared/language';
-import { avatar, icon, node, type IconName } from '../shared/ui';
+import { avatar, icon, node, savedText, type IconName } from '../shared/ui';
 import { openableUrl } from '../shared/url';
 import type { Translator } from './strings';
 
@@ -59,7 +59,7 @@ export function applySystemTheme(root: HTMLElement): void {
 
 export const el = node;
 
-export { icon };
+export { icon, savedText };
 
 const svgNS = 'http://www.w3.org/2000/svg';
 

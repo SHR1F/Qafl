@@ -18,8 +18,8 @@ import { digitsMoment, codeCells } from '../shared/motion';
 import { openableUrl } from '../shared/url';
 import { note } from './home';
 import {
-  copyBadge, countdownRing, displayHost, el, formatDate, icon, nameOf, passwordStrength, showCopied, siteTile,
-  strengthLabel, type CopyField, type PopupEnv,
+  copyBadge, countdownRing, displayHost, el, formatDate, icon, nameOf, passwordStrength, savedText, showCopied,
+  siteTile, strengthLabel, type CopyField, type PopupEnv,
 } from './kit';
 import { watchCode } from './totp';
 
@@ -48,7 +48,7 @@ export function renderDetail(container: HTMLElement, entry: EntrySummary, env: P
     void env.fillEntry(entry, 'login').catch(() => env.toast(env.t('fillError'), true));
   });
 
-  const names = el('div', 'detail-names', el('h2', 'detail-title', title));
+  const names = el('div', 'detail-names', savedText('h2', 'detail-title', 'auto', title));
   if (safeHref && host) {
     const link = el('a', 'detail-host', el('bdi', 'tech', host));
     link.href = safeHref;

@@ -17,7 +17,7 @@ import { otherLayout } from '../shared/keyboardLayout';
 import { request } from '../shared/contract';
 import type {
   AccountMatch, BackgroundEvent, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState, Settings, LookAlike } from '../shared/contract';
-import { avatar, icon, liveMark, node } from '../shared/ui';
+import { avatar, icon, liveMark, node, savedText } from '../shared/ui';
 import type { IconName, LiveMarkState } from '../shared/ui';
 import { codeCells, digitsMoment, refusedMoment, waitingMoment } from '../shared/motion';
 import { tokenizePassword } from '../shared/generator';
@@ -212,9 +212,9 @@ function selectGenerated(password: string, isTrusted: boolean): void {
 /**
  * Text with the site names kept whole: each host is an isolated, unbroken
  * left-to-right run, so "idp.example-auth.net" never splits at its hyphen
- * and keeps its order inside Arabic text.
+ * and keeps its order inside Arabic text. A login's name ('auto') reads its own way.
  */
-function withHosts(element: HTMLElement, text: string, hosts: string[]): HTMLElement {
+function withHosts(element: HTMLElement, text: string, hosts: string[], dir: 'ltr' | 'auto' = 'ltr'): HTMLElement {
   const names = hosts.filter(Boolean);
   let rest = text;
   while (rest) {
@@ -229,8 +229,8 @@ function withHosts(element: HTMLElement, text: string, hosts: string[]): HTMLEle
       break;
     }
     if (at > 0) element.append(rest.slice(0, at));
-    const bdi = node('bdi', 'host tech', found);
-    bdi.dir = 'ltr';
+    const bdi = node('bdi', dir === 'ltr' ? 'host tech' : 'host', found);
+    bdi.dir = dir;
     element.append(bdi);
     rest = rest.slice(at + found.length);
   }
@@ -264,23 +264,27 @@ function status(message: string): void {
 /** The uuid of the login last picked on this site, listed first and said so. */
 let lastUsedUuid: string | undefined;
 
-/** The account, and the site only when it is not simply this page's. */
+/**
+ * The account, and the site only when it is not simply this page's. "Last
+ * used here" follows when all of it fits on the line; else it is left out.
+ */
 function captionNode(entry: EntrySummary): HTMLElement {
   const small = node('small', 'row-caption');
+  const main = savedText('span', 'caption-main', 'ltr');
   const host = plainHost(hostOf(entry));
-  const parts: (HTMLElement | string)[] = [];
-  const ltr = (text: string) => {
-    const bdi = node('bdi', 'tech', text);
-    bdi.dir = 'ltr';
-    return bdi;
-  };
-  if (entry.username) parts.push(ltr(entry.username));
-  if (host && host !== plainHost(pageHost())) parts.push(ltr(host));
-  if (entry.uuid === lastUsedUuid) parts.push(node('span', 'last-used-tag', t(language, 'lastUsedHere')));
+  const parts: string[] = [];
+  if (entry.username) parts.push(entry.username);
+  if (host && host !== plainHost(pageHost())) parts.push(host);
   parts.forEach((part, index) => {
-    if (index > 0) small.append(' · ');
-    small.append(part);
+    if (index > 0) main.append(' · ');
+    const bdi = node('bdi', 'tech', part);
+    bdi.dir = 'ltr';
+    main.append(bdi);
   });
+  if (parts.length > 0) small.append(main);
+  if (entry.uuid === lastUsedUuid) {
+    small.append(node('span', 'last-used-tag', (parts.length > 0 ? ' · ' : '') + t(language, 'lastUsedHere')));
+  }
   return small;
 }
 
@@ -301,7 +305,7 @@ function optionRow(className: string, ...children: (Node | string)[]): HTMLButto
 function loginRow(entry: EntrySummary, register = true): HTMLElement {
   const name = entry.title || entry.username;
   const row = optionRow('entry-row', avatar(name),
-    node('span', 'row-info', node('strong', '', name), captionNode(entry)), fillHint());
+    node('span', 'row-info', savedText('strong', '', 'auto', name), captionNode(entry)), fillHint());
   row.addEventListener('click', event => selectEntry(entry.uuid, event.isTrusted));
   row.dataset.uuid = entry.uuid;
   if (register) selectables.push({ element: row, activate: isTrusted => selectEntry(entry.uuid, isTrusted) });
@@ -432,7 +436,7 @@ function confirmOtherSite(entry: EntrySummary): void {
 function resultRow(entry: EntrySummary, forSite: boolean): HTMLElement {
   const name = entry.title || entry.username;
   const row = optionRow('entry-row result-row', avatar(name),
-    node('span', 'row-info', node('strong', '', name), captionNode(entry)),
+    node('span', 'row-info', savedText('strong', '', 'auto', name), captionNode(entry)),
     forSite ? fillHint() : node('small', 'other-site-tag', t(language, 'otherSite')));
   const activate = (isTrusted: boolean) => (forSite ? selectEntry(entry.uuid, isTrusted) : confirmOtherSite(entry));
   row.addEventListener('click', event => activate(event.isTrusted));
@@ -794,7 +798,8 @@ function warnOfLookAlike(seq: number, calm: HTMLElement, siteEntries: EntrySumma
   const show = (found: LookAlike | null) => {
     saved = found;
     for (const line of [title, isHere, isTheirs]) line.replaceChildren();
-    withHosts(title, t(language, 'lookAlikeTitle', { title: found?.title || found?.site || here }), found ? [found.site] : [here]);
+    const name = found?.title || found?.site || here;
+    withHosts(title, t(language, 'lookAlikeTitle', { title: name }), [name], 'auto');
     withHosts(isHere, t(language, 'lookAlikeHere', { site: here }), [here]);
     withHosts(isTheirs, t(language, 'lookAlikeTheirs', { site: found?.site ?? here }), [found?.site ?? here]);
     for (const [element, on] of [[calm, !found], [alarm, !!found]] as const) {
