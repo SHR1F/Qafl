@@ -585,7 +585,7 @@ namespace Qafl::Sheet
         QPainterPath shape;
         const auto* window = part->window();
         const QRectF whole(part->rect());
-        if (!isDressed(window) || !fillsSheet(window)) {
+        if (!window || !isDressed(window) || !fillsSheet(window)) {
             shape.addRect(whole);
             return shape;
         }
