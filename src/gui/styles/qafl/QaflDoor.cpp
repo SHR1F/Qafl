@@ -276,6 +276,13 @@ namespace Qafl::Door
                         }
                     }
                 }
+                {
+                    // The door is the logo while it is on its way, so there is not a second one waiting for it.
+                    const QRect place = m_target.toAlignedRect().adjusted(-1, -1, 1, 1);
+                    const QRect beside(QPoint(place.left() - 2, place.center().y()) * ratio, QSize(1, 1));
+                    const QColor bar = m_vault.copy(beside).toImage().pixelColor(0, 0);
+                    QPainter(&m_vault).fillRect(place, bar);
+                }
                 m_clock->start();
             }
 
