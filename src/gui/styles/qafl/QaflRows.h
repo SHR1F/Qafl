@@ -27,6 +27,8 @@ namespace Qafl
     // straight into the group's layout. Hidden gaps are ignored, so showing and hiding rows just works.
     class RowGroup : public QFrame
     {
+        Q_OBJECT
+
     public:
         explicit RowGroup(QWidget* parent = nullptr);
 
@@ -39,6 +41,8 @@ namespace Qafl
 
     class RowGap : public QWidget
     {
+        Q_OBJECT
+
     public:
         explicit RowGap(QWidget* parent = nullptr);
     };
@@ -46,6 +50,8 @@ namespace Qafl
     // A row group that puts the gaps in itself, also while rows come and go. Hidden while it has no rows.
     class RowList : public RowGroup
     {
+        Q_OBJECT
+
     public:
         explicit RowList(QWidget* parent = nullptr);
 
@@ -68,6 +74,8 @@ namespace Qafl
     // end an arrow, a word or a control of its own.
     class ListRow : public QAbstractButton
     {
+        Q_OBJECT
+
     public:
         enum class End
         {
