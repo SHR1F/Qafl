@@ -84,7 +84,7 @@ namespace Qafl
         for (auto* label : {m_title, m_detail}) {
             label->setTextFormat(Qt::PlainText);
             label->setWordWrap(true);
-            label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            Type::startWithLanguage(label);
             label->setMinimumWidth(0);
             text->addWidget(label);
         }

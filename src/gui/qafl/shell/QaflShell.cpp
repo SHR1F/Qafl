@@ -129,8 +129,10 @@ namespace Qafl::Shell
     using detail::EllipsisIconEngine;
     using detail::Sidebar;
     using detail::SyncChipButton;
+    using detail::TopBarEnd;
     using detail::TopBarHeight;
     using detail::TopBarIconSize;
+    using detail::TopBarStart;
     using detail::VaultSwitcherButton;
     using detail::bindButton;
     using detail::command;
@@ -384,6 +386,44 @@ namespace Qafl::Shell
                 }
             });
         }
+        // The room around the bar's parts. A tool bar takes its margins from the style again with every theme, so ours
+        // go back in before it is laid out.
+        class TopBarSpace final : public QObject
+        {
+        public:
+            explicit TopBarSpace(QToolBar* bar)
+                : QObject(bar)
+                , m_bar(bar)
+            {
+                bar->installEventFilter(this);
+                put();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Show
+                    || event->type() == QEvent::LayoutDirectionChange) {
+                    put();
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            void put() const
+            {
+                const int above = (Metrics::s(TopBarHeight) - Metrics::vaultSwitcherHeight()) / 2;
+                // The bar mirrors these itself.
+                const QMargins margins(Metrics::s(TopBarStart), above, Metrics::s(TopBarEnd), above);
+                auto* layout = m_bar->layout();
+                if (layout->contentsMargins() != margins || layout->spacing() != Metrics::s(Metrics::Space2)) {
+                    layout->setContentsMargins(margins);
+                    layout->setSpacing(Metrics::s(Metrics::Space2));
+                }
+            }
+
+            QToolBar* const m_bar;
+        };
     } // namespace
 
     int lockWarningMs(int idleTimeoutMs)
@@ -406,10 +446,8 @@ namespace Qafl::Shell
         auto* search = toolbar->findChild<SearchWidget*>();
         toolbar->setFixedHeight(Metrics::s(TopBarHeight));
         toolbar->setIconSize(Metrics::size(TopBarIconSize, TopBarIconSize));
-        toolbar->setContentsMargins(0, Metrics::s(1), 0, Metrics::s(1));
-        if (auto* toolbarLayout = toolbar->layout()) {
-            toolbarLayout->setSpacing(Metrics::s(Metrics::Space2));
-        }
+        toolbar->setContentsMargins(0, 0, 0, 0);
+        new TopBarSpace(toolbar);
 
         QAction* searchItem = nullptr;
         for (auto* action : toolbar->actions()) {

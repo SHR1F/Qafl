@@ -33,6 +33,7 @@
 #include "crypto/Crypto.h"
 #include "crypto/kdf/AesKdf.h"
 #include "gui/Application.h"
+#include "gui/ApplicationSettingsWidget.h"
 #include "gui/Clipboard.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
@@ -40,6 +41,7 @@
 #include "gui/MessageBox.h"
 #include "gui/PasswordWidget.h"
 #include "gui/SearchWidget.h"
+#include "gui/dbsettings/DatabaseSettingsDialog.h"
 #include "gui/entry/EditEntryWidget.h"
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupModel.h"
@@ -737,6 +739,19 @@ private slots:
         QCOMPARE(cleanWidgets.at(1)->objectName(), QString("SearchWidget"));
         QCOMPARE(cleanWidgets.at(2)->objectName(), QString("qaflListNewItem"));
         QCOMPARE(cleanWidgets.at(3)->objectName(), QString("qaflMore"));
+        // Each stands in the middle of the bar, whole, also after the style has had another say.
+        const auto standsInTheMiddle = [&] {
+            for (const auto* part : cleanWidgets) {
+                const auto place = part->geometry();
+                QVERIFY2(qAbs(place.top() + place.bottom() + 1 - toolbar->height()) <= 2, qPrintable(part->objectName()));
+                QVERIFY2(place.height() >= part->sizeHint().height(), qPrintable(part->objectName()));
+            }
+        };
+        standsInTheMiddle();
+        QEvent restyled(QEvent::StyleChange);
+        QCoreApplication::sendEvent(toolbar, &restyled);
+        QCoreApplication::sendPostedEvents(toolbar);
+        standsInTheMiddle();
 
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflCommandChip"));
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflSave"));
@@ -5588,6 +5603,34 @@ private slots:
         const auto arabic = edges(Qt::RightToLeft);
         QVERIFY(english.second > 0);
         QCOMPARE(arabic, english);
+    }
+
+    // While Settings shows, the vault's own commands rest. A row there that opens one leaves Settings first.
+    void testSettingsRowsReachTheVault()
+    {
+        auto& window = createWindow();
+        window.resize(1200, 760);
+        auto db = makeVault(QStringLiteral("Reach"), true);
+        db->markAsClean();
+        addOpenVault(window, db);
+        window.show();
+        QCoreApplication::processEvents();
+        auto* action = window.findChild<QAction*>("actionSettings");
+        action->trigger();
+        auto* settings = window.findChild<ApplicationSettingsWidget*>("settingsWidget");
+        QTRY_VERIFY(settings && settings->isVisible());
+        settings->setCurrentPage(4);
+        QCoreApplication::processEvents();
+        auto* row = settings->findChild<QAbstractButton*>("qaflPowerVaultSettings");
+        QVERIFY(row && row->isVisible() && row->isEnabled());
+        row->click();
+        auto* vaultSettings = window.findChild<DatabaseSettingsDialog*>();
+        QTRY_VERIFY(vaultSettings && vaultSettings->isVisible());
+        QVERIFY(!settings->isVisible());
+        QVERIFY(!action->isChecked());
+        vaultSettings->findChild<QPushButton*>("qaflVaultSettingsBack")->click();
+        QTRY_VERIFY(!vaultSettings->isVisible());
+        window.hide();
     }
 
     void testD1SidebarKeyboardAcrossSections()

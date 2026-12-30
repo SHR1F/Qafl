@@ -21,6 +21,7 @@
 #include <QFont>
 #include <QTextCharFormat>
 
+class QLabel;
 class QWidget;
 
 namespace Qafl::Type
@@ -56,6 +57,8 @@ namespace Qafl::Type
     QFont pageTitle();
     QFont vaultName();
     QFont sectionHeading();
+    QFont sentence(); // a setting said in words, and the choices inside it
+    QFont sentencePick();
     QFont searchText(); // the one line that Quick Access is about
     QFont badge();
     QFont keycap();
@@ -70,6 +73,10 @@ namespace Qafl::Type
     using Style = QFont (*)();
     void apply(QWidget* widget, Style style);
     void applyMono(QWidget* widget);
+
+    // Starts a line of the app's own words where its language starts, also when every letter in it is Latin.
+    // Left alone, a label goes by its text: "Windows Hello" would sit at the far end of an Arabic page.
+    void startWithLanguage(QLabel* label, Qt::Alignment vertical = Qt::AlignVCenter);
 } // namespace Qafl::Type
 
 #endif // QAFLTYPE_H

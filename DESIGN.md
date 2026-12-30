@@ -5,7 +5,7 @@
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
 
-**Changes in v2.0:** a new logo geometry with a locked state (§13); Qafl's own fonts for everyone who never chose one (§3); the logo in the window is the lock button and shows short messages (§14, §17, §23); grouped rows instead of bordered cards, the bolt-shaped main button, softer control shapes (§4, §5); warmer warning and danger colours, one step more contrast between surfaces (§18); octagon letter tiles everywhere (§18).
+**Changes in v2.0:** a new logo geometry with a locked state (§13); Qafl's own fonts for everyone who never chose one (§3); the logo in the window is the lock button and shows short messages (§14, §17, §23); grouped rows instead of bordered cards, the bolt-shaped main button, softer control shapes (§4, §5); warmer warning and danger colours, one step more contrast between surfaces (§18); octagon letter tiles everywhere (§18); Settings in eight pages with sentences, and Vault settings in three (§17.1, §17.2).
 
 **Changes in v1.2:** Settings regrouped by what people look for (§17.1). Every option that only lived in the hidden KeePassXC tabs now has a row on the page where people expect it; the Advanced page lists the rare options as normal rows instead of opening old tabs; Browser & passkeys is a real Qafl page; every row has one plain sentence under its title; High contrast is picked only in Appearance › Theme; options that did nothing in Qafl (classic toolbar, "show notifications", the KeePassHTTP migration prompt, the tray icon colour on Windows and macOS) are no longer shown. Config keys are unchanged, and `TestQaflSettingsAudit` checks that every control saves, survives a reopen and a restart, and that old settings files still load.
 
@@ -139,7 +139,7 @@ Fixes made by the script run (v0.1 → v0.2):
   | Qafl Code | Atkinson Hyperlegible Mono 400 / 500 / 600 | Passwords, one-time codes, card numbers, keys |
 
   Why these: Latin and Arabic sit at one height with one line height, 0 and O or 1, l and I cannot be confused, and the set is about half the size of the one it replaces.
-- **Default:** the Qafl set for everyone who never chose a font. Someone who chose "System font" keeps it, and the setting stays in Settings › Appearance.
+- **Default:** the Qafl set for everyone who never chose a font. Someone who chose "System font" keeps it, and the setting stays in Settings › Advanced.
 - **Secrets, codes, card numbers and dates always read left to right**, also inside Arabic, and always use Qafl Code (dates use the UI font).
 - **CI font note:** GitHub's runner is Windows Server, which may not have Segoe UI Variable. The screenshot script logs which fonts are installed and which font Qt actually used. If CI falls back, decide whether to accept that for CI (regression/before-after only) and do the real visual review on a Windows 11 PC.
 - The user's existing "font size" setting keeps working (`Application::applyFontSize`). All sizes below are relative to the base.
@@ -560,19 +560,30 @@ The toolbar keeps the live logo with the vault's name, search and ⋯ More; + Ne
 - **Ctrl F** and **Ctrl K** both focus the top-bar search field (`Ctrl K` opens the live popover with Favorites, Recent and every action when empty). **Every shortcut stays the same.** **Alt** shows the classic menu bar; View › Show menu bar keeps it on.
 - The full action-by-action map is on the canvas page "Where features live".
 
-### 17.1 Settings map (added v1.2)
+### 17.1 Settings map (v2.0, `redesign/v3`, Windows step 9)
 
-Most-used first; one sentence under every row; search finds every row on every page. Config keys did not change.
+Most-used first. A page that has one choice everybody makes says it as a **sentence with the choices in it** ("The vault locks after [15 minutes] without use."), and the rows under it are the exceptions. Every row has a title and one line under it. Search finds every row on every page, every word of a sentence, and every item of a list. Config keys did not change.
 
-| Page | Sections |
-|---|---|
-| General | Startup (Open to, Start when you sign in, Start minimized) · Window and tray · Quick Access · Saving (save automatically, save before locking, reload when the file changes) · Recent vaults · Items (ask before deleting, suggest a password, suggest usernames and websites, show items that expire soon, folder icon for new items) |
-| Appearance | Theme (cards, then the full list with High contrast) · Text (font, size, coloured password characters, monospace notes) · Item list (style, icons, letter tiles, folder icons, saved searches) · Language · Accessibility (reduce motion, focus outlines) · Personalise (surface, density, zoom, accent) |
-| Security & privacy | Unlock (presets) · Locking (idle, computer locks, minimized, switching users) · Clipboard · Showing secrets (passwords, codes, notes) · Site logos |
-| Browser & passkeys | Browser filling · Browsers (one switch per browser) · When a browser asks for a login · Permissions · Custom setup |
-| Backups & sync | Backups · Storage · Cloud sync |
-| Import & export | Vault import and export · Application settings (import, export, reset) |
-| Advanced | Clicks and copying · Files and startup · Menus and toolbar · Search and icons · Auto-Type · Shortcuts, SSH Agent & KeeShare · About |
+| Page | The sentence | Sections |
+|---|---|---|
+| General | Qafl starts … and opens on … | Window (keep running when closed, icon by the clock, start hidden, search from any app) · Items (ask before deleting, suggest a password, suggest usernames, expiring items) · Last vaults |
+| Look | | Theme cards · accent, background, rows, zoom, language · List and icons · Site logos · Easier to use (high contrast, less motion, focus outline) |
+| Locking and privacy | The vault locks after … What you copy is cleared after … | Opening (Windows Hello, master password) · Also lock when · Hide until I ask |
+| Browsers and passkeys | | One switch, and the rest only while it is on: browsers · when a site asks · matching · special setups |
+| Backup and sync | Changes are saved … Before each save, Qafl … | Sync · Backups (the last ones, emergency sheet) · The vault's file |
+| Import and export | | Bring in · Take out · Settings |
+| Advanced | | Clicks and copying · Files and updates · Text and list · Window and search · Auto-Type · More (shortcuts, SSH agent, shared folders, each on a page of its own) |
+| About Qafl | | What is new, shortcuts, details for a bug report · Built on KeePassXC (and the way to its own look) |
+
+- **One choice for a switch and its number.** "Never / 5 minutes / 10 minutes / Another time…" stands for the KeePassXC switch and the number beside it, which stay alive and hidden and still load and save (`Qafl::Picks`). A stored number that is not on offer gets its own item. `TestQaflSettingsAudit` checks that every KeePassXC option is in exactly one place, that a sentence says what is stored, and that everything survives a reopen and a restart.
+- **A row that opens a part of the vault leaves Settings first**, because the vault's own commands rest while Settings shows.
+- **Same frame as the vault:** the page list at the window's edge, one sheet beside it, "Back to vault" on top.
+
+### 17.2 Vault settings (v2.0)
+
+Three pages in the same frame: **This vault** (name, what is seen before it is open, deleted items and old versions, saving), **Opening** (one sentence says what opens it, one row for each way, one choice for how long a guess takes with the numbers behind it) and **Advanced** (connected browsers, icons, sharing, commands). Save and Cancel stand under the sheet. Leaving with changes asks once: Save, Drop it, Go on here.
+
+A vault's own color and icon are **one small round sign over its name on the door**, not a frame around the page.
 
 ## 18. Identity C: "Mashrabiya + Warm night" (chosen by the owner 2026-12-01)
 
@@ -601,7 +612,7 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 | accent.subtle / selected text | #DDF1E9 / #0A5C4E (6.7:1) | #16382F / #A7F0D6 (9.8:1) |
 | brass (favorite star, crest ring only) | #8A6A28 (4.95:1) | #CDB27A (8.1:1) |
 
-- **Locked 2026-12-01:** warm sand is the light theme and night teal is the dark theme. Cool grey (light) and cool charcoal (dark) stay available as **Settings › Appearance › Neutrals: Warm sand / Night teal · Cool grey / Charcoal**. They use the section 2 neutrals with the same accent.
+- **Locked 2026-12-01:** warm sand is the light theme and night teal is the dark theme. Cool grey (light) and cool charcoal (dark) stay available as **Settings › Look › Background: Warm · Cool**. They use the section 2 neutrals with the same accent.
 - Cool grey uses #596167 for selected-row secondary text, and cool charcoal uses #B3BBC0. Cool grey keeps the #B87500 warning icon.
 - **Brass is never a status color.** It is close to the warning amber, so it is used only for favorite stars and the thin ring around the ق crest. Warnings (weak, breached, expired) keep their own colors and an icon.
 
@@ -631,7 +642,7 @@ Goal: Qafl must not look like any other password manager. The identity comes fro
 
 **Home (default view)**
 - Shows the greeting, the safety score with "Open Safety check", backup / 2FA / auto-lock status, recently used items (each with Fill), and favorites.
-- Setting: **Settings › Appearance › Open to: Home / All items** (default Home).
+- Setting: the sentence on **Settings › General** (default Today).
 - **Name:** asked once on Home ("What should Qafl call you?", Save / Not now). It is stored in Qafl's app settings on this computer, **never in the vault**. With no name the greeting is just "Good evening" / "مساء الخير". The greeting follows the local time: morning, afternoon or evening.
 
 **Details header:** Fill (Auto-Type) is the primary button, followed by Edit and ⋯. Favorites are a brass star.

@@ -18,6 +18,7 @@
 #include "gui/qafl/settings/QaflSettingsPages.h"
 
 #include "gui/qafl/entry/QaflSiteLogos.h"
+#include "gui/qafl/settings/QaflSentence.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLinks.h"
@@ -41,6 +42,7 @@
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EditWidget.h"
+#include "gui/GuiTools.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "quickunlock/QuickUnlockInterface.h"
@@ -73,6 +75,7 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QHash>
 #include <QHostAddress>
 #include <QJsonArray>
@@ -96,6 +99,7 @@
 #include <QResizeEvent>
 #include <QScopeGuard>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSet>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -107,6 +111,7 @@
 #include <QStyledItemDelegate>
 #include <QSvgRenderer>
 #include <QTabWidget>
+#include <QTableView>
 #include <QTimer>
 #include <QToolButton>
 #include <QUrl>
@@ -131,6 +136,11 @@ namespace Qafl::SettingsPages
 
     namespace
     {
+        struct Text
+        {
+            Q_DECLARE_TR_FUNCTIONS(Qafl::SettingsPages)
+        };
+
         QString stripMnemonic(const QString& text)
         {
             QString out;
@@ -183,17 +193,25 @@ namespace Qafl::SettingsPages
                 setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
             }
 
+            // The column is in the middle of the page, scroll bar included, so that it stands still when a
+            // longer page brings the bar out.
             void updateHorizontalMargins()
             {
-                if (auto* lay = layout()) {
-                    const int avail = width();
-                    const int target =
-                        qMin(Metrics::s(m_maxColumnWidth), qMax(0, avail - Metrics::s(m_minPadding) * 2));
-                    const int side = qMax(Metrics::s(m_minPadding), (avail - target) / 2);
-                    const auto m = lay->contentsMargins();
-                    if (m.left() != side || m.right() != side) {
-                        lay->setContentsMargins(side, m.top(), side, m.bottom());
-                    }
+                auto* const lay = layout();
+                const auto* const scroll = lay && parentWidget() ? parentWidget()->parentWidget() : nullptr;
+                if (!scroll) {
+                    return;
+                }
+                const int bar = qMax(0, scroll->width() - width());
+                const int least = Metrics::s(m_minPadding);
+                const int target = qMin(Metrics::s(m_maxColumnWidth), qMax(0, scroll->width() - 2 * least));
+                const int side = (scroll->width() - target) / 2;
+                const int barSide = qMax(least - bar, side - bar);
+                const bool barOnLeft = isRightToLeft();
+                const auto before = lay->contentsMargins();
+                const QMargins now(barOnLeft ? barSide : side, before.top(), barOnLeft ? side : barSide, before.bottom());
+                if (now != before) {
+                    lay->setContentsMargins(now);
                 }
             }
 
@@ -210,9 +228,44 @@ namespace Qafl::SettingsPages
                 updateHorizontalMargins();
             }
 
+            void changeEvent(QEvent* event) override
+            {
+                QWidget::changeEvent(event);
+                if (event->type() == QEvent::LayoutDirectionChange) {
+                    updateHorizontalMargins(); // the bar changes sides
+                }
+            }
+
         private:
             int m_maxColumnWidth;
             int m_minPadding;
+        };
+
+        // Draws the vault's sheet under the pages, which are see-through.
+        class SheetBehind final : public QObject
+        {
+        public:
+            explicit SheetBehind(QStackedWidget* stack)
+                : QObject(stack)
+                , m_stack(stack)
+            {
+                stack->setFrameShape(QFrame::NoFrame);
+                stack->setContentsMargins(1, 1, 1, 1);
+                stack->installEventFilter(this);
+                installThemeRefresh(stack, [stack] { stack->update(); });
+            }
+
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (watched == m_stack && event->type() == QEvent::Paint && isActive()) {
+                    QPainter painter(m_stack);
+                    Painter::drawSheet(painter, QRectF(m_stack->rect()));
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            QStackedWidget* const m_stack;
         };
 
         class CategoryRows final : public QStyledItemDelegate
@@ -322,88 +375,108 @@ namespace Qafl::SettingsPages
             mutable QHash<int, Heights> m_heights;
         };
 
-        class ToggleSwitchAnimator final : public QObject
+        // Draws the switch by itself, without the words a check box would leave room for.
+        class SwitchOnly final : public QObject
         {
         public:
-            explicit ToggleSwitchAnimator(QCheckBox* check, bool pillOnly)
+            explicit SwitchOnly(QCheckBox* check)
                 : QObject(check)
                 , m_check(check)
-                , m_pillOnly(pillOnly)
             {
-                m_check->setProperty("qaflToggleSwitch", true);
-                if (m_pillOnly) {
-                    m_check->setProperty("qaflToggleOnly", true);
-                    m_check->setAttribute(Qt::WA_Hover, true);
-                    m_check->setFixedSize(Metrics::s(Metrics::ToggleWidthBase), Metrics::s(Metrics::ToggleHeightBase));
-                    m_check->installEventFilter(this);
-                }
-                m_check->setProperty("qaflToggleProgress", m_check->isChecked() ? 1.0 : 0.0);
-                m_check->setCursor(Qt::PointingHandCursor);
-                connect(m_check, &QCheckBox::toggled, this, [this](bool checked) {
-                    const qreal target = checked ? 1.0 : 0.0;
-                    if (m_anim) {
-                        m_anim->stop();
-                        m_anim->deleteLater();
-                        m_anim = nullptr;
-                    }
-                    if (!Motion::enabled() || !m_check->isVisible()) {
-                        m_check->setProperty("qaflToggleProgress", target);
-                        m_check->update();
-                        return;
-                    }
-                    const qreal start = m_check->property("qaflToggleProgress").toReal();
-                    auto* anim = new QVariantAnimation(this);
-                    m_anim = anim;
-                    anim->setDuration(130);
-                    anim->setEasingCurve(QEasingCurve::OutCubic);
-                    anim->setStartValue(start);
-                    anim->setEndValue(target);
-                    connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-                        m_check->setProperty("qaflToggleProgress", value.toReal());
-                        m_check->update();
-                    });
-                    anim->start(QAbstractAnimation::DeleteWhenStopped);
-                });
+                check->setProperty("qaflToggleOnly", true);
+                check->setAttribute(Qt::WA_Hover, true);
+                check->setFixedSize(Metrics::s(Metrics::ToggleWidthBase), Metrics::s(Metrics::ToggleHeightBase));
+                check->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+                check->installEventFilter(this);
             }
 
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
-                if (watched == m_check && m_pillOnly && event->type() == QEvent::Paint && Qafl::isActive()) {
-                    QStyleOptionButton opt;
-                    opt.initFrom(m_check);
-                    opt.state |= m_check->isChecked() ? QStyle::State_On : QStyle::State_Off;
-                    if (m_check->isDown()) {
-                        opt.state |= QStyle::State_Sunken;
-                    }
-                    QPainter p(m_check);
-                    Qafl::Painter::drawControl(QStyle::CE_CheckBox, &opt, &p, m_check);
-                    return true;
+                if (event->type() != QEvent::Paint || !Qafl::isActive()) {
+                    return QObject::eventFilter(watched, event);
                 }
-                return false;
+                QStyleOptionButton option;
+                option.initFrom(m_check);
+                option.state |= m_check->isChecked() ? QStyle::State_On : QStyle::State_Off;
+                if (m_check->isDown()) {
+                    option.state |= QStyle::State_Sunken;
+                }
+                QPainter painter(m_check);
+                Qafl::Painter::drawControl(QStyle::CE_CheckBox, &option, &painter, m_check);
+                return true;
             }
 
         private:
             QCheckBox* const m_check;
-            bool m_pillOnly = false;
-            QPointer<QVariantAnimation> m_anim;
         };
 
-        void enableToggleSwitch(QAbstractButton* control, bool pillOnly)
+        void enableToggleSwitch(QAbstractButton* control)
         {
-            if (auto* check = qobject_cast<QCheckBox*>(control)) {
-                if (!check->property("qaflToggleSwitch").toBool()) {
-                    new ToggleSwitchAnimator(check, pillOnly);
-                } else if (pillOnly) {
-                    check->setProperty("qaflToggleOnly", true);
-                    check->setFixedSize(Metrics::s(Metrics::ToggleWidthBase), Metrics::s(Metrics::ToggleHeightBase));
-                }
-                if (pillOnly) {
-                    check->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-                }
+            auto* check = qobject_cast<QCheckBox*>(control);
+            if (check && !check->property("qaflToggleSwitch").toBool()) {
+                check->setProperty("qaflToggleSwitch", true);
+                check->setCursor(Qt::PointingHandCursor);
+                new SwitchOnly(check);
                 Qafl::repolish(check);
             }
         }
+
+        // Rows come and go: a search, an option that another one rules out. A gap shows only between two rows.
+        class GapKeeper final : public QObject
+        {
+        public:
+            explicit GapKeeper(QLayout* lines, QObject* parent)
+                : QObject(parent)
+                , m_lines(lines)
+            {
+            }
+
+            void add(QWidget* row)
+            {
+                row->installEventFilter(this);
+                sync();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent) {
+                    sync();
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            static bool shows(QLayoutItem* item)
+            {
+                if (const auto* widget = item->widget()) {
+                    return !widget->isHidden();
+                }
+                const auto* inner = item->layout();
+                for (int i = 0; inner && i < inner->count(); ++i) {
+                    if (shows(inner->itemAt(i))) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            void sync()
+            {
+                bool above = false;
+                for (int i = 0; i < m_lines->count(); ++i) {
+                    auto* item = m_lines->itemAt(i);
+                    if (auto* gap = qobject_cast<RowGap*>(item->widget())) {
+                        gap->setVisible(above && i + 1 < m_lines->count() && shows(m_lines->itemAt(i + 1)));
+                    } else {
+                        above = above || shows(item);
+                    }
+                }
+            }
+
+            QLayout* const m_lines;
+        };
 
         // Click anywhere on a toggle SettingsRow to toggle its trailing switch, and mirror enabled state.
         class ToggleRowBinder final : public QObject
@@ -461,7 +534,7 @@ namespace Qafl::SettingsPages
 
     void makeToggleSwitch(QAbstractButton* control)
     {
-        enableToggleSwitch(control, true);
+        enableToggleSwitch(control);
     }
 
     namespace detail
@@ -470,25 +543,26 @@ namespace Qafl::SettingsPages
         {
             row->setProperty("qaflSettingsRow", true);
             row->setProperty("qaflBaseHidden", initiallyHidden);
-            if (!indented && section.optionsLayout->count() > 0) {
-                auto* divider = new RowGap(section.card ? static_cast<QWidget*>(section.card) : section.widget);
-                divider->setProperty("qaflSettingsDivider", true);
-                divider->setProperty("qaflDividerForRow", QVariant::fromValue<QObject*>(row));
-                if (initiallyHidden) {
-                    divider->hide();
+            auto* const host = section.card ? static_cast<QWidget*>(section.card) : section.widget;
+            if (indented) {
+                auto* leading = new QHBoxLayout;
+                leading->setContentsMargins(0, 0, 0, 0);
+                leading->setSpacing(0);
+                leading->addSpacing(Metrics::s(SubOptionIndent));
+                leading->addWidget(row, 1);
+                section.optionsLayout->addLayout(leading);
+            } else {
+                if (section.card && section.optionsLayout->count() > 0) {
+                    section.optionsLayout->addWidget(new RowGap(host));
                 }
-                section.optionsLayout->addWidget(divider);
-            }
-            if (!indented) {
                 section.optionsLayout->addWidget(row);
-                return;
             }
-            auto* leading = new QHBoxLayout;
-            leading->setContentsMargins(0, 0, 0, 0);
-            leading->setSpacing(0);
-            leading->addSpacing(SubOptionIndent);
-            leading->addWidget(row, 1);
-            section.optionsLayout->addLayout(leading);
+            if (section.card) {
+                if (!section.gaps) {
+                    section.gaps = new GapKeeper(section.optionsLayout, section.card);
+                }
+                static_cast<GapKeeper*>(section.gaps)->add(row);
+            }
         }
 
         QLabel* makePageTitle(CalmPage& page, const QString& title)
@@ -496,7 +570,7 @@ namespace Qafl::SettingsPages
             auto* label = new QLabel(title, page.column);
             label->setObjectName(QStringLiteral("qaflSettingsPageTitle"));
             label->setTextFormat(Qt::PlainText);
-            label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            Type::startWithLanguage(label);
             label->setWordWrap(true);
             Type::apply(label, Type::pageTitle);
             page.layout->addWidget(label);
@@ -521,9 +595,9 @@ namespace Qafl::SettingsPages
         label->setObjectName(QStringLiteral("qaflRowDescription"));
         label->setTextFormat(Qt::PlainText);
         label->setWordWrap(true);
-        label->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+        Type::startWithLanguage(label, Qt::AlignTop);
         label->setProperty("qaflSecondary", true);
-        Type::apply(label, Type::caption);
+        Type::apply(label, Type::listSecondary);
         auto policy = label->sizePolicy();
         policy.setVerticalPolicy(QSizePolicy::Minimum);
         label->setSizePolicy(policy);
@@ -586,9 +660,20 @@ namespace Qafl::SettingsPages
                 styleProperty(label, "qaflSecondary", true);
             }
         }
-        for (auto* spin : root->findChildren<QSpinBox*>()) {
-            spin->setLayoutDirection(Qt::LeftToRight);
+        for (auto* table : root->findChildren<QTableView*>()) {
+            table->setShowGrid(false);
+            table->horizontalHeader()->setDefaultAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         }
+        // Lists and longer texts get the frame of a field.
+        for (auto* area : root->findChildren<QAbstractScrollArea*>()) {
+            if (area->frameShape() == QFrame::StyledPanel) {
+                styleProperty(area, "qaflFieldFrame", true);
+                area->setProperty("qaflOnSurface", true); // for the scroll bar's track
+                QEvent restyled(QEvent::StyleChange); // without it, the room inside the frame is not measured again
+                QCoreApplication::sendEvent(area, &restyled);
+            }
+        }
+        root->setAutoFillBackground(false); // the scroll area it comes from had turned this on
     }
 
     void configureDialogChrome(EditWidget* dialog)
@@ -622,6 +707,65 @@ namespace Qafl::SettingsPages
         }
     }
 
+    // The same frame as the vault: the list of pages along the window's edge, where the sidebar was, and one
+    // sheet beside it, so that going to Settings and back moves nothing.
+    void frameDialog(EditWidget* dialog, QStackedWidget* stack)
+    {
+        auto* const outer = dialog ? qobject_cast<QVBoxLayout*>(dialog->layout()) : nullptr;
+        if (!outer || !stack) {
+            return;
+        }
+        new SheetBehind(stack);
+        const auto fit = [outer, stack] {
+            outer->setContentsMargins(0, 0, 0, Metrics::s(Metrics::Space2));
+            outer->setSpacing(0);
+            for (int i = 0; i < outer->count(); ++i) {
+                auto* const item = outer->itemAt(i);
+                if (auto* const gap = item->spacerItem()) {
+                    gap->changeSize(0, 0, QSizePolicy::Fixed, QSizePolicy::Fixed);
+                } else if (auto* const line = qobject_cast<QBoxLayout*>(item->layout())) {
+                    line->setContentsMargins(0, 0, 0, 0);
+                    if (line->indexOf(stack) >= 0) {
+                        line->setSpacing(0);
+                        // A layout's own margins do not trade places in Arabic, a gap after the sheet does.
+                        auto* const last = line->itemAt(line->count() - 1)->spacerItem();
+                        if (last) {
+                            last->changeSize(Metrics::s(Metrics::Space2), 0, QSizePolicy::Fixed, QSizePolicy::Fixed);
+                        } else {
+                            line->addSpacing(Metrics::s(Metrics::Space2));
+                        }
+                    }
+                }
+            }
+            outer->invalidate();
+        };
+        fit();
+        QObject::connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, dialog, fit);
+    }
+
+    void showBackArrow(QPushButton* back)
+    {
+        back->setIcon(icons()->icon(back->isRightToLeft() ? QStringLiteral("arrow-right") : QStringLiteral("arrow-left")));
+    }
+
+    QPushButton* addBackLine(QVBoxLayout* rail, QWidget* parent)
+    {
+        auto* back = new QPushButton(Text::tr("Back to vault"), parent);
+        back->setProperty("qaflSettingsBack", true);
+        back->setAccessibleName(back->text());
+        back->setAccessibleDescription(Text::tr("Close settings and return to your vault."));
+        back->setCursor(Qt::PointingHandCursor);
+        Type::apply(back, Type::captionStrong);
+        showBackArrow(back);
+        // The arrow stands over the pages' icons.
+        auto* line = new QHBoxLayout;
+        line->addSpacing(Metrics::s(2));
+        line->addWidget(back);
+        line->addStretch(1);
+        rail->insertLayout(0, line);
+        return back;
+    }
+
     void configureCategoryList(QListWidget* list)
     {
         if (!list) {
@@ -641,12 +785,7 @@ namespace Qafl::SettingsPages
         if (!list || !list->parentWidget()) {
             return;
         }
-        int sidebarWidth = Metrics::s(204);
-        const QFontMetrics fm(Type::sidebarLabelStrong());
-        for (int i = 0; i < list->count(); ++i) {
-            sidebarWidth = qMax(sidebarWidth, fm.horizontalAdvance(list->item(i)->text()) + 58);
-        }
-        list->parentWidget()->setFixedWidth(qMin(sidebarWidth, Metrics::s(244)));
+        list->parentWidget()->setFixedWidth(Metrics::s(NavWidth));
         list->viewport()->update();
     }
 
@@ -660,12 +799,15 @@ namespace Qafl::SettingsPages
         page.scroll->setFrameShadow(QFrame::Plain);
         page.scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         page.scroll->setWidgetResizable(true);
+        page.scroll->viewport()->setAutoFillBackground(false);
+        page.scroll->verticalScrollBar()->setAttribute(Qt::WA_OpaquePaintEvent, false);
+        page.scroll->verticalScrollBar()->setProperty("qaflSeeThrough", true);
 
         auto* centeredHost = new CenteredPageHost(ColumnMaxWidth, HorizontalPadding, page.scroll);
         page.host = centeredHost;
         auto* hostLayout = new QVBoxLayout(page.host);
         hostLayout->setContentsMargins(
-            Metrics::s(HorizontalPadding), Metrics::s(Metrics::Space4), Metrics::s(HorizontalPadding), Metrics::s(40));
+            Metrics::s(HorizontalPadding), Metrics::s(Metrics::Space4), Metrics::s(HorizontalPadding), Metrics::s(24));
         hostLayout->setSpacing(0);
 
         page.column = new QWidget(page.host);
@@ -698,15 +840,18 @@ namespace Qafl::SettingsPages
         auto* heading = new QLabel(title, section.widget);
         heading->setObjectName(QStringLiteral("qaflSettingsSectionHeading"));
         heading->setTextFormat(Qt::PlainText);
-        heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Type::startWithLanguage(heading);
         heading->setWordWrap(true);
-        Type::apply(heading, Type::subtitle);
+        Type::apply(heading, Type::captionStrong);
+        heading->setProperty("qaflSecondary", true);
+        heading->setContentsMargins(Metrics::s(RowPadding), 0, Metrics::s(RowPadding), 0);
+        heading->setVisible(!title.isEmpty());
         outer->addWidget(heading);
 
         section.card = new RowGroup(section.widget);
         section.card->setProperty("qaflSettingsCard", true);
         section.optionsLayout = new QVBoxLayout(section.card);
-        section.optionsLayout->setContentsMargins(Metrics::margins(16, 0));
+        section.optionsLayout->setContentsMargins(0, 0, 0, 0);
         section.optionsLayout->setSpacing(0);
         outer->addWidget(section.card);
 
@@ -714,29 +859,90 @@ namespace Qafl::SettingsPages
         return section;
     }
 
+    Section addPlainSection(CalmPage& page, const char* objectName)
+    {
+        Section section;
+        section.widget = new QWidget(page.column);
+        section.widget->setProperty("qaflSettingsSectionContainer", true);
+        section.widget->setObjectName(QLatin1String(objectName));
+        section.optionsLayout = new QVBoxLayout(section.widget);
+        section.optionsLayout->setContentsMargins(0, 0, 0, 0);
+        section.optionsLayout->setSpacing(0);
+        page.layout->addWidget(section.widget);
+        return section;
+    }
+
+    Sentence* addSentence(CalmPage& page, const char* objectName)
+    {
+        auto section = addPlainSection(page, objectName);
+        auto* sentence = new Sentence(section.widget);
+        addOptionRow(section, sentence, false);
+        return sentence;
+    }
+
     void finalizeSection(Section& section)
     {
-        // A row can be hidden from the start (e.g. a platform-only option), so a divider is shown
-        // only between two rows that are both shown.
-        if (auto* layout = section.optionsLayout) {
-            bool seenRow = false;
-            for (int i = 0; i < layout->count(); ++i) {
-                auto* item = layout->itemAt(i);
-                if (auto* widget = item->widget()) {
-                    if (widget->property("qaflSettingsDivider").toBool()) {
-                        auto* target =
-                            qobject_cast<QWidget*>(widget->property("qaflDividerForRow").value<QObject*>());
-                        widget->setVisible(seenRow && target && !target->isHidden());
-                    } else if (!widget->isHidden()) {
-                        seenRow = true;
-                    }
-                }
-            }
-        }
         if (section.visibleOptions == 0) {
             section.widget->setProperty("qaflBaseHidden", true);
             section.widget->hide();
         }
+    }
+
+    void setRowShown(QWidget* row, bool shown)
+    {
+        row->setProperty("qaflBaseHidden", !shown);
+        row->setVisible(shown && !row->property("qaflFilteredOut").toBool());
+    }
+
+    void addSwitch(CalmPage& page,
+                   Section& section,
+                   QCheckBox* control,
+                   const QString& title,
+                   const QString& description,
+                   bool indented)
+    {
+        if (control) {
+            control->setText(title);
+            addCheckOption(page, section, control, description, indented);
+        }
+    }
+
+    QComboBox* addChoice(CalmPage& page,
+                         Section& section,
+                         const char* objectName,
+                         const QString& title,
+                         const QString& description)
+    {
+        auto* choice = new QComboBox(section.card);
+        choice->setObjectName(QLatin1String(objectName));
+        choice->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        choice->setMinimumWidth(Metrics::s(ComboMinWidth));
+        choice->setAccessibleName(title);
+        choice->setAccessibleDescription(description.isEmpty() ? title : description);
+        choice->installEventFilter(new MouseWheelEventFilter(choice));
+        addSettingsRow(page, section, title, description, choice);
+        page.tabOrder.append(choice);
+        return choice;
+    }
+
+    ListRow* addActionRow(CalmPage& page,
+                          Section& section,
+                          const char* objectName,
+                          const QString& icon,
+                          const QString& title,
+                          const QString& description)
+    {
+        auto* row = new ListRow(section.card);
+        row->setObjectName(QLatin1String(objectName));
+        if (!icon.isEmpty()) {
+            row->setGlyph(icon);
+        }
+        row->setWords(title, description);
+        row->setEnd(ListRow::End::Arrow);
+        addOptionRow(section, row, false);
+        ++section.visibleOptions;
+        page.tabOrder.append(row);
+        return row;
     }
 
     QWidget* addSettingsRow(CalmPage&,
@@ -749,22 +955,23 @@ namespace Qafl::SettingsPages
     {
         auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         row->setProperty("qaflRowHasDescription", !description.isEmpty());
-        row->setMinimumHeight(description.isEmpty() ? Metrics::s(48) : Metrics::s(60));
+        row->setMinimumHeight(Metrics::s(description.isEmpty() ? RowHeight : TallRowHeight));
         auto* hLayout = new QHBoxLayout(row);
         const int vPad = Metrics::d(8, 5);
         hLayout->setContentsMargins(0, vPad, 0, vPad);
+        hLayout->addSpacing(Metrics::s(RowPadding));
         hLayout->setSpacing(Metrics::s(Metrics::Space4));
 
         auto* textCol = new QVBoxLayout();
         textCol->setContentsMargins(0, 0, 0, 0);
-        textCol->setSpacing(Metrics::s(2));
+        textCol->setSpacing(0);
 
         auto* titleLabel = new QLabel(title, row);
         titleLabel->setObjectName(QStringLiteral("qaflRowTitle"));
         titleLabel->setTextFormat(Qt::PlainText);
         titleLabel->setWordWrap(true);
-        titleLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(titleLabel, Type::bodyMedium);
+        Type::startWithLanguage(titleLabel);
+        Type::apply(titleLabel, Type::listTitle);
         textCol->addWidget(titleLabel);
 
         if (!description.isEmpty()) {
@@ -775,6 +982,9 @@ namespace Qafl::SettingsPages
         if (trailingControl) {
             hLayout->addWidget(trailingControl, 0, Qt::AlignVCenter);
         }
+        // A switch keeps room around itself for its focus ring. Its edge, not that room, lines up with the others.
+        const bool isSwitch = trailingControl && trailingControl->property("qaflToggleOnly").toBool();
+        hLayout->addSpacing(Metrics::s(isSwitch ? RowPadding - SwitchRoom : RowPadding));
 
         addOptionRow(section, row, indented, initiallyHidden);
         if (initiallyHidden) {
@@ -801,7 +1011,7 @@ namespace Qafl::SettingsPages
 
         const bool isCheckBox = qobject_cast<QCheckBox*>(control) != nullptr;
         if (isCheckBox) {
-            enableToggleSwitch(control, true);
+            enableToggleSwitch(control);
             auto* row = addSettingsRow(page, section, cleanTitle, description, control, indented, hidden);
             auto* titleLabel = row->findChild<QLabel*>(QStringLiteral("qaflRowTitle"));
             auto* descLabel = row->findChild<QLabel*>(QStringLiteral("qaflRowDescription"));
@@ -845,9 +1055,8 @@ namespace Qafl::SettingsPages
         }
         const bool hidden = check->isHidden() && spin->isHidden();
         const QString cleanTitle = stripMnemonic(check->text());
-        enableToggleSwitch(check, true);
+        enableToggleSwitch(check);
 
-        spin->setLayoutDirection(Qt::LeftToRight);
         if (spin->accessibleName().isEmpty()) {
             spin->setAccessibleName(cleanTitle);
         }
@@ -888,20 +1097,21 @@ namespace Qafl::SettingsPages
         const bool hidden = control->isHidden();
         auto* row = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         row->setProperty("qaflRowHasDescription", !description.isEmpty());
-        row->setMinimumHeight(description.isEmpty() ? Metrics::s(48) : Metrics::s(60));
+        row->setMinimumHeight(Metrics::s(description.isEmpty() ? RowHeight : TallRowHeight));
         auto* hLayout = new QHBoxLayout(row);
         const int vPad = Metrics::d(8, 5);
         hLayout->setContentsMargins(0, vPad, 0, vPad);
+        hLayout->addSpacing(Metrics::s(RowPadding));
         hLayout->setSpacing(Metrics::s(Metrics::Space4));
 
         auto* textCol = new QVBoxLayout();
         textCol->setContentsMargins(0, 0, 0, 0);
-        textCol->setSpacing(Metrics::s(2));
+        textCol->setSpacing(0);
         if (label) {
-            label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            Type::startWithLanguage(label);
             label->setWordWrap(true);
             label->setBuddy(control);
-            Type::apply(label, Type::bodyMedium);
+            Type::apply(label, Type::listTitle);
             textCol->addWidget(label);
             if (control->accessibleName().isEmpty()) {
                 control->setAccessibleName(stripMnemonic(label->text()));
@@ -922,6 +1132,7 @@ namespace Qafl::SettingsPages
         }
         control->setAccessibleDescription(description.isEmpty() && label ? stripMnemonic(label->text()) : description);
         hLayout->addWidget(control, 0, Qt::AlignVCenter);
+        hLayout->addSpacing(Metrics::s(RowPadding));
 
         addOptionRow(section, row, indented, hidden);
         if (hidden) {

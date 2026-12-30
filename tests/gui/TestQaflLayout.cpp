@@ -434,20 +434,15 @@ private slots:
         settingsAction->trigger();
         auto settings = window.findChild<ApplicationSettingsWidget*>("settingsWidget");
         QVERIFY(settings);
-        settings->setCurrentPage(3); // Appearance
+        settings->setCurrentPage(1); // Look
         auto choice = settings->findChild<QComboBox*>("qaflNeutrals");
-        auto theme = settings->findChild<QComboBox*>("qaflTheme");
-        QVERIFY(choice && theme);
+        auto* lightCard = settings->findChild<QAbstractButton*>("qaflThemeCardLight");
+        auto* darkCard = settings->findChild<QAbstractButton*>("qaflThemeCardDark");
+        QVERIFY(choice && lightCard && darkCard);
         QTRY_VERIFY(choice->isVisible());
-        QCOMPARE(choice->currentText(), QString("Warm sand / Night teal"));
-        QCOMPARE(theme->currentData().toString(), QString("light"));
-        QCOMPARE(choice->itemText(1), QString("Cool grey / Charcoal"));
-        const auto label = settings->findChild<QLabel*>("qaflNeutralsLabel");
-        QVERIFY(label && label->buddy() == choice);
-        QCOMPARE(label->text(), QString("Surface style"));
-        const auto themeLabel = settings->findChild<QLabel*>("qaflThemeLabel");
-        QVERIFY(themeLabel && themeLabel->buddy() == theme);
-        QCOMPARE(themeLabel->text(), QString("Theme"));
+        QCOMPARE(choice->currentText(), QString("Warm"));
+        QCOMPARE(choice->itemText(1), QString("Cool"));
+        QVERIFY(lightCard->isChecked() && !darkCard->isChecked());
         QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F7F4EE"));
 
         const auto restore = qScopeGuard([choice] { choice->setCurrentIndex(0); });
@@ -458,11 +453,8 @@ private slots:
         QCOMPARE(qApp->palette().color(QPalette::BrightText), QColor("#DDF3EC"));
         const auto darkAction = window.findChild<QAction*>("actionThemeDark");
         QVERIFY(darkAction);
-        // Select Dark through Settings and verify the View menu action follows.
-        const int dark = theme->findData(QString("dark"));
-        QVERIFY(dark >= 0);
-        theme->setCurrentIndex(dark);
-        emit theme->activated(dark);
+        // Dark chosen in Settings reaches the View menu too.
+        darkCard->click();
         QVERIFY(darkAction->isChecked());
         QCOMPARE(settings->palette().color(QPalette::Window), QColor("#151719"));
         choice->setCurrentIndex(0);
@@ -471,7 +463,7 @@ private slots:
         const auto lightAction = window.findChild<QAction*>("actionThemeLight");
         QVERIFY(lightAction);
         lightAction->trigger();
-        QCOMPARE(theme->currentData().toString(), QString("light"));
+        QVERIFY(lightCard->isChecked());
         QCOMPARE(settings->palette().color(QPalette::Window), QColor("#F7F4EE"));
 
         const auto directory = qEnvironmentVariable("QAFL_SHOT_DIR");
@@ -501,7 +493,7 @@ private slots:
         settings.loadSettings();
         const auto combo = settings.findChild<QComboBox*>("qaflListStyle");
         QVERIFY(combo);
-        QCOMPARE(combo->currentText(), QString("Cards"));
+        QCOMPARE(combo->currentText(), QString("Rows"));
         QCOMPARE(combo->itemText(1), QString("Columns"));
         const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
         QVERIFY(appearance && appearance->isAncestorOf(combo));
@@ -528,8 +520,8 @@ private slots:
         QVERIFY(combo && listStyle);
         QCOMPARE(combo->currentText(), QString("Outline"));
         QCOMPARE(combo->itemText(1), QString("Classic"));
-        const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
-        QVERIFY(appearance && appearance->isAncestorOf(combo) && appearance->isAncestorOf(listStyle));
+        const auto advanced = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
+        QVERIFY(advanced && advanced->isAncestorOf(combo) && !advanced->isAncestorOf(listStyle));
         const auto grid = settings.findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);
         QVERIFY(!combo->isHidden());
@@ -544,9 +536,9 @@ private slots:
     {
         ApplicationSettingsWidget settings;
         settings.loadSettings();
-        const auto* appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
+        const auto* advanced = settings.findChild<QWidget*>("qaflSettingsAdvancedPage");
         auto* toggle = settings.findChild<QCheckBox*>("qaflClassicSidebarSearches");
-        QVERIFY(appearance && toggle && appearance->isAncestorOf(toggle));
+        QVERIFY(advanced && toggle && advanced->isAncestorOf(toggle));
         QVERIFY(!toggle->isChecked());
         toggle->setChecked(true);
         QVERIFY(Qafl::Settings::classicSidebarSearches());
@@ -1291,24 +1283,20 @@ private slots:
         const auto iconStyle = settings.findChild<QComboBox*>("qaflIconStyle");
         QVERIFY(choice && iconStyle);
         const auto appearance = settings.findChild<QWidget*>("qaflSettingsAppearancePage");
-        QVERIFY(appearance && appearance->isAncestorOf(choice) && appearance->isAncestorOf(iconStyle));
+        QVERIFY(appearance && appearance->isAncestorOf(choice));
         QVERIFY(!choice->isHidden());
         QCOMPARE(choice->count(), 3);
         QCOMPARE(choice->currentIndex(), 0);
         if (language == "en") {
-            QCOMPARE(choice->itemText(0), QString("Default-icon entries"));
+            QCOMPARE(choice->itemText(0), QString("When there is no logo"));
             QCOMPARE(choice->itemText(1), QString("Always"));
             QCOMPARE(choice->itemText(2), QString("Never"));
         } else {
             auto neutrals = settings.findChild<QComboBox*>("qaflNeutrals");
-            auto neutralsLabel = settings.findChild<QLabel*>("qaflNeutralsLabel");
-            QVERIFY(neutrals && neutralsLabel);
-            QCOMPARE(neutralsLabel->text(), QStringLiteral("نمط الأسطح"));
-            const auto themeLabel = settings.findChild<QLabel*>("qaflThemeLabel");
-            QVERIFY(themeLabel);
-            QCOMPARE(themeLabel->text(), QStringLiteral("المظهر"));
-            QCOMPARE(neutrals->itemText(0), QStringLiteral("رملي دافئ / أزرق ليلي"));
-            QCOMPARE(neutrals->itemText(1), QStringLiteral("رمادي بارد / فحمي"));
+            QVERIFY(neutrals);
+            QCOMPARE(neutrals->itemText(0), QStringLiteral("دافئة"));
+            QCOMPARE(neutrals->itemText(1), QStringLiteral("باردة"));
+            QCOMPARE(choice->itemText(0), QStringLiteral("عندما لا يوجد شعار"));
         }
         const auto grid = settings.findChild<QGridLayout*>("gridLayout_3");
         QVERIFY(grid);

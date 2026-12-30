@@ -131,305 +131,67 @@ namespace Qafl::SettingsPages
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::SettingsPages)
         };
-
-        // 100% offline Site Logo resolution lab (mirrors QaflIcons/SiteLogos rules, zero network calls).
-        class OfflineLogoLab final : public QWidget
-        {
-        public:
-            explicit OfflineLogoLab(QWidget* parent)
-                : QWidget(parent)
-            {
-                setObjectName(QStringLiteral("qaflOfflineLogoLab"));
-                auto* root = new QVBoxLayout(this);
-                root->setContentsMargins(0, 0, 0, 0);
-                root->setSpacing(Metrics::s(10));
-
-                auto* inputRow = new QHBoxLayout();
-                inputRow->setContentsMargins(0, 0, 0, 0);
-                inputRow->setSpacing(Metrics::s(Metrics::Space3));
-
-                m_preview = new QLabel(this);
-                m_preview->setObjectName(QStringLiteral("qaflLogoLabPreview"));
-                m_preview->setFixedSize(Metrics::s(40), Metrics::s(40));
-                m_preview->setAlignment(Qt::AlignCenter);
-                inputRow->addWidget(m_preview, 0, Qt::AlignTop);
-
-                auto* inputCol = new QVBoxLayout();
-                inputCol->setContentsMargins(0, 0, 0, 0);
-                inputCol->setSpacing(Metrics::s(6));
-
-                m_input = new QLineEdit(this);
-                m_input->setObjectName(QStringLiteral("qaflLogoLabInput"));
-                m_input->setText(QStringLiteral("https://gist.github.com/alex"));
-                m_input->setPlaceholderText(QStringLiteral("https://example.com"));
-                m_input->setAccessibleName(Text::tr("Try a website address"));
-                m_input->setAccessibleDescription(Text::tr("Test how Qafl matches a website address to a built-in logo "
-                                                           "offline without contacting any server."));
-                Qafl::setLtrText(m_input);
-                inputCol->addWidget(m_input);
-
-                auto* chipsRow = new QHBoxLayout();
-                chipsRow->setContentsMargins(0, 0, 0, 0);
-                chipsRow->setSpacing(Metrics::s(6));
-                const std::array<const char*, 5> examples{
-                    "https://gist.github.com/alex",
-                    "https://mail.google.com",
-                    "https://github-login.example",
-                    "https://payroll.corp.internal",
-                    "http://192.168.1.1",
-                };
-                for (const char* urlStr : examples) {
-                    const QString fullUrl = QString::fromLatin1(urlStr);
-                    const QString host = QUrl(fullUrl).host();
-                    auto* chip = new QPushButton(Qafl::isolateLtr(host), this);
-                    chip->setProperty("qaflDialogAction", QStringLiteral("ghost"));
-                    chip->setAccessibleName(host);
-                    chip->setAccessibleDescription(Text::tr("Test %1 in the offline logo lab.").arg(host));
-                    Type::apply(chip, Type::caption);
-                    connect(chip, &QPushButton::clicked, this, [this, fullUrl] { m_input->setText(fullUrl); });
-                    chipsRow->addWidget(chip);
-                    m_tabControls.append(chip);
-                }
-                chipsRow->addStretch(1);
-                inputCol->addLayout(chipsRow);
-
-                m_trace = new QLabel(this);
-                m_trace->setObjectName(QStringLiteral("qaflLogoLabTrace"));
-                m_trace->setWordWrap(true);
-                m_trace->setAlignment(Qt::AlignLeading | Qt::AlignTop);
-                m_trace->setProperty("qaflSecondary", true);
-                Type::apply(m_trace, Type::caption);
-                inputCol->addWidget(m_trace);
-
-                inputRow->addLayout(inputCol, 1);
-                root->addLayout(inputRow);
-
-                connect(m_input, &QLineEdit::textChanged, this, &OfflineLogoLab::evaluate);
-                installThemeRefresh(this, [this] { evaluate(); });
-                evaluate();
-            }
-
-            void appendToTabOrder(QVector<QWidget*>& order) const
-            {
-                order.append(m_input);
-                for (auto* btn : m_tabControls) {
-                    order.append(btn);
-                }
-            }
-
-            QLineEdit* input() const
-            {
-                return m_input;
-            }
-
-        private:
-            static const QJsonObject& catalogDomains()
-            {
-                static const auto domains = [] {
-                    IconTheme::name();
-                    QFile f(QStringLiteral(":/qafl/brands/brands/brands.json"));
-                    if (!f.open(QIODevice::ReadOnly)) {
-                        return QJsonObject{};
-                    }
-                    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
-                    if (!doc.isObject()) {
-                        return QJsonObject{};
-                    }
-                    return doc.object().value(QStringLiteral("domains")).toObject();
-                }();
-                return domains;
-            }
-
-            static bool isPrivateHost(const QString& host)
-            {
-                if (host.isEmpty() || host == QLatin1String("localhost") || !host.contains(QLatin1Char('.'))) {
-                    return true;
-                }
-                for (const auto suffix : {QLatin1String(".local"),
-                                          QLatin1String(".lan"),
-                                          QLatin1String(".internal"),
-                                          QLatin1String(".corp"),
-                                          QLatin1String(".intranet"),
-                                          QLatin1String(".home.arpa")}) {
-                    if (host.endsWith(suffix)) {
-                        return true;
-                    }
-                }
-                QHostAddress addr;
-                if (addr.setAddress(host)) {
-                    if (addr.isLoopback() || addr.isLinkLocal() || addr.isMulticast() || addr.isBroadcast()) {
-                        return true;
-                    }
-                    if (addr.protocol() == QAbstractSocket::IPv4Protocol) {
-                        const quint32 ip = addr.toIPv4Address();
-                        if (ip == 0 || (ip >> 24) == 10 || ((ip >> 20) == (172U << 4 | 1U)) || ((ip >> 16) == 0xC0A8U)
-                            || ((ip >> 22) == (100U << 2 | 1U))) {
-                            return true;
-                        }
-                    }
-                }
-                return false;
-            }
-
-            static QPixmap renderBrandPreview(const QString& slug, int side, qreal dpr)
-            {
-                const QString svgPath = QStringLiteral(":/qafl/brands/brands/%1.svg").arg(slug);
-                QSvgRenderer renderer(svgPath);
-                if (!renderer.isValid()) {
-                    return {};
-                }
-                const auto t = current();
-                const int px = qRound(side * dpr);
-                QPixmap out(px, px);
-                out.setDevicePixelRatio(dpr);
-                out.fill(Qt::transparent);
-                QPainter p(&out);
-                p.setRenderHint(QPainter::Antialiasing);
-                p.setBrush(QColor(t.logoPlate));
-                p.setPen(QPen(QColor(t.logoPlateBorder), 1.0));
-                p.drawRoundedRect(QRectF(0.5, 0.5, side - 1.0, side - 1.0), side * 0.25, side * 0.25);
-                const qreal inset = side * 0.2;
-                renderer.render(&p, QRectF(inset, inset, side - inset * 2.0, side - inset * 2.0));
-                return out;
-            }
-
-            void evaluate()
-            {
-                const QString raw = m_input->text().trimmed();
-                QUrl url = QUrl::fromUserInput(raw);
-                QString host = url.host().toLower();
-                if (host.startsWith(QLatin1String("www."))) {
-                    host.remove(0, 4);
-                }
-
-                QStringList steps;
-                QString matchedSlug;
-                if (host.isEmpty()) {
-                    steps.append(Text::tr("Enter a website address to trace logo resolution."));
-                } else if (isPrivateHost(host)) {
-                    steps.append(Text::tr("Private or intranet address — skipped (never fetched)."));
-                    steps.append(Text::tr("Fallback: letter tile."));
-                } else {
-                    const auto& domains = catalogDomains();
-                    if (const auto exact = domains.value(host).toString(); !exact.isEmpty()) {
-                        matchedSlug = exact;
-                        steps.append(Text::tr("Exact catalog match: %1").arg(Qafl::isolateLtr(exact)));
-                    } else {
-                        int dot = host.indexOf(QLatin1Char('.'));
-                        while (dot > 0) {
-                            const QString parent = host.mid(dot + 1);
-                            if (!parent.contains(QLatin1Char('.'))) {
-                                break;
-                            }
-                            if (const auto found = domains.value(parent).toString(); !found.isEmpty()) {
-                                matchedSlug = found;
-                                steps.append(Text::tr("Parent domain match (%1): %2")
-                                                 .arg(Qafl::isolateLtr(parent), Qafl::isolateLtr(found)));
-                                break;
-                            }
-                            dot = host.indexOf(QLatin1Char('.'), dot + 1);
-                        }
-                        if (matchedSlug.isEmpty()) {
-                            steps.append(Text::tr(
-                                "No built-in catalog match (look-alike and unknown domains are not guessed)."));
-                            steps.append(Text::tr("Fallback: letter tile."));
-                        }
-                    }
-                }
-
-                m_trace->setText(steps.join(QLatin1Char('\n')));
-                const qreal dpr = devicePixelRatioF();
-                QPixmap pm;
-                if (!matchedSlug.isEmpty()) {
-                    pm = renderBrandPreview(matchedSlug, 40, dpr);
-                }
-                if (pm.isNull()) {
-                    const QString label = host.isEmpty() ? QStringLiteral("?") : host;
-                    pm = IconTheme::letterTile(IconTheme::letters(label), IconTheme::letterTileHue(label), 40, dpr);
-                }
-                m_preview->setPixmap(pm);
-            }
-
-            QLabel* m_preview = nullptr;
-            QLineEdit* m_input = nullptr;
-            QLabel* m_trace = nullptr;
-            QVector<QPushButton*> m_tabControls;
-        };
     } // namespace
-
-    namespace detail
-    {
-            void SettingsController::buildSiteLogosSection(CalmPage& page, QWidget* generalContents)
-            {
-                auto logos = addSection(page, Text::tr("Site logos"), "qaflSectionLogos");
-                auto* catalogBadge = new QLabel(Text::tr("Always on (offline)"), logos.card);
-                catalogBadge->setProperty("qaflSecondary", true);
-                Type::apply(catalogBadge, Type::captionStrong);
-                addSettingsRow(page,
-                               logos,
-                               Text::tr("Show logos from Qafl's built-in catalog"),
-                               Text::tr("Offline. Matches website addresses on this device without contacting any server."),
-                               catalogBadge);
-
-    #ifdef KPXC_FEATURE_NETWORK
-                if (auto* fetchCheck = findWidget<QCheckBox>(generalContents, "qaflFetchSiteLogos")) {
-                    connect(fetchCheck, &QCheckBox::toggled, this, &Settings::setFetchSiteLogos);
-                    addCheckOption(page, logos, fetchCheck, Settings::fetchSiteLogosDescription());
-                }
-                auto* getLogos = new QPushButton(SiteLogos::backfillTitle(), logos.card);
-                getLogos->setObjectName(QStringLiteral("qaflBackfillSiteLogosButton"));
-                getLogos->setAccessibleName(SiteLogos::backfillTitle());
-                getLogos->setAccessibleDescription(
-                    Text::tr("Download missing website logos for items in the current vault."));
-                addSettingsRow(page,
-                               logos,
-                               Text::tr("Download missing logos"),
-                               Text::tr("Fetch logos for items in the active vault that have no built-in match."),
-                               getLogos);
-                page.tabOrder.append(getLogos);
-
-                auto* window = qobject_cast<MainWindow*>(m_dialog->window());
-                auto* tabs = window ? window->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget")) : nullptr;
-                const auto refreshBackfill = [tabs, getLogos] {
-                    getLogos->setEnabled(tabs && SiteLogos::canFetchForVault(tabs->currentDatabaseWidget()));
-                };
-                if (tabs) {
-                    connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, getLogos, refreshBackfill);
-                    connect(tabs, &DatabaseTabWidget::databaseLocked, getLogos, refreshBackfill);
-                    connect(tabs, &DatabaseTabWidget::databaseUnlocked, getLogos, refreshBackfill);
-                    connect(getLogos, &QPushButton::clicked, tabs, [tabs] {
-                        SiteLogos::backfillVault(tabs->currentDatabaseWidget());
-                    });
-                }
-                refreshBackfill();
-
-                auto* clearCache = new QPushButton(Text::tr("Clear cached logos"), logos.card);
-                clearCache->setObjectName(QStringLiteral("qaflClearLogoCacheButton"));
-                clearCache->setProperty("qaflDialogAction", QStringLiteral("secondary"));
-                clearCache->setAccessibleName(Text::tr("Clear cached logos"));
-                clearCache->setAccessibleDescription(Text::tr("Remove website logos stored locally in the 30-day cache."));
-                connect(clearCache, &QPushButton::clicked, clearCache, [clearCache] {
-                    SiteLogos::clearLogoCache();
-                    clearCache->setText(Text::tr("Cleared cached logos"));
-                });
-                addSettingsRow(page,
-                               logos,
-                               Text::tr("Cached website logos"),
-                               Text::tr("Fetched logos are stored locally for 30 days, then checked again."),
-                               clearCache);
-                page.tabOrder.append(clearCache);
-    #else
-                Q_UNUSED(generalContents);
-    #endif
-                auto* labHeading = makeCaption(logos.card, Text::tr("Try a website address"));
-                labHeading->setObjectName(QStringLiteral("qaflLogoLabHeading"));
-                addOptionRow(logos, labHeading, false);
-                ++logos.visibleOptions;
-                auto* lab = new OfflineLogoLab(logos.card);
-                addOptionRow(logos, lab, false);
-                ++logos.visibleOptions;
-                lab->appendToTabOrder(page.tabOrder);
-                finalizeSection(logos);
-            }
-    } // namespace detail
 } // namespace Qafl::SettingsPages
+
+namespace Qafl::SettingsPages::detail
+{
+    void SettingsController::buildSiteLogosSection(CalmPage& page, QWidget* generalContents)
+    {
+#ifdef KPXC_FEATURE_NETWORK
+        auto logos = addSection(page, Text::tr("Site logos"), "qaflSectionLogos");
+        if (auto* fetch = findWidget<QCheckBox>(generalContents, "qaflFetchSiteLogos")) {
+            connect(fetch, &QCheckBox::toggled, this, &Settings::setFetchSiteLogos);
+            addSwitch(page,
+                      logos,
+                      fetch,
+                      Text::tr("Ask websites for the logos Qafl doesn't have"),
+                      Text::tr("Hundreds are built in and need no internet. For the others Qafl asks the website itself, "
+                               "after you save an item. Only its name is used."));
+        }
+        auto* get = new QPushButton(Text::tr("Get them now"), logos.card);
+        get->setObjectName(QStringLiteral("qaflBackfillSiteLogosButton"));
+        get->setAccessibleDescription(Text::tr("Get the missing logos of the open vault."));
+        addSettingsRow(page,
+                       logos,
+                       Text::tr("Missing logos"),
+                       Text::tr("For the items that are already in the open vault."),
+                       get);
+        page.tabOrder.append(get);
+
+        auto* window = qobject_cast<MainWindow*>(m_dialog->window());
+        auto* tabs = window ? window->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget")) : nullptr;
+        const auto read = [tabs, get] {
+            get->setEnabled(tabs && SiteLogos::canFetchForVault(tabs->currentDatabaseWidget()));
+        };
+        if (tabs) {
+            connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, get, read);
+            connect(tabs, &DatabaseTabWidget::databaseLocked, get, read);
+            connect(tabs, &DatabaseTabWidget::databaseUnlocked, get, read);
+            connect(get, &QPushButton::clicked, tabs, [tabs] {
+                SiteLogos::backfillVault(tabs->currentDatabaseWidget());
+            });
+        }
+        read();
+
+        auto* forget = new QPushButton(Text::tr("Delete them"), logos.card);
+        forget->setObjectName(QStringLiteral("qaflClearLogoCacheButton"));
+        forget->setAccessibleDescription(Text::tr("Delete the logos that were downloaded to this computer."));
+        connect(forget, &QPushButton::clicked, forget, [forget] {
+            SiteLogos::clearLogoCache();
+            forget->setEnabled(false);
+            forget->setText(Text::tr("Deleted"));
+        });
+        addSettingsRow(page,
+                       logos,
+                       Text::tr("Downloaded logos"),
+                       Text::tr("Kept on this computer for 30 days, then asked for again."),
+                       forget);
+        page.tabOrder.append(forget);
+        finalizeSection(logos);
+#else
+        Q_UNUSED(page)
+        Q_UNUSED(generalContents)
+#endif
+    }
+} // namespace Qafl::SettingsPages::detail

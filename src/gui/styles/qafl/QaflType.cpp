@@ -422,6 +422,16 @@ namespace Qafl::Type
         return heading(scaledPxFont(15.0, QFont::DemiBold));
     }
 
+    QFont sentence()
+    {
+        return heading(scaledPxFont(18.0, QFont::Medium));
+    }
+
+    QFont sentencePick()
+    {
+        return heading(scaledPxFont(16.0, QFont::DemiBold));
+    }
+
     QFont searchText()
     {
         return scaledPxFont(18.0, QFont::Normal);
@@ -476,6 +486,11 @@ namespace Qafl::Type
         format.setForeground(color);
         format.setFontWeight(QFont::Bold);
         return format;
+    }
+
+    void startWithLanguage(QLabel* label, Qt::Alignment vertical)
+    {
+        label->setAlignment((label->isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignAbsolute | vertical);
     }
 
     void apply(QWidget* widget, Style style)

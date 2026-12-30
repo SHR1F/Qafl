@@ -27,6 +27,7 @@
 //
 // Files are named <theme>-<lang>-<scale>-<vault>-<screen>.png.
 
+#include "autotype/AutoType.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
 #include "gui/qafl/settings/QaflSettings.h"
@@ -45,6 +46,10 @@
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/MainWindow.h"
+#include "gui/databasekey/KeyComponentWidget.h"
+#include "gui/databasekey/KeyFileEditWidget.h"
+#include "gui/databasekey/PasswordEditWidget.h"
+#include "gui/dbsettings/DatabaseSettingsDialog.h"
 #include "gui/entry/EntryView.h"
 #include "gui/qafl/quick/QaflQuickAccess.h"
 #include "gui/qafl/safety/QaflSafetyPins.h"
@@ -58,6 +63,7 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QDateTime>
+#include <QComboBox>
 #include <QDialog>
 #include <QDesktopServices>
 #include <QDir>
@@ -80,6 +86,8 @@
 #include <QScrollArea>
 #include <QTest>
 #include <QTimer>
+#include <QToolBar>
+#include <QLayout>
 #include <QTranslator>
 
 #include <memory>
@@ -419,6 +427,7 @@ private slots:
             QSKIP("Design captures run only with QAFL_SCREENS_OUT set.");
         }
         QVERIFY(Crypto::init());
+        AutoType::createTestInstance(); // the machine that takes the pictures has nothing to type into
         QVERIFY(m_dir.isValid());
         QVERIFY(QDir().mkpath(outDir()));
         Config::createConfigFromFile(m_dir.filePath(QStringLiteral("keepassxc.ini")),
@@ -999,27 +1008,105 @@ private slots:
         look(QSharedPointer<Database>::create(), "nothing");
     }
 
+    // Settings as people meet it: over an open vault, page by page, on screen and in full.
     void settingsPages()
     {
         auto window = newWindow();
-        ApplicationSettingsWidget settings;
-        settings.loadSettings();
-        settings.resize(windowSize());
-        settings.show();
-        settle(200);
-        auto* list = settings.findChild<QListWidget*>(QStringLiteral("categoryList"));
-        QVERIFY(list);
-        for (int i = 0; i < list->count(); ++i) {
-            list->setCurrentRow(i);
-            settle(80);
-            shot(&settings, QStringLiteral("none-settings-%1").arg(i, 2, 10, QLatin1Char('0')));
-            // The whole page, scrolled or not, for the review.
-            if (auto* stack = settings.findChild<QStackedWidget*>(QStringLiteral("stackedWidget"))) {
-                if (auto* scroll = qobject_cast<QScrollArea*>(stack->currentWidget()); scroll && scroll->widget()) {
-                    shot(scroll->widget(), QStringLiteral("none-settings-%1-full").arg(i, 2, 10, QLatin1Char('0')));
-                }
+        window->openDatabase(m_dir.filePath(QStringLiteral("sample.kdbx")), QString::fromLatin1(VaultPassword));
+        settle(600);
+        window->findChild<QAction*>(QStringLiteral("actionSettings"))->trigger();
+        settle(300);
+        auto* settings = window->findChild<ApplicationSettingsWidget*>(QStringLiteral("settingsWidget"));
+        QVERIFY(settings && settings->isVisible());
+        everyPage(window.get(), settings, QStringLiteral("settings"));
+        settings->findChild<QListWidget*>(QStringLiteral("categoryList"))->setCurrentRow(6);
+        int opened = 0;
+        for (auto* more : settings->findChildren<QAbstractButton*>(QStringLiteral("qaflAdvancedMoreRow"))) {
+            more->click();
+            settle(150);
+            shot(window.get(), QStringLiteral("settings-more-%1").arg(opened++));
+            settings->findChild<QAbstractButton*>(QStringLiteral("qaflAdvancedBackButton"))->click();
+        }
+        auto* search = settings->findChild<QLineEdit*>(QStringLiteral("qaflSettingsSearch"));
+        for (const auto& [name, words] : {std::pair{"password", tr("password")}, {"nothing", QStringLiteral("zzzz")}}) {
+            search->setText(words);
+            settle(250);
+            shot(window.get(), QStringLiteral("settings-search-%1").arg(QLatin1String(name)));
+        }
+    }
+
+    // What the vault's file says about itself before it is open.
+    void doorWithItsOwnLook()
+    {
+        struct Look
+        {
+            const char* name;
+            QString title;
+            const char* color;
+            int icon;
+        };
+        const Look looks[] = {
+            {"both", QStringLiteral("Family"), "#8855cc", 3},
+            {"color", QStringLiteral("خزنة العيلة والبيت"), "#f0d040", -1},
+            {"icon", QStringLiteral("A vault with a name that is much too long for one line of any window"), "", 12},
+            {"none", {}, "", -1},
+        };
+        for (const auto& look : looks) {
+            auto db = makeEmptyVault();
+            db->setPublicName(look.title);
+            db->setPublicColor(QString::fromLatin1(look.color));
+            db->setPublicIcon(look.icon);
+            const auto path = m_dir.filePath(QStringLiteral("own-look-%1.kdbx").arg(QLatin1String(look.name)));
+            QVERIFY(db->saveAs(path));
+            auto window = newWindow();
+            window->openDatabase(path);
+            settle(600);
+            shot(window.get(), QStringLiteral("door-own-look-%1").arg(QLatin1String(look.name)));
+        }
+    }
+
+    // The settings that belong to one vault.
+    void vaultSettingsPages()
+    {
+        auto window = newWindow();
+        window->openDatabase(m_dir.filePath(QStringLiteral("sample.kdbx")), QString::fromLatin1(VaultPassword));
+        settle(600);
+        window->findChild<QAction*>(QStringLiteral("actionDatabaseSettings"))->trigger();
+        settle(300);
+        auto* settings = window->findChild<DatabaseSettingsDialog*>();
+        QVERIFY(settings && settings->isVisible());
+        everyPage(window.get(), settings, QStringLiteral("vault-settings"));
+        auto* list = settings->findChild<QListWidget*>(QStringLiteral("categoryList"));
+        list->setCurrentRow(1);
+        settle(50);
+        settings->findChild<PasswordEditWidget*>()->findChild<QPushButton*>(QStringLiteral("changeButton"))->click();
+        settle(150);
+        shot(window.get(), QStringLiteral("vault-settings-password"));
+        settings->findChild<PasswordEditWidget*>()->findChild<QPushButton*>(QStringLiteral("cancelButton"))->click();
+        settings->findChild<KeyFileEditWidget*>()->findChild<QPushButton*>(QStringLiteral("addButton"))->click();
+        settle(150);
+        shot(window.get(), QStringLiteral("vault-settings-keyfile"));
+        settings->findChild<KeyFileEditWidget*>()->findChild<QPushButton*>(QStringLiteral("cancelButton"))->click();
+        auto* time = settings->findChild<QComboBox*>(QStringLiteral("qaflVaultOpeningTime"));
+        time->setCurrentIndex(time->count() - 1);
+        settle(150);
+        shot(window.get(), QStringLiteral("vault-settings-numbers"));
+        list->setCurrentRow(2);
+        for (const auto* row : {"qaflVaultCommands", "qaflVaultSecretService"}) {
+            if (auto* folded = settings->findChild<QAbstractButton*>(QLatin1String(row))) {
+                folded->click();
             }
         }
+        settle(150);
+        everyPage(window.get(), settings, QStringLiteral("vault-settings-open"));
+        QTimer::singleShot(300, window.get(), [&] {
+            shot(window.get(), QStringLiteral("vault-settings-leave"));
+            if (auto* question = QApplication::activeModalWidget()) {
+                shot(question, QStringLiteral("vault-settings-leave-question"));
+                static_cast<QDialog*>(question)->reject();
+            }
+        });
+        settings->findChild<QAbstractButton*>(QStringLiteral("qaflVaultSettingsBack"))->click();
     }
 
 public slots:
@@ -1028,6 +1115,26 @@ public slots:
     }
 
 private:
+    void everyPage(QWidget* window, QWidget* dialog, const QString& name)
+    {
+        auto* list = dialog->findChild<QListWidget*>(QStringLiteral("categoryList"));
+        auto* stack = dialog->findChild<QStackedWidget*>(QStringLiteral("stackedWidget"));
+        for (int i = 0; i < list->count(); ++i) {
+            list->setCurrentRow(i);
+            settle(120);
+            const auto page = QStringLiteral("%1-%2").arg(name).arg(i, 2, 10, QLatin1Char('0'));
+            shot(window, page);
+            const auto* scroll = qobject_cast<QScrollArea*>(stack->currentWidget());
+            if (scroll && scroll->widget()) {
+                QPixmap whole(scroll->widget()->size() * scroll->devicePixelRatioF());
+                whole.setDevicePixelRatio(scroll->devicePixelRatioF());
+                whole.fill(QColor(Qafl::current().bgSurface));
+                scroll->widget()->render(&whole, {}, {}, QWidget::DrawChildren);
+                whole.save(QDir(outDir()).filePath(prefix() + page + QStringLiteral("-full.png")));
+            }
+        }
+    }
+
     std::unique_ptr<MainWindow> newWindow()
     {
         auto window = std::make_unique<MainWindow>();

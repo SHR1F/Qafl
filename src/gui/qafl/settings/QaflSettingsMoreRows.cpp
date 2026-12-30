@@ -22,6 +22,8 @@
 
 #include "gui/qafl/settings/QaflSettingsPages.h"
 
+#include "gui/qafl/settings/QaflSettingsPicks.h"
+
 #include "core/Config.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -48,66 +50,44 @@ namespace Qafl::SettingsPages
 
 namespace Qafl::SettingsPages::detail
 {
-    namespace
-    {
-        // A label for an upstream control that had none, or one whose text ended in a colon.
-        QLabel* rowLabel(QWidget* parent, QLabel* upstream, const QString& text)
-        {
-            auto* label = upstream ? upstream : new QLabel(parent);
-            label->setText(text);
-            label->setTextFormat(Qt::PlainText);
-            return label;
-        }
-    } // namespace
-
     void SettingsController::buildItemsSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents)
     {
+        const auto check = [=](const char* name) { return findWidget<QCheckBox>(generalContents, name, generalWidget); };
         auto items = addSection(page, Text::tr("Items"), "qaflSectionItems");
-        if (auto* confirmDelete =
-                findWidget<QCheckBox>(generalContents, "ConfirmMoveEntryToRecycleBinCheckBox", generalWidget)) {
-            confirmDelete->setText(Text::tr("Ask before deleting items"));
-            addCheckOption(page,
-                           items,
-                           confirmDelete,
-                           Text::tr("Ask first when you move an item to the recycle bin."));
-        }
-        if (auto* generate =
-                findWidget<QCheckBox>(generalContents, "autoGeneratePasswordForNewEntriesCheckBox", generalWidget)) {
-            generate->setText(Text::tr("Suggest a strong password for new items"));
-            addCheckOption(page,
-                           items,
-                           generate,
-                           Text::tr("Fill in a new random password when you create a login."));
-        }
-        if (auto* autocomplete =
-                findWidget<QCheckBox>(generalContents, "autocompleteSuggestionsCheckBox", generalWidget)) {
-            autocomplete->setText(Text::tr("Suggest usernames and websites while typing"));
-            addCheckOption(page,
-                           items,
-                           autocomplete,
-                           Text::tr("Offer usernames and website addresses you have used before."));
-        }
-        if (auto* expiring =
-                findWidget<QCheckBox>(generalContents, "showExpiredEntriesOnDatabaseUnlockCheckBox", generalWidget)) {
-            expiring->setText(Text::tr("Show items that expire soon"));
+        addSwitch(page,
+                  items,
+                  check("ConfirmMoveEntryToRecycleBinCheckBox"),
+                  Text::tr("Ask before deleting"),
+                  Text::tr("You can always put a deleted item back."));
+        addSwitch(page,
+                  items,
+                  check("autoGeneratePasswordForNewEntriesCheckBox"),
+                  Text::tr("Suggest a strong password"),
+                  Text::tr("For every new login."));
+        addSwitch(page,
+                  items,
+                  check("autocompleteSuggestionsCheckBox"),
+                  Text::tr("Suggest usernames as I type"),
+                  Text::tr("The ones you have used before, and websites too."));
+        if (auto* expiring = check("showExpiredEntriesOnDatabaseUnlockCheckBox")) {
             auto* days =
                 findWidget<QSpinBox>(generalContents, "showExpiredEntriesOnDatabaseUnlockOffsetSpinBox", generalWidget);
-            if (days) {
-                days->setAccessibleName(Text::tr("Days before expiry"));
-            }
-            addCheckSpinOption(page,
-                               items,
-                               expiring,
-                               days,
-                               Text::tr("After you unlock, list items that expire within this many days."));
-        }
-        if (auto* folderIcon =
-                findWidget<QCheckBox>(generalContents, "useGroupIconOnEntryCreationCheckBox", generalWidget)) {
-            folderIcon->setText(Text::tr("Give new items their folder's icon"));
-            addCheckOption(page,
-                           items,
-                           folderIcon,
-                           Text::tr("A new item starts with the icon of the folder it is created in."));
+            Picks::follow(addChoice(page,
+                                    items,
+                                    "qaflExpiringPick",
+                                    Text::tr("Tell me before items expire"),
+                                    Text::tr("A list of them right after you unlock.")),
+                          expiring,
+                          days,
+                          {{0, 3, 7, 14, 30},
+                           [](int number) {
+                               return number > 0 ? Text::tr("%n day(s) before", nullptr, number)
+                                                 : Text::tr("Once they expired");
+                           },
+                           Text::tr("Don't tell me"),
+                           {},
+                           Text::tr("Another number…"),
+                           {{Text::tr("days"), 1}}});
         }
         finalizeSection(items);
     }
@@ -117,119 +97,103 @@ namespace Qafl::SettingsPages::detail
                                                 QWidget* generalContents,
                                                 QWidget* securityWidget)
     {
+        const auto check = [=](const char* name) { return findWidget<QCheckBox>(generalContents, name, generalWidget); };
+        const auto label = [](Section& section, const QString& text) { return new QLabel(text, section.card); };
+
         auto clicks = addSection(page, Text::tr("Clicks and copying"), "qaflSectionAdvancedClicks");
-        if (auto* copyOnDoubleClick =
-                findWidget<QCheckBox>(generalContents, "EnableCopyOnDoubleClickCheckBox", generalWidget)) {
-            copyOnDoubleClick->setText(Text::tr("Copy a field by double-clicking it"));
-            addCheckOption(page,
-                           clicks,
-                           copyOnDoubleClick,
-                           Text::tr("In the columns list, double-click a username or password to copy it."));
-        }
-        if (auto* urlAction = findWidget<QComboBox>(generalContents, "urlDoubleClickComboBox", generalWidget)) {
-            // Same three choices and stored values; plain words instead of "entry URL".
-            const QStringList choices = {Text::tr("Open it in your browser"), Text::tr("Copy the address"), Text::tr("Edit the item")};
-            for (int i = 0; i < urlAction->count() && i < choices.size(); ++i) {
-                urlAction->setItemText(i, choices.at(i));
+        addSwitch(page,
+                  clicks,
+                  check("EnableCopyOnDoubleClickCheckBox"),
+                  Text::tr("Copy a field by double-clicking it"),
+                  Text::tr("In the columns list, on a username or a password."));
+        if (auto* website = findWidget<QComboBox>(generalContents, "urlDoubleClickComboBox", generalWidget)) {
+            const QStringList choices = {
+                Text::tr("Opens it"), Text::tr("Copies its address"), Text::tr("Edits the item")};
+            for (int i = 0; i < website->count() && i < choices.size(); ++i) {
+                website->setItemText(i, choices.at(i));
             }
-            auto* label = rowLabel(clicks.card,
-                                   findWidget<QLabel>(generalContents, "urlDoubleClickLabel", generalWidget),
-                                   Text::tr("Double-clicking a website"));
             addLabeledOption(page,
                              clicks,
-                             label,
-                             urlAction,
-                             Text::tr("Choose whether a double-click opens the website or copies its address."));
+                             label(clicks, Text::tr("Double-clicking a website")),
+                             website,
+                             Text::tr("In the columns list."));
         }
-        if (auto* minimizeOnUrl = findWidget<QCheckBox>(generalContents, "minimizeOnOpenUrlCheckBox", generalWidget)) {
-            minimizeOnUrl->setText(Text::tr("Minimize when opening a website"));
-            addCheckOption(page,
-                           clicks,
-                           minimizeOnUrl,
-                           Text::tr("Get Qafl out of the way when it opens a website in your browser."));
+        addSwitch(page,
+                  clicks,
+                  check("minimizeOnOpenUrlCheckBox"),
+                  Text::tr("Minimize when opening a website"),
+                  Text::tr("So that the browser is in front."));
+        if (auto* hide = check("hideWindowOnCopyCheckBox")) {
+            auto* minimize = findWidget<QRadioButton>(generalContents, "minimizeOnCopyRadioButton", generalWidget);
+            auto* back = findWidget<QRadioButton>(generalContents, "dropToBackgroundOnCopyRadioButton", generalWidget);
+            minimize->setText(Text::tr("Minimizes"));
+            back->setText(Text::tr("Goes behind other windows"));
+            Picks::follow(addChoice(page,
+                                    clicks,
+                                    "qaflAfterCopyPick",
+                                    Text::tr("After copying, Qafl"),
+                                    Text::tr("To get back to where you want to paste.")),
+                          hide,
+                          minimize,
+                          back);
         }
-        if (auto* hideOnCopy = findWidget<QCheckBox>(generalContents, "hideWindowOnCopyCheckBox", generalWidget)) {
-            hideOnCopy->setText(Text::tr("Hide Qafl after copying"));
-            addCheckOption(page,
-                           clicks,
-                           hideOnCopy,
-                           Text::tr("Step out of the way after you copy a username or password."));
-            if (auto* minimize = findWidget<QRadioButton>(generalContents, "minimizeOnCopyRadioButton", generalWidget)) {
-                minimize->setText(Text::tr("Minimize the window"));
-                addCheckOption(page, clicks, minimize, QString(), true);
-            }
-            if (auto* background =
-                    findWidget<QRadioButton>(generalContents, "dropToBackgroundOnCopyRadioButton", generalWidget)) {
-                background->setText(Text::tr("Move it behind other windows"));
-                addCheckOption(page, clicks, background, QString(), true);
-            }
-        }
-        if (auto* minimizeAfterUnlock =
-                findWidget<QCheckBox>(generalContents, "minimizeAfterUnlockCheckBox", generalWidget)) {
-            minimizeAfterUnlock->setText(Text::tr("Minimize after unlocking"));
-            addCheckOption(page,
-                           clicks,
-                           minimizeAfterUnlock,
-                           Text::tr("Useful when you unlock only so browser filling can work."));
-        }
+        addSwitch(page,
+                  clicks,
+                  check("minimizeAfterUnlockCheckBox"),
+                  Text::tr("Minimize after unlocking"),
+                  Text::tr("When you unlock only so that browser filling works."));
         finalizeSection(clicks);
 
-        auto files = addSection(page, Text::tr("Files and startup"), "qaflSectionAdvancedFilesStartup");
-        if (auto* alternative = findWidget<QCheckBox>(generalContents, "useAlternativeSaveCheckBox", generalWidget)) {
-            alternative->setText(Text::tr("Use the alternative saving method"));
-            addCheckOption(page,
-                           files,
-                           alternative,
-                           Text::tr("Try this only if saving fails on a network drive or a synced folder."));
+        auto files = addSection(page, Text::tr("Files and updates"), "qaflSectionAdvancedFilesStartup");
+        if (auto* alternative = check("useAlternativeSaveCheckBox")) {
+            addSwitch(page,
+                      files,
+                      alternative,
+                      Text::tr("Save in another way"),
+                      Text::tr("Only if saving fails on a network drive or in a synced folder."));
             if (auto* method = findWidget<QComboBox>(generalContents, "alternativeSaveComboBox", generalWidget)) {
+                method->setItemText(0, Text::tr("Through a temporary file"));
+                method->setItemText(1, Text::tr("Straight into the vault file"));
                 addLabeledOption(page,
                                  files,
-                                 rowLabel(files.card, nullptr, Text::tr("Saving method")),
+                                 label(files, Text::tr("Which way")),
                                  method,
-                                 Text::tr("How Qafl writes the file when the alternative method is on."),
+                                 Text::tr("Straight into the file is the riskier one: keep backups on."),
                                  false,
                                  true);
             }
         }
-        if (auto* nonData = findWidget<QCheckBox>(generalContents, "autoSaveNonDataChangesCheckBox", generalWidget)) {
-            nonData->setText(Text::tr("Save view changes when locking"));
-            addCheckOption(page,
-                           files,
-                           nonData,
-                           Text::tr("Keep things like expanded folders even when no item changed."));
-        }
-        if (auto* single = findWidget<QCheckBox>(generalContents, "singleInstanceCheckBox", generalWidget)) {
-            single->setText(Text::tr("Run only one copy of Qafl"));
-            addCheckOption(page,
-                           files,
-                           single,
-                           Text::tr("Opening Qafl again brings the running window to the front."));
-        }
-        if (auto* updates = findWidget<QCheckBox>(generalContents, "checkForUpdatesOnStartupCheckBox", generalWidget)) {
-            updates->setText(Text::tr("Check for updates"));
-            addCheckOption(page,
-                           files,
-                           updates,
-                           Text::tr("Look for a new version once a day when Qafl starts."));
-        }
-        if (auto* betas = findWidget<QCheckBox>(generalContents, "checkForUpdatesIncludeBetasCheckBox", generalWidget)) {
-            betas->setText(Text::tr("Include test versions"));
-            addCheckOption(page,
-                           files,
-                           betas,
-                           Text::tr("Also offer pre-release versions. They may have bugs."),
-                           true);
-        }
+        addSwitch(page,
+                  files,
+                  check("autoSaveNonDataChangesCheckBox"),
+                  Text::tr("Save view changes too"),
+                  Text::tr("Open folders and the like, even when no item changed."));
+        addSwitch(page,
+                  files,
+                  check("singleInstanceCheckBox"),
+                  Text::tr("Run only one copy of Qafl"),
+                  Text::tr("Opening Qafl again brings its window to the front."));
+        addSwitch(page,
+                  files,
+                  check("checkForUpdatesOnStartupCheckBox"),
+                  Text::tr("Look for a new version"),
+                  Text::tr("Once a day, when Qafl starts."));
+        addSwitch(page,
+                  files,
+                  check("checkForUpdatesIncludeBetasCheckBox"),
+                  Text::tr("Test versions too"),
+                  Text::tr("Sooner, and with more bugs."),
+                  true);
         finalizeSection(files);
 
-        auto window = addSection(page, Text::tr("Menus and toolbar"), "qaflSectionAdvancedWindow");
-        if (auto* menubar = findWidget<QCheckBox>(generalContents, "menubarShowCheckBox", generalWidget)) {
-            menubar->setText(Text::tr("Show the menu bar"));
-            addCheckOption(page,
-                           window,
-                           menubar,
-                           Text::tr("Show the classic File, Edit and View menus at the top of the window."));
-        }
+        buildDisplaySection(page, generalContents);
+
+        auto window = addSection(page, Text::tr("Window and search"), "qaflSectionAdvancedWindow");
+        addSwitch(page,
+                  window,
+                  check("menubarShowCheckBox"),
+                  Text::tr("Show the menu bar"),
+                  Text::tr("KeePassXC's menus at the top of the window."));
         // The classic toolbar options (show, movable, button style) only change the Classic theme, which
         // uses the upstream Settings pages; in the Qafl themes the top bar is fixed, so they are not shown here.
 #if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
@@ -237,51 +201,46 @@ namespace Qafl::SettingsPages::detail
         if (auto* trayIcon = findWidget<QComboBox>(generalContents, "trayIconAppearance", generalWidget)) {
             addLabeledOption(page,
                              window,
-                             rowLabel(window.card,
-                                      findWidget<QLabel>(generalContents, "trayIconAppearanceLabel", generalWidget),
-                                      Text::tr("Tray icon color")),
+                             label(window, Text::tr("Tray icon color")),
                              trayIcon,
                              Text::tr("Pick the icon that is easiest to see on your panel."));
         }
 #endif
-        finalizeSection(window);
-
-        auto search = addSection(page, Text::tr("Search and icons"), "qaflSectionAdvancedSearch");
         if (auto* clearSearch = findWidget<QCheckBox>(securityWidget, "clearSearchCheckBox")) {
-            clearSearch->setText(Text::tr("Clear the search after"));
-            addCheckSpinOption(page,
-                               search,
-                               clearSearch,
-                               findWidget<QSpinBox>(securityWidget, "clearSearchSpinBox"),
-                               Text::tr("Empty the search box after it has not been used for a while."));
+            // This number is in minutes, unlike the two in the locking sentence.
+            auto numbers = Picks::times({}, Text::tr("Never"), {});
+            numbers.offers = {1, 5, 10, 30};
+            numbers.words = [](int minutes) { return Picks::durationWords(minutes * 60); };
+            numbers.units = {{Text::tr("minutes"), 1}, {Text::tr("hours"), 60}};
+            Picks::follow(addChoice(page,
+                                    window,
+                                    "qaflClearSearchPick",
+                                    Text::tr("Clear the search after"),
+                                    Text::tr("When it has not been used for a while.")),
+                          clearSearch,
+                          findWidget<QSpinBox>(securityWidget, "clearSearchSpinBox"),
+                          numbers);
         }
-        if (auto* dots = findWidget<QCheckBox>(securityWidget, "passwordShowDotsCheckBox")) {
-            dots->setText(Text::tr("Show dots for empty passwords"));
-            addCheckOption(page,
-                           search,
-                           dots,
-                           Text::tr("Hide whether an item has a password in the columns list."));
-        }
+        addSwitch(page,
+                  window,
+                  findWidget<QCheckBox>(securityWidget, "passwordShowDotsCheckBox"),
+                  Text::tr("Show dots for empty passwords"),
+                  Text::tr("Nobody can tell from the columns list which items have none."));
 #ifdef KPXC_FEATURE_NETWORK
-        if (auto* fallback = findWidget<QCheckBox>(securityWidget, "fallbackToSearch")) {
-            fallback->setText(Text::tr("Ask DuckDuckGo for icons Qafl can't find"));
-            addCheckOption(page,
-                           search,
-                           fallback,
-                           Text::tr("Only when you download an icon yourself. It tells DuckDuckGo the website's name."));
-        }
+        addSwitch(page,
+                  window,
+                  findWidget<QCheckBox>(securityWidget, "fallbackToSearch"),
+                  Text::tr("Ask DuckDuckGo for icons Qafl can't find"),
+                  Text::tr("Only when you download an icon yourself. It tells DuckDuckGo the website's name."));
         if (auto* timeout = findWidget<QSpinBox>(generalContents, "faviconTimeoutSpinBox", generalWidget)) {
             addLabeledOption(page,
-                             search,
-                             rowLabel(search.card,
-                                      findWidget<QLabel>(generalContents, "faviconTimeoutLabel", generalWidget),
-                                      Text::tr("Icon download time limit")),
+                             window,
+                             label(window, Text::tr("Icon download time limit")),
                              timeout,
-                             Text::tr("Give up on a website's icon after this many seconds."),
-                             true);
+                             Text::tr("Qafl gives up on a website's icon after this long."));
         }
 #endif
-        finalizeSection(search);
+        finalizeSection(window);
     }
 
 } // namespace Qafl::SettingsPages::detail

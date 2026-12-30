@@ -52,6 +52,7 @@
 #include "keys/PasswordKey.h"
 
 #include <QAbstractButton>
+#include <QComboBox>
 #include <QAbstractItemModel>
 #include <QAccessible>
 #include <QAction>
@@ -779,8 +780,6 @@ private slots:
 
         auto* settings = m_window->findChild<ApplicationSettingsWidget*>("settingsWidget");
         QVERIFY(settings);
-        auto* backup = settings->findChild<QCheckBox*>("backupBeforeSaveCheckBox");
-        QVERIFY(backup);
         const auto fromMenu = [page](const char* name) {
             page->findChild<QPushButton*>("qaflSafetyMore")->click();
             auto* menu = page->findChild<QMenu*>("qaflSafetyMenu");
@@ -792,6 +791,8 @@ private slots:
             return step != nullptr;
         };
         QVERIFY(fromMenu("qaflSafetyBackups"));
+        auto* backup = settings->findChild<QComboBox*>("qaflBacksUpPick");
+        QVERIFY(backup);
         QTRY_VERIFY(settings->isVisible() && backup->isVisible() && backup->hasFocus());
         m_window->findChild<QAction*>("actionSettings")->setChecked(false);
         QTRY_VERIFY(inShell());

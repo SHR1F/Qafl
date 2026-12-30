@@ -335,6 +335,14 @@ namespace Qafl
             m_hovered = event->type() == QEvent::HoverEnter;
             syncHoverControl();
             break;
+        case QEvent::LayoutRequest:
+            // Buttons came or went inside the control at the end.
+            if (m_control && !m_controlOnHover && m_control->size() != m_control->sizeHint()) {
+                placeControl();
+                updateGeometry();
+                update();
+            }
+            break;
         case QEvent::Hide:
             // A row that comes back under a pointer that has left would keep its button for good.
             m_hovered = false;

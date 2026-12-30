@@ -19,18 +19,22 @@
 // after Settings is closed and opened again, and after a restart (the config read again from disk).
 // With QAFL_SETTINGS_AUDIT_OUT set it also writes the inventory as a tab-separated file.
 
+#include "autotype/AutoType.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
 #include "crypto/Crypto.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/MainWindow.h"
+#include "gui/qafl/settings/QaflSentence.h"
+#include "gui/qafl/settings/QaflSettingsPicks.h"
 
 #include <QAbstractButton>
 #include <QAbstractSpinBox>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QFile>
@@ -38,6 +42,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPushButton>
 #include <QRadioButton>
 #include <QScopeGuard>
 #include <QSettings>
@@ -52,6 +57,7 @@
 #include <QToolButton>
 
 #include <memory>
+#include <utility>
 
 namespace
 {
@@ -234,6 +240,7 @@ private slots:
         config()->sync();
         Application::bootstrap("en_US");
         kpxcApp->applyTheme();
+        AutoType::createTestInstance(); // its rows are only there where it works
         m_window = std::make_unique<MainWindow>();
         // Message boxes some switches open (restart needed, confirmations) must never block the walk.
         m_dialogCloser.setInterval(50);
@@ -262,10 +269,10 @@ private slots:
             if (c.title.trimmed().isEmpty()) {
                 untitled << QStringLiteral("%1 › %2 (%3)").arg(c.page, c.section, c.objectName);
             }
-            // One clear sentence per setting. Choices inside a row (radio pairs, a list of browsers under a
-            // section caption, the logo tester) are covered by their row or section text.
+            // One clear line per setting. Choices inside a row (radio pairs, a list of browsers under a
+            // section caption) are covered by their row or section text.
             if (c.description.trimmed().isEmpty() && c.kind != QStringLiteral("radio") && !c.listRow
-                && c.objectName != QStringLiteral("qaflLogoLabInput") && !c.section.contains(QStringLiteral("Site logos"))) {
+) {
                 undescribed << QStringLiteral("%1 › %2 › %3").arg(c.page, c.section, c.title);
             }
         }
@@ -274,9 +281,9 @@ private slots:
         QVERIFY2(undescribed.isEmpty(), qPrintable(QStringLiteral("No description:\n") + undescribed.join(QStringLiteral("\n"))));
     }
 
-    // Every option the old KeePassXC tabs had now sits in a Qafl row, except the few that do nothing
-    // in the Qafl themes. Nothing is left only in a hidden tab.
-    void everyUpstreamOptionHasARow()
+    // Every option the old KeePassXC tabs had is in one place, except the few that do nothing in the Qafl themes:
+    // in a row itself, or behind one choice that stands for it. Nothing is left only in a hidden tab.
+    void everyUpstreamOptionIsInOnePlace()
     {
         auto settings = openSettings();
         // Classic-theme toolbar options, an option upstream never implemented, and a KeePassHTTP-era prompt.
@@ -302,7 +309,15 @@ private slots:
                                        QStringLiteral("torBrowserSupport"),
 #endif
                                        QStringLiteral("customExtensionId")};
+        QHash<QString, int> behindChoices;
+        for (const auto* pick : settings->findChildren<QComboBox*>()) {
+            for (const auto& name : Qafl::Picks::standsFor(pick)) {
+                ++behindChoices[name];
+            }
+        }
+        QVERIFY(behindChoices.size() > 10);
         QStringList orphans;
+        QStringList doubled;
         for (auto* w : settings->findChildren<QWidget*>()) {
             const bool input = qobject_cast<QCheckBox*>(w) || qobject_cast<QComboBox*>(w) || qobject_cast<QSpinBox*>(w)
                                || qobject_cast<QRadioButton*>(w);
@@ -310,17 +325,20 @@ private slots:
                 || dropped.contains(w->objectName()) || insideSpinOrCombo(w)) {
                 continue;
             }
-            bool inCard = false;
+            int places = behindChoices.value(w->objectName());
             for (auto* p = w->parentWidget(); p; p = p->parentWidget()) {
-                if (p->property("qaflSettingsCard").toBool() || p->objectName() == QStringLiteral("qaflAdvancedTabs")) {
-                    inCard = true;
+                if (p->property("qaflSettingsCard").toBool()) {
+                    ++places;
                     break;
                 }
             }
-            if (!inCard) {
+            if (places == 0) {
                 orphans << w->objectName();
+            } else if (places > 1) {
+                doubled << w->objectName();
             }
         }
+        QVERIFY2(doubled.isEmpty(), qPrintable(QStringLiteral("Options in two places: ") + doubled.join(QStringLiteral(", "))));
         QVERIFY2(orphans.isEmpty(), qPrintable(QStringLiteral("Options with no row: ") + orphans.join(QStringLiteral(", "))));
     }
 
@@ -329,12 +347,13 @@ private slots:
     {
         QTest::addColumn<QString>("query");
         QTest::addColumn<QString>("rowTitle");
-        QTest::newRow("clipboard") << QStringLiteral("clipboard") << QStringLiteral("Clear clipboard after");
-        QTest::newRow("tray") << QStringLiteral("tray") << QStringLiteral("Hide to tray when minimized");
-        QTest::newRow("contrast") << QStringLiteral("contrast") << QStringLiteral("Theme");
+        QTest::newRow("clipboard") << QStringLiteral("clipboard") << QStringLiteral("Clear the clipboard");
+        QTest::newRow("clock") << QStringLiteral("by the clock") << QStringLiteral("Show by the clock");
+        QTest::newRow("taskbar") << QStringLiteral("taskbar") << QStringLiteral("Hide there when minimized");
+        QTest::newRow("contrast") << QStringLiteral("contrast") << QStringLiteral("High contrast");
         QTest::newRow("duckduckgo") << QStringLiteral("duckduckgo") << QStringLiteral("Ask DuckDuckGo for icons Qafl can't find");
         QTest::newRow("double-click") << QStringLiteral("double-click") << QStringLiteral("Copy a field by double-clicking it");
-        QTest::newRow("expire") << QStringLiteral("expire") << QStringLiteral("Show items that expire soon");
+        QTest::newRow("expire") << QStringLiteral("expire") << QStringLiteral("Tell me before items expire");
         QTest::newRow("https") << QStringLiteral("https") << QStringLiteral("Keep http and https apart");
         QTest::newRow("one copy") << QStringLiteral("one copy") << QStringLiteral("Run only one copy of Qafl");
     }
@@ -357,7 +376,124 @@ private slots:
                 found = true;
             }
         }
+        for (auto* choice : stack->currentWidget()->findChildren<QComboBox*>()) {
+            found = found || (choice->accessibleName() == rowTitle && choice->isVisibleTo(stack->currentWidget()));
+        }
         QVERIFY2(found, qPrintable(QStringLiteral("\"%1\" did not show \"%2\"").arg(query, rowTitle)));
+    }
+
+    // A sentence and the settings in it can never tell two different stories.
+    void sentencesSayWhatIsStored()
+    {
+        const auto saved = [&](bool atOnce, bool backup, int lockAfter, int clearAfter) {
+            config()->set(Config::AutoSaveAfterEveryChange, atOnce);
+            config()->set(Config::BackupBeforeSave, backup);
+            config()->set(Config::Security_LockDatabaseIdle, lockAfter > 0);
+            if (lockAfter > 0) {
+                config()->set(Config::Security_LockDatabaseIdleSeconds, lockAfter);
+            }
+            config()->set(Config::Security_ClearClipboard, clearAfter > 0);
+            if (clearAfter > 0) {
+                config()->set(Config::Security_ClearClipboardTimeout, clearAfter);
+            }
+            auto settings = openSettings();
+            return sentences(*settings);
+        };
+        const auto restore = qScopeGuard([] {
+            for (const auto key : {Config::AutoSaveAfterEveryChange,
+                                   Config::BackupBeforeSave,
+                                   Config::Security_LockDatabaseIdle,
+                                   Config::Security_LockDatabaseIdleSeconds,
+                                   Config::Security_ClearClipboard,
+                                   Config::Security_ClearClipboardTimeout}) {
+                config()->remove(key);
+            }
+        });
+        auto words = saved(true, true, 900, 10);
+        QVERIFY2(words.contains(QStringLiteral("Changes are saved at once. Before each save, Qafl keeps a backup.")),
+                 qPrintable(words));
+        QVERIFY2(words.contains(QStringLiteral("The vault locks after 15 minutes without use. What you copy is cleared after 10 seconds.")),
+                 qPrintable(words));
+        // A number that no list offers is told as it is.
+        words = saved(false, false, 5000, 0);
+        QVERIFY2(words.contains(QStringLiteral("Changes are saved when you press Save. Before each save, Qafl keeps no backup.")),
+                 qPrintable(words));
+        QVERIFY2(words.contains(QStringLiteral("The vault locks after 1 hour 23 minutes 20 seconds without use. What you copy stays until you copy something else.")),
+                 qPrintable(words));
+        words = saved(false, false, 0, 90);
+        QVERIFY2(words.contains(QStringLiteral("The vault stays open until you lock it. What you copy is cleared after 1 minute 30 seconds.")),
+                 qPrintable(words));
+    }
+
+    // A choice of numbers ends with one that switches the whole thing off. Both ways are kept.
+    void choicesSwitchOffAndOn_data()
+    {
+        QTest::addColumn<QString>("pick");
+        QTest::addColumn<int>("key");
+        QTest::newRow("lock") << QStringLiteral("qaflLockAfterPick") << int(Config::Security_LockDatabaseIdle);
+        QTest::newRow("clipboard") << QStringLiteral("qaflClearAfterPick") << int(Config::Security_ClearClipboard);
+        QTest::newRow("search") << QStringLiteral("qaflClearSearchPick") << int(Config::Security_ClearSearch);
+        QTest::newRow("vaults") << QStringLiteral("qaflRecentVaultsPick") << int(Config::RememberLastDatabases);
+        QTest::newRow("expiring") << QStringLiteral("qaflExpiringPick") << int(Config::GUI_ShowExpiredEntriesOnDatabaseUnlock);
+    }
+
+    void choicesSwitchOffAndOn()
+    {
+        QFETCH(QString, pick);
+        QFETCH(int, key);
+        const auto option = Config::ConfigKey(key);
+        const auto restore = qScopeGuard([option] { config()->remove(option); });
+        for (const bool on : {false, true, false}) {
+            {
+                auto settings = openSettings();
+                auto* choice = settings->findChild<QComboBox*>(pick);
+                QVERIFY(choice);
+                choice->setCurrentIndex(on ? 0 : choice->count() - 1);
+                QMetaObject::invokeMethod(settings.get(), "saveSettings");
+            }
+            QCOMPARE(config()->get(option).toBool(), on);
+            auto settings = openSettings();
+            auto* choice = settings->findChild<QComboBox*>(pick);
+            QCOMPARE(choice->currentIndex(), on ? 0 : choice->count() - 1);
+        }
+    }
+
+    // "Another time…" asks for a number, and Cancel leaves what was there.
+    void anotherNumberIsAskedFor()
+    {
+        m_dialogCloser.stop(); // this window is the point
+        const auto restart = qScopeGuard([this] { m_dialogCloser.start(); });
+        auto settings = openSettings();
+        auto* pick = settings->findChild<QComboBox*>(QStringLiteral("qaflLockAfterPick"));
+        auto* on = settings->findChild<QCheckBox*>(QStringLiteral("lockDatabaseIdleCheckBox"));
+        auto* seconds = settings->findChild<QSpinBox*>(QStringLiteral("lockDatabaseIdleSpinBox"));
+        QVERIFY(pick && on && seconds);
+        const auto before = std::make_pair(on->isChecked(), seconds->value());
+        const auto ask = [&](int number, const QString& unit, bool save) {
+            pick->setCurrentIndex(pick->findText(QStringLiteral("Another time…")));
+            auto* window = pick->window()->findChild<QDialog*>(QStringLiteral("qaflAnotherNumber"));
+            QVERIFY(window && window->isVisible());
+            auto* value = window->findChild<QSpinBox*>(QStringLiteral("qaflAnotherNumberValue"));
+            auto* units = window->findChild<QComboBox*>(QStringLiteral("qaflAnotherNumberUnit"));
+            QVERIFY(value && units);
+            units->setCurrentIndex(units->findText(unit));
+            value->setValue(number);
+            if (save) {
+                window->findChild<QPushButton*>(QStringLiteral("qaflAnotherNumberSave"))->click();
+            } else {
+                window->reject();
+            }
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        };
+        ask(7, QStringLiteral("minutes"), false);
+        QCOMPARE(std::make_pair(on->isChecked(), seconds->value()), before);
+        ask(90, QStringLiteral("minutes"), true);
+        QVERIFY(on->isChecked());
+        QCOMPARE(seconds->value(), 5400);
+        QCOMPARE(pick->currentText(), QStringLiteral("1 hour 30 minutes"));
+        ask(2, QStringLiteral("hours"), true);
+        QCOMPARE(seconds->value(), 7200);
+        QCOMPARE(pick->currentText(), QStringLiteral("2 hours"));
     }
 
     // Settings saved by older versions (KeePassXC keys and the first Qafl keys) still load into the controls.
@@ -432,8 +568,19 @@ private slots:
 
     // Change each shown control, then check what it stored, and that the new value survives
     // closing Settings and a restart. Results go to the inventory file.
+    void everyControlRoundTrips_data()
+    {
+        QTest::addColumn<int>("page");
+        const char* pages[] = {"general", "look", "locking", "browsers", "backup", "moving", "advanced", "about"};
+        for (int i = 0; i < int(std::size(pages)); ++i) {
+            QTest::newRow(pages[i]) << i;
+        }
+    }
+
     void everyControlRoundTrips()
     {
+        QFETCH(int, page);
+        const auto here = QString::number(page) + QLatin1Char(':');
         auto settings = openSettings();
         // Set the switches that other rows depend on, so those rows can be changed too.
         // "Save changes automatically" forces "Save before locking" on, so it starts off here.
@@ -458,10 +605,10 @@ private slots:
         QCoreApplication::processEvents();
         config()->sync();
         auto controls = collect(*settings);
-        QMap<QString, QString> results;
+        auto& results = m_results;
         QStringList lost;
         for (const auto& c : controls) {
-            if (!c.visible || !c.enabled || c.kind.isEmpty() || c.kind == QStringLiteral("button")) {
+            if (!c.path.startsWith(here) || !c.visible || !c.enabled || c.kind.isEmpty() || c.kind == QStringLiteral("button")) {
                 continue;
             }
             auto* w = find(*settings, c.path);
@@ -534,6 +681,15 @@ private slots:
     }
 
 private:
+    static QString sentences(ApplicationSettingsWidget& settings)
+    {
+        QStringList words;
+        for (const auto* sentence : settings.findChildren<Qafl::Sentence*>()) {
+            words << sentence->words();
+        }
+        return words.join(QLatin1Char('\n'));
+    }
+
     std::unique_ptr<ApplicationSettingsWidget> openSettings()
     {
         auto settings = std::make_unique<ApplicationSettingsWidget>();
@@ -577,7 +733,8 @@ private:
                     inCloudPanel = p->objectName() == QStringLiteral("qaflCloudSyncPanel");
                 }
                 // Pickers and the cloud panel's own layout describe each control in its accessible description.
-                if (c.description.isEmpty() && (kind == QStringLiteral("segment") || inCloudPanel)) {
+                const bool inSentence = w->property("qaflSentencePick").toBool();
+                if (c.description.isEmpty() && (kind == QStringLiteral("segment") || inCloudPanel || inSentence)) {
                     c.description = w->accessibleDescription(); // each choice of a picker says what it does
                 }
                 c.objectName = w->objectName();
@@ -655,10 +812,14 @@ private:
             if (c->count() < 2) {
                 return false;
             }
-            const int next = (c->currentIndex() + 1) % c->count();
-            c->setCurrentIndex(next);
-            emit c->activated(next); // what a mouse or keyboard pick sends
-            return true;
+            const int before = c->currentIndex();
+            // "Another number…" asks for one and leaves the choice as it was, so it goes on to the next.
+            for (int i = 1; i < c->count() && c->currentIndex() == before; ++i) {
+                const int next = (before + i) % c->count();
+                c->setCurrentIndex(next);
+                emit c->activated(next); // what a mouse or keyboard pick sends
+            }
+            return c->currentIndex() != before;
         }
         if (auto* s = qobject_cast<QSpinBox*>(w)) {
             const int step = qMax(1, s->singleStep());
@@ -758,6 +919,7 @@ private:
     QTemporaryDir m_dir;
     QString m_roaming;
     QString m_local;
+    QMap<QString, QString> m_results; // of every page so far, for the inventory
     std::unique_ptr<MainWindow> m_window;
     QTimer m_dialogCloser;
 };

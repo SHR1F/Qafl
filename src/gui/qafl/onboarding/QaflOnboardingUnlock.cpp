@@ -17,6 +17,7 @@
 
 #include "config-keepassx.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
+#include "gui/qafl/onboarding/QaflVaultSign.h"
 #include "gui/qafl/onboarding/QaflOnboarding_p.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 
@@ -868,6 +869,7 @@ namespace Qafl
                     QObject::connect(vault, &DatabaseWidget::databaseAboutToUnlock, door, &Door::Surface::remember);
                 }
                 content->addSpacing(Metrics::s(Metrics::Space1));
+                content->addWidget(new VaultSign(card), 0, Qt::AlignHCenter);
                 ui.labelHeadline->setTextFormat(Qt::PlainText);
                 ui.labelHeadline->setWordWrap(true);
                 ui.labelHeadline->setAlignment(Qt::AlignCenter);
@@ -1356,12 +1358,14 @@ namespace Qafl
             UnlockCard::install(page, ui);
         }
 
-        void setUnlockTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName)
+        void setUnlockTitle(Ui::DatabaseOpenWidget& ui, const QString& path, Database& database)
         {
             if (!ui.formContainer->property("qaflUnlockCard").toBool()) {
                 return;
             }
-            UnlockCard::setTitle(ui, path, publicName);
+            UnlockCard::setTitle(ui, path, database.publicName());
+            static_cast<VaultSign*>(ui.formContainer->findChild<QWidget*>(QStringLiteral("qaflVaultSign")))
+                ->show(QColor(database.publicColor()), database.publicIcon());
             auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
             edit->setProperty("qaflUnlockError", false);
             edit->update();

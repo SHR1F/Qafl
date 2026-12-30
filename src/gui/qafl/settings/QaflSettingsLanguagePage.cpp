@@ -23,6 +23,7 @@
 #include "gui/qafl/shell/QaflLinks.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflNote.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
@@ -132,52 +133,68 @@ namespace Qafl::SettingsPages
             Q_DECLARE_TR_FUNCTIONS(Qafl::SettingsPages)
         };
     } // namespace
-
-    namespace detail
-    {
-            void SettingsController::buildLanguageSection(CalmPage& page, QWidget* generalWidget, QWidget* generalContents)
-            {
-                auto language = addSection(page, Text::tr("Language"), "qaflSectionLanguage");
-                if (auto* restartHint = findWidget<QLabel>(generalContents, "languageLabel_3", generalWidget)) {
-                    restartHint->hide();
-                }
-
-                m_languageCombo = findWidget<QComboBox>(generalContents, "languageComboBox", generalWidget);
-                auto* languageLabel = findWidget<QLabel>(generalContents, "languageLabel_2", generalWidget);
-                if (languageLabel) {
-                    languageLabel->setText(Text::tr("Display language"));
-                }
-                addLabeledOption(
-                    page, language, languageLabel, m_languageCombo, Text::tr("Restart Qafl to apply a language change."));
-                finalizeSection(language);
-
-                // Non-modal inline restart banner (shown only when a language change is pending).
-                m_languageRestartBanner = new QFrame(page.column);
-                m_languageRestartBanner->setObjectName(QStringLiteral("qaflLanguageRestartBanner"));
-                m_languageRestartBanner->setProperty("qaflSettingsCallout", QStringLiteral("warning"));
-                auto* bannerLayout = new QHBoxLayout(m_languageRestartBanner);
-                bannerLayout->setContentsMargins(Metrics::margins(14, 10));
-                bannerLayout->setSpacing(Metrics::s(Metrics::Space3));
-                auto* bannerLabel =
-                    new QLabel(Text::tr("Restart Qafl to apply the new display language."), m_languageRestartBanner);
-                bannerLabel->setWordWrap(true);
-                bannerLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(bannerLabel, Type::bodyStrong);
-                auto* restartBtn = new QPushButton(Text::tr("Restart now"), m_languageRestartBanner);
-                restartBtn->setObjectName(QStringLiteral("qaflLanguageRestartButton"));
-                restartBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
-                restartBtn->setAccessibleName(Text::tr("Restart now"));
-                restartBtn->setAccessibleDescription(Text::tr("Restart Qafl immediately to switch display language."));
-                connect(restartBtn, &QPushButton::clicked, this, [this] {
-                    if (auto* mw = qobject_cast<MainWindow*>(m_dialog->window())) {
-                        mw->restartApp(Text::tr("Restart Qafl now to apply the new language?"));
-                    }
-                });
-                bannerLayout->addWidget(bannerLabel, 1);
-                bannerLayout->addWidget(restartBtn, 0);
-                m_languageRestartBanner->hide();
-                page.layout->addWidget(m_languageRestartBanner);
-                page.tabOrder.append(restartBtn);
-            }
-    } // namespace detail
 } // namespace Qafl::SettingsPages
+
+namespace Qafl::SettingsPages::detail
+{
+    namespace
+    {
+        QString ownLanguageName(const QString& code)
+        {
+            const QLocale locale(code);
+            if (code == QLatin1String("system") || locale.language() == QLocale::C || locale.language() == QLocale::English) {
+                return {};
+            }
+            auto name = locale.nativeLanguageName();
+            return name.isEmpty() ? name : name.replace(0, 1, locale.toUpper(name.left(1)));
+        }
+    } // namespace
+
+    // Each language under the name its speakers look for, with the English one beside it.
+    void SettingsController::nameLanguages()
+    {
+        for (int i = 0; m_languageCombo && i < m_languageCombo->count(); ++i) {
+            const auto own = ownLanguageName(m_languageCombo->itemData(i).toString());
+            const auto name = m_languageCombo->itemText(i);
+            if (!own.isEmpty() && !name.startsWith(own)) {
+                m_languageCombo->setItemText(i, QStringLiteral("%1 · %2").arg(own, name));
+            }
+        }
+    }
+
+    void SettingsController::addLanguageRow(CalmPage& page,
+                                            Section& section,
+                                            QWidget* generalWidget,
+                                            QWidget* generalContents)
+    {
+        m_languageCombo = findWidget<QComboBox>(generalContents, "languageComboBox", generalWidget);
+        if (!m_languageCombo) {
+            return;
+        }
+        nameLanguages();
+        addLabeledOption(page,
+                         section,
+                         new QLabel(Text::tr("Language"), section.card),
+                         m_languageCombo,
+                         Text::tr("Changes once Qafl starts again."));
+
+        // Only while a language that was just chosen still waits for a restart.
+        m_languageRestartBanner = new Note(page.column);
+        m_languageRestartBanner->setObjectName(QStringLiteral("qaflLanguageRestartBanner"));
+        m_languageRestartBanner->set(Note::Kind::Info,
+                                     QStringLiteral("web"),
+                                     Text::tr("The new language is ready"),
+                                     Text::tr("Qafl closes and opens again. It asks first if something isn't saved."));
+        m_languageRestartBanner->setMainButton(Text::tr("Restart now"));
+        auto* restart = m_languageRestartBanner->mainButton();
+        restart->setObjectName(QStringLiteral("qaflLanguageRestartButton"));
+        connect(restart, &QPushButton::clicked, this, [this] {
+            if (auto* window = qobject_cast<MainWindow*>(m_dialog->window())) {
+                window->restartApp(Text::tr("Restart Qafl now to apply the new language?"));
+            }
+        });
+        m_languageRestartBanner->hide();
+        page.layout->addWidget(m_languageRestartBanner);
+        page.tabOrder.append(restart);
+    }
+} // namespace Qafl::SettingsPages::detail

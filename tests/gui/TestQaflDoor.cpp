@@ -38,12 +38,14 @@
 #include <QAbstractAnimation>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qafl;
@@ -365,6 +367,51 @@ private slots:
         clock->resume();
         QTRY_VERIFY(!fold());
         database->markAsClean();
+    }
+
+    // A vault's own color and icon are one small sign over its name, and nothing where there is neither.
+    void aVaultHasItsSign_data()
+    {
+        QTest::addColumn<QString>("color");
+        QTest::addColumn<int>("icon");
+        QTest::newRow("both") << QStringLiteral("#8855cc") << 3;
+        QTest::newRow("color") << QStringLiteral("#f0d040") << -1;
+        QTest::newRow("icon") << QString() << 12;
+        QTest::newRow("neither") << QString() << -1;
+    }
+
+    void aVaultHasItsSign()
+    {
+        QFETCH(QString, color);
+        QFETCH(int, icon);
+        auto database = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("fixture"));
+        database->setKey(key, false, false, false);
+        database->setPublicName(QStringLiteral("Family"));
+        database->setPublicColor(color);
+        database->setPublicIcon(icon);
+        const auto path = m_configDir.filePath(QStringLiteral("signed-%1.kdbx").arg(QLatin1String(QTest::currentDataTag())));
+        QVERIFY(database->saveAs(path));
+        m_tabs->addDatabaseTab(path);
+        auto* page = m_tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        QTRY_VERIFY(page && page->isVisible());
+        auto* sign = page->findChild<QWidget*>("qaflVaultSign");
+        QVERIFY(sign);
+        QCOMPARE(sign->isVisible(), !color.isEmpty() || icon >= 0);
+        const auto labels = page->findChildren<QLabel*>();
+        QVERIFY(std::any_of(labels.cbegin(), labels.cend(), [](const QLabel* label) {
+            return label->isVisible() && label->text() == QStringLiteral("Family");
+        }));
+        if (!color.isEmpty()) {
+            QTest::qWait(50);
+            const auto picture = sign->grab().toImage();
+            int own = 0;
+            for (int x = 0; x < picture.width(); ++x) {
+                own += picture.pixelColor(x, picture.height() / 2) == QColor(color) ? 1 : 0;
+            }
+            QVERIFY2(own > 3, qPrintable(QString::number(own)));
+        }
     }
 
     void screenshots()

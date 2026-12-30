@@ -35,6 +35,7 @@
 #include "autotype/AutoType.h"
 
 #include <QAbstractButton>
+#include <QCoreApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QHBoxLayout>

@@ -163,6 +163,7 @@ set(gui_SOURCES
         gui/qafl/onboarding/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/onboarding/QaflOnboardingWelcome.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/onboarding/QaflOnboardingUnlock.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
+        gui/qafl/onboarding/QaflVaultSign.cpp # QAFL-HOOK: the color and icon of a vault on its door
         gui/qafl/onboarding/QaflOnboardingEmptyState.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/vault/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups
         gui/qafl/entry/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet
@@ -174,7 +175,10 @@ set(gui_SOURCES
         gui/qafl/safety/QaflChange.cpp # QAFL-HOOK: the guided change of a password
         gui/qafl/safety/QaflSafetySummary.cpp # QAFL-HOOK: Qafl account safety summary
         gui/styles/qafl/QaflDialogs.cpp # QAFL-HOOK: Qafl generator and application settings
-        gui/qafl/settings/QaflSettingsPages.cpp # QAFL-HOOK: Qafl 7-page application settings
+        gui/qafl/settings/QaflSentence.cpp # QAFL-HOOK: a setting said as a sentence
+        gui/qafl/settings/QaflSettingsPicks.cpp # QAFL-HOOK: choices that stand for upstream settings controls
+        gui/qafl/settings/QaflSettingsSearch.cpp # QAFL-HOOK: the search in Settings
+        gui/qafl/settings/QaflSettingsPages.cpp # QAFL-HOOK: Qafl application settings pages
         gui/qafl/settings/QaflSettingsController.cpp # QAFL-HOOK: Qafl application settings controller
         gui/qafl/settings/QaflSettingsGeneralPage.cpp # QAFL-HOOK: Qafl application settings general page
         gui/qafl/settings/QaflSettingsAppearancePage.cpp # QAFL-HOOK: Qafl application settings appearance page
@@ -182,12 +186,17 @@ set(gui_SOURCES
         gui/qafl/settings/QaflSettingsSiteLogosPage.cpp # QAFL-HOOK: Qafl application settings site logos page
         gui/qafl/settings/QaflSettingsBrowserPage.cpp # QAFL-HOOK: Qafl application settings browser page
         gui/qafl/settings/QaflSettingsBackupsPage.cpp # QAFL-HOOK: Qafl application settings backups page
+        gui/qafl/settings/QaflSyncPanel.cpp # QAFL-HOOK: Qafl application settings, where a vault is kept
+        gui/qafl/settings/QaflSettingsExtraPages.cpp # QAFL-HOOK: Qafl rows for the SSH agent and sharing pages
         gui/qafl/settings/QaflSettingsImportExportPage.cpp # QAFL-HOOK: Qafl application settings import and export page
         gui/qafl/settings/QaflSettingsLanguagePage.cpp # QAFL-HOOK: Qafl application settings language page
         gui/qafl/settings/QaflSettingsAccessibilityPage.cpp # QAFL-HOOK: Qafl application settings accessibility page
+        gui/qafl/settings/QaflSettingsAboutPage.cpp # QAFL-HOOK: Qafl application settings about page
         gui/qafl/settings/QaflSettingsAdvancedPage.cpp # QAFL-HOOK: Qafl application settings advanced page
         gui/qafl/settings/QaflSettingsMoreRows.cpp # QAFL-HOOK: Qafl settings rows for the old KeePassXC tabs
         gui/qafl/vault/QaflVaultSettings.cpp # QAFL-HOOK: Qafl calm vault settings
+        gui/qafl/vault/QaflVaultSettingsMore.cpp # QAFL-HOOK: browsers, icons and sharing of one vault
+        gui/qafl/vault/QaflVaultSettingsOpening.cpp # QAFL-HOOK: how one vault opens
         gui/qafl/vault/QaflImport.cpp # QAFL-HOOK: Qafl calm import wizard
         gui/AboutDialog.cpp
         gui/ActionCollection.cpp

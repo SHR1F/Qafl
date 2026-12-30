@@ -24,6 +24,7 @@
 #include <optional>
 
 class QAction;
+class Database;
 class DatabaseOpenWidget;
 class DatabaseWidget;
 class EntryView;
@@ -41,7 +42,7 @@ namespace Qafl::Onboarding
 {
     void installWelcome(WelcomeWidget* welcome, QAction* create, QAction* open, QAction* import);
     void installUnlock(DatabaseOpenWidget* page, Ui::DatabaseOpenWidget& ui);
-    void setUnlockTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName);
+    void setUnlockTitle(Ui::DatabaseOpenWidget& ui, const QString& path, Database& database);
     void setUnlockQuickUnlockState(Ui::DatabaseOpenWidget& ui, bool helloAvailable, const QString& hintText = {});
     void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error = {});
     // Folds the door of this vault into the logo in the top bar; the vault is already open under it.

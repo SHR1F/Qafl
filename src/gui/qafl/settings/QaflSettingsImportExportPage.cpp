@@ -27,6 +27,7 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/entry/QaflSiteLogos.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "autotype/AutoType.h"
@@ -132,109 +133,128 @@ namespace Qafl::SettingsPages
             Q_DECLARE_TR_FUNCTIONS(Qafl::SettingsPages)
         };
     } // namespace
-
-    namespace detail
-    {
-            /// Adds the vault import and export rows and the application settings file rows to the
-            /// Advanced page (spec 2.3 keeps Import & export under Advanced).
-            void SettingsController::buildImportExportSections(CalmPage& page,
-                                                               QPushButton* importSettingsBtn,
-                                                               QPushButton* exportSettingsBtn,
-                                                               QPushButton* resetSettingsBtn)
-            {
-
-                auto vaultSection = addSection(page, Text::tr("Vault data"), "qaflSectionVaultTransfer");
-                auto* mw = qobject_cast<MainWindow*>(m_dialog->window());
-                auto makeActionTrigger = [mw](const char* actionName) {
-                    return [mw, actionName] {
-                        if (mw) {
-                            if (auto* act = mw->findChild<QAction*>(QLatin1String(actionName)); act && act->isEnabled()) {
-                                act->trigger();
-                            }
-                        }
-                    };
-                };
-
-                auto* importVaultBtn = new QPushButton(Text::tr("Import…"), vaultSection.card);
-                importVaultBtn->setObjectName(QStringLiteral("qaflSettingsImportVaultButton"));
-                importVaultBtn->setProperty("qaflDialogAction", QStringLiteral("primary"));
-                importVaultBtn->setAccessibleName(Text::tr("Import from another app"));
-                importVaultBtn->setAccessibleDescription(
-                    Text::tr("Import passwords from 1Password, Bitwarden, Proton Pass, Chrome, Edge, Firefox, or CSV."));
-                connect(importVaultBtn, &QPushButton::clicked, this, makeActionTrigger("actionImport"));
-                addSettingsRow(page,
-                               vaultSection,
-                               Text::tr("Import from another app"),
-                               Text::tr("From 1Password, Bitwarden, Proton Pass, browsers or KeePass."),
-                               importVaultBtn);
-                page.tabOrder.append(importVaultBtn);
-
-                auto* backupCopyBtn = new QPushButton(Text::tr("Save copy…"), vaultSection.card);
-                backupCopyBtn->setObjectName(QStringLiteral("qaflSettingsExportKdbxButton"));
-                backupCopyBtn->setAccessibleName(Text::tr("Save encrypted vault copy"));
-                backupCopyBtn->setAccessibleDescription(
-                    Text::tr("Save a full encrypted .kdbx backup copy of your open vault."));
-                connect(backupCopyBtn, &QPushButton::clicked, this, makeActionTrigger("actionDatabaseSaveBackup"));
-                addSettingsRow(page,
-                               vaultSection,
-                               Text::tr("Encrypted vault copy (.kdbx)"),
-                               Text::tr("Save a full encrypted .kdbx copy of your open vault."),
-                               backupCopyBtn);
-                page.tabOrder.append(backupCopyBtn);
-
-                auto* exportCsvBtn = new QPushButton(Text::tr("Export CSV…"), vaultSection.card);
-                exportCsvBtn->setObjectName(QStringLiteral("qaflSettingsExportCsvButton"));
-                exportCsvBtn->setAccessibleName(Text::tr("Export unencrypted CSV"));
-                exportCsvBtn->setAccessibleDescription(
-                    Text::tr("CSV exports are not encrypted. Anyone with the file can read every password."));
-                connect(exportCsvBtn, &QPushButton::clicked, this, makeActionTrigger("actionExportCsv"));
-                addSettingsRow(page,
-                               vaultSection,
-                               Text::tr("Unencrypted CSV export"),
-                               Text::tr("CSV files are not encrypted. Delete the file as soon as you finish using it."),
-                               exportCsvBtn);
-                page.tabOrder.append(exportCsvBtn);
-                finalizeSection(vaultSection);
-                buildApplicationSettingsSection(page, importSettingsBtn, exportSettingsBtn, resetSettingsBtn);
-            }
-
-            void SettingsController::buildApplicationSettingsSection(CalmPage& page,
-                                                                     QPushButton* importSettingsBtn,
-                                                                     QPushButton* exportSettingsBtn,
-                                                                     QPushButton* resetSettingsBtn)
-            {
-                auto fileSection = addSection(page, Text::tr("Application settings"), "qaflSectionSettingsFile");
-                if (importSettingsBtn) {
-                    importSettingsBtn->setAccessibleDescription(
-                        Text::tr("Load Qafl application preferences from an exported .ini file."));
-                    addSettingsRow(page,
-                                   fileSection,
-                                   Text::tr("Import settings"),
-                                   Text::tr("Restore preferences from a saved .ini file."),
-                                   importSettingsBtn);
-                    page.tabOrder.append(importSettingsBtn);
-                }
-                if (exportSettingsBtn) {
-                    exportSettingsBtn->setAccessibleDescription(
-                        Text::tr("Save current Qafl application preferences to an .ini file."));
-                    addSettingsRow(page,
-                                   fileSection,
-                                   Text::tr("Export settings"),
-                                   Text::tr("Save your application preferences to an .ini file."),
-                                   exportSettingsBtn);
-                    page.tabOrder.append(exportSettingsBtn);
-                }
-                if (resetSettingsBtn) {
-                    resetSettingsBtn->setAccessibleDescription(
-                        Text::tr("Reset all Qafl application preferences back to their defaults."));
-                    addSettingsRow(page,
-                                   fileSection,
-                                   Text::tr("Reset all settings"),
-                                   Text::tr("Restore defaults. Your vaults are untouched."),
-                                   resetSettingsBtn);
-                    page.tabOrder.append(resetSettingsBtn);
-                }
-                finalizeSection(fileSection);
-            }
-    } // namespace detail
 } // namespace Qafl::SettingsPages
+
+namespace Qafl::SettingsPages::detail
+{
+    void SettingsController::buildMovingPage(QPushButton* importSettings,
+                                             QPushButton* exportSettings,
+                                             QPushButton* resetSettings)
+    {
+        auto page = createScrollPage(m_stack, "qaflSettingsMovingScroll", "qaflSettingsMovingPage");
+        makePageTitle(page, Text::tr("Import and export"));
+
+        auto in = addSection(page, Text::tr("Bring in"), "qaflSectionVaultTransfer");
+        opens(addActionRow(page,
+                           in,
+                           "qaflSettingsImportVaultButton",
+                           QStringLiteral("document-import"),
+                           Text::tr("From another app"),
+                           Text::tr("1Password, Bitwarden, Proton Pass, a browser, CSV")),
+              "actionImport",
+              false);
+        opens(addActionRow(page,
+                           in,
+                           "qaflSettingsMergeVaultButton",
+                           QStringLiteral("database-merge"),
+                           Text::tr("Merge another vault"),
+                           Text::tr("Its items join the open vault. Nothing is lost on either side.")),
+              "actionDatabaseMerge");
+        finalizeSection(in);
+
+        auto out = addSection(page, Text::tr("Take out"), "qaflSectionVaultExport");
+        opens(addActionRow(page,
+                           out,
+                           "qaflSettingsExportKdbxButton",
+                           QStringLiteral("database-lock"),
+                           Text::tr("Encrypted copy"),
+                           Text::tr("Opens with the same master password.")),
+              "actionDatabaseSaveBackup");
+        auto* plain = addActionRow(page,
+                                   out,
+                                   "qaflSettingsExportCsvButton",
+                                   QStringLiteral("dialog-warning"),
+                                   Text::tr("Plain CSV file"),
+                                   Text::tr("Anyone who finds it can read everything. Delete it once you are done."));
+        plain->setDanger(true);
+        opens(plain, "actionExportCsv");
+        auto* web = addActionRow(page,
+                                 out,
+                                 "qaflSettingsExportHtmlButton",
+                                 QStringLiteral("dialog-warning"),
+                                 Text::tr("Plain page to print"),
+                                 Text::tr("An HTML file with every password in it."));
+        web->setDanger(true);
+        opens(web, "actionExportHtml");
+        finalizeSection(out);
+
+        auto own = addSection(page, Text::tr("Settings"), "qaflSectionSettingsFile");
+        const auto presses = [](ListRow* row, QPushButton* original) {
+            if (original) {
+                connect(row, &ListRow::clicked, original, &QPushButton::click);
+            }
+        };
+        presses(addActionRow(page,
+                             own,
+                             "qaflSettingsFileExport",
+                             QStringLiteral("document-export"),
+                             Text::tr("Copy settings to a file"),
+                             Text::tr("Your choices, without anything from a vault.")),
+                exportSettings);
+        presses(addActionRow(page,
+                             own,
+                             "qaflSettingsFileImport",
+                             QStringLiteral("document-import"),
+                             Text::tr("Take settings from a file"),
+                             Text::tr("One that you copied before, here or on another computer.")),
+                importSettings);
+        presses(addActionRow(page,
+                             own,
+                             "qaflSettingsFileReset",
+                             QStringLiteral("refresh"),
+                             Text::tr("Start again with default settings"),
+                             Text::tr("Your vault is not touched.")),
+                resetSettings);
+        finalizeSection(own);
+
+        recordTabOrder(page.tabOrder);
+        registerPage(MovingPage, Text::tr("Import and export"), "document-import", page.scroll);
+    }
+
+    // The row leaves Settings and does what the window's own command does. Many commands rest while Settings
+    // shows, so the row looks at the vault itself to know whether there is something to work on.
+    void SettingsController::opens(ListRow* row, const char* actionName, bool needsVault)
+    {
+        auto* window = qobject_cast<MainWindow*>(m_dialog->window());
+        auto* tabs = window ? window->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget")) : nullptr;
+        if (!tabs) {
+            row->setEnabled(false);
+            return;
+        }
+        if (needsVault) {
+            const auto read = [row, tabs] {
+                const auto* vault = tabs->currentDatabaseWidget();
+                row->setEnabled(vault && !vault->isLocked());
+            };
+            read();
+            connect(m_dialog, &ApplicationSettingsWidget::settingsLoaded, row, read);
+            connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, row, read);
+            connect(tabs, &DatabaseTabWidget::databaseLocked, row, read);
+            connect(tabs, &DatabaseTabWidget::databaseUnlocked, row, read);
+        }
+        connect(row, &ListRow::clicked, this, [this, window, actionName] {
+            leave();
+            QTimer::singleShot(0, window, [window, actionName] {
+                if (auto* action = window->findChild<QAction*>(QLatin1String(actionName)); action && action->isEnabled()) {
+                    action->trigger();
+                }
+            });
+        });
+    }
+
+    void SettingsController::leave()
+    {
+        m_dialog->flushExtraPages();
+        emit m_dialog->rejected();
+    }
+} // namespace Qafl::SettingsPages::detail
