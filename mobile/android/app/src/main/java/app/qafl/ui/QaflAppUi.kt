@@ -17,21 +17,13 @@
 
 package app.qafl.ui
 
-import app.qafl.ui.screens.QaflListSheet
-import app.qafl.ui.screens.folderPickerItems
-import app.qafl.ui.screens.historyItems
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import app.qafl.ui.vault.VaultSort
-import app.qafl.ui.screens.vaultListHeaderIndex
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -44,6 +36,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
@@ -62,6 +58,7 @@ import app.qafl.data.VaultRef
 import app.qafl.ui.components.Door
 import app.qafl.ui.components.DoorState
 import app.qafl.ui.components.LocalDoor
+import app.qafl.ui.components.LocalToasts
 import app.qafl.ui.components.QaflHaptic
 import app.qafl.ui.components.QaflNavBar
 import app.qafl.ui.components.QaflToast
@@ -74,6 +71,7 @@ import app.qafl.ui.screens.CodeUi
 import app.qafl.ui.screens.CodesTab
 import app.qafl.ui.screens.CodesTabState
 import app.qafl.ui.screens.CreateVaultScreen
+import app.qafl.ui.screens.FILTER_ALL
 import app.qafl.ui.screens.FirstRunScreen
 import app.qafl.ui.screens.HowToScreen
 import app.qafl.ui.screens.ItemActions
@@ -81,12 +79,16 @@ import app.qafl.ui.screens.ItemScreen
 import app.qafl.ui.screens.ItemScreenState
 import app.qafl.ui.screens.LargeTypeScreen
 import app.qafl.ui.screens.LicencesScreen
+import app.qafl.ui.screens.QaflListSheet
+import app.qafl.ui.screens.QaflSheet
 import app.qafl.ui.screens.QuickAction
 import app.qafl.ui.screens.QuickActionsContent
-import app.qafl.ui.screens.QaflSheet
 import app.qafl.ui.screens.SafetyCheck
 import app.qafl.ui.screens.SafetyListScreen
 import app.qafl.ui.screens.SafetyTab
+import app.qafl.ui.screens.SearchActions
+import app.qafl.ui.screens.SearchScreen
+import app.qafl.ui.screens.SearchState
 import app.qafl.ui.screens.SettingsActions
 import app.qafl.ui.screens.SettingsTab
 import app.qafl.ui.screens.SettingsTabState
@@ -95,11 +97,15 @@ import app.qafl.ui.screens.VaultSwitcherContent
 import app.qafl.ui.screens.VaultTab
 import app.qafl.ui.screens.VaultTabActions
 import app.qafl.ui.screens.WifiQrContent
+import app.qafl.ui.screens.folderFilterItems
+import app.qafl.ui.screens.folderPickerItems
+import app.qafl.ui.screens.historyItems
 import app.qafl.ui.screens.nextCodeBoundarySec
 import app.qafl.ui.screens.remainingSeconds
 import app.qafl.ui.theme.Qafl
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The whole app: the base screen (first run, unlock or the tabs), pages on top, sheets. */
 @Composable
@@ -115,6 +121,10 @@ fun QaflAppUi(controller: AppController) {
     val still = Qafl.reducedMotion
     val haptic = rememberQaflHaptics()
     val door = remember { DoorState() }
+    // The tabs keep their place while an item, a page or search is on top of them, until the vault locks.
+    val tabStates = rememberSaveableStateHolder()
+    val vaultList = rememberSaveable(open?.vault, saver = LazyListState.Saver) { LazyListState() }
+    LaunchedEffect(open?.vault) { if (open == null) Tab.entries.forEach { tabStates.removeState(it.name) } }
     val lock = {
         door.shut(still)
         controller.lock()
@@ -127,7 +137,7 @@ fun QaflAppUi(controller: AppController) {
         controller.tab = Tab.Vault
     }
 
-    CompositionLocalProvider(LocalDoor provides door) {
+    CompositionLocalProvider(LocalDoor provides door, LocalToasts provides controller.toast) {
         Box(Modifier.fillMaxSize().background(c.screen)) {
             val top = controller.routes.lastOrNull()
             val current = open
@@ -146,7 +156,7 @@ fun QaflAppUi(controller: AppController) {
             if (door.opening) {
                 LaunchedEffect(vault, top) {
                     when (top) {
-                        null -> door.open()
+                        null, is Route.Search -> door.open()
                         is Route.Create -> Unit // its page is about to leave
                         else -> door.finish()
                     }
@@ -173,7 +183,7 @@ fun QaflAppUi(controller: AppController) {
                         leaving = current != null,
                     )
                 }
-            } else if (door.opening && top == null) {
+            } else if (door.opening && (top == null || top is Route.Search)) {
                 Door(door, Modifier.fillMaxSize()) { }
             }
             when {
@@ -226,6 +236,7 @@ fun QaflAppUi(controller: AppController) {
                         message = controller.scanMessage,
                     )
                 }
+                current != null && top is Route.Search -> Box(Modifier.fillMaxSize().outsideDoor(door)) { SearchPage(controller, current) }
                 current != null && top is Route.Item -> ItemPage(controller, current, top.id)
                 current != null && top is Route.LargeType -> {
                     val value = controller.revealed[top.key]
@@ -254,7 +265,9 @@ fun QaflAppUi(controller: AppController) {
                         onLongPress = { controller.sheet = Sheet.Quick(it) },
                     )
                 }
-                current != null -> Box(Modifier.fillMaxSize().outsideDoor(door)) { MainTabs(controller, current, known, lock) }
+                current != null -> Box(Modifier.fillMaxSize().outsideDoor(door)) {
+                    MainTabs(controller, current, known, lock, tabStates, vaultList)
+                }
                 selected != null -> Unit // the unlock screen above
                 !knownLoaded || !settingsLoaded -> Box(Modifier.fillMaxSize().background(c.screen))
                 else -> FirstRunScreen(
@@ -267,7 +280,7 @@ fun QaflAppUi(controller: AppController) {
             }
 
             QaflToast(
-                controller.toast.current,
+                controller.toast.atBottom,
                 Modifier.align(Alignment.BottomCenter).padding(bottom = if (current != null && controller.routes.isEmpty()) 112.dp else 40.dp),
             )
         }
@@ -281,6 +294,8 @@ fun QaflAppUi(controller: AppController) {
                 vaults = known,
                 places = places,
                 currentUri = open?.ref?.uri ?: selected?.uri,
+                open = open != null,
+                onLock = lock,
                 onPick = controller::switchTo,
                 onOpenAnother = {
                     controller.sheet = null
@@ -370,20 +385,35 @@ fun QaflAppUi(controller: AppController) {
                 onCancel = controller::cancelScan,
             )
         }
-        is Sheet.Category -> QaflSheet(onDismiss = { controller.sheet = null }) {
-            val chips = remember(open?.items) { open?.let { controller.vaultIndex(it.items).chips }.orEmpty() }
-            app.qafl.ui.screens.CategoryPickerContent(chips, controller.filter, controller::chooseCategory)
+        is Sheet.Show -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            val index = open?.let { controller.vaultIndex(it.items) } ?: return@QaflSheet
+            app.qafl.ui.screens.ShowContent(
+                app.qafl.ui.screens.ShowState(
+                    choices = remember(index) { controller.showChoices(index) },
+                    filter = controller.filter,
+                    sort = controller.vaultSort(settings),
+                    hasFolders = index.folders.isNotEmpty(),
+                ),
+                app.qafl.ui.screens.ShowActions(
+                    onFilter = controller::chooseFilter,
+                    onSort = controller::chooseSort,
+                    onFolders = { controller.sheet = Sheet.FolderFilter },
+                    onSections = { controller.sheet = Sheet.Sections },
+                ),
+            )
         }
-        is Sheet.Sort -> QaflSheet(onDismiss = { controller.sheet = null }) {
-            val settings by graph.settings.collectAsState()
-            app.qafl.ui.screens.SortPickerContent(controller.vaultSort(settings), controller::chooseSort)
+        is Sheet.FolderFilter -> {
+            val index = open?.let { controller.vaultIndex(it.items) }
+            val folders = remember(index) { index?.let(controller::folderChoicesToShow).orEmpty() }
+            QaflListSheet(onDismiss = { controller.sheet = null }) {
+                folderFilterItems(folders, controller.filter, controller::chooseFilter)
+            }
         }
-        is Sheet.Customise -> QaflSheet(onDismiss = { controller.sheet = null }) {
-            val settings by graph.settings.collectAsState()
+        is Sheet.Sections -> QaflSheet(onDismiss = { controller.sheet = null }) {
             val layout = remember(settings.vaultSections, settings.vaultCollapsed) {
                 app.qafl.ui.vault.VaultLayout.decode(settings.vaultSections, settings.vaultCollapsed)
             }
-            app.qafl.ui.screens.CustomiseVaultContent(layout, controller::changeVaultLayout)
+            app.qafl.ui.screens.SectionsContent(layout, controller::changeVaultLayout)
         }
         is Sheet.History -> QaflListSheet(onDismiss = { controller.sheet = null }) {
             historyItems(sheet.rows) { i -> controller.copyHistory(sheet.itemId, i) }
@@ -392,7 +422,14 @@ fun QaflAppUi(controller: AppController) {
 }
 
 @Composable
-private fun MainTabs(controller: AppController, open: OpenVault, known: List<VaultRef>, lock: () -> Unit) {
+private fun MainTabs(
+    controller: AppController,
+    open: OpenVault,
+    known: List<VaultRef>,
+    lock: () -> Unit,
+    tabStates: SaveableStateHolder,
+    vaultList: LazyListState,
+) {
     val graph = controller.graph
     val settings by graph.settings.collectAsState()
     val updateState by graph.updater.state.collectAsState()
@@ -416,14 +453,10 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
         controller.vaultSections(vaultIndex, filteredItems, sort, locale)
     }
     val vaultTabState by remember(open, vaultIndex, settings, sections) {
-        derivedStateOf {
-            controller.vaultTabState(open, vaultIndex, filteredItems, settings.keyboardOnVault, sections)
-        }
+        derivedStateOf { controller.vaultTabState(open, vaultIndex, sections, settings) }
     }
-    // Each tab keeps its scroll position and state when you switch (spec §1.1).
-    val tabStates = rememberSaveableStateHolder()
-    val vaultList = rememberLazyListState()
-    LaunchedEffect(open.vault) { controller.runShortcut() }
+    val toLookAt = remember(open.safety) { open.safety?.let(::itemsToFix) ?: 0 }
+    LaunchedEffect(open.vault) { controller.onVaultShown() }
     LaunchedEffect(open.vault) {
         withFrameNanos { }
         val started = graph.session.unlockStartedNanos
@@ -444,25 +477,22 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                     Tab.Vault -> VaultTab(
                         state = vaultTabState,
                         actions = VaultTabActions(
-                            onQuery = controller::changeQuery,
-                            onFilter = controller::changeFilter,
                             onOpen = { controller.push(Route.Item(it.id)) },
                             onLongPress = { controller.sheet = Sheet.Quick(it) },
                             onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
-                            onAttention = { controller.tab = Tab.Safety },
-                            onSwitchVault = { controller.sheet = Sheet.Switcher },
-                            onLock = lock,
+                            onSearch = controller::openSearch,
                             onNewItem = { controller.sheet = Sheet.TypePicker() },
-                            onChooseCategory = { controller.sheet = Sheet.Category },
-                            onChooseSort = { controller.sheet = Sheet.Sort },
-                            onCustomise = { controller.sheet = Sheet.Customise },
-                            onToggleSection = controller::toggleVaultSection,
-                            onSeeAllRecent = {
-                                controller.chooseSort(VaultSort.RecentlyUsed)
-                                scope.launch { vaultList.animateScrollToItem(vaultListHeaderIndex(vaultTabState)) }
+                            onLock = lock,
+                            onSwitchVault = { controller.sheet = Sheet.Switcher },
+                            onShow = { controller.sheet = Sheet.Show },
+                            onShowAll = {
+                                controller.chooseFilter(FILTER_ALL)
+                                scope.launch { vaultList.scrollToItem(0) }
                             },
+                            onSafety = { controller.tab = Tab.Safety },
+                            onNotice = controller::openOldEdits,
+                            onToggleSection = controller::toggleVaultSection,
                             onImport = { controller.push(Route.HowTo) },
-                            onBanner = controller::openOldEdits,
                         ),
                         bottomPadding = 0.dp,
                         listState = vaultList,
@@ -528,7 +558,7 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                 }
             }
         }
-        QaflNavBar(controller.tab, settingsBadge = hasUpdateBadge) { controller.tab = it }
+        QaflNavBar(controller.tab, settingsBadge = hasUpdateBadge, safetyCount = toLookAt) { controller.tab = it }
     }
 }
 
@@ -583,6 +613,23 @@ private fun CodesTabHost(controller: AppController, open: OpenVault, locale: Loc
         onCopy = { controller.copyCode(it.id) },
         onScan = { controller.startScan() },
         bottomPadding = 0.dp,
+    )
+}
+
+@Composable
+private fun SearchPage(controller: AppController, open: OpenVault) {
+    val context = LocalContext.current
+    val recent = remember(open.items) { controller.vaultIndex(open.items).recent }
+    SearchScreen(
+        SearchState(controller.query, controller.results, recent, controller.otherKeys),
+        SearchActions(
+            onQuery = controller::changeQuery,
+            onBack = { controller.back() },
+            onOpen = { controller.push(Route.Item(it.id)) },
+            onLongPress = { controller.sheet = Sheet.Quick(it) },
+            onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
+            onAdd = { controller.startNew("login", it) },
+        ),
     )
 }
 

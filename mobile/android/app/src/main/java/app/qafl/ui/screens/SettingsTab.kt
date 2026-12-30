@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import app.qafl.R
 import app.qafl.data.AppSettings
 import app.qafl.data.VaultRef
+import app.qafl.ui.components.ChoiceMark
 import app.qafl.ui.components.DirectionalIcon
 import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.GroupCard
@@ -183,7 +184,7 @@ private fun ChoiceContent(choice: Choice, onDone: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(label, style = Qafl.type.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
-                Radio(index == choice.selected)
+                ChoiceMark(index == choice.selected)
             }
         }
     }
@@ -444,7 +445,7 @@ private fun UnlockTile(icon: ImageVector, label: String, selected: Boolean, enab
             QIcon(icon, if (enabled) c.tintText else c.disabledContent)
         }
         Text(label, style = Qafl.type.bodySmallStrong, color = if (enabled) c.text else c.disabledContent)
-        Radio(selected)
+        ChoiceMark(selected)
     }
 }
 

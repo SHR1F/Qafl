@@ -99,7 +99,7 @@ class UnitSpeedMeasurementTest {
     @Test
     fun measureUnlockSearchOpenAndConcurrentSafety() {
         val bytes = buildTestVaultBytes(640)
-        val noActions = VaultTabActions({}, {}, {}, {}, {}, {}, {}, {}, {})
+        val noActions = VaultTabActions({}, {}, {}, {}, {}, {}, {}, {})
 
         // 1. Unlock-to-first-list-frame.
         lateinit var vault: QaflVault
@@ -117,8 +117,6 @@ class UnitSpeedMeasurementTest {
                             recent = index.recent,
                             favorites = index.favorites,
                             all = index.all,
-                            chips = index.chips,
-                            canCreate = true,
                             sections = app.qafl.ui.vault.sectionedList(index.all, app.qafl.ui.vault.VaultSort.Name, Locale.US, neverUsedLabel = ""),
                         ),
                         actions = noActions,

@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import app.qafl.R
+import app.qafl.ui.components.HeaderButton
 import app.qafl.ui.components.LetterTile
 import app.qafl.ui.components.LtrText
 import app.qafl.ui.components.QIcon
@@ -166,7 +167,7 @@ fun CodesTab(
                         color = c.text,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    if (state.canScan) RoundButton(QaflIcons.Scan, stringResource(R.string.scan_code), onScan)
+                    if (state.canScan) HeaderButton(QaflIcons.Qr, stringResource(R.string.scan_code), onScan)
                 }
                 Text(
                     stringResource(R.string.codes_hint),
@@ -181,9 +182,9 @@ fun CodesTab(
         if (state.rows.isEmpty()) {
             item(key = "empty", contentType = "empty") {
                 if (state.query.isEmpty()) {
-                    EmptyCard(QaflIcons.Timer, stringResource(R.string.codes_empty_title), stringResource(R.string.codes_empty_body))
+                    EmptyCard(stringResource(R.string.codes_empty_title), stringResource(R.string.codes_empty_body))
                 } else {
-                    EmptyCard(QaflIcons.Search, stringResource(R.string.search_no_results, state.query), null)
+                    EmptyCard(stringResource(R.string.search_no_results, state.query), null)
                 }
             }
         }

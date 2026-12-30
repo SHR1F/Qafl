@@ -93,16 +93,17 @@ Every screen mirrors in Arabic: the back arrow, chevrons, tiles at the start edg
 ## 4. Navigation
 
 ```
-Unlock ──► Vault ─┬─ search · filter chips ──► Item ──► Edit
-                  ├─ "needs attention" card ──► Safety
+Unlock ──► Vault ─┬─ search page ──► Item ──► Edit
+                  ├─ Safety note ──► Safety
                   └─ + ──► type picker ──► new item
 Codes   (every one-time code)            Safety (score and what to fix)
 Settings                                 Vault switcher (tap the vault name)
 ```
 
-- **Bottom bar with four tabs: Vault, Codes, Safety, Settings.** The active tab has a tint pill behind its icon.
+- **Bottom bar with four tabs: Vault, Codes, Safety, Settings.** The active tab has a tint pill behind its icon and its name in the text colour.
 - **Codes is a tab of its own** because on a phone, copying a 2FA code is as common as filling a password. It lets Qafl replace a separate authenticator app.
-- **The top bar** shows the crest and the vault name (tap: vault switcher sheet) and a **lock button**, which is on every vault screen.
+- **The header** of the Vault tab holds the logo, which locks, and the vault's name (tap: the vaults sheet, which can lock too).
+- **The tabs keep their place:** coming back from an item, a page or search shows the list where it was, until the vault locks. The Safety tab carries an amber count of the items it asks you to look at.
 - **New item:** the + button on Vault opens the type picker sheet.
 - **Back** always goes one layer out, and the back gesture always works. Leaving the app does not lock it; the auto-lock timer does.
 - **Tablets and foldables (600 dp and wider):** list and item side by side (Compose adaptive list-detail); the bottom bar becomes a navigation rail.
@@ -119,14 +120,16 @@ Settings                                 Vault switcher (tap the vault name)
 - A wrong password shakes the field and shows "That password doesn't open this vault."
 
 ### 5.2 Vault (the main tab)
-In order:
-1. **Top bar:** crest, vault name with a chevron (vault switcher), lock button.
-2. **Search**, 52 dp, "Search 214 items". Setting: *Open the keyboard on Vault* (off by default).
-3. **Filter chips:** All, Logins, Cards, Passkeys, Notes, Wi-Fi, then the other types the vault has. One chip at a time; the active one is filled with the text colour.
-4. **Needs attention card** (only when something needs fixing): "3 passwords need attention · 2 reused · 1 weak". It opens Safety.
-5. **Recently used** and **Favorites** as grouped cards. Each row: tile, title, username (or the type's main field), and a **copy button** that copies the password (or the type's main secret). Rows of a group are cut apart by a 2 dp gap, with no lines.
-- While the search field has text, results replace the sections, with the same matching as desktop: titles, usernames, URLs, tags and notes; case- and accent-insensitive; Arabic normalised (alef forms, taa marbuta, tashkeel). A secret field is never searched.
-- **Long-press a row:** quick sheet with Copy username, Copy password, Copy code, Open website, Favorite.
+From the top:
+1. **Header:** the logo, which is the **lock button** (DESIGN.md §23), the vault's name with a chevron (the vaults sheet), and **Show and sort**. What Qafl has to say (copied, saved, merged, deleted) slides out of the logo; saving makes its two pins hop. An error or a long sentence, and every message at 150% text or more, stays in the pill at the bottom.
+2. **Notes**, only when there is something: the copy on this phone is shown, changes wait here, or one Safety finding (expired first, then shared passwords, then weak ones; the rest waits in Safety, whose tab counts everything).
+3. **Favorites** and **Recently used** (four, without the favorites that stand above). A tap on the title folds a block. *Sections on top* in the Show sheet hides, shows and orders them.
+4. **Everything**, in one block by name, or by month for the two date orders.
+5. **At the bottom, under the thumb:** search ("Search 214 items") and the **+** button, the one filled green of the screen.
+- **A row** is tile, title, the type's main field, and a quiet **copy button** for the password (or the type's main secret). A tap opens the item, a long press the quick sheet: copy password, username, code, open site, favorite.
+- **Show and sort** is one sheet: what the list holds (everything, favorites, each kind the vault has, passkeys, one folder), its order and the sections on top. While something is left out, the button has a tint and the list starts with "Cards · 6" and the way back to everything.
+- **Search is a page of its own:** the field and the keyboard at once, the last used items before the first letter, then the results. It matches titles, usernames, URLs, tags and notes, case- and accent-insensitive, with Arabic normalised (alef forms, taa marbuta, tashkeel). A secret field is never searched. When nothing matches, the same keys in the other language are tried ("معة" is "lum") and the page says so; when that finds nothing either, *Add it* starts a login with those words as its title. The setting *Open the keyboard at start* opens this page when the vault opens.
+- **An empty vault** shows the lock on its lattice and the two ways to fill it.
 
 ### 5.3 Item
 - **Top bar:** back; the brass **star** and **Edit** on the trailing side.

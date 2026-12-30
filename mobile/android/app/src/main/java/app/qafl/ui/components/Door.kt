@@ -18,6 +18,7 @@
 package app.qafl.ui.components
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
@@ -73,11 +74,16 @@ object LockMotion {
     const val CLOSING = 400
     const val WAITING = 1000
     const val WRITING = 960
+    const val SAVED = 360
     const val PIN_RISE = 120
     const val PIN_FALL = 200
 
     /** When the closing bolt has arrived. */
     const val BOLT_HOME = 220
+
+    /** The bolt that comes out of the logo with a message, and goes back in. */
+    const val MESSAGE_IN = 420
+    const val MESSAGE_OUT = 180
 
     /** How high a pin stands when nothing holds it, in the logo's 256-unit box. */
     const val RAISED = 48f
@@ -87,7 +93,7 @@ object LockMotion {
 
     private const val DROP = 120f
     private const val REBOUND = 0.14f
-    private val settle = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
+    val settle: Easing = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
     private val drop = CubicBezierEasing(0.5f, 0f, 0.9f, 0.5f)
     private val slide = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
     private val hand = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
@@ -121,6 +127,9 @@ object LockMotion {
     /** Both pins rise, find the lock shut and fall back. */
     fun refused(ms: Float, from: LockPose = LockPose()) =
         LockPose(right = pin(ms, 0f, 160f, 22f, from.right), left = pin(ms, 0f, 160f, 22f, from.left))
+
+    /** The open logo when something was saved: its two pins hop, the right one first. */
+    fun saved(ms: Float) = LockPose(right = pin(ms, 0f, 120f, 14f), left = pin(ms, 40f, 160f, 14f), bolt = 1f)
 
     fun closing(ms: Float) = LockPose(
         right = fall(ms, 160f, RAISED),
