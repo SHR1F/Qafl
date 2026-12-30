@@ -21,6 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import app.qafl.core.PasswordQuality
+import app.qafl.ui.screens.ChangeActions
+import app.qafl.ui.screens.ChangeContent
+import app.qafl.ui.screens.ChangeUi
 import app.qafl.ui.screens.DeleteContent
 import app.qafl.ui.screens.DiscardContent
 import app.qafl.ui.screens.EditActions
@@ -126,13 +129,23 @@ class EditScreenshotTest(private val variant: ScreenshotVariant) {
     fun typePicker() = shot("33_type_picker") { SheetFrame { TypePickerContent(showMore = true, onMore = {}, onPick = {}) } }
 
     @Test
-    fun itemMenu() = shot("34_item_menu") { SheetFrame { ItemMenuContent(ItemMenuActions({}, {}, {}, {}, {})) } }
+    fun itemMenu() = shot("34_item_menu") { SheetFrame { ItemMenuContent(ItemMenuActions({}, {}, {}, {}, {}, {})) } }
 
     @Test
     fun deleteConfirm() = shot("35_delete") { SheetFrame { DeleteContent("GitHub", false, {}, {}) } }
 
     @Test
     fun discard() = shot("37_discard") { SheetFrame { DiscardContent("GitHub", isNew = false, {}, {}) } }
+
+    @Test
+    fun change() = shot("38_change_password") {
+        SheetFrame {
+            ChangeContent(
+                ChangeUi("1", "GitHub", hasSite = true, newPassword = "Tq7#mLx0-vR2pZ9w!kE4", left = true, renews = "3 Jan 2027"),
+                ChangeActions({}, {}, {}, {}, {}, {}),
+            )
+        }
+    }
 
     @Test
     fun oldEdits() = shot("36_old_edits") {

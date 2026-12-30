@@ -62,8 +62,8 @@ The identity C tokens from `DESIGN.md` §18, unchanged: **warm sand** (light) an
 
 | Style | Size / line | Weight | Use |
 |---|---|---|---|
-| Large title | 30 / 40 sp, no tracking | Display SemiBold | Tab titles (Codes, Safety) |
-| Hero | 26 / 36 sp, no tracking | Display SemiBold | First screen, the pages behind Safety |
+| Large title | 30 / 40 sp, no tracking | Display SemiBold | Tab titles |
+| Hero | 26 / 36 sp, no tracking | Display SemiBold | First screen, Codes, Safety |
 | Item title | 23 / 32 sp | Display SemiBold | The item's name |
 | Screen title | 20 / 28 sp | Display SemiBold | Vault name in the top bar and on the door |
 | Body | 16 / 24 sp | Medium for titles, Regular for values | List rows, fields |
@@ -96,14 +96,14 @@ Every screen mirrors in Arabic: the back arrow, chevrons, tiles at the start edg
 Unlock ──► Vault ─┬─ search page ──► Item ──► Edit
                   ├─ Safety note ──► Safety
                   └─ + ──► type picker ──► new item
-Codes   (every one-time code)            Safety (score and what to fix)
+Codes   (every one-time code)            Safety (what is open, and closing it)
 Settings                                 Vault switcher (tap the vault name)
 ```
 
 - **Bottom bar with four tabs: Vault, Codes, Safety, Settings.** The active tab has a tint pill behind its icon and its name in the text colour.
 - **Codes is a tab of its own** because on a phone, copying a 2FA code is as common as filling a password. It lets Qafl replace a separate authenticator app.
 - **The header** of the Vault tab holds the logo, which locks, and the vault's name (tap: the vaults sheet, which can lock too).
-- **The tabs keep their place:** coming back from an item, a page or search shows the list where it was, until the vault locks. The Safety tab carries an amber count of the items it asks you to look at.
+- **The tabs keep their place:** coming back from an item, a page or search shows the list where it was, until the vault locks. The Safety tab carries an amber count of the items that need a new password.
 - **New item:** the + button on Vault opens the type picker sheet.
 - **Back** always goes one layer out, and the back gesture always works. Leaving the app does not lock it; the auto-lock timer does.
 - **Tablets and foldables (600 dp and wider):** list and item side by side (Compose adaptive list-detail); the bottom bar becomes a navigation rail.
@@ -122,7 +122,7 @@ Settings                                 Vault switcher (tap the vault name)
 ### 5.2 Vault (the main tab)
 From the top:
 1. **Header:** the logo, which is the **lock button** (DESIGN.md §23), the vault's name with a chevron (the vaults sheet), and **Show and sort**. What Qafl has to say (copied, saved, merged, deleted) slides out of the logo; saving makes its two pins hop. An error or a long sentence, and every message at 150% text or more, stays in the pill at the bottom.
-2. **Notes**, only when there is something: the copy on this phone is shown, changes wait here, or one Safety finding (expired first, then shared passwords, then weak ones; the rest waits in Safety, whose tab counts everything).
+2. **Notes**, only when there is something: the copy on this phone is shown, changes wait here, or one Safety finding (expired first, then shared passwords, then weak ones; the rest waits in Safety). A new password that waits for an answer comes before it.
 3. **Favorites** and **Recently used** (four, without the favorites that stand above). A tap on the title folds a block. *Sections on top* in the Show sheet hides, shows and orders them.
 4. **Everything**, in one block by name, or by month for the two date orders.
 5. **At the bottom, under the thumb:** search ("Search 214 items") and the **+** button, the one filled green of the screen.
@@ -151,9 +151,19 @@ From the top:
 - **No codes yet:** two lines and **Scan a QR code**.
 
 ### 5.5 Safety
-- Large title, then a **score card**: an 88 dp ring and the score ("86 · Good · 3 things to fix").
-- **To fix:** a grouped card with one row per check, each with a soft icon, a one-line explanation and a count: Reused passwords, Weak passwords, No one-time code saved, and Expired or expiring soon (the same checks as desktop). A check with nothing to fix shows a tint check mark. Each opens its list of items.
-- A note at the bottom: "Checked on this phone. Nothing leaves it." **Breach checks are not on the phone in 1.0**: they need the network.
+- **The vault as a lock** (DESIGN.md §14 and §23): a deep green head with five pins over a bolt: Reused, Weak, Old, No code, Expiring. A pin that is level with the bolt is home; a raised one found something, up to three steps high, with its number over it. The first two and Expiring are amber, because something is open; Old and No code are mint, because they are worth a look.
+- **The sentence first:** "4 places to close", "Nothing urgent", "Closed tight". It counts the items that need a new password (shared, weak, expired or expiring), each once, and so does the count on the tab. The desktop counts the same way.
+- **A tap on a pin** shows its items under the lock. A row opens the item, a long press its actions, and its button closes the hole: *Change it*, or *Add a code* (the editor with the camera over it). The most pressing check is open from the start; the vault's note opens the one it speaks of.
+- While the passwords are checked the pins take turns moving. A pin sinks when its last item is fixed, and when all five are home the bolt slides over them. With reduced motion they are simply where they belong.
+- From 150% text on, the pins are five lines with their numbers.
+- A note at the bottom: "Checked on this phone. Nothing leaves it." **Breach checks are not on the phone**: they need the network.
+
+**The guided change** (also under ⋯ on a login) is one sheet with three steps:
+1. **Open the site and sign in.** The new password is saved with the item first, beside the old one, and only then the old one is copied and the browser opens. From here on nothing can lose it: not the auto-lock, not Android closing the app.
+2. **Set this as the new one there.** Copy, or the dice for another kind of password.
+3. **Come back and confirm.** *It worked, save it* makes it the item's password (the old one goes to earlier passwords, and an end date moves on by as long as it was set for). *It didn't, drop it* forgets it.
+
+Coming back after a lock opens the sheet at the same step. Put away, the change waits as a note in the vault, in Safety and on the item: "Did the new password for GitHub work?" The waiting password is the protected attribute `Qafl new password`. The phone keeps it out of its own lists; the desktop and other KeePass apps show it as an extra field until it is confirmed or dropped.
 
 ### 5.6 Edit and new item
 - **What are you adding?** Four tiles (login, card, secure note, Wi-Fi), then identity, API key and bank account as lines, and "More types" (passport, server, software licence). These are the same types as desktop.

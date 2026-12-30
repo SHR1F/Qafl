@@ -62,6 +62,8 @@ data class OpenVault(
      * password change opens ([VaultSession.bringInOldEdits]).
      */
     val oldPasswordEdits: Boolean = false,
+    /** Ids of the items whose new password was used on their site and not confirmed yet. */
+    val changing: List<String> = emptyList(),
 )
 
 enum class VaultBanner { OfflineCopy, SavedOnPhone, Merged }
@@ -222,6 +224,7 @@ class VaultSession(
             val opened = System.nanoTime()
             val info = vault.info()
             val items = vault.items()
+            val changing = waitingPasswords(vault)
             val listed = System.nanoTime()
             val updated = ref.copy(
                 name = info.name.ifBlank { ref.name },
@@ -237,6 +240,7 @@ class VaultSession(
                     fingerprint = fromFile?.let(VaultSaver::sha256),
                     banner = if (fromFile == null) VaultBanner.OfflineCopy else null,
                     oldPasswordEdits = saver.oldPasswordCopies(ref.uri).isNotEmpty(),
+                    changing = changing,
                 )
             }
             if (previous != null && previous.vault !== vault) {
@@ -372,7 +376,7 @@ class VaultSession(
         val bytes = runCatching { files.read(ref.uri) }.getOrNull()
         if (bytes != null) saver.cacheReadCopy(ref.uri, bytes)
         val fingerprint = bytes?.let(VaultSaver::sha256)
-        _open.value = OpenVault(updated, vault, info, vault.items(), null, files.info(ref.uri).lastModifiedMillis, fingerprint)
+        _open.value = OpenVault(updated, vault, info, vault.items(), null, files.info(ref.uri).lastModifiedMillis, fingerprint, changing = waitingPasswords(vault))
         launchSafety()
     }
 
@@ -403,14 +407,15 @@ class VaultSession(
             val latest = _open.value ?: return@withLock outcome
             if (latest.vault !== current.vault) return@withLock outcome
             val items = runCatching { latest.vault.items() }.getOrDefault(latest.items)
+            val changing = waitingPasswords(latest.vault)
             val info = runCatching { latest.vault.info() }.getOrDefault(latest.info)
             _open.update { cur ->
                 if (cur == null || cur.vault !== current.vault) return@update cur
                 when (outcome) {
-                    is SaveOutcome.Saved -> cur.copy(items = items, info = info, fingerprint = outcome.fingerprint, banner = null)
-                    is SaveOutcome.Merged -> cur.copy(items = items, info = info, fingerprint = outcome.fingerprint, banner = VaultBanner.Merged)
-                    SaveOutcome.OfflineOnly -> cur.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
-                    SaveOutcome.Conflict -> cur.copy(items = items, info = info, banner = VaultBanner.SavedOnPhone)
+                    is SaveOutcome.Saved -> cur.copy(items = items, changing = changing, info = info, fingerprint = outcome.fingerprint, banner = null)
+                    is SaveOutcome.Merged -> cur.copy(items = items, changing = changing, info = info, fingerprint = outcome.fingerprint, banner = VaultBanner.Merged)
+                    SaveOutcome.OfflineOnly -> cur.copy(items = items, changing = changing, info = info, banner = VaultBanner.SavedOnPhone)
+                    SaveOutcome.Conflict -> cur.copy(items = items, changing = changing, info = info, banner = VaultBanner.SavedOnPhone)
                 }
             }
             launchSafety()
@@ -467,8 +472,9 @@ class VaultSession(
             // Show the change at once; the save refreshes again when it ends.
             withContext(Dispatchers.Default) {
                 val items = runCatching { current.vault.items() }.getOrDefault(current.items)
+                val changing = waitingPasswords(current.vault)
                 _open.update { latest ->
-                    if (latest != null && latest.vault === current.vault) latest.copy(items = items) else latest
+                    if (latest != null && latest.vault === current.vault) latest.copy(items = items, changing = changing) else latest
                 }
             }
             return result to save(current, hold::release)
@@ -476,6 +482,8 @@ class VaultSession(
             hold.release()
         }
     }
+
+    private fun waitingPasswords(vault: QaflVault): List<String> = runCatching { vault.itemsChangingPassword() }.getOrDefault(emptyList())
 
     /** Links an app to an item (autofill, MOBILE.md §6.2) and saves. */
     suspend fun linkApp(id: String, packageName: String): Boolean = link { it.linkApp(id, packageName) }

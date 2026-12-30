@@ -57,6 +57,7 @@ import app.qafl.ui.screens.ShowChoice
 import app.qafl.ui.screens.VaultNotice
 import app.qafl.ui.screens.VaultTabState
 import app.qafl.ui.screens.filterFolder
+import app.qafl.ui.screens.firstCheck
 import app.qafl.ui.screens.folderFilter
 import app.qafl.ui.vault.ListSection
 import app.qafl.ui.vault.TopSection
@@ -82,7 +83,6 @@ sealed interface Route {
     data object Search : Route
     data class Item(val id: String) : Route
     data class LargeType(val id: String, val key: String) : Route
-    data class SafetyList(val check: SafetyCheck) : Route
     data object Licences : Route
     data object Edit : Route
     /** The camera, to add one-time codes ([forEdit]: one code into the open editor). */
@@ -93,10 +93,12 @@ sealed interface Sheet {
     data object Switcher : Sheet
     data class Quick(val item: ItemSummary) : Sheet
     data class WifiQr(val network: String, val payload: String) : Sheet
+    /** The guided change of one item's password. */
+    data object Change : Sheet
     data class TypePicker(val showMore: Boolean = false) : Sheet
     data object Generator : Sheet
     /** [largeKey]: the secret that Large type shows; null when the item has none. */
-    data class ItemMenu(val item: ItemSummary, val largeKey: String?, val hasWebsite: Boolean) : Sheet
+    data class ItemMenu(val item: ItemSummary, val largeKey: String?, val hasWebsite: Boolean, val canChange: Boolean = false) : Sheet
     data class Delete(val item: ItemSummary, val toRecycleBin: Boolean) : Sheet
     /** Pick a folder: for the editor ([itemId] null) or to move an item. */
     data class Folders(val itemId: String?) : Sheet
@@ -243,7 +245,11 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val open = session.open.value ?: return
         val first = searchedFor !== open.vault
         searchedFor = open.vault
-        if (pendingShortcut != null) runShortcut() else if (first && graph.settings.value.keyboardOnVault) openSearch()
+        when {
+            pendingShortcut != null -> runShortcut()
+            changeToResume != null -> resumeChange()
+            first && graph.settings.value.keyboardOnVault -> openSearch()
+        }
     }
 
     private fun runShortcut() {
@@ -277,6 +283,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
             if (currentSheet is Sheet.OldEdits) dropOldEditsInput()
             if (currentSheet is Sheet.Generator) {
                 dismissGenerator()
+                return true
+            }
+            if (currentSheet is Sheet.Change) {
+                endChange()
                 return true
             }
             sheet = null
@@ -318,6 +328,9 @@ class AppController(private val context: Context, val graph: AppGraph) {
         searchedFor = null
         cachedIndex = null
         copied = null
+        change?.let { changeToResume = it.itemId.takeIf { _ -> it.left } }
+        change = null
+        safetyCheck = null
         filter = FILTER_ALL
         tab = Tab.Vault
         autoPromptedFor = null
@@ -786,6 +799,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         },
         place = placeName(open.ref.place),
         safety = open.safety?.let(::safetyNote),
+        changing = if (open.changing.isEmpty()) emptyList() else index.all.filter { it.id in open.changing },
         layout = layout,
         sections = sections,
     )
@@ -967,10 +981,134 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
     }
 
+    // ---------------------------------------------------------------- the guided change
+
+    /** The password that is being changed; null while none is. */
+    var change by mutableStateOf<app.qafl.ui.screens.ChangeUi?>(null)
+        private set
+
+    /** The change that was on the screen when the vault locked behind the browser. */
+    private var changeToResume: String? = null
+
+    /** After an unlock: goes on with the change the lock interrupted. */
+    private fun resumeChange() {
+        val id = changeToResume ?: return
+        changeToResume = null
+        val open = session.open.value ?: return
+        val item = open.items.firstOrNull { it.id == id } ?: return
+        if (id in open.changing) startChange(item)
+    }
+
+    /** Opens the three steps for [item], at the step they were left at. */
+    fun startChange(item: ItemSummary) {
+        val open = session.open.value ?: return
+        val detail = runCatching { open.vault.item(item.id) }.getOrNull() ?: return
+        val waiting = runCatching { open.vault.stagedPassword(item.id) }.getOrDefault(ByteArray(0))
+        val new = waiting.decodeToString().also { waiting.fill(0) }
+        val now = nowSeconds()
+        val renews = runCatching { open.vault.expiryAfterChange(item.id, now) }.getOrNull()
+        change = app.qafl.ui.screens.ChangeUi(
+            itemId = item.id,
+            title = item.title.ifBlank { context.getString(R.string.untitled) },
+            hasSite = !detail.url.isNullOrBlank(),
+            newPassword = new.ifEmpty { newPassword()?.first.orEmpty() },
+            left = new.isNotEmpty(),
+            renews = renews?.let { DateUtils.formatDateTime(context, it * 1000, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_YEAR) },
+        )
+        sheet = Sheet.Change
+    }
+
+    /**
+     * Step one: the new password is kept in the vault first, so that nothing that happens behind the
+     * browser can lose it; then the old one is copied and the site opens.
+     */
+    fun leaveForSite() {
+        val current = change ?: return
+        val item = session.open.value?.items?.firstOrNull { it.id == current.itemId } ?: return
+        keepNewPassword(current) {
+            copyField(item.id, "Password", context.getString(R.string.old_password))
+            if (current.hasSite) openSite(item)
+        }
+    }
+
+    private fun keepNewPassword(current: app.qafl.ui.screens.ChangeUi, then: () -> Unit) {
+        if (current.working) return
+        change = current.copy(working = true, error = null)
+        scope.launch {
+            val outcome = runCatching { session.change { it.stagePassword(current.itemId, current.newPassword.encodeToByteArray()) } }.getOrNull()
+            val shown = change?.takeIf { it.itemId == current.itemId } ?: return@launch
+            if (outcome == null) {
+                change = shown.copy(working = false, error = context.getString(R.string.error_save_failed))
+                return@launch
+            }
+            change = shown.copy(working = false, left = true)
+            then()
+        }
+    }
+
+    fun copyNewPassword() {
+        val current = change ?: return
+        graph.clipboard.copyText(current.newPassword, true, graph.settings.value.clipboardSeconds)
+        change = current.copy(copied = true)
+        toast.show(context.getString(R.string.toast_copied, context.getString(R.string.new_password)), clearsIn())
+    }
+
+    /** The site wants another kind of password: the generator with all its choices, and back. */
+    fun otherNewPassword() {
+        openGenerator(CHANGE_KEY)
+    }
+
+    /** The site took it: the new password becomes the item's own. */
+    fun confirmChange() {
+        val current = change ?: return
+        if (current.working) return
+        change = current.copy(working = true, error = null)
+        scope.launch {
+            val outcome = runCatching { session.change { it.confirmPassword(current.itemId, nowSeconds()) } }.getOrNull()
+            if (outcome == null) {
+                change = change?.copy(working = false, error = context.getString(R.string.error_save_failed))
+                return@launch
+            }
+            endChange()
+            revealed.clear()
+            toastSave(outcome.second)
+        }
+    }
+
+    /** The password on the site is still the old one: the new one is forgotten. */
+    fun dropChange() {
+        val current = change ?: return
+        if (current.working) return
+        endChange()
+        if (!current.left) return
+        scope.launch { runCatching { session.change(saveIf = { it }) { it.dropStagedPassword(current.itemId) } } }
+    }
+
+    /** Puts the steps away; a new password that may be in use on the site stays with its item. */
+    fun endChange() {
+        change = null
+        if (sheet is Sheet.Change) sheet = null
+    }
+
     // ---------------------------------------------------------------- safety
 
+    /** The check that is open under the pins; null until one was chosen. */
+    var safetyCheck by mutableStateOf<SafetyCheck?>(null)
+
+    /** The note of the vault, or a pin, leads to one check. */
+    fun openSafety(check: SafetyCheck?) {
+        safetyCheck = check
+        tab = Tab.Safety
+    }
+
+    /** "Add a code" from Safety: the item's editor, with the camera over it. */
+    fun addCode(item: ItemSummary) {
+        startEdit(item.id)
+        if (edit != null) startScan(forEdit = true)
+    }
+
     fun safetyState(open: OpenVault): SafetyTabState {
-        val s = open.safety ?: return SafetyTabState(null, 0, emptyMap(), checking = true)
+        val s = open.safety ?: return SafetyTabState(checking = true)
         val counts = mapOf(
             SafetyCheck.Reused to s.reused.sumOf { it.size },
             SafetyCheck.Weak to s.weak.size,
@@ -978,7 +1116,15 @@ class AppController(private val context: Context, val graph: AppGraph) {
             SafetyCheck.NoCode to s.noCode.size,
             SafetyCheck.Expiring to s.expired.size + s.expiring.size,
         )
-        return SafetyTabState(s.score?.toInt(), itemsToFix(s), counts)
+        val check = safetyCheck ?: firstCheck(counts)
+        return SafetyTabState(
+            counts = counts,
+            toFix = itemsToFix(s),
+            nothingToCheck = s.score == null && counts.values.all { it == 0 },
+            check = check,
+            groups = safetyGroups(open, check),
+            changing = if (open.changing.isEmpty()) emptyList() else open.items.filter { it.id in open.changing },
+        )
     }
 
     fun safetyGroups(open: OpenVault, check: SafetyCheck): List<List<ItemSummary>> =
@@ -1212,7 +1358,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val open = session.open.value ?: return
         val detail = runCatching { open.vault.item(item.id) }.getOrNull() ?: return
         val secrets = detail.fields.filter { it.protected }.map { it.key }
-        sheet = Sheet.ItemMenu(item, secrets.firstOrNull { it == "Password" } ?: secrets.firstOrNull(), detail.url != null)
+        sheet = Sheet.ItemMenu(item, secrets.firstOrNull { it == "Password" } ?: secrets.firstOrNull(), detail.url != null, canChange = item.typeId == "login" && "Password" in secrets)
     }
 
     fun duplicate(item: ItemSummary) {
@@ -1335,6 +1481,12 @@ class AppController(private val context: Context, val graph: AppGraph) {
     }
 
     fun regenerate() {
+        val (text, bits) = newPassword() ?: return
+        generator = generator.copy(preview = text, entropyBits = bits)
+    }
+
+    /** A password made with the generator's choices, and its strength in bits. */
+    private fun newPassword(): Pair<String, Int>? {
         val g = generator
         val bytes = runCatching {
             if (g.passphrase) {
@@ -1344,7 +1496,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
                     app.qafl.core.GeneratorOptions(g.length.toUInt(), g.lower, g.upper, g.digits, g.symbols, true),
                 )
             }
-        }.getOrNull() ?: return
+        }.getOrNull() ?: return null
         val text = bytes.decodeToString()
         bytes.fill(0)
         val bits = if (g.passphrase) {
@@ -1353,13 +1505,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
             val pool = (if (g.lower) 23 else 0) + (if (g.upper) 23 else 0) + (if (g.digits) 8 else 0) + (if (g.symbols) 29 else 0)
             (g.length * kotlin.math.ln(pool.coerceAtLeast(2).toDouble()) / kotlin.math.ln(2.0)).toInt()
         }
-        generator = g.copy(preview = text, entropyBits = bits)
+        return text to bits
     }
 
     fun dismissGenerator() {
+        val forChange = generatorFor == CHANGE_KEY
         generator = generator.copy(preview = "", entropyBits = 0)
         generatorFor = null
-        if (sheet is Sheet.Generator) sheet = null
+        if (sheet is Sheet.Generator) sheet = if (forChange && change != null) Sheet.Change else null
     }
 
     fun useGenerated() {
@@ -1370,6 +1523,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
             graph.clipboard.copyText(preview, true, graph.settings.value.clipboardSeconds)
             toast.show(context.getString(R.string.toast_copied, context.getString(R.string.field_password)), clearsIn())
             dismissGenerator()
+            return
+        }
+        if (key == CHANGE_KEY) {
+            val current = change?.copy(newPassword = preview, copied = false)
+            change = current
+            dismissGenerator()
+            // One that may already be on its way to the site is kept again at once.
+            if (current != null && current.left) keepNewPassword(current) {}
             return
         }
         setEditField(key, preview)
@@ -1720,9 +1881,10 @@ fun safetyNote(safety: app.qafl.core.SafetyView): SafetyNote? {
 }
 
 /**
- * How many items the Safety cards ask you to fix, each counted once. The core's own
- * `attention` also counts items that could have a passkey, which no card on the phone shows,
- * so it could say "12 things to fix" over cards that all say "All good".
+ * How many items need a new password, each counted once: shared, easy to guess, or with an end date
+ * that has passed or is near. The number on the tab and over the pins, and the same one the desktop
+ * shows beside Safety. Old passwords and missing codes have pins of their own and are not counted:
+ * they are worth a look, and nothing is open because of them.
  */
 fun itemsToFix(safety: app.qafl.core.SafetyView): Int {
     val ids = HashSet<String>()
@@ -1730,8 +1892,6 @@ fun itemsToFix(safety: app.qafl.core.SafetyView): Int {
     ids += safety.weak
     ids += safety.expired
     ids += safety.expiring
-    ids += safety.old
-    ids += safety.noCode
     return ids.size
 }
 
@@ -1844,3 +2004,6 @@ private const val RECENT_ITEMS = 4
 
 /** How long a row says that it was copied. */
 private const val COPIED_MS = 2600L
+
+/** The generator's field when it makes the new password of the guided change. */
+private const val CHANGE_KEY = "change"

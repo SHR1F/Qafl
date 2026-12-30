@@ -208,6 +208,8 @@ private fun CountSlider(label: String, value: Int, range: IntRange, onChange: (I
 
 /** What the item page's menu can do; null leaves the line out. */
 class ItemMenuActions(
+    /** The guided change, for a login that has a password. */
+    val onChange: (() -> Unit)?,
     val onLargeType: (() -> Unit)?,
     val onDuplicate: () -> Unit,
     val onMove: () -> Unit,
@@ -220,6 +222,7 @@ class ItemMenuActions(
 fun ItemMenuContent(actions: ItemMenuActions) {
     Column(verticalArrangement = Arrangement.spacedBy(Qafl.metrics.space14)) {
         GroupCard {
+            if (actions.onChange != null) LineRow(stringResource(R.string.change_password), icon = QaflIcons.Sync, onClick = actions.onChange)
             if (actions.onLargeType != null) LineRow(stringResource(R.string.large_type), icon = QaflIcons.Eye, onClick = actions.onLargeType)
             LineRow(stringResource(R.string.duplicate), icon = QaflIcons.Layers, onClick = actions.onDuplicate)
             LineRow(stringResource(R.string.move_to_folder), icon = QaflIcons.Folder, onClick = actions.onMove)
