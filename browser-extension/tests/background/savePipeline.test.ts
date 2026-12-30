@@ -321,6 +321,11 @@ describe('a sign-in while the vault is locked', () => {
     await world.make().onUnlocked();
     expect(world.sent).toEqual([{ tabId: 42, draft: { site: 'example.co.uk', url: signIn, username: 'alice', password: 'new-secret' } }]);
     // Nothing of it stays behind, and it is offered once.
+    const twice = lockedSetup();
+    const pipeline = await twice.signedIn();
+    twice.open();
+    await Promise.all([pipeline.onUnlocked(), pipeline.onUnlocked(), pipeline.onTabComplete(42)]);
+    expect(twice.sent).toHaveLength(1);
     expect(world.storage.data.has('waitingSaves')).toBe(false);
     await world.make().onUnlocked();
     expect(world.sent).toHaveLength(1);

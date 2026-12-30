@@ -177,7 +177,9 @@ export interface Requests {
   groups: { req: {}; res: Group[] };
   /** The save card's choices: the logins already saved for the tab's pending sign-in. */
   saveTargets: { req: {}; res: SaveTarget[] };
-  saveLogin: { req: { draft: SaveDraft; title: string; groupUuid?: string }; res: { saved: boolean } };
+  saveLogin: { req: { draft: SaveDraft; title: string; groupUuid?: string }; res: { saved: boolean; undo?: boolean } };
+  /** Take back what this tab's save card saved a moment ago. */
+  undoSave: { req: {}; res: { undone: boolean } };
   neverSave: { req: { site: string }; res: {} };
   getSettings: { req: {}; res: Settings };
   /** A description of the tab's sign-in structure, with no values, for the person to copy. */

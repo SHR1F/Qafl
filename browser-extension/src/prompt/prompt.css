@@ -34,3 +34,6 @@ body {
 .prompt-status:empty { display: none; }
 .kept { display: flex; align-items: start; gap: 12px; margin: 0; padding: 12px; border-radius: var(--radius); background: var(--warning-bg); text-wrap: pretty; }
 .kept svg { flex: none; color: var(--warning-icon); }
+.undo { margin-inline-start: auto; flex: none; }
+#prompt[data-view="said"] .prompt-status { margin-top: 8px; }
+.prompt-status.quiet { color: var(--text-secondary); }

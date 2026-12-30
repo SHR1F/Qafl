@@ -650,6 +650,18 @@ export class Session {
     this.siteCache.clear();
   }
 
+  /**
+   * Moves a login to the recycle bin; the desktop asks the person first. Only the save card's Undo
+   * uses it, for the login it saved a moment before (see saveUndo.ts).
+   */
+  async deleteLogin(uuid: string): Promise<boolean> {
+    await this.ensureUnlocked();
+    const reply = await this.call('delete-entry', { uuid });
+    this.homeAllCache = undefined;
+    this.siteCache.clear();
+    return reply.success === 'true';
+  }
+
   /** Existing logins (with passwords) for the save pipeline's exact-match check. Internal only. */
   async findForSave(url: string): Promise<SaveCandidate[]> {
     const raw = await this.rawLogins(url);

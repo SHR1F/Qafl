@@ -25,6 +25,7 @@ import type { ClipboardTarget } from '../shared/clipboard';
 import type { SettingsPatch } from '../shared/settings';
 import type { Filler, FrameRegistry } from './fill';
 import type { SavePipeline } from './savePipeline';
+import type { SaveUndo } from './saveUndo';
 import type { Session } from './session';
 import type { AutoSignIn } from './autoSignIn';
 import { resolveAccount, SignInSessions } from './signIn';
@@ -35,6 +36,8 @@ export interface RouterDeps {
   filler: Filler;
   frames: FrameRegistry;
   pipeline: SavePipeline;
+  /** Undo for the save card's last save. */
+  saveUndo?: SaveUndo;
   /** Sites the person said are right ("This is right"): never compared again. */
   rightSites?: { has(site: string): Promise<boolean>; add(site: string): Promise<void> };
   getSettings(): Promise<Settings>;
@@ -95,7 +98,7 @@ export interface MenuSession {
 const REQUEST_TYPES = new Set<string>([
   'getSession', 'connect', 'unlock', 'lock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
   'fillTab', 'fillGenerated', 'openInQafl', 'openAndFill', 'generate', 'groups', 'saveLogin', 'neverSave',
-  'getSettings', 'setSettings', 'menuLogins', 'siteReport', 'saveTargets', 'lookAlike', 'siteIsRight',
+  'getSettings', 'setSettings', 'menuLogins', 'siteReport', 'saveTargets', 'undoSave', 'lookAlike', 'siteIsRight',
   'menuPasskeys',
 ]);
 const PAGE_EVENT_TYPES = new Set<string>([
@@ -526,15 +529,22 @@ async function handleRequest(
       if (!draft || title === undefined || (message.groupUuid !== undefined && !groupUuid)) {
         throw new Error('Invalid saveLogin request');
       }
-      if (draft.updateUuid) {
-        // Only one of the site's own logins can be updated from a save card.
-        const own = await deps.session.findForSave(draft.url).catch(() => []);
-        if (!own.some(candidate => candidate.uuid === draft.updateUuid)) return { saved: false };
+      const fromCard = sender.tab?.id !== undefined
+        && extensionPagePath(sender, (globalThis.chrome as typeof chrome).runtime.id) === '/prompt.html';
+      const own = draft.updateUuid || fromCard
+        ? await deps.session.findForSave(draft.url).catch(() => undefined) : undefined;
+      const old = draft.updateUuid ? own?.find(candidate => candidate.uuid === draft.updateUuid) : undefined;
+      // Only one of the site's own logins can be updated from a save card.
+      if (draft.updateUuid && !old) {
+        if (sender.tab?.id !== undefined) await deps.pipeline.holdDraft(sender.tab.id).catch(() => {});
+        return { saved: false };
       }
+      // Qafl for desktop never updates a login that has no username, so the account becomes its own login.
+      const uuid = old && (old.username || !draft.username) ? old.uuid : undefined;
       try {
         await deps.session.saveLogin({
           url: draft.url, username: draft.username, password: draft.password,
-          title, uuid: draft.updateUuid, groupUuid,
+          title, uuid, groupUuid,
         });
       } catch {
         if (sender.tab?.id !== undefined) await deps.pipeline.holdDraft(sender.tab.id).catch(() => {});
@@ -542,7 +552,18 @@ async function handleRequest(
       }
       const tabId = sender.tab?.id;
       if (tabId !== undefined) await deps.pipeline.clearDraft(tabId).catch(() => {});
-      return { saved: true };
+      if (tabId === undefined || !fromCard || !own || !deps.saveUndo) return { saved: true };
+      deps.saveUndo.keep(tabId, {
+        url: draft.url, username: draft.username, password: draft.password, title,
+        ...(uuid ? { old } : {}), before: new Set(own.map(login => login.uuid)),
+      });
+      return { saved: true, undo: true };
+    }
+    case 'undoSave': {
+      const tabId = sender.tab?.id;
+      const page = extensionPagePath(sender, (globalThis.chrome as typeof chrome).runtime.id);
+      if (tabId === undefined || page !== '/prompt.html' || !deps.saveUndo) return { undone: false };
+      return { undone: await deps.saveUndo.undo(tabId) };
     }
     case 'saveTargets': {
       // Asked by the save card itself; the content script never sees the list.
