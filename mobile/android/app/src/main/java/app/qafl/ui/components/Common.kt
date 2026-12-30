@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -357,8 +358,8 @@ fun SearchField(
 }
 
 /**
- * A filter or choice chip: 36 dp pill inside a 48 dp touch target; the active one is filled
- * with the text colour. Announces selected/toggleable state to TalkBack.
+ * A choice chip: a 40 dp pill inside a 48 dp touch target. The one that is on has a tick and the
+ * tint, so it reads without its colour. Announces its state to TalkBack.
  */
 @Composable
 fun QaflChip(
@@ -369,43 +370,26 @@ fun QaflChip(
 ) {
     val c = Qafl.colors
     val m = Qafl.metrics
-    val shape = RoundedCornerShape(m.radiusChip)
-    var focused by remember { mutableStateOf(false) }
     val interaction = if (role == Role.Checkbox || role == Role.Switch) {
         Modifier.toggleable(value = selected, role = role, onValueChange = { onClick() })
     } else {
         Modifier.selectable(selected = selected, role = role, onClick = onClick)
     }
     Box(
-        Modifier
-            .heightIn(min = m.minTouchTarget)
-            .onFocusChanged { focused = it.isFocused }
-            .then(interaction),
+        Modifier.heightIn(min = m.minTouchTarget).focusRing(CircleShape).clip(CircleShape).then(interaction),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Row(
             Modifier
                 .heightIn(min = m.chipMinHeight)
-                .clip(shape)
-                .background(if (selected) c.text else c.card)
-                .border(
-                    width = if (focused) m.focusRingWidth else m.borderThin,
-                    color = when {
-                        focused -> c.accent
-                        selected -> c.text
-                        else -> c.hairline
-                    },
-                    shape = shape,
-                )
+                .clip(CircleShape)
+                .background(if (selected) c.tint else c.card)
                 .padding(horizontal = m.chipHorizontalPadding, vertical = m.space6),
-            contentAlignment = Alignment.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(m.space6),
         ) {
-            Text(
-                text,
-                style = Qafl.type.bodySmallStrong,
-                color = if (selected) c.screen else c.text,
-                maxLines = 1,
-            )
+            if (selected) QIcon(QaflIcons.Check, c.tintText, size = m.space16)
+            Text(text, style = Qafl.type.bodySmallStrong, color = if (selected) c.tintText else c.text)
         }
     }
 }
@@ -467,6 +451,30 @@ fun GhostIconButton(
     }
 }
 
+/** A round button of a header. */
+@Composable
+fun HeaderButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Qafl.colors.text,
+    directional: Boolean = false,
+) {
+    val m = Qafl.metrics
+    Box(
+        modifier
+            .size(m.minTouchTarget)
+            .focusRing(CircleShape)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (directional) DirectionalIcon(icon, tint, m.iconNav) else QIcon(icon, tint, size = m.iconNav)
+    }
+}
+
 /** The bolt: nearly square where it starts, round where it ends. The one main button of a screen has it. */
 @Composable
 fun boltShape(start: Dp = Qafl.metrics.radiusBolt): Shape {
@@ -475,7 +483,7 @@ fun boltShape(start: Dp = Qafl.metrics.radiusBolt): Shape {
     return RoundedCornerShape(topStart = lead, topEnd = end, bottomEnd = end, bottomStart = lead)
 }
 
-/** The main button (accent, shaped like the bolt) or a quiet one (a filled field colour), 54 dp tall. [onDoor]: on the deep green door. */
+/** The main button (accent, shaped like the bolt) or a quiet one (a filled field colour), 54 dp tall. [onDoor]: on the deep green door. [danger]: what it does cannot be undone. */
 @Composable
 fun QaflButton(
     text: String,
@@ -486,6 +494,7 @@ fun QaflButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     onDoor: Boolean = false,
+    danger: Boolean = false,
 ) {
     val c = Qafl.colors
     val door = Qafl.door
@@ -496,13 +505,13 @@ fun QaflButton(
     val containerColor = when {
         disabledVisual -> if (onDoor) door.raised else c.disabledContainer
         onDoor -> if (primary) door.bolt else door.raised
-        primary -> c.accent
+        primary -> if (danger) c.danger else c.accent
         else -> c.field
     }
     val contentColor = when {
         disabledVisual -> if (onDoor) door.soft else c.disabledContent
         onDoor -> if (primary) door.onBolt else door.text
-        primary -> c.onAccent
+        primary -> if (danger) c.onDanger else c.onAccent
         else -> c.text
     }
     Row(
@@ -513,7 +522,7 @@ fun QaflButton(
             .background(containerColor)
             .clickable(enabled = interactive, role = Role.Button, onClick = onClick)
             .then(if (loading) Modifier.semantics { contentDescription = text } else Modifier)
-            .padding(horizontal = m.space14, vertical = m.space8),
+            .padding(horizontal = m.space24, vertical = m.space8),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

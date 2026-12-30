@@ -27,13 +27,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import app.qafl.ui.components.groupedRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +39,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +67,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.R
 import app.qafl.core.ItemSummary
@@ -75,12 +75,18 @@ import app.qafl.data.VaultRef
 import app.qafl.ui.components.BarRow
 import app.qafl.ui.components.Crest
 import app.qafl.ui.components.GhostIconButton
+import app.qafl.ui.components.GroupCard
 import app.qafl.ui.components.LetterTile
+import app.qafl.ui.components.LineRow
+import app.qafl.ui.components.LiveLogo
+import app.qafl.ui.components.LockPose
 import app.qafl.ui.components.LtrText
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflIcons
+import app.qafl.ui.components.SheetTitle
 import app.qafl.ui.components.SoftIcon
 import app.qafl.ui.components.focusRing
+import app.qafl.ui.components.groupedRow
 import app.qafl.ui.theme.Qafl
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -178,44 +184,7 @@ fun SheetFrame(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-@Composable
-private fun SheetTitle(title: String, subtitle: String? = null) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = m.space4, vertical = m.space2),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space12),
-    ) {
-        Crest(m.crestSheet)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
-            if (subtitle != null) Text(subtitle, style = Qafl.type.caption, color = c.textSecondary)
-        }
-    }
-}
-
-@Composable
-private fun SheetAction(icon: ImageVector, text: String, onClick: () -> Unit, danger: Boolean = false) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .focusRing(m.radiusInput)
-            .clip(RoundedCornerShape(m.radiusInput))
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = m.sheetActionHeight)
-            .padding(horizontal = m.space8),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space14),
-    ) {
-        SoftIcon(icon, if (danger) c.attention else c.tint, if (danger) c.danger else c.tintText)
-        Text(text, style = Qafl.type.bodyStrong, color = if (danger) c.danger else c.text)
-    }
-}
-
-/** Long-press on a Vault row (MOBILE.md §5.2). */
+/** A long press on a row: what people do most, without opening the item (MOBILE.md §5.2). */
 @Composable
 fun QuickActionsContent(
     item: ItemSummary,
@@ -226,34 +195,41 @@ fun QuickActionsContent(
     val c = Qafl.colors
     val m = Qafl.metrics
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = m.space4, vertical = m.space4),
+        Modifier.fillMaxWidth().padding(start = m.space6, end = m.space6, bottom = m.space14),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space12),
+        horizontalArrangement = Arrangement.spacedBy(m.space14),
     ) {
         LetterTile(item.tileLetter, item.tileHue.toInt())
         Column(Modifier.weight(1f)) {
-            Text(item.title, style = Qafl.type.sheetTitle, color = c.text, maxLines = 1)
+            Text(
+                item.title.ifBlank { stringResource(R.string.untitled) },
+                style = Qafl.type.sheetTitle,
+                color = c.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
             if (item.subtitle.isNotEmpty()) {
-                if (item.subtitleIsLtr) LtrText(item.subtitle, Qafl.type.caption, c.textSecondary) else Text(item.subtitle, style = Qafl.type.caption, color = c.textSecondary)
+                if (item.subtitleIsLtr) LtrText(item.subtitle, Qafl.type.caption, c.textSecondary) else Text(item.subtitle, style = Qafl.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
-    Column(Modifier.padding(top = m.space10)) {
-        if (hasUsername) SheetAction(QaflIcons.Login, stringResource(R.string.copy_username), { onAction(QuickAction.CopyUsername) })
-        if (hasPassword) SheetAction(QaflIcons.Copy, stringResource(R.string.copy_password), { onAction(QuickAction.CopyPassword) })
-        if (item.hasCode) SheetAction(QaflIcons.Timer, stringResource(R.string.copy_code), { onAction(QuickAction.CopyCode) })
-        if (item.host != null) SheetAction(QaflIcons.Open, stringResource(R.string.open_site), { onAction(QuickAction.OpenSite) })
-        SheetAction(
-            if (item.favorite) QaflIcons.StarFilled else QaflIcons.Star,
+    GroupCard {
+        if (hasPassword) LineRow(stringResource(R.string.copy_password), icon = QaflIcons.PasswordBox, onClick = { onAction(QuickAction.CopyPassword) })
+        if (hasUsername) LineRow(stringResource(R.string.copy_username), icon = QaflIcons.Login, onClick = { onAction(QuickAction.CopyUsername) })
+        if (item.hasCode) LineRow(stringResource(R.string.copy_code), icon = QaflIcons.Timer, onClick = { onAction(QuickAction.CopyCode) })
+        if (item.host != null) LineRow(stringResource(R.string.open_site), icon = QaflIcons.Open, onClick = { onAction(QuickAction.OpenSite) })
+        LineRow(
             stringResource(if (item.favorite) R.string.unfavorite else R.string.favorite),
-            { onAction(QuickAction.Favorite) },
+            icon = if (item.favorite) QaflIcons.StarFilled else QaflIcons.Star,
+            onClick = { onAction(QuickAction.Favorite) },
         )
     }
 }
 
 enum class QuickAction { CopyUsername, CopyPassword, CopyCode, OpenSite, Favorite }
 
-/** The vault switcher (tap the vault name). */
+/** The vaults this phone knows (a tap on the vault's name): each with its lock open or shut. */
 @Composable
 fun VaultSwitcherContent(
     vaults: List<VaultRef>,
@@ -262,39 +238,34 @@ fun VaultSwitcherContent(
     onPick: (VaultRef) -> Unit,
     onOpenAnother: () -> Unit,
     onCreate: () -> Unit,
+    /** The current vault is open. */
+    open: Boolean = false,
+    onLock: () -> Unit = {},
 ) {
-    val c = Qafl.colors
     val m = Qafl.metrics
-    val rowShape = RoundedCornerShape(m.radiusField)
     SheetTitle(stringResource(R.string.switcher_title))
-    Column(Modifier.padding(top = m.space12), verticalArrangement = Arrangement.spacedBy(m.space8)) {
+    GroupCard {
         for (v in vaults) {
             val current = v.uri == currentUri
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .focusRing(m.radiusField)
-                    .clip(rowShape)
-                    .background(if (current) c.tint else c.card)
-                    .border(if (current) m.borderStrong else m.borderThin, if (current) c.accent else c.hairline, rowShape)
-                    .selectable(selected = current, role = Role.RadioButton) { onPick(v) }
-                    .heightIn(min = m.switcherRowHeight)
-                    .padding(horizontal = m.space14),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(m.space12),
-            ) {
-                SoftIcon(QaflIcons.Vault, if (current) c.accent else c.tint, if (current) c.onAccent else c.tintText)
-                Column(Modifier.weight(1f)) {
-                    Text(v.name, style = if (current) Qafl.type.actionStrong else Qafl.type.bodyStrong, color = c.text, maxLines = 1)
-                    Text(places[v.uri].orEmpty(), style = Qafl.type.caption, color = c.textSecondary, maxLines = 1)
-                }
-                if (current) QIcon(QaflIcons.Check, c.tintText)
-            }
+            val unlocked = current && open
+            val state = stringResource(if (unlocked) R.string.vault_state_open else R.string.vault_state_locked)
+            LineRow(
+                v.name,
+                Modifier.focusRing(m.radiusRow).selectable(selected = current, role = Role.RadioButton) { onPick(v) },
+                detail = listOf(places[v.uri].orEmpty(), state).filter { it.isNotEmpty() }.joinToString(" · "),
+                lead = { if (unlocked) LiveLogo(m.softIcon) else LiveLogo(m.softIcon, pose = { LockPose() }) },
+                end = if (current) ({ QIcon(QaflIcons.Check, Qafl.colors.tintText) }) else null,
+            )
         }
     }
-    Column(Modifier.padding(top = m.space8)) {
-        SheetAction(QaflIcons.File, stringResource(R.string.open_another_vault), onOpenAnother)
-        SheetAction(QaflIcons.Plus, stringResource(R.string.create_vault), onCreate)
+    GroupCard(Modifier.padding(top = m.space12)) {
+        LineRow(stringResource(R.string.open_another_vault), icon = QaflIcons.Folder, onClick = onOpenAnother)
+        LineRow(stringResource(R.string.create_vault), icon = QaflIcons.Plus, onClick = onCreate)
+    }
+    if (open) {
+        GroupCard(Modifier.padding(top = m.space12)) {
+            LineRow(stringResource(R.string.lock_now), icon = QaflIcons.Lock, onClick = onLock)
+        }
     }
 }
 

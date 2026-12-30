@@ -40,22 +40,28 @@ import app.qafl.data.VaultRef
 import app.qafl.data.errorMessage
 import app.qafl.ui.components.Tab
 import app.qafl.ui.components.ToastState
-import app.qafl.ui.screens.Attention
+import app.qafl.ui.components.Told
 import app.qafl.ui.screens.CodeRowUi
 import app.qafl.ui.screens.CodeUi
 import app.qafl.ui.screens.CreateVaultState
 import app.qafl.ui.screens.FILTER_ALL
+import app.qafl.ui.screens.FILTER_FAVORITES
 import app.qafl.ui.screens.FILTER_PASSKEYS
 import app.qafl.ui.screens.HealthUi
 import app.qafl.ui.screens.SafetyCheck
 import app.qafl.ui.screens.SafetyTabState
 import app.qafl.ui.screens.UnlockUiState
-import app.qafl.ui.screens.SafetySummary
+import app.qafl.ui.screens.SafetyNote
+import app.qafl.ui.screens.ShowChoice
+import app.qafl.ui.screens.VaultNotice
 import app.qafl.ui.screens.VaultTabState
+import app.qafl.ui.screens.filterFolder
+import app.qafl.ui.screens.folderFilter
 import app.qafl.ui.vault.ListSection
 import app.qafl.ui.vault.TopSection
 import app.qafl.ui.vault.VaultLayout
 import app.qafl.ui.vault.VaultSort
+import app.qafl.ui.vault.otherLayout
 import app.qafl.ui.vault.sectionedList
 import java.io.IOException
 import java.text.CollationKey
@@ -71,6 +77,7 @@ import kotlinx.coroutines.withContext
 sealed interface Route {
     data object HowTo : Route
     data object Create : Route
+    data object Search : Route
     data class Item(val id: String) : Route
     data class LargeType(val id: String, val key: String) : Route
     data class SafetyList(val check: SafetyCheck) : Route
@@ -92,9 +99,11 @@ sealed interface Sheet {
     data class Folders(val itemId: String?) : Sheet
     data class History(val itemId: String, val rows: List<Pair<String, Boolean>>) : Sheet
     data object ScanResult : Sheet
-    data object Category : Sheet
-    data object Sort : Sheet
-    data object Customise : Sheet
+    data object Show : Sheet
+    /** The folder the list shows. */
+    data object FolderFilter : Sheet
+    /** What stands above the list. */
+    data object Sections : Sheet
 
     /** The edits this phone kept from before a password change. */
     data object OldEdits : Sheet
@@ -177,6 +186,9 @@ class AppController(private val context: Context, val graph: AppGraph) {
         private set
     var results by mutableStateOf<List<ItemSummary>?>(null)
         private set
+    /** What [results] are for, when only the same keys in the other language matched. */
+    var otherKeys by mutableStateOf<String?>(null)
+        private set
     private var searchJob: Job? = null
     private var cachedIndex: VaultIndex? = null
 
@@ -212,14 +224,6 @@ class AppController(private val context: Context, val graph: AppGraph) {
     /** A launcher shortcut waiting for the vault to be open. */
     private var pendingShortcut: String? = null
 
-    /** The Vault tab's search field takes focus once (the Search shortcut). */
-    var focusSearchOnce by mutableStateOf(false)
-        private set
-
-    fun consumeSearchFocus() {
-        focusSearchOnce = false
-    }
-
     val isGeneratorStandalone: Boolean get() = generatorFor == null
 
     /** A launcher shortcut's action ([app.qafl.Shortcuts]); runs now or right after unlock. */
@@ -229,15 +233,24 @@ class AppController(private val context: Context, val graph: AppGraph) {
         runShortcut()
     }
 
-    /** Called when the vault opens: carries out a waiting shortcut. */
-    fun runShortcut() {
+    private var searchedFor: Any? = null
+
+    /** The vault is on the screen: carries out a waiting shortcut, or opens search for people who always start there. */
+    fun onVaultShown() {
+        val open = session.open.value ?: return
+        val first = searchedFor !== open.vault
+        searchedFor = open.vault
+        if (pendingShortcut != null) runShortcut() else if (first && graph.settings.value.keyboardOnVault) openSearch()
+    }
+
+    private fun runShortcut() {
         val action = pendingShortcut ?: return
         if (session.open.value == null) return
         pendingShortcut = null
         routes = emptyList()
         tab = Tab.Vault
         when (action) {
-            app.qafl.Shortcuts.ACTION_SEARCH -> focusSearchOnce = true
+            app.qafl.Shortcuts.ACTION_SEARCH -> openSearch()
             app.qafl.Shortcuts.ACTION_NEW_ITEM -> sheet = Sheet.TypePicker()
             app.qafl.Shortcuts.ACTION_GENERATOR -> {
                 generatorFor = null
@@ -269,6 +282,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         val top = routes.lastOrNull() ?: return false
         if (top is Route.Item || top is Route.LargeType) revealed.clear()
         if (top is Route.Scan) scanMessage = null
+        if (top is Route.Search) changeQuery("")
         if (top is Route.Create) {
             pendingCreate?.second?.fill(0)
             pendingCreate = null
@@ -296,8 +310,9 @@ class AppController(private val context: Context, val graph: AppGraph) {
         routes = routes.filter { it is Route.HowTo || it is Route.Create }
         query = ""
         codesQuery = ""
-        focusSearchOnce = false
         results = null
+        otherKeys = null
+        searchedFor = null
         cachedIndex = null
         filter = FILTER_ALL
         tab = Tab.Vault
@@ -708,91 +723,90 @@ class AppController(private val context: Context, val graph: AppGraph) {
         return buildVaultIndex(items, locale).also { cachedIndex = it }
     }
 
+    /** Search is a page of its own; the vault's list stays where it was behind it. */
+    fun openSearch() {
+        if (routes.lastOrNull() != Route.Search) push(Route.Search)
+    }
+
     fun changeQuery(text: String) {
-        focusSearchOnce = false
         query = text
         searchJob?.cancel()
         val open = session.open.value ?: return
         if (text.isBlank()) {
             results = null
+            otherKeys = null
             return
         }
         val byId = vaultIndex(open.items).byId
         searchJob = scope.launch {
-            val found = withContext(Dispatchers.Default) {
-                val ids = runCatching { open.vault.search(text, 200u) }.getOrDefault(emptyList())
-                ids.mapNotNull { byId[it] }
+            val (found, keys) = withContext(Dispatchers.Default) {
+                fun find(words: String) =
+                    runCatching { open.vault.search(words, 200u) }.getOrDefault(emptyList()).mapNotNull { byId[it] }
+                val typed = find(text)
+                // Nothing at all: perhaps the keyboard was in the other language.
+                val other = if (typed.isEmpty() && text.trim().length >= 2) otherLayout(text.trim()) else null
+                val otherFound = other?.let(::find).orEmpty()
+                if (otherFound.isEmpty()) typed to null else otherFound to other
             }
-            if (query == text) results = found
+            if (query == text) {
+                results = found
+                otherKeys = keys
+            }
         }
     }
 
-    fun changeFilter(value: String) {
+    fun chooseFilter(value: String) {
+        sheet = null
         filter = value
     }
 
     fun vaultTabState(
         open: OpenVault,
         index: VaultIndex = vaultIndex(open.items),
-        filtered: List<ItemSummary>? = filterItems(index.all, filter),
-        openKeyboardSetting: Boolean = graph.settings.value.keyboardOnVault,
         sections: List<ListSection> = emptyList(),
-    ): VaultTabState {
-        val safety = open.safety
-        val attention = safety?.let {
-            val reused = it.reused.sumOf { group -> group.size }
-            val weak = it.weak.size
-            val other = it.expired.size
-            Attention(total = reused + weak + other, reused = reused, weak = weak, other = other)
-        }
-        val settings = graph.settings.value
-        return VaultTabState(
-            vaultName = open.ref.name,
-            itemCount = open.items.size,
-            recent = index.recent,
-            favorites = index.favorites,
-            all = index.all,
-            chips = index.chips,
-            filter = filter,
-            query = query,
-            results = results,
-            attention = attention,
-            banner = if (open.oldPasswordEdits) context.getString(R.string.banner_old_edits) else when (open.banner) {
-                app.qafl.data.VaultBanner.OfflineCopy -> context.getString(R.string.banner_offline_copy, placeName(open.ref.place))
-                app.qafl.data.VaultBanner.SavedOnPhone -> context.getString(R.string.banner_saved_on_phone, placeName(open.ref.place))
-                app.qafl.data.VaultBanner.Merged -> context.getString(R.string.banner_merged)
-                null -> null
-            },
-            bannerOpens = open.oldPasswordEdits,
-            openKeyboard = openKeyboardSetting || focusSearchOnce,
-            canCreate = true,
-            filtered = filtered,
-            safety = SafetySummary(
-                score = safety?.score?.toInt(),
-                attention = safety?.let(::itemsToFix) ?: 0,
-                checking = safety == null,
-            ),
-            layout = VaultLayout.decode(settings.vaultSections, settings.vaultCollapsed),
-            sort = vaultSort(settings),
-            sections = sections,
-        )
+        settings: app.qafl.data.AppSettings = graph.settings.value,
+        layout: VaultLayout = VaultLayout.decode(settings.vaultSections, settings.vaultCollapsed),
+    ): VaultTabState = VaultTabState(
+        vaultName = open.ref.name,
+        itemCount = open.items.size,
+        // Nothing stands twice above the list: what the favorites show is left out of the last used.
+        recent = if (TopSection.Favorites in layout.visible && TopSection.Favorites !in layout.collapsed) index.recentOthers else index.recent,
+        favorites = index.favorites,
+        all = index.all,
+        filter = filter,
+        notice = if (open.oldPasswordEdits) VaultNotice.OldEdits else when (open.banner) {
+            app.qafl.data.VaultBanner.OfflineCopy -> VaultNotice.OfflineCopy
+            app.qafl.data.VaultBanner.SavedOnPhone -> VaultNotice.SavedOnPhone
+            // Told once beside the logo when it happened; there is nothing to do about it.
+            app.qafl.data.VaultBanner.Merged, null -> null
+        },
+        place = placeName(open.ref.place),
+        safety = open.safety?.let(::safetyNote),
+        layout = layout,
+        sections = sections,
+    )
+
+    /** The folders the list can be narrowed to, after the way back to all of them. */
+    fun folderChoicesToShow(index: VaultIndex): List<ShowChoice> =
+        listOf(ShowChoice(FILTER_ALL, index.all.size)) + index.folders.map { (name, count) -> ShowChoice(folderFilter(name), count) }
+
+    /** What the "Show" sheet offers for the vault that is open. */
+    fun showChoices(index: VaultIndex): List<ShowChoice> = buildList {
+        add(ShowChoice(FILTER_ALL, index.all.size))
+        if (index.favorites.isNotEmpty()) add(ShowChoice(FILTER_FAVORITES, index.favorites.size))
+        for (id in index.chips) add(ShowChoice(id, filterItems(index.all, id).size))
     }
 
     fun vaultSort(settings: app.qafl.data.AppSettings = graph.settings.value): VaultSort =
         VaultSort.entries.firstOrNull { it.name == settings.vaultSort } ?: VaultSort.Name
 
-    /** The full list for the current category and sort, split into headed sections (off the UI's hot path). */
+    /** The full list for the current filter and sort, in its groups (off the UI's hot path). */
     fun vaultSections(index: VaultIndex, filtered: List<ItemSummary>, sort: VaultSort, locale: Locale): List<ListSection> =
         sectionedList(filtered, sort, locale, neverUsedLabel = context.getString(R.string.never_used))
 
     fun chooseSort(sort: VaultSort) {
         sheet = null
         changeSettings { it.copy(vaultSort = sort.name) }
-    }
-
-    fun chooseCategory(category: String) {
-        sheet = null
-        filter = category
     }
 
     fun changeVaultLayout(layout: VaultLayout) {
@@ -988,7 +1002,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         push(Route.Edit)
     }
 
-    fun startNew(typeId: String) {
+    fun startNew(typeId: String, title: String = "") {
         sheet = null
         val rootId = session.open.value?.let { open ->
             runCatching { open.vault.folders().firstOrNull { it.path.isEmpty() }?.id }.getOrNull()
@@ -998,7 +1012,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         edit = app.qafl.ui.screens.EditState(
             itemId = null,
             typeId = typeId,
-            title = "",
+            title = title,
             fields = app.qafl.core.newItemFields(typeId).map(::fieldUi),
             url = "",
             notes = "",
@@ -1117,7 +1131,11 @@ class AppController(private val context: Context, val graph: AppGraph) {
             app.qafl.data.SaveOutcome.Conflict -> R.string.toast_conflict
             null -> return
         }
-        toast.show(context.getString(text), isError = outcome == app.qafl.data.SaveOutcome.Conflict)
+        toast.show(
+            context.getString(text),
+            isError = outcome == app.qafl.data.SaveOutcome.Conflict,
+            told = if (outcome == app.qafl.data.SaveOutcome.Conflict) Told.Note else Told.Saved,
+        )
     }
 
     fun openFolderPicker(itemId: String?) {
@@ -1582,7 +1600,11 @@ class AppController(private val context: Context, val graph: AppGraph) {
     init {
         scope.launch {
             var lastItems: List<ItemSummary>? = null
+            var lastBanner: app.qafl.data.VaultBanner? = null
             session.open.collect { open ->
+                val merged = app.qafl.data.VaultBanner.Merged
+                if (open?.banner == merged && lastBanner != merged) toast.show(context.getString(R.string.toast_merged), told = Told.Saved)
+                lastBanner = open?.banner
                 if (open == null) {
                     lastItems = null
                     onLocked()
@@ -1613,6 +1635,20 @@ fun safetyGroups(items: List<ItemSummary>, safety: app.qafl.core.SafetyView?, ch
 }
 
 /**
+ * The one finding worth a line above the vault's list: something you would lose (an expired item)
+ * first, then shared passwords, then weak ones. The rest waits in Safety, which counts everything.
+ */
+fun safetyNote(safety: app.qafl.core.SafetyView): SafetyNote? {
+    val reused = safety.reused.sumOf { it.size }
+    return when {
+        safety.expired.isNotEmpty() -> SafetyNote(SafetyCheck.Expiring, safety.expired.size, expired = true)
+        reused > 0 -> SafetyNote(SafetyCheck.Reused, reused)
+        safety.weak.isNotEmpty() -> SafetyNote(SafetyCheck.Weak, safety.weak.size)
+        else -> null
+    }
+}
+
+/**
  * How many items the Safety cards ask you to fix, each counted once. The core's own
  * `attention` also counts items that could have a passkey, which no card on the phone shows,
  * so it could say "12 things to fix" over cards that all say "All good".
@@ -1638,7 +1674,11 @@ class VaultIndex(
     val all: List<ItemSummary>,
     val favorites: List<ItemSummary>,
     val recent: List<ItemSummary>,
+    /** The last used that are no favorites. */
+    val recentOthers: List<ItemSummary>,
     val chips: List<String>,
+    /** The folders that hold items, by name, each with its count; the top level is the empty name. */
+    val folders: List<Pair<String, Int>>,
     val byId: Map<String, ItemSummary>,
 )
 
@@ -1682,7 +1722,9 @@ fun buildVaultIndex(items: List<ItemSummary>, locale: Locale = Locale.getDefault
     val types = HashSet<String>(16)
     var hasPasskey = false
     val byId = HashMap<String, ItemSummary>((items.size * 4) / 3 + 1)
+    val folderCounts = HashMap<String, Int>()
     for (item in items) {
+        folderCounts[item.folder] = (folderCounts[item.folder] ?: 0) + 1
         types.add(item.typeId)
         if (item.hasPasskey) hasPasskey = true
         byId[item.id] = item
@@ -1697,21 +1739,34 @@ fun buildVaultIndex(items: List<ItemSummary>, locale: Locale = Locale.getDefault
     }
     val all = sortItemsByTitle(items, locale)
     val favorites = all.filter { it.favorite }
-    val recent = topRecentItems(items, 5)
+    val recent = topRecentItems(items, RECENT_ITEMS)
+    val collator = Collator.getInstance(locale)
+    // A vault without folders has none to choose from.
+    val folders = if (folderCounts.keys.all { it.isEmpty() }) emptyList() else folderCounts.toList().sortedWith { a, b -> collator.compare(a.first, b.first) }
     return VaultIndex(
         source = items,
         localeTag = locale.toLanguageTag(),
         all = all,
         favorites = favorites,
         recent = recent,
+        recentOthers = topRecentItems(items.filterNot { it.favorite }, RECENT_ITEMS),
         chips = chips,
+        folders = folders,
         byId = byId,
     )
 }
 
-/** Filters an already-sorted item list by category chip. */
-fun filterItems(all: List<ItemSummary>, filter: String): List<ItemSummary> = when (filter) {
-    FILTER_ALL -> all
-    FILTER_PASSKEYS -> all.filter { it.hasPasskey }
-    else -> all.filter { it.typeId == filter }
+/** The items a filter shows, in the order of the already-sorted [all]. */
+fun filterItems(all: List<ItemSummary>, filter: String): List<ItemSummary> {
+    val folder = filterFolder(filter)
+    return when {
+        folder != null -> all.filter { it.folder == folder }
+        filter == FILTER_ALL -> all
+        filter == FILTER_FAVORITES -> all.filter { it.favorite }
+        filter == FILTER_PASSKEYS -> all.filter { it.hasPasskey }
+        else -> all.filter { it.typeId == filter }
+    }
 }
+
+/** How many of the last used items stand above the list. */
+private const val RECENT_ITEMS = 4
