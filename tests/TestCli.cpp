@@ -1562,7 +1562,7 @@ void TestCli::testKeyFileOption()
     setInput("a");
     execCmd(listCmd, {"ls", m_keyFileProtectedDbFile->fileName()});
     QCOMPARE(m_stdout->readAll(), QByteArray());
-    QVERIFY(m_stderr->readAll().contains("Invalid credentials were provided"));
+    QVERIFY(m_stderr->readAll().contains("That password did not open the vault"));
 
     // Should raise an error if key file path is invalid.
     setInput("a");
@@ -1587,7 +1587,7 @@ void TestCli::testNoPasswordOption()
     // Should raise an error with no key file.
     execCmd(listCmd, {"ls", "--no-password", m_keyFileProtectedNoPasswordDbFile->fileName()});
     QCOMPARE(m_stdout->readAll(), QByteArray());
-    QVERIFY(m_stderr->readAll().contains("Invalid credentials were provided"));
+    QVERIFY(m_stderr->readAll().contains("That password did not open the vault"));
 }
 
 void TestCli::testList()
@@ -1728,8 +1728,8 @@ void TestCli::testMerge()
     m_stderr->readLine(); // Skip password prompt
     QCOMPARE(m_stderr->readAll(), QByteArray());
     QList<QByteArray> outLines1 = m_stdout->readAll().split('\n');
-    QVERIFY(outLines1.at(0).contains("Modified"));
-    QVERIFY(outLines1.at(0).contains("Modification time"));
+    QVERIFY(outLines1.at(0).contains("Changed"));
+    QVERIFY(outLines1.at(0).contains("Last change"));
     QVERIFY(outLines1.at(1).contains("Added"));
     QCOMPARE(outLines1.at(2),
              QString("Successfully merged %1 into %2.").arg(sourceFile.fileName(), targetFile1.fileName()).toUtf8());
@@ -1746,8 +1746,8 @@ void TestCli::testMerge()
     setInput("a");
     execCmd(mergeCmd, {"merge", "--dry-run", "-s", targetFile2.fileName(), sourceFile.fileName()});
     QList<QByteArray> outLines2 = m_stdout->readAll().split('\n');
-    QVERIFY(outLines1.at(0).contains("Modified"));
-    QVERIFY(outLines1.at(0).contains("Modification time"));
+    QVERIFY(outLines1.at(0).contains("Changed"));
+    QVERIFY(outLines1.at(0).contains("Last change"));
     QVERIFY(outLines2.at(1).contains("Added"));
     QCOMPARE(outLines2.at(2), QByteArray("Database was not modified by merge operation."));
 
