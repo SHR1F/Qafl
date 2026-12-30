@@ -33,6 +33,7 @@
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
+#include "gui/styles/qafl/QaflNote.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -177,10 +178,16 @@ private slots:
         {
             Qafl::EnrollTotp::Dialog dlg(nullptr, db, {matched}, SECOND_TOTP_URI, QStringLiteral("https://example.com"));
             QCOMPARE(dlg.state(), Qafl::EnrollTotp::Dialog::State::ReplaceWarning);
-            auto* warning = dlg.findChild<QWidget*>(QStringLiteral("qaflEnrollTotpReplaceWarning"));
-            QVERIFY(warning);
+            const auto* warning = dlg.findChild<Qafl::Note*>(QStringLiteral("qaflEnrollTotpWarning"));
+            QVERIFY(warning && !warning->isHidden());
+            QCOMPARE(warning->kind(), Qafl::Note::Kind::Warning);
+            // The code that is replaced can still be found.
+            const auto before = matched->historyItems().size();
             dlg.advance();
             QCOMPARE(dlg.state(), Qafl::EnrollTotp::Dialog::State::ConfirmPreview);
+            QVERIFY(dlg.confirmEnroll());
+            QCOMPARE(matched->historyItems().size(), before + 1);
+            QVERIFY(matched->historyItems().constLast()->hasValidTotp());
             dlg.close();
             QVERIFY(dlg.hasWipedSecrets());
         }

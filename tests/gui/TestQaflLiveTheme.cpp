@@ -364,7 +364,7 @@ private slots:
         QCoreApplication::processEvents();
         auto* aboutScroll = about.findChild<QScrollArea*>(QStringLiteral("qaflAboutScroll"));
         QVERIFY(aboutScroll && aboutScroll->widget());
-        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgWindow));
+        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgSurface));
 
         QFrame callout(m_window.get());
         callout.setProperty("qaflSettingsCallout", QStringLiteral("warning"));
@@ -377,13 +377,13 @@ private slots:
         Qafl::applyThemeMode(QStringLiteral("dark"));
         QCoreApplication::processEvents();
         QVERIFY(Qafl::isDark());
-        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgWindow));
+        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgSurface));
         QCOMPARE(callout.palette().color(QPalette::AlternateBase), QColor(Qafl::current().bannerWarning));
         QVERIFY(callout.palette().color(QPalette::AlternateBase) != QColor(Qafl::current().accentSubtle));
 
         Qafl::applyThemeMode(QStringLiteral("light"));
         QCoreApplication::processEvents();
-        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgWindow));
+        QCOMPARE(aboutScroll->widget()->palette().color(QPalette::Window), QColor(Qafl::current().bgSurface));
         QCOMPARE(callout.palette().color(QPalette::AlternateBase), QColor(Qafl::current().bannerWarning));
     }
 

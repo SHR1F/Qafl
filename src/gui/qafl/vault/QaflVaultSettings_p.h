@@ -7,6 +7,7 @@
 #define QAFL_VAULTSETTINGS_P_H
 
 #include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/qafl/vault/QaflKeyRows.h"
 
 #include <QObject>
 #include <QPointer>
@@ -19,7 +20,6 @@ class DatabaseSettingsDialog;
 class DatabaseSettingsWidgetBrowser;
 class DatabaseSettingsWidgetDatabaseKey;
 class DatabaseSettingsWidgetEncryption;
-class KeyComponentWidget;
 class QAbstractItemView;
 class QComboBox;
 class QScrollArea;
@@ -57,13 +57,6 @@ namespace Qafl::VaultSettings
         bool eventFilter(QObject* watched, QEvent* event) override;
 
     private:
-        struct Credential
-        {
-            QPointer<KeyComponentWidget> widget;
-            QPointer<QWidget> row;
-            bool set = false;
-        };
-
         void buildPages();
         void buildNavigation();
         void registerPage(const QString& title, const char* icon, const SettingsPages::CalmPage& page);
@@ -74,12 +67,6 @@ namespace Qafl::VaultSettings
         void addOldVersions(SettingsPages::CalmPage& page, QWidget* general);
 
         void buildOpeningPage(DatabaseSettingsWidgetDatabaseKey* keys, DatabaseSettingsWidgetEncryption* encryption);
-        void addCredential(SettingsPages::Section& section,
-                           KeyComponentWidget* widget,
-                           const char* name,
-                           const QString& title,
-                           const QString& detail);
-        void showCredential(int index);
         void sayWhatOpensIt();
         void addEncryption(SettingsPages::CalmPage& page, DatabaseSettingsWidgetEncryption* encryption);
         void addEncryptionNumbers(SettingsPages::CalmPage& page, SettingsPages::Section& section);
@@ -112,7 +99,7 @@ namespace Qafl::VaultSettings
         bool m_built = false;
         bool m_asking = false;
 
-        QVector<Credential> m_credentials;
+        KeyRows* m_keys = nullptr;
         QLabel* m_opensWith = nullptr;
         QScrollArea* m_openingScroll = nullptr;
         SettingsPages::Section m_encryption;

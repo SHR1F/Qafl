@@ -32,15 +32,19 @@
 class Database;
 class DatabaseWidget;
 class Entry;
-class QButtonGroup;
 class QCloseEvent;
-class QFrame;
+class QHBoxLayout;
 class QLabel;
 class QListWidget;
 class QPushButton;
 class QRadioButton;
 class QTimer;
 class QWidget;
+
+namespace Qafl
+{
+    class Note;
+}
 
 namespace Qafl::EnrollTotp
 {
@@ -108,9 +112,10 @@ namespace Qafl::EnrollTotp
         void closeEvent(QCloseEvent* event) override;
 
     private:
-        void applyTheme();
         void buildUi();
         void setState(State state);
+        void setButtons(const QString& confirm, bool leaveIsSafer = false);
+        QString accountLine() const;
         void populateCandidateEntries();
         void updatePreview();
         void wipeSecrets();
@@ -132,20 +137,14 @@ namespace Qafl::EnrollTotp
         QUuid m_enrolledUuid;
         bool m_secretsWiped = false;
 
-        QLabel* m_titleLabel = nullptr;
         QLabel* m_stateLabel = nullptr;
-        QLabel* m_accountLabel = nullptr;
-        QFrame* m_errorBanner = nullptr;
-        QLabel* m_errorLabel = nullptr;
+        Note* m_warning = nullptr;
         QListWidget* m_entryList = nullptr;
         QRadioButton* m_createRadio = nullptr;
-        QFrame* m_replaceWarning = nullptr;
-        QLabel* m_replaceWarningLabel = nullptr;
-        QFrame* m_mismatchBanner = nullptr;
-        QLabel* m_mismatchLabel = nullptr;
-        QFrame* m_previewCard = nullptr;
+        QWidget* m_previewCard = nullptr;
         QLabel* m_previewCodeLabel = nullptr;
         QLabel* m_previewCountdownLabel = nullptr;
+        QHBoxLayout* m_buttons = nullptr;
         QPushButton* m_confirmButton = nullptr;
         QPushButton* m_cancelButton = nullptr;
         QTimer* m_previewTimer = nullptr;

@@ -16,6 +16,7 @@
  */
 
 #include "config-keepassx.h"
+#include "gui/qafl/onboarding/QaflDoorTrouble.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "gui/qafl/onboarding/QaflVaultSign.h"
 #include "gui/qafl/onboarding/QaflOnboarding_p.h"
@@ -796,32 +797,6 @@ namespace Qafl
             bool m_initialized = false;
         };
 
-        bool isCredentialError(const QString& error)
-        {
-            if (error.isEmpty()) {
-                return false;
-            }
-            if (error.contains(QLatin1String("Invalid credentials"), Qt::CaseInsensitive)
-                || error.contains(QLatin1String("HMAC mismatch"), Qt::CaseInsensitive)
-                || error.contains(QLatin1String("may be corrupt"), Qt::CaseInsensitive)) {
-                return true;
-            }
-            const QString translatedHmac = QCoreApplication::translate("Kdbx4Reader", "(HMAC mismatch)");
-            if (!translatedHmac.isEmpty() && error.contains(translatedHmac, Qt::CaseInsensitive)) {
-                return true;
-            }
-            for (const char* ctx : {"Kdbx4Reader", "Kdbx3Reader", "KeePass1Reader"}) {
-                const QString translatedInvalid = QCoreApplication::translate(
-                    ctx,
-                    "Invalid credentials were provided, please try again.\n"
-                    "If this reoccurs, then your database file may be corrupt.");
-                if (!translatedInvalid.isEmpty() && error.contains(translatedInvalid, Qt::CaseInsensitive)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         class UnlockCard
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::UnlockCard)
@@ -908,6 +883,16 @@ namespace Qafl
 
                 installMainPage(page, ui, openAnother, door);
                 installQuickUnlockPage(ui);
+
+                auto* trouble = new DoorTrouble(page, ui.centralStack, ui.messageWidget, door);
+                content->addWidget(trouble);
+                QObject::connect(trouble, &DoorTrouble::openAgain, page, [page, &ui] {
+                    if (ui.editPassword->text().isEmpty() && page->canPerformQuickUnlock()) {
+                        page->triggerQuickUnlock();
+                    } else {
+                        QMetaObject::invokeMethod(page, "openDatabase");
+                    }
+                });
             }
 
             static void setTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName)
@@ -948,6 +933,9 @@ namespace Qafl
                 more->setChecked(remembered);
                 if (auto* controller = primaryController(ui)) {
                     controller->resetForNewVault();
+                }
+                if (auto* trouble = ui.formContainer->findChild<DoorTrouble*>(QStringLiteral("qaflDoorTrouble"))) {
+                    trouble->lookAt(path);
                 }
             }
 
@@ -1400,6 +1388,44 @@ namespace Qafl
             }
         }
 
+        bool isCredentialError(const QString& error)
+        {
+            if (error.isEmpty()) {
+                return false;
+            }
+            if (error.contains(QLatin1String("Invalid credentials"), Qt::CaseInsensitive)
+                || error.contains(QLatin1String("HMAC mismatch"), Qt::CaseInsensitive)
+                || error.contains(QLatin1String("may be corrupt"), Qt::CaseInsensitive)) {
+                return true;
+            }
+            const QString translatedHmac = QCoreApplication::translate("Kdbx4Reader", "(HMAC mismatch)");
+            if (!translatedHmac.isEmpty() && error.contains(translatedHmac, Qt::CaseInsensitive)) {
+                return true;
+            }
+            for (const char* ctx : {"Kdbx4Reader", "Kdbx3Reader", "KeePass1Reader"}) {
+                const QString translatedInvalid = QCoreApplication::translate(
+                    ctx,
+                    "Invalid credentials were provided, please try again.\n"
+                    "If this reoccurs, then your database file may be corrupt.");
+                if (!translatedInvalid.isEmpty() && error.contains(translatedInvalid, Qt::CaseInsensitive)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool isFileTrouble(const QString& path, const QString& error)
+        {
+            return DoorTrouble::isAbout(path, error);
+        }
+
+        void showFileTrouble(DatabaseOpenWidget* page, const QString& error, const QSharedPointer<const CompositeKey>& key)
+        {
+            if (auto* trouble = page->findChild<DoorTrouble*>(QStringLiteral("qaflDoorTrouble"))) {
+                trouble->take(error, key);
+            }
+        }
+
         void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error)
         {
             auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
@@ -1411,19 +1437,7 @@ namespace Qafl
                     errorLabel->setVisible(true);
                 }
             } else if (!error.isEmpty()) {
-                auto* page = qobject_cast<DatabaseOpenWidget*>(ui.formContainer->parentWidget()->parentWidget());
-                const QString path = page ? page->filename() : QString();
-                if (!path.isEmpty() && !QFileInfo::exists(path)) {
-                    // Nothing is wrong with the password: say where the vault went, not that a path is missing.
-                    ui.messageWidget->showMessage(
-                        QCoreApplication::translate("Qafl::UnlockCard",
-                                                    "%1 is not where it was. It may have been moved, or its drive is "
-                                                    "not connected.")
-                            .arg(isolateLtr(QFileInfo(path).fileName())),
-                        MessageWidget::MessageType::Warning);
-                } else {
-                    ui.messageWidget->showMessage(error, MessageWidget::MessageType::Error);
-                }
+                ui.messageWidget->showMessage(error, MessageWidget::MessageType::Error);
             }
             if (ui.centralStack->currentWidget() == ui.mainPage && edit) {
                 edit->setReadOnly(false);

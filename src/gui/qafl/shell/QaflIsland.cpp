@@ -227,7 +227,11 @@ namespace Qafl::Shell
         const bool sameWords = m_message.kind == message.kind && m_message.text == message.text;
         // A countdown changes its words every second; a screen reader hears it once.
         const bool counting = m_message.kind == Kind::Locking && message.kind == Kind::Locking;
+        const qreal before = m_message.kind == Kind::None ? 0.0 : shownWidth();
         m_message = message;
+        if (!sameWords && !counting) {
+            changeFrom(before);
+        }
         if (message.stayMs > 0) {
             m_leave->start(message.stayMs);
         } else {
@@ -301,6 +305,31 @@ namespace Qafl::Shell
         slide->start(QAbstractAnimation::DeleteWhenStopped);
     }
 
+    // One message after another: the strip grows or shrinks to the new words, and they come in as it does.
+    void Island::changeFrom(qreal width)
+    {
+        if (m_change) {
+            m_change->stop();
+        }
+        m_changed = 1.0;
+        if (width <= 0.0 || m_reveal <= 0.0 || !Motion::enabled() || !isVisible()) {
+            return;
+        }
+        m_widthBefore = width;
+        m_changed = 0.0;
+        auto* change = new QVariantAnimation(this);
+        m_change = change;
+        change->setDuration(Motion::Duration::Island);
+        change->setEasingCurve(Motion::settle());
+        change->setStartValue(0.0);
+        change->setEndValue(1.0);
+        connect(change, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+            m_changed = value.toReal();
+            update();
+        });
+        change->start(QAbstractAnimation::DeleteWhenStopped);
+    }
+
     int Island::markBox() const
     {
         return m_mark->width();
@@ -317,6 +346,11 @@ namespace Qafl::Shell
             width += Metrics::s(12) + words.horizontalAdvance(m_message.actionText);
         }
         return std::min(width, this->width());
+    }
+
+    qreal Island::shownWidth() const
+    {
+        return std::min<qreal>(width(), m_widthBefore + (stripWidth() - m_widthBefore) * m_changed);
     }
 
     bool Island::handlePress()
@@ -354,7 +388,7 @@ namespace Qafl::Shell
             return;
         }
 
-        const qreal stripW = markBox() + (stripWidth() - markBox()) * m_reveal;
+        const qreal stripW = markBox() + (shownWidth() - markBox()) * m_reveal;
         const qreal top = (height() - m_mark->height()) / 2.0;
         const QRectF strip(0, top, stripW, m_mark->height());
         const QPainterPath shape =
@@ -373,7 +407,7 @@ namespace Qafl::Shell
         }
         const auto brand = brandTokens(isDark());
         const bool rtl = isRightToLeft();
-        const int visible = qRound((stripWidth() - markBox()) * m_reveal);
+        const int visible = qRound((shownWidth() - markBox()) * m_reveal);
         const int full = stripWidth() - markBox();
         const auto mirrored = [&nameRect, rtl](QRect r) {
             if (rtl) {
@@ -383,7 +417,7 @@ namespace Qafl::Shell
         };
         painter.save();
         painter.setClipRect(mirrored(QRect(0, 0, visible, nameRect.height())));
-        painter.setOpacity(std::clamp((m_reveal - 0.35) / 0.4, 0.0, 1.0));
+        painter.setOpacity(std::clamp((std::min(m_reveal, m_changed) - 0.35) / 0.4, 0.0, 1.0));
         const int alignment = QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter)
                               | Qt::TextSingleLine;
 
@@ -418,7 +452,11 @@ namespace Qafl::Shell
             if (m_slide) {
                 m_slide->stop();
             }
+            if (m_change) {
+                m_change->stop();
+            }
             m_leave->stop();
+            m_changed = 1.0;
             m_reveal = 0.0;
             m_leaving = false;
             m_message = {};

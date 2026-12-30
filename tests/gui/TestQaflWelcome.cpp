@@ -686,16 +686,15 @@ private slots:
 #endif
         QVERIFY(tabs->closeDatabaseTab(0));
 
-        // Genuine filesystem / unreadable-file errors must stay intact (not replaced with wrong-password copy).
+        // A file that is away has nothing to do with the password.
         {
             DatabaseOpenWidget missingOpen;
             missingOpen.load(m_configDir.filePath("does-not-exist.kdbx"));
             missingOpen.show();
-            passwordEdit(&missingOpen)->setText("some-password");
-            missingOpen.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-            auto message = missingOpen.findChild<MessageWidget*>("messageWidget");
-            QVERIFY(message && message->isVisible());
-            QVERIFY(!message->text().contains(QStringLiteral("That password didn't unlock")));
+            auto* trouble = missingOpen.findChild<QWidget*>("qaflDoorTrouble");
+            QVERIFY(trouble && trouble->isVisible());
+            QVERIFY(trouble->accessibleName().contains("does-not-exist.kdbx"));
+            QVERIFY(!passwordEdit(&missingOpen)->isVisible());
         }
 
         // Arabic RTL unlock: calm wrong-password copy and explicit Close localization.
@@ -957,16 +956,16 @@ private slots:
             pending = nullptr;
             done(QuickUnlockInterface::Outcome::Success, {});
         }
-        auto* message = open->findChild<MessageWidget*>("messageWidget");
-        QVERIFY(message);
-        QTRY_VERIFY(message->isVisible() && message->text().contains(QStringLiteral("hello-vault.kdbx")));
+        auto* trouble = open->findChild<QWidget*>("qaflDoorTrouble");
+        QVERIFY(trouble);
+        QTRY_VERIFY(trouble->isVisible() && trouble->accessibleName().contains(QStringLiteral("hello-vault.kdbx")));
         QVERIFY(hello->hasKey(uuid));
-        // After any failed attempt the password field returns, with Windows Hello still offered inside it.
+        // The drive is back, and so is the door, with Windows Hello still on offer.
+        QVERIFY(QFile::rename(awayPath, vaultPath));
+        QTRY_VERIFY(!trouble->isVisible());
         auto* helloAction = open->findChild<QAction*>("qaflUnlockHelloAction");
         QVERIFY(helloAction);
         QVERIFY(helloAction->isVisible());
-        QVERIFY(enterComponent->isVisible());
-        QVERIFY(QFile::rename(awayPath, vaultPath));
 
         if (!open->isQuickUnlockPromptActive() && usePassword->isEnabled()) {
             usePassword->click();
@@ -1047,9 +1046,12 @@ private slots:
         auto create = state->findChild<QPushButton*>("qaflEmptyCreate");
         auto import = state->findChild<QPushButton*>("qaflEmptyImport");
         auto clear = state->findChild<QPushButton*>("qaflEmptyClearSearch");
-        auto message = state->findChild<QLabel*>("qaflEmptyMessage");
+        auto add = state->findChild<QPushButton*>("qaflEmptyAdd");
+        auto title = state->findChild<QLabel*>("qaflEmptyPlaceTitle");
         QTRY_VERIFY(state->isVisible());
+        QCOMPARE(title->text(), QString("Nothing in the vault yet"));
         QVERIFY(create->isVisible() && import->isVisible());
+        QVERIFY(!add->isVisible() && !clear->isVisible());
         QSignalSpy imported(window->findChild<QAction*>("actionImport"), &QAction::triggered);
         QTest::mouseClick(import, Qt::LeftButton);
         QCOMPARE(imported.count(), 1);
@@ -1076,14 +1078,15 @@ private slots:
         entry->setUuid(QUuid::createUuid());
         entry->setTitle("Example bank");
         entry->setGroup(group);
-        QTRY_COMPARE(message->text(), QString("No items in this group"));
-        QVERIFY(!create->isVisible() && !import->isVisible());
+        widget->groupView()->setCurrentGroup(root);
+        QTRY_COMPARE(title->text(), QString("This folder is empty"));
+        QVERIFY(!create->isVisible() && !import->isVisible() && add->isVisible());
         widget->groupView()->setCurrentGroup(group);
         QTRY_VERIFY(!state->isVisible());
         widget->search("unknown <b> account");
         QTRY_VERIFY(state->isVisible());
-        QCOMPARE(message->text(), QStringLiteral("No matches for “unknown <b> account”"));
-        QCOMPARE(message->textFormat(), Qt::PlainText);
+        QCOMPARE(title->text(), QStringLiteral("No matches for “unknown <b> account”"));
+        QCOMPARE(title->textFormat(), Qt::PlainText);
         QVERIFY(!create->isVisible() && !import->isVisible());
         QVERIFY(clear && clear->isVisible());
         QTest::keyClick(clear, Qt::Key_Space);

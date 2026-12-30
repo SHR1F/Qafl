@@ -197,11 +197,11 @@ namespace Qafl::Quick
             auto rect = space.adjusted(sideRoom(), s(18), -sideRoom(), 0);
             painter->setFont(Type::subtitle());
             painter->setPen(QColor(colors.textPrimary));
-            painter->drawText(rect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, row.title);
+            Painter::drawWrapped(painter, rect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, row.title);
             rect.adjust(0, wrappedHeight(Type::subtitle(), row.title, rect.width()) + s(6), 0, 0);
             painter->setFont(Type::caption());
             painter->setPen(QColor(colors.textSecondary));
-            painter->drawText(rect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, row.detail);
+            Painter::drawWrapped(painter, rect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, row.detail);
         }
 
         void paintRow(QPainter* painter,

@@ -23,44 +23,55 @@
 #include "cloud/CloudSyncTypes.h"
 #endif
 
+#include <QSharedPointer>
 #include <QString>
 
+class Database;
+class DatabaseWidget;
 class NewDatabaseWizard;
-class NewDatabaseWizardPage;
 
+// A new vault in two steps: its name and its place, then the one password to remember.
 namespace Qafl::NewVault
 {
-#ifdef KPXC_FEATURE_NETWORK
+    // What was chosen besides what the vault itself holds.
     struct CreationIntent
     {
-        Qafl::Cloud::StorageMode storageMode = Qafl::Cloud::StorageMode::LocalOnly;
-        Qafl::Cloud::ProviderType provider = Qafl::Cloud::ProviderType::None;
+        QString localDirectory; // empty in the classic look, which asks for a file when the vault is saved
+        bool keepAtOnce = false; // written while the window is still there, and not after something is merged in
+        bool kept = false; // it is written, and in its place
+        QString problem; // why not, or why its sync did not start
+
+#ifdef KPXC_FEATURE_NETWORK
+        Cloud::StorageMode storageMode = Cloud::StorageMode::LocalOnly;
+        Cloud::ProviderType provider = Cloud::ProviderType::None;
         QString displayProvider;
-        QString localDirectory;
         QString remoteUrl;
         QString username;
         QString customClientId;
         bool allowInsecureLanHttp = false;
-        Qafl::Cloud::OAuthTokenSet tokens;
+        Cloud::OAuthTokenSet tokens;
         bool hasTokens = false;
-
-        bool isCloudBacked() const
-        {
-            return storageMode != Qafl::Cloud::StorageMode::LocalOnly
-                   && provider != Qafl::Cloud::ProviderType::None;
-        }
+#endif
+        bool isCloudBacked() const;
     };
 
-    // Extracts the storage/cloud intent selected on Step 1 before the wizard is destroyed.
-    CreationIntent extractCreationIntent(NewDatabaseWizard* wizard);
-
-    // Builds a sanitized, collision-safe .kdbx file path inside `directory` from `vaultName`.
+    // A file name inside `directory` that is not taken yet.
     QString buildUniqueVaultPath(const QString& directory, const QString& vaultName);
-#endif
 
-    // Presents the pages as three calm steps (name, security, master password with automatic backups). Page order and
-    // navigation stay exactly upstream; only the look of each page changes.
+    // Writes the vault to the place that was chosen and starts its sync. The intent says how that went.
+    void keep(const QSharedPointer<Database>& vault, CreationIntent& intent);
+
     void install(NewDatabaseWizard* wizard);
+    // Where the choices of this window go.
+    void follow(NewDatabaseWizard* wizard, CreationIntent* intent);
+
+    // The window's own turns: before a page shows, before it is left, and once all of it is said.
+    void begin(NewDatabaseWizard* wizard, int page, const QSharedPointer<Database>& vault);
+    bool mayLeave(NewDatabaseWizard* wizard, int page);
+    void finish(NewDatabaseWizard* wizard, int page, const QSharedPointer<Database>& vault);
+
+    // "Your vault is ready", with what is worth doing now.
+    void showReady(DatabaseWidget* vault, const CreationIntent& intent);
 } // namespace Qafl::NewVault
 
 #endif // QAFL_NEWVAULT_H

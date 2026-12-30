@@ -31,12 +31,10 @@ class Database;
 class DatabaseWidget;
 class DatabaseWidgetStateSync;
 class DatabaseOpenWidget;
-#ifdef KPXC_FEATURE_NETWORK
-namespace Qafl::NewVault
+namespace Qafl::NewVault // QAFL-HOOK: where a new vault is kept
 {
     struct CreationIntent;
 }
-#endif
 
 class DatabaseTabWidget : public QTabWidget
 {
@@ -123,14 +121,8 @@ private slots:
     void updateLastDatabases();
 
 private:
-#ifdef KPXC_FEATURE_NETWORK
-    QSharedPointer<Database> execNewDatabaseWizard(Qafl::NewVault::CreationIntent* intentOut = nullptr);
-    DatabaseWidget* finalizeNewDatabase(const QSharedPointer<Database>& db,
-                                        const Qafl::NewVault::CreationIntent* intent = nullptr);
-#else
-    QSharedPointer<Database> execNewDatabaseWizard();
-    DatabaseWidget* finalizeNewDatabase(const QSharedPointer<Database>& db);
-#endif
+    QSharedPointer<Database> execNewDatabaseWizard(Qafl::NewVault::CreationIntent* intent = nullptr);
+    DatabaseWidget* finalizeNewDatabase(const QSharedPointer<Database>& db, Qafl::NewVault::CreationIntent& intent);
     void updateLastDatabases(const QSharedPointer<Database>& database);
     bool warnOnExport();
     void displayUnlockDialog();

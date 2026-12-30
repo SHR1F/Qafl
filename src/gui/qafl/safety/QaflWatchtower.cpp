@@ -11,6 +11,7 @@
 #include "gui/qafl/safety/QaflSafetyPins.h"
 #include "gui/qafl/safety/QaflWatchtower_p.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/qafl/shell/QaflUndo.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflShell.h"
 #include "gui/styles/qafl/QaflEmptyPlace.h"
@@ -708,7 +709,7 @@ namespace Qafl::Watchtower
     void Widget::leaveOut(Entry* entry)
     {
         entry->setExcludeFromReports(true);
-        Motion::showActionToast(this, Text::tr("Left out of Safety"), Text::tr("Undo"), [entry = QPointer<Entry>(entry)] {
+        Undo::offer(this, Text::tr("Left out of Safety"), [entry = QPointer<Entry>(entry)] {
             if (entry) {
                 entry->setExcludeFromReports(false);
             }

@@ -15,6 +15,7 @@
 #include "gui/styles/qafl/QaflMark.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflSheet.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTokens.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -561,6 +562,15 @@ namespace Qafl::Door
                 painter.setOpacity(LatticeOpacity);
                 painter.drawPixmap(0, 0, wood);
             }
+        }
+        if (const auto* sheet = window(); Sheet::isDressed(sheet)) { // the small door on its own, with round corners
+            QBrush wood(m_background);
+            painter.save();
+            painter.setClipRegion(exposed);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.fillPath(Sheet::shapeInside(this), wood);
+            painter.restore();
+            return;
         }
         for (const QRect& part : exposed) {
             painter.drawPixmap(QRectF(part), m_background, QRectF(QPointF(part.topLeft()) * ratio, QSizeF(part.size()) * ratio));

@@ -230,11 +230,11 @@ namespace Qafl::Updater
         static UpdateDialog* openForRelease(QWidget* parent, const ReleaseInfo& info);
 
     protected:
-        void changeEvent(QEvent* event) override;
         void reject() override;
 
     private:
-        void applyPalette();
+        void say(const QString& text);
+        void showNotes(const ReleaseInfo& info);
         void startUpdateDownload();
         void onDownloadProgress(qint64 received, qint64 total);
         void onVerifyingChecksum();
@@ -246,11 +246,8 @@ namespace Qafl::Updater
         ReleaseInfo m_release;
         bool m_unverifiedUpdate = false;
         bool m_downloading = false;
-        bool m_applyingPalette = false;
         QElapsedTimer m_downloadTimer;
 
-        QLabel* m_iconLabel = nullptr;
-        QLabel* m_titleLabel = nullptr;
         QLabel* m_versionLabel = nullptr;
         QTextBrowser* m_notesView = nullptr;
         QLabel* m_statusLabel = nullptr;

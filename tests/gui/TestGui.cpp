@@ -566,7 +566,7 @@ void TestGui::testOpenRemoteDatabase()
                        QTest::keyClick(passwordEdit, Qt::Key_Enter););
 
     // remote database has been opened
-    QTRY_COMPARE(m_tabWidget->tabText(m_tabWidget->currentIndex()), QString("SyncDatabase [Temporary]"));
+    QTRY_COMPARE(m_tabWidget->tabText(m_tabWidget->currentIndex()), QString("SyncDatabase (temporary)"));
 }
 
 void TestGui::testAutoreloadDatabase()
@@ -838,7 +838,7 @@ void TestGui::testSearchEditEntry()
 
     // Check the path in header is "parent-group > entry"
     QCOMPARE(m_dbWidget->findChild<EditEntryWidget*>("editEntryWidget")->findChild<QLabel*>("headerLabel")->text(),
-             QStringLiteral("Good \u2022 Doggy \u2022 Edit entry"));
+             QStringLiteral("Good \u2022 Doggy \u2022 Edit item"));
 }
 
 void TestGui::testAddEntry()

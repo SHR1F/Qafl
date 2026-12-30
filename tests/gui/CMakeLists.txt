@@ -132,5 +132,18 @@ add_unit_test(NAME testqaflitemview SOURCES TestQaflItemView.cpp LIBS ${TEST_LIB
 # Qafl: Settings audit. Changes every setting and checks it is kept after closing Settings and after a restart.
 add_unit_test(NAME testqaflsettingsaudit SOURCES TestQaflSettingsAudit.cpp LIBS ${TEST_LIBRARIES})
 
+# Qafl: every small window and question, for their shape and their pictures.
+add_unit_test(NAME testqaflwindows SOURCES TestQaflWindows.cpp LIBS ${TEST_LIBRARIES})
+
+# Qafl: a folder in its own small window.
+add_unit_test(NAME testqaflfolder SOURCES TestQaflFolder.cpp LIBS ${TEST_LIBRARIES})
+
+# Qafl: a pasted message sorted into fields.
+add_unit_test(NAME testqaflpaste SOURCES TestQaflPaste.cpp LIBS ${TEST_LIBRARIES})
+
+# Qafl: taking a delete back.
+add_unit_test(NAME testqaflundo SOURCES TestQaflUndo.cpp LIBS ${TEST_LIBRARIES})
+add_unit_test(NAME testqafldoortrouble SOURCES TestQaflDoorTrouble.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: a vault whose file is away or damaged
+
 # Qafl: design capture tool for the desktop audits. Skips unless QAFL_SCREENS_OUT is set.
 add_unit_test(NAME testqaflscreens SOURCES TestQaflScreens.cpp LIBS ${TEST_LIBRARIES})

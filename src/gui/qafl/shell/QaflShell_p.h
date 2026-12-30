@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-
 #ifndef QAFL_SHELL_P_H
 #define QAFL_SHELL_P_H
 
@@ -13,7 +12,6 @@
 #ifdef KPXC_FEATURE_BROWSER
 #include "browser/BrowserService.h"
 #include "browser/BrowserSettings.h"
-#include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #endif
 #include "gui/qafl/entry/QaflQrScanner.h"
@@ -918,6 +916,41 @@ namespace Qafl::Shell
             }
         };
 
+        // A list, a table or a scroll bar fills its whole rectangle. This lies over one corner of it and keeps
+        // the sheet round.
+        class SheetCorner final : public QWidget
+        {
+        public:
+            SheetCorner(QWidget* sheet, Qt::Corner corner)
+                : QWidget(sheet)
+                , m_corner(corner)
+            {
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+                setAttribute(Qt::WA_NoSystemBackground);
+            }
+
+            void place()
+            {
+                const int side = Metrics::s(Metrics::RadiusSheet);
+                const auto* sheet = parentWidget();
+                const bool right = m_corner == Qt::TopRightCorner || m_corner == Qt::BottomRightCorner;
+                const bool bottom = m_corner == Qt::BottomLeftCorner || m_corner == Qt::BottomRightCorner;
+                setGeometry(right ? sheet->width() - side : 0, bottom ? sheet->height() - side : 0, side, side);
+                raise();
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.translate(-pos());
+                Painter::clearSheetCorner(painter, QRectF(parentWidget()->rect()));
+            }
+
+        private:
+            const Qt::Corner m_corner;
+        };
+
         // The one surface that the whole page stands on. While the list and an open item share the page, only
         // the item has a surface (Layout's detail sheet) and the list stands on the window itself.
         class SheetFrame final : public QFrame
@@ -930,30 +963,77 @@ namespace Qafl::Shell
                 setFrameShape(QFrame::NoFrame);
                 installThemeRefresh(this, [this] {
                     applyPalette();
-                    update();
+                    refresh();
                 });
                 applyPalette();
+                for (const auto corner :
+                     {Qt::TopLeftCorner, Qt::TopRightCorner, Qt::BottomLeftCorner, Qt::BottomRightCorner}) {
+                    m_corners.append(new SheetCorner(this, corner));
+                }
             }
 
             void follow(QStackedWidget* pages)
             {
                 m_pages = pages;
-                connect(pages, &QStackedWidget::currentChanged, this, [this] { update(); });
+                connect(pages, &QStackedWidget::currentChanged, this, &SheetFrame::watchPage);
+                watchPage();
+            }
+
+            void refresh()
+            {
+                for (auto* corner : std::as_const(m_corners)) {
+                    corner->setVisible(isSheet());
+                    corner->place();
+                    corner->update();
+                }
+                update();
             }
 
         protected:
+            // The page that shows takes the sheet away, or gives it back.
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::DynamicPropertyChange
+                    && static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName() == "qaflNoSheet") {
+                    refresh();
+                }
+                return QFrame::eventFilter(watched, event);
+            }
+
             void paintEvent(QPaintEvent*) override
             {
-                const auto* page = m_pages ? m_pages->currentWidget() : nullptr;
-                if (!isActive() || (page && page->property("qaflNoSheet").toBool())) {
-                    return;
+                if (isSheet()) {
+                    QPainter painter(this);
+                    Painter::drawSheet(painter, QRectF(rect()));
                 }
-                QPainter painter(this);
-                Painter::drawSheet(painter, QRectF(rect()));
+            }
+
+            void resizeEvent(QResizeEvent* event) override
+            {
+                QFrame::resizeEvent(event);
+                for (auto* corner : std::as_const(m_corners)) {
+                    corner->place();
+                }
             }
 
         private:
             QPointer<QStackedWidget> m_pages;
+            QList<SheetCorner*> m_corners;
+
+            void watchPage()
+            {
+                if (auto* page = m_pages->currentWidget()) {
+                    page->removeEventFilter(this);
+                    page->installEventFilter(this);
+                }
+                refresh();
+            }
+
+            bool isSheet() const
+            {
+                const auto* page = m_pages ? m_pages->currentWidget() : nullptr;
+                return isActive() && !(page && page->property("qaflNoSheet").toBool());
+            }
 
             void applyPalette()
             {
@@ -1392,14 +1472,6 @@ namespace Qafl::Shell
 
             void rebuildPinnedSearches();
 
-            QWidget* createBrowserPlaceholder(QWidget* parent, QAction* settingsAction);
-
-            void setBrowserHubWidget(QWidget* hubWidget);
-
-            bool isBrowserHubVisible() const;
-
-            void showBrowserHub();
-
             void setRailCollapsed(bool collapsed);
             void applyResponsiveCollapse();
 
@@ -1431,7 +1503,6 @@ namespace Qafl::Shell
 
             void bindSafetyAnalysis();
 
-
             void onDatabaseUnlocked();
 
             void setSafetyAttention(int count);
@@ -1440,7 +1511,7 @@ namespace Qafl::Shell
 
             void dismissSafetyReturn();
 
-            void openBackupSettings(QAction* settingsAction);
+            void openSettings(QAction* settingsAction, const QString& section, const char* choice = nullptr);
 
             void showVault();
             // True only while showVault() fills the list: its first item must not open by itself then.
@@ -1522,9 +1593,6 @@ namespace Qafl::Shell
             Home::Widget* m_homePage = nullptr;
             Watchtower::Widget* m_safetyPage = nullptr;
             Codes::Page* m_codesPage = nullptr; // made when it is first opened
-            QWidget* m_browserPageHost = nullptr;
-            QWidget* m_browserPlaceholder = nullptr;
-            QPointer<QWidget> m_browserHubWidget;
             QPointer<Watchtower::Analysis> m_safetyAnalysis;
             QWidget* m_returnBar = nullptr;
             QLabel* m_returnContext = nullptr;

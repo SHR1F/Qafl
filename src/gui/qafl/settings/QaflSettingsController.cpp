@@ -211,15 +211,6 @@ namespace Qafl::SettingsPages
                 connect(&Settings::changes(), &Settings::Changes::accentChanged, this, [this] { syncAccentState(); });
             }
 
-            void SettingsController::openBackups()
-            {
-                ensurePagesBuilt();
-                openSectionById(QStringLiteral("saving"));
-                if (auto* choice = m_stack->findChild<QComboBox*>(QStringLiteral("qaflBacksUpPick"))) {
-                    choice->setFocus(Qt::OtherFocusReason);
-                }
-            }
-
             void SettingsController::openSectionById(const QString& sectionId)
             {
                 ensurePagesBuilt();

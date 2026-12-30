@@ -169,7 +169,6 @@ namespace Qafl::SettingsPages
     void applyTabOrder(const QVector<QWidget*>& order, bool includeHidden = false);
 
     void install(ApplicationSettingsWidget* settings);
-    void openGeneralBackups(ApplicationSettingsWidget* settings);
     void openSection(ApplicationSettingsWidget* settings, const QString& sectionId);
     QFrame* cloudSyncSlot(ApplicationSettingsWidget* settings);
 } // namespace Qafl::SettingsPages
