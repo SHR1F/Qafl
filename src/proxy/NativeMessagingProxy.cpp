@@ -75,7 +75,8 @@ void NativeMessagingProxy::setupStandardInput()
                     emit stdinMessage(msg);
                 }
             }
-            QThread::msleep(100);
+            // QAFL-HOOK: peek() already waits for the next message. Sleeping here made every
+            // request that followed another one wait 100 ms, and a menu asks several.
         }
         QCoreApplication::quit();
     });
@@ -106,14 +107,14 @@ void NativeMessagingProxy::setupLocalSocket()
 
 void NativeMessagingProxy::transferSocketMessage()
 {
-    auto msg = m_localSocket->readAll();
-    if (!msg.isEmpty()) {
+    // QAFL-HOOK: one frame for each message, also when they arrive together or in parts.
+    for (const auto& msg : m_replies.add(m_localSocket->readAll())) {
         // Explicitly write the message length as 1 byte chunks
         uint len = msg.size();
         std::cout.write(reinterpret_cast<char*>(&len), sizeof(len));
 
         // Write the message and flush the stream
-        std::cout << msg.toStdString() << std::flush;
+        std::cout.write(msg.constData(), msg.size()).flush();
     }
 }
 
