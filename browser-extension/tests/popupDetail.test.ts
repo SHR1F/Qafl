@@ -1,13 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  entry,
-  fakeBackground,
-  installChrome,
-  mountPopupDom,
-  unlockedSession,
-} from './popupHarness';
+import { entry, fakeBackground, installChrome, mountPopupDom, unlockedSession, said } from './popupHarness';
 
 const alice = entry('uuid-alice', {
   title: 'Example',
@@ -47,6 +41,9 @@ beforeAll(async () => {
   close = installed.close;
   writeText = installed.writeText;
   await import('../src/popup/popup');
+  await vi.waitFor(() => expect(document.querySelector('.site-code')?.textContent).toBe('123 456'));
+  // The card already shows the code; its details open beside the list.
+  document.querySelector<HTMLButtonElement>('.site-card-details')!.click();
   await vi.waitFor(() => expect(document.querySelector('.detail-code')?.textContent).toBe('123 456'));
 });
 
@@ -54,27 +51,27 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('popup right-pane detail view', () => {
+describe('an item in the wide popup', () => {
   it('renders from memory on open and fetches only OTP lazily (never password or notes)', () => {
     const detail = document.querySelector<HTMLElement>('#popup-detail')!;
-    expect(detail.querySelector('.detail-breadcrumb')?.textContent).toBe('Work');
-    expect(detail.querySelector('.detail-fill')?.textContent).toBe('Autofill');
+    expect(detail.querySelector('.detail-facts')?.textContent).toBe('In Work');
+    expect(detail.querySelector('.detail-fill')?.textContent).toBe('Fill this page');
+    expect(document.querySelectorAll('#popup-shell button.primary')).toHaveLength(1);
     expect(detail.querySelector('.detail-title')?.textContent).toBe('Example');
     expect(detail.querySelector('.detail-host')?.textContent).toBe('example.com');
     expect(detail.querySelector('[data-field="username"]')?.textContent).toContain('alice@example.com');
     expect(detail.querySelector('.detail-password')?.textContent).not.toContain('K9#mP2');
     expect(detail.querySelector('.detail-code')?.textContent).toBe('123 456');
-    expect(detail.querySelector('.detail-website')?.textContent).toBe('example.com');
 
     const ring = detail.querySelector<SVGSVGElement>('svg.ring-detail')!;
-    expect(ring.getAttribute('width')).toBe('16');
+    expect(ring.getAttribute('width')).toBe('18');
     expect(ring.dataset.warning).toBe('true');
-    expect(ring.getAttribute('aria-label')).toContain('1s');
+    expect(ring.getAttribute('aria-label')).toContain('1 second');
 
     // Only TOTP was requested on render; password and notes stayed untouched.
-    expect(fake.calls('secrets')).toEqual([
-      { type: 'secrets', uuid: 'uuid-alice', fields: ['totp'] },
-    ]);
+    const asked = fake.calls('secrets');
+    expect(asked.length).toBeGreaterThan(0);
+    for (const call of asked) expect(call).toEqual({ type: 'secrets', uuid: 'uuid-alice', fields: ['totp'] });
     const notes = detail.querySelector<HTMLDetailsElement>('.detail-notes-box')!;
     expect(notes.open).toBe(false);
     expect(notes.textContent).not.toContain('fixture note');
@@ -82,7 +79,7 @@ describe('popup right-pane detail view', () => {
 
   it('reveals password lazily on eye toggle with semantic strength and re-masks it', async () => {
     const reveal = document.querySelector<HTMLButtonElement>('.detail-reveal')!;
-    expect(reveal.getAttribute('aria-label')).toBe('Reveal password');
+    expect(reveal.getAttribute('aria-label')).toBe('Show password');
     reveal.click();
     await vi.waitFor(() =>
       expect(document.querySelector('.detail-password')?.textContent).toBe('K9#mP2!vX7$qR4&nL8'),
@@ -105,20 +102,19 @@ describe('popup right-pane detail view', () => {
     await vi.waitFor(() => expect(document.querySelector('.detail-notes-copy')?.textContent).toContain('fixture note'));
     document.querySelector<HTMLButtonElement>('.detail-notes-copy')!.click();
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('fixture note'));
+    await vi.waitFor(() => expect(said()).toBe('Notes copied, clears in 30 seconds'));
 
     notes.open = false;
     notes.dispatchEvent(new Event('toggle'));
     expect(notes.textContent).not.toContain('fixture note');
   });
 
-  it('copies username, password and code with Copied toast and website copy', async () => {
+  it('a press on a value copies it, and the logo says which', async () => {
     document.querySelector<HTMLButtonElement>('[data-field="username"]')!.click();
     await vi.waitFor(() =>
       expect(fake.calls('copy')).toContainEqual({ type: 'copy', uuid: 'uuid-alice', field: 'username' }),
     );
-    await vi.waitFor(() =>
-      expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied · clears in 30s'),
-    );
+    await vi.waitFor(() => expect(said()).toBe('Username copied, clears in 30 seconds'));
 
     document.querySelector<HTMLButtonElement>('[data-field="password"]')!.click();
     await vi.waitFor(() =>
@@ -131,17 +127,17 @@ describe('popup right-pane detail view', () => {
     );
 
     writeText.mockClear();
-    document.querySelector<HTMLButtonElement>('.detail-row-copy-btn')!.click();
+    document.querySelector<HTMLButtonElement>('.detail-copy-website')!.click();
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('https://example.com/sign-in'));
-    expect(document.querySelector('#popup-toast')?.textContent).toBe('Website copied');
+    await vi.waitFor(() => expect(said()).toBe('Website copied'));
   });
 
   it('refreshes the one-time code through secrets when the countdown reaches zero', async () => {
     nextTotp = { totp: '123456', totpPeriod: 30, totpRemaining: 1 };
     vi.useFakeTimers();
     // Re-mount detail so its countdown interval runs under fake timers.
-    document.querySelector<HTMLButtonElement>('#open-generator')!.click();
-    document.querySelector<HTMLButtonElement>('#open-generator')!.click();
+    document.querySelector<HTMLButtonElement>('#popup-back')!.click();
+    document.querySelector<HTMLButtonElement>('.site-card-details')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector('.detail-code')?.textContent).toBe('123 456');
     expect(document.querySelector<SVGSVGElement>('svg.ring-detail')?.dataset.warning).toBe('true');
@@ -154,24 +150,19 @@ describe('popup right-pane detail view', () => {
     expect(document.querySelector<SVGSVGElement>('svg.ring-detail')?.dataset.warning).toBe('false');
   });
 
-  it('exposes Open in Qafl, Copy website and Edit in Qafl in the 3-dot menu', async () => {
-    const trigger = document.querySelector<HTMLButtonElement>('#detail-menu-btn')!;
-    trigger.click();
-    const menu = document.querySelector<HTMLElement>('#detail-menu')!;
-    expect(menu.hidden).toBe(false);
-    const items = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-    expect(items.map(b => b.textContent)).toEqual(['Open in Qafl', 'Copy website', 'Edit in Qafl']);
-
-    document.querySelector<HTMLButtonElement>('#detail-open-qafl')!.click();
+  it('opens the item in the Qafl app from the pencil, with no menu in between', async () => {
+    expect(document.querySelector('#popup-detail [role="menu"]')).toBeNull();
+    const edit = document.querySelector<HTMLButtonElement>('#detail-open-qafl')!;
+    expect(edit.getAttribute('aria-label')).toBe('Open in Qafl');
+    edit.click();
     await vi.waitFor(() =>
       expect(fake.calls('openInQafl')).toContainEqual({ type: 'openInQafl', uuid: 'uuid-alice' }),
     );
   });
 
-  it('fills with the Autofill outline button and closes', async () => {
+  it('fills with its one green button and closes', async () => {
     close.mockClear();
     const fill = document.querySelector<HTMLButtonElement>('.detail-fill')!;
-    expect(fill.textContent).toBe('Autofill');
     fill.click();
     await vi.waitFor(() =>
       expect(fake.calls('fillTab')).toContainEqual({ type: 'fillTab', tabId: 7, uuid: 'uuid-alice', kind: 'login' }),

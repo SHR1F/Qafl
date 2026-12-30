@@ -204,3 +204,82 @@ export function codeCells(code: string): (HTMLElement | string)[] {
     return cell;
   });
 }
+
+/** A cubic-bezier curve as a function, for the one motion that is drawn frame by frame. */
+export function bezier(x1: number, y1: number, x2: number, y2: number): (x: number) => number {
+  const point = (a: number, b: number, u: number) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  return x => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let low = 0;
+    let high = 1;
+    for (let step = 0; step < 24; step++) {
+      const middle = (low + high) / 2;
+      if (point(x1, x2, middle) < x) low = middle;
+      else high = middle;
+    }
+    return point(y1, y2, (low + high) / 2);
+  };
+}
+
+const rise = bezier(.2, .9, .25, 1);
+const fall = bezier(.5, 0, .9, .5);
+const slide = bezier(.4, 0, .1, 1);
+
+/** How long the opening takes, from the answer to the logo at rest. */
+export const OPENING = 520;
+
+export interface DoorFrame {
+  /** Heights of the right and the left pin, in the logo's units. */
+  right: number;
+  left: number;
+  /** 0 over the pins, 1 gone. */
+  bolt: number;
+  /** 0 a door that covers everything, 1 the logo. */
+  fold: number;
+}
+
+/** The vault opens, `at` ms in: pins up (0 to 160), bolt out (60 to 280), the door folds (200 to 520), pins home. */
+export function openingFrame(at: number): DoorFrame {
+  const part = (start: number, length: number) => Math.max(0, Math.min(1, (at - start) / length));
+  const pin = (up: number, down: number) => {
+    if (at < down) return RISE.open * rise(part(up, TIMES.pinRise));
+    const since = at - down;
+    if (since < 120) return RISE.open * (1 - fall(since / 120));
+    if (since >= TIMES.pinFall) return 0;
+    const bounce = (since - 120) / (TIMES.pinFall - 120);
+    return RISE.open * REBOUND * 4 * bounce * (1 - bounce);
+  };
+  return {
+    right: pin(0, 280),
+    left: pin(TIMES.pinGap, 280 + TIMES.pinGap),
+    bolt: slide(part(60, TIMES.boltDoor)),
+    fold: slide(part(200, TIMES.door)),
+  };
+}
+
+/**
+ * Locking (400 ms): the door already covers everything. The bolt slides in and the pins, still
+ * up, fall into it.
+ */
+export function lockMoment(lock: SVGSVGElement): void {
+  endMotion(lock);
+  if (motionOff()) return;
+  const total = 400;
+  const bolt = lock.querySelector('.mark-bolt');
+  const travel = lock.style.getPropertyValue('--bolt-travel') || '160px';
+  if (bolt) {
+    play(lock, bolt, [
+      { transform: `translateX(${travel})`, easing: CURVES.slide },
+      { transform: 'translateX(0)' },
+    ], { duration: TIMES.boltDoor });
+  }
+  pinsOf(lock).forEach((pin, index) => {
+    const start = 160 + index * TIMES.pinGap;
+    play(lock, pin, [
+      { transform: up(RISE.open), offset: 0 },
+      ...fallFrames(RISE.open, start, total),
+      ...(start + TIMES.pinFall < total ? [{ transform: up(0), offset: 1 }] : []),
+    ], { duration: total });
+  });
+}

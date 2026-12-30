@@ -9,34 +9,37 @@
   <link rel="stylesheet" href="popup.css">
   <script type="module" src="popup.js"></script>
 </head>
-<body data-state="loading">
+<body data-state="loading" data-layout="small" data-view="home">
   <div id="popup-shell" class="popup-shell">
     <header id="popup-header">
-      <span id="popup-mark" class="popup-mark" aria-hidden="true"></span>
+      <div id="island" class="island">
+        <button id="popup-mark" type="button" class="island-mark"></button>
+        <button id="open-qafl" type="button" class="island-name"></button>
+        <span id="popup-toast" class="island-text" role="status" aria-live="polite" hidden></span>
+        <span id="island-count" class="island-count" aria-hidden="true" hidden></span>
+      </div>
+      <div class="header-actions">
+        <button id="open-generator" type="button" class="ghost icon-button" aria-pressed="false"></button>
+        <button id="new-item" type="button" class="ghost icon-button" aria-pressed="false"></button>
+        <button id="open-settings" type="button" class="ghost icon-button"></button>
+      </div>
+    </header>
+    <div id="search-row" class="search-row">
+      <button id="popup-back" type="button" class="ghost icon-button" hidden></button>
       <div class="search-box">
         <span id="search-icon" class="search-icon" aria-hidden="true"></span>
         <input id="popup-search" type="search" autocomplete="off" spellcheck="false">
         <kbd id="search-kbd" class="search-kbd" aria-hidden="true">/</kbd>
         <button id="search-clear" type="button" class="search-clear" tabindex="-1" hidden></button>
       </div>
-      <div class="header-actions">
-        <button id="open-generator" type="button" class="header-icon-btn" aria-pressed="false"></button>
-        <button id="new-item" type="button" class="header-add-btn"></button>
-        <div class="menu-anchor">
-          <button id="header-menu-btn" type="button" class="header-icon-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="header-menu"></button>
-          <div id="header-menu" class="popover-menu" role="menu" hidden></div>
-        </div>
-      </div>
-    </header>
+      <span id="enter-hint" class="visually-hidden"></span>
+    </div>
     <div id="popup-notice" hidden></div>
     <main id="popup-body">
-      <aside id="popup-list-pane">
-        <div id="popup-list"></div>
-      </aside>
-      <section id="popup-detail"></section>
+      <div id="popup-list-pane"><div id="popup-list"></div></div>
+      <section id="popup-detail" hidden></section>
     </main>
   </div>
   <section id="popup-state" class="popup-state" hidden></section>
-  <div id="popup-toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

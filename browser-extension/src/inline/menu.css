@@ -109,3 +109,5 @@ input.search-input:not([type="range"]):not([type="checkbox"]) {
 .footer-action span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #status { padding: 5px 10px 4px; font-size: var(--text-sm); color: var(--text-secondary); }
 #status:empty { display: none; }
+
+.other-layout { margin: 0; padding: 4px 12px; color: var(--text-secondary); font-size: var(--text-sm); text-wrap: pretty; }

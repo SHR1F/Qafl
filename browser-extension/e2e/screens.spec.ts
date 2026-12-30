@@ -24,8 +24,10 @@ import { e2eDir, readState } from './state';
 
 /**
  * Pictures of every extension surface in light, dark, Arabic and Arabic in
- * the dark, for design review: the popup (home, an entry, the generator,
- * settings, locked, not connected, not paired, empty, keyboard focus), the
+ * the dark, for design review: the popup (this page's login, two accounts,
+ * nothing saved, off the web, an item, search, no results, site options, a new
+ * login, the generator, a copied password, locked, waiting for the app, not
+ * running, not connected, an empty vault, keyboard focus), the
  * options page, the inline menu (logins, search, a strong password, a
  * one-time code, a login of another site, a frame from another site, the
  * account of step two, nothing saved, locked, Qafl not running, keyboard
@@ -61,7 +63,7 @@ async function dress(page: Page, look: Look): Promise<void> {
 }
 
 /** A popup state the fake host cannot reach on its own, set by rewriting the background's replies. */
-type PopupState = 'live' | 'disconnected' | 'unassociated' | 'empty';
+type PopupState = 'live' | 'disconnected' | 'unassociated' | 'empty' | 'waiting';
 
 async function forceState(page: Page, state: PopupState): Promise<void> {
   if (state === 'live') return;
@@ -72,17 +74,18 @@ async function forceState(page: Page, state: PopupState): Promise<void> {
     const send = runtime?.sendMessage?.bind(runtime);
     if (!runtime || !send) return;
     runtime.sendMessage = async (message: unknown) => {
+      if (wanted === 'waiting' && (message as { type?: string } | null)?.type === 'unlock') return new Promise(() => {});
       const reply = await send(message) as { ok?: boolean; value?: Record<string, unknown> } | undefined;
       const type = (message as { type?: string } | null)?.type;
       if (!reply?.ok || !reply.value) return reply;
-      if ((type === 'getSession' || type === 'connect') && wanted !== 'empty') {
+      if ((type === 'getSession' || type === 'connect') && wanted !== 'empty' && wanted !== 'waiting') {
         const connection = wanted === 'disconnected'
           ? { kind: 'disconnected', reason: 'noHost' }
           : { kind: 'unassociated', databaseName: 'Personal' };
         return { ...reply, value: { ...reply.value, connection } };
       }
       if (type === 'popupHome' && wanted === 'empty') {
-        return { ...reply, value: { site: reply.value.site, forSite: [], favorites: [], recent: [] } };
+        return { ...reply, value: { site: reply.value.site, forSite: [], favorites: [], recent: [], total: 0 } };
       }
       if (type === 'search' && wanted === 'empty') return { ...reply, value: [] };
       return reply;
@@ -90,11 +93,29 @@ async function forceState(page: Page, state: PopupState): Promise<void> {
   }, state);
 }
 
+/** The popup speaks for the tab in front. Here that is the popup itself, so name the page it opened over. */
+async function openOver(page: Page, host: string): Promise<void> {
+  await page.addInitScript((wanted: string) => {
+    type Tab = { url?: string };
+    const tabs = (globalThis as unknown as { chrome?: { tabs?: { query?: (q: object) => Promise<Tab[]> } } }).chrome?.tabs;
+    const query = tabs?.query?.bind(tabs);
+    if (!tabs || !query) return;
+    tabs.query = async () => (await query({})).filter(tab => tab.url?.includes('//' + wanted));
+  }, host);
+}
+
+async function popupShot(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(700);
+  const clip = await page.locator('body').boundingBox();
+  if (!clip) throw new Error('The popup has no box');
+  save(name, await page.screenshot({ clip }));
+}
+
 async function openPopup(page: Page, look: Look, state: PopupState = 'live'): Promise<void> {
   await dress(page, look);
   await forceState(page, state);
-  // The popup is a fixed 680 x 500 px two-pane workspace.
-  await page.setViewportSize({ width: 680, height: 500 });
+  // Room for the widest popup; each picture is cut to the popup's own size.
+  await page.setViewportSize({ width: 760, height: 620 });
   await page.goto('chrome-extension://' + readState().extId + '/popup.html');
   await expect.poll(() => page.locator('body').getAttribute('data-state'), { timeout: 15_000 })
     .not.toBe('loading');
@@ -121,50 +142,87 @@ async function idpFrame(page: Page): Promise<Frame> {
 }
 
 for (const look of LOOKS) {
-  test(`screens: popup (${look})`, async ({ sitePage: page }) => {
-    await openPopup(page, look);
-    save(`popup-home-${look}`, await page.screenshot());
-    // Keyboard focus: visible 2 px accent focus ring in the header.
-    await page.keyboard.press('Tab');
-    await page.waitForTimeout(200);
-    save(`popup-focus-${look}`, await page.screenshot());
-    // Detail pane: arrow to an item so the right pane renders its details.
-    await page.locator('#popup-search').focus();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('#popup-detail .detail-title')).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(400);
-    save(`popup-detail-${look}`, await page.screenshot());
-    // Generator opens in the right pane via the header icon button.
-    await page.locator('#open-generator').click();
-    await expect(page.locator('#gen-copy')).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(400);
-    save(`popup-generator-${look}`, await page.screenshot());
-    // Settings opens via the header 3-dot overflow menu.
-    await page.locator('#header-menu-btn').click();
-    const [optionsPage] = await Promise.all([
-      page.context().waitForEvent('page'),
-      page.locator('#menu-settings').click(),
-    ]);
+  test(`screens: popup (${look})`, async ({ extContext }) => {
+    test.setTimeout(120_000);
+    const site = await extContext.newPage();
+    const page = await extContext.newPage();
     try {
-      await optionsPage.waitForLoadState('domcontentloaded');
-      expect(optionsPage.url()).toContain('/options.html');
-      await optionsPage.emulateMedia({ colorScheme: isDark(look) ? 'dark' : 'light' });
-      await expect(optionsPage.locator('.page-title svg')).toBeVisible({ timeout: 15_000 });
-      await optionsPage.waitForTimeout(400);
-      save(`popup-settings-${look}`, await optionsPage.screenshot());
+      await site.goto(siteUrl(LOGIN_HOST, '/login.html'));
+      await openOver(page, LOGIN_HOST);
+      await openPopup(page, look);
+      await expect(page.locator('.site-card')).toBeVisible({ timeout: 10_000 });
+      await popupShot(page, `popup-home-${look}`);
+      await page.locator('[data-copy="password"]').click();
+      await expect(page.locator('#island-count')).toBeVisible({ timeout: 10_000 });
+      await popupShot(page, `popup-copied-${look}`);
+      await page.locator('#site-options').click();
+      await popupShot(page, `popup-site-${look}`);
+      await page.keyboard.press('Escape');
+      await page.locator('#new-item').click();
+      await popupShot(page, `popup-new-${look}`);
+      await page.keyboard.press('Escape');
+      await page.locator('#open-generator').click();
+      await expect(page.locator('#gen-copy')).toBeVisible({ timeout: 10_000 });
+      await popupShot(page, `popup-generator-${look}`);
+      await page.keyboard.press('Escape');
+      await page.locator('.site-card-details').click();
+      await expect(page.locator('#popup-detail .detail-title')).toBeVisible({ timeout: 10_000 });
+      await popupShot(page, `popup-item-${look}`);
+      await page.locator('#popup-back').click();
+      await page.locator('#popup-search').fill('qafl');
+      await expect(page.locator('.row').nth(2)).toBeVisible({ timeout: 10_000 });
+      await popupShot(page, `popup-search-${look}`);
+      await page.locator('#popup-search').fill('nothing here');
+      await expect(page.locator('.row')).toHaveCount(0, { timeout: 10_000 });
+      await popupShot(page, `popup-nothing-${look}`);
+      // Keyboard focus: a visible ring on the next button.
+      await page.locator('#popup-search').fill('');
+      await expect(page.locator('.site-card')).toBeVisible({ timeout: 10_000 });
+      await page.locator('#popup-search').focus();
+      await page.keyboard.press('Tab');
+      await popupShot(page, `popup-focus-${look}`);
+      const [optionsPage] = await Promise.all([
+        page.context().waitForEvent('page'),
+        page.locator('#open-settings').click(),
+      ]);
+      try {
+        await optionsPage.waitForLoadState('domcontentloaded');
+        expect(optionsPage.url()).toContain('/options.html');
+      } finally {
+        await optionsPage.close().catch(() => {});
+      }
     } finally {
-      await optionsPage.close().catch(() => {});
+      await page.close();
+      await site.close();
     }
   });
 
-  for (const state of ['disconnected', 'unassociated', 'empty'] as const) {
+  test(`screens: popup, two accounts, then none (${look})`, async ({ extContext }) => {
+    for (const [host, name, sign] of [['accounts.qafl.test', 'accounts', '.row'],
+      ['nothing.qafl.test', 'none', '#add-login']] as const) {
+      const site = await extContext.newPage();
+      const page = await extContext.newPage();
+      try {
+        await site.goto(fixtureUrl(host, 'corpus/24-react-dev-tools-login.html'));
+        await openOver(page, host);
+        await openPopup(page, look);
+        await expect(page.locator(sign).first()).toBeVisible({ timeout: 10_000 });
+        await popupShot(page, `popup-${name}-${look}`);
+      } finally {
+        await page.close();
+        await site.close();
+      }
+    }
+  });
+
+  for (const state of ['live', 'disconnected', 'unassociated', 'empty'] as const) {
     test(`screens: popup ${state} (${look})`, async ({ extContext }) => {
       const page = await extContext.newPage();
       try {
         await openPopup(page, look, state);
         await expect(page.locator('body')).toHaveAttribute('data-state',
-          state === 'empty' ? 'unlocked' : state, { timeout: 15_000 });
-        save(`popup-${state}-${look}`, await page.screenshot());
+          state === 'empty' || state === 'live' ? 'unlocked' : state, { timeout: 15_000 });
+        await popupShot(page, `popup-${state === 'live' ? 'off-site' : state}-${look}`);
       } finally {
         await page.close();
       }
@@ -179,7 +237,7 @@ for (const look of LOOKS) {
     await page.waitForTimeout(400);
     save(`options-${look}`, await page.screenshot());
     save(`logo-options-${look}`, await page.locator('.page-title').screenshot());
-    await page.setViewportSize({ width: 680, height: 500 });
+    await page.setViewportSize({ width: 760, height: 620 });
     await page.goto('chrome-extension://' + readState().extId + '/popup.html');
     await page.waitForTimeout(600);
     save(`logo-popup-${look}`, await page.locator('#popup-header, header').first().screenshot());
@@ -273,7 +331,31 @@ for (const look of LOOKS) {
     try {
       await openPopup(popup, look);
       await expect(popup.locator('body')).toHaveAttribute('data-state', 'locked', { timeout: 15_000 });
-      save(`popup-locked-${look}`, await popup.screenshot());
+      await popupShot(popup, `popup-locked-${look}`);
+      // The app opens the vault: the door folds into the logo.
+      await popup.locator('#state-action').click();
+      await expect(popup.locator('body')).toHaveAttribute('data-state', 'unlocked', { timeout: 15_000 });
+      await expect(popup.locator('.door-layer')).toHaveCount(0, { timeout: 5_000 });
+      // The logo locks it again.
+      setHostLocked(true);
+      await popup.locator('#popup-mark').click();
+      await expect(popup.locator('body')).toHaveAttribute('data-state', 'locked', { timeout: 15_000 });
+    } finally {
+      await popup.close();
+      setHostLocked(false);
+    }
+  });
+}
+
+for (const look of LOOKS) {
+  test(`screens: popup waiting for the app (${look})`, async ({ extContext }) => {
+    setHostLocked(true);
+    const popup = await extContext.newPage();
+    try {
+      await openPopup(popup, look, 'waiting');
+      await popup.locator('#state-action').click();
+      await expect(popup.locator('#state-cancel')).toBeVisible({ timeout: 10_000 });
+      await popupShot(popup, `popup-waiting-${look}`);
     } finally {
       await popup.close();
       setHostLocked(false);

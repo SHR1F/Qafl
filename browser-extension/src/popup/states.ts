@@ -14,28 +14,26 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { request, type SessionState } from '../shared/contract';
-import { el, mark, type PopupEnv } from './kit';
+import { doorLattice, doorLock } from '../shared/door';
+import { endMotion, refusedMoment, waitingMoment } from '../shared/motion';
+import { el, type PopupEnv } from './kit';
+import { note } from './home';
 
 export const UNLOCK_POLL_INTERVAL_MS = 700;
 export const UNLOCK_POLL_TIMEOUT_MS = 120_000;
 
-/** Slim version-mismatch notice strip; null when compatible or unknown. */
+/** Qafl and the add-on are of different ages; what works goes on working under this note. */
 export function versionCard(session: SessionState, env: PopupEnv): HTMLElement | null {
+  const card = (title: string, body: string) => {
+    const element = note('note-warn', 'info', title, body);
+    element.classList.add('version-card');
+    return element;
+  };
   if (session.compatibility === 'desktopTooOld') {
-    return el(
-      'div',
-      'version-card',
-      el('strong', '', env.t('versionDesktopTooOldTitle')),
-      el('p', '', env.t('versionDesktopTooOldBody')),
-    );
+    return card(env.t('versionDesktopTooOldTitle'), env.t('versionDesktopTooOldBody'));
   }
   if (session.compatibility === 'extensionTooOld') {
-    return el(
-      'div',
-      'version-card',
-      el('strong', '', env.t('versionExtensionTooOldTitle')),
-      el('p', '', env.t('versionExtensionTooOldBody')),
-    );
+    return card(env.t('versionExtensionTooOldTitle'), env.t('versionExtensionTooOldBody'));
   }
   return null;
 }
@@ -44,191 +42,138 @@ export interface StateCallbacks {
   onSession(next: SessionState): Promise<void> | void;
 }
 
-function spinner(): HTMLSpanElement {
-  const span = el('span', 'spinner');
-  span.setAttribute('aria-hidden', 'true');
-  return span;
-}
-
 /**
- * Renders full-popup centered states (locked, not running, unassociated).
- * Returns a cleanup callback that cancels any active unlock polling.
+ * The door: locked, not running, or not connected yet. One sentence and one button. While the
+ * app is being asked, the two pins take turns; they move the same whatever the answer will be.
+ * Returns what stops asking.
  */
 export function renderState(
-  container: HTMLElement,
-  session: SessionState,
-  env: PopupEnv,
-  callbacks: StateCallbacks,
+  container: HTMLElement, session: SessionState, env: PopupEnv, callbacks: StateCallbacks,
 ): () => void {
   let disposed = false;
-  let pollTimer: ReturnType<typeof setInterval> | undefined;
-  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
-  let pollInFlight = false;
+  let asking = false;
+  let poll: ReturnType<typeof setInterval> | undefined;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
 
-  const stopPolling = () => {
-    if (pollTimer !== undefined) {
-      clearInterval(pollTimer);
-      pollTimer = undefined;
-    }
-    if (deadlineTimer !== undefined) {
-      clearTimeout(deadlineTimer);
-      deadlineTimer = undefined;
-    }
-    pollInFlight = false;
+  const kind = session.connection.kind;
+  const lock = doorLock(kind === 'unassociated' ? 'open' : 'locked');
+  const title = el('h1', 'state-title');
+  const body = el('p', 'state-body');
+  const message = el('p', 'state-message');
+  message.id = 'state-message';
+  message.setAttribute('role', 'alert');
+  const action = el('button', 'primary state-action');
+  action.type = 'button';
+  action.id = 'state-action';
+  const cancel = el('button', 'ghost', env.t('cancel'));
+  cancel.type = 'button';
+  cancel.id = 'state-cancel';
+  const help = el('button', 'ghost', env.t('setupHelp'));
+  help.type = 'button';
+  help.id = 'state-help';
+  help.addEventListener('click', () => env.openOptions());
+
+  const words = {
+    locked: { title: env.t('lockedTitle'), body: env.t('lockedBody'), action: env.t('unlockQafl') },
+    disconnected: { title: env.t('notRunningTitle'), body: env.t('notRunningBody'), action: env.t('tryAgain') },
+    unassociated: {
+      title: env.t('connectBrowserTo', {
+        database: (kind === 'unassociated' && session.connection.databaseName) || env.t('desktopName'),
+      }),
+      body: env.t('connectBody'),
+      action: env.t('connect'),
+    },
+    unlocked: { title: '', body: '', action: '' },
+  }[kind];
+
+  const stopAsking = () => {
+    clearInterval(poll);
+    clearTimeout(deadline);
+    poll = undefined;
+    deadline = undefined;
+    asking = false;
   };
+  const rest = (problem = '') => {
+    stopAsking();
+    title.textContent = words.title;
+    body.textContent = words.body;
+    action.textContent = words.action;
+    message.textContent = problem;
+    message.hidden = !problem;
+    action.hidden = false;
+    cancel.hidden = true;
+    help.hidden = kind === 'locked';
+    if (problem) refusedMoment(lock);
+    else endMotion(lock);
+  };
+  const wait = () => {
+    asking = true;
+    title.textContent = env.t('waitingForQafl');
+    body.textContent = env.t('waitingBody');
+    message.hidden = true;
+    action.hidden = true;
+    help.hidden = true;
+    cancel.hidden = false;
+    cancel.focus();
+    waitingMoment(lock);
+  };
+  const accept = (next: SessionState): boolean => {
+    if (disposed || !asking) return false;
+    if (next.connection.kind === kind) return false;
+    // The pins go on taking turns until the vault is drawn; then the door folds.
+    stopAsking();
+    void callbacks.onSession(next);
+    return true;
+  };
+  cancel.addEventListener('click', () => {
+    rest();
+    action.focus();
+  });
 
-  container.replaceChildren();
-
-  if (session.connection.kind === 'locked') {
-    const logo = el('div', 'state-mark', mark(56, 'locked'));
-    const title = el('h1', 'state-title', env.t('lockedTitle'));
-    const body = el('p', 'state-body', env.t('lockedBody'));
-    const action = el('button', 'primary state-action', env.t('unlockQafl'));
-    action.type = 'button';
-    action.id = 'state-action';
-
-    let waiting = false;
-    const resetButton = () => {
-      waiting = false;
-      action.disabled = false;
-      action.removeAttribute('aria-busy');
-      action.replaceChildren(env.t('unlockQafl'));
-    };
-
-    const acceptSession = (next: SessionState): boolean => {
-      if (disposed) return true;
-      if (next.connection.kind !== 'locked') {
-        stopPolling();
-        waiting = false;
-        void callbacks.onSession(next);
-        return true;
-      }
-      return false;
-    };
-
-    action.addEventListener('click', () => {
-      if (waiting || disposed) return;
-      waiting = true;
-      action.disabled = true;
-      action.setAttribute('aria-busy', 'true');
-      action.replaceChildren(spinner(), el('span', '', env.t('waitingForQafl')));
-
-      pollTimer = setInterval(() => {
-        if (disposed || !waiting || pollInFlight) return;
-        pollInFlight = true;
-        void request('getSession', {})
-          .then(next => {
-            pollInFlight = false;
-            acceptSession(next);
-          })
-          .catch(() => {
-            pollInFlight = false;
-          });
+  action.addEventListener('click', () => {
+    if (asking || disposed) return;
+    wait();
+    if (kind === 'locked') {
+      let polling = false;
+      poll = setInterval(() => {
+        if (polling) return;
+        polling = true;
+        void request('getSession', {}).then(accept).catch(() => {}).finally(() => {
+          polling = false;
+        });
       }, UNLOCK_POLL_INTERVAL_MS);
-
-      deadlineTimer = setTimeout(() => {
-        if (disposed || !waiting) return;
-        stopPolling();
-        resetButton();
-        env.toast(env.t('unlockError'), true);
+      deadline = setTimeout(() => {
+        rest(env.t('unlockError'));
+        action.focus();
       }, UNLOCK_POLL_TIMEOUT_MS);
+      void request('unlock', {}).then(accept).catch(() => {
+        if (disposed || !asking) return;
+        rest(env.t('unlockError'));
+        action.focus();
+      });
+      return;
+    }
+    const silent = env.t(kind === 'unassociated' ? 'connectRefused' : 'connectError');
+    void env.connect()
+      .then(() => {
+        if (disposed) return;
+        // Still the same door: nobody answered, or the person said no.
+        rest(silent);
+        action.focus();
+      })
+      .catch(() => {
+        if (disposed) return;
+        rest(silent);
+        action.focus();
+      });
+  });
 
-      void request('unlock', {})
-        .then(next => {
-          acceptSession(next);
-        })
-        .catch(() => {
-          if (disposed || !waiting) return;
-          stopPolling();
-          resetButton();
-          env.toast(env.t('unlockError'), true);
-        });
-    });
-
-    container.append(el('div', 'state-column', logo, title, body, action));
-    return () => {
-      disposed = true;
-      stopPolling();
-    };
-  }
-
-  if (session.connection.kind === 'disconnected') {
-    const logo = el('div', 'state-mark state-mark-muted', mark(56));
-    const title = el('h1', 'state-title', env.t('notRunningTitle'));
-    const body = el('p', 'state-body', env.t('notRunningBody'));
-    const action = el('button', 'primary state-action', env.t('tryAgain'));
-    action.type = 'button';
-    action.id = 'state-action';
-
-    let busy = false;
-    action.addEventListener('click', () => {
-      if (busy || disposed) return;
-      busy = true;
-      action.disabled = true;
-      action.setAttribute('aria-busy', 'true');
-      void env.connect()
-        .catch(() => {
-          if (!disposed) env.toast(env.t('connectError'), true);
-        })
-        .finally(() => {
-          if (!disposed) {
-            busy = false;
-            action.disabled = false;
-            action.removeAttribute('aria-busy');
-          }
-        });
-    });
-
-    const help = el('button', 'state-link', env.t('setupHelp'));
-    help.type = 'button';
-    help.id = 'state-help';
-    help.addEventListener('click', () => env.openOptions());
-
-    container.append(el('div', 'state-column', logo, title, body, action, help));
-    return () => {
-      disposed = true;
-      stopPolling();
-    };
-  }
-
-  if (session.connection.kind === 'unassociated') {
-    const database = session.connection.databaseName ?? env.t('desktopName');
-    const logo = el('div', 'state-mark', mark(56));
-    const title = el('h1', 'state-title', env.t('connectBrowserTo', { database }));
-    const body = el('p', 'state-body', env.t('connectBody'));
-    const action = el('button', 'primary state-action', env.t('connect'));
-    action.type = 'button';
-    action.id = 'state-action';
-
-    let busy = false;
-    action.addEventListener('click', () => {
-      if (busy || disposed) return;
-      busy = true;
-      action.disabled = true;
-      action.setAttribute('aria-busy', 'true');
-      void env.connect()
-        .catch(() => {
-          if (!disposed) env.toast(env.t('connectError'), true);
-        })
-        .finally(() => {
-          if (!disposed) {
-            busy = false;
-            action.disabled = false;
-            action.removeAttribute('aria-busy');
-          }
-        });
-    });
-
-    const help = el('button', 'state-link', env.t('setupHelp'));
-    help.type = 'button';
-    help.id = 'state-help';
-    help.addEventListener('click', () => env.openOptions());
-
-    container.append(el('div', 'state-column', logo, title, body, action, help));
-  }
-
+  rest();
+  container.replaceChildren(el('div', 'door state-door', doorLattice(), lock,
+    el('div', 'state-words', title, body, message), el('div', 'state-actions', action, cancel, help)));
   return () => {
     disposed = true;
-    stopPolling();
+    stopAsking();
+    endMotion(lock);
   };
 }

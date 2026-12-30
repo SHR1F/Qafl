@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { request, type GeneratorOptions } from '../shared/contract';
-import { el, icon, strengthFromBits, strengthLabel, type PopupEnv } from './kit';
+import { copyBadge, el, icon, paneTitle, showCopied, strengthFromBits, strengthLabel, switchRow, type PopupEnv } from './kit';
 
 function tinted(password: string): HTMLElement {
   const out = el('span', 'gen-password-text');
@@ -77,58 +77,35 @@ function sliderRow(
   const caption = el('label', 'gen-slider-label', label);
   caption.htmlFor = range.id;
   const header = el('div', 'gen-slider-head', caption, number);
-  return { row: el('div', 'gen-group-row gen-slider-row', header, range), range, number };
-}
-
-function toggleRow(id: string, label: string, checked: boolean, onChange: (checked: boolean) => void): HTMLElement {
-  const input = el('input', 'qafl-switch gen-toggle');
-  input.id = id;
-  input.type = 'checkbox';
-  input.setAttribute('role', 'switch');
-  input.checked = checked;
-  input.addEventListener('change', () => onChange(input.checked));
-  const text = el('label', 'gen-toggle-label', label);
-  text.htmlFor = id;
-  return el('div', 'gen-group-row gen-toggle-row', text, input);
+  return { row: el('div', 'line gen-slider-row', header, range), range, number };
 }
 
 /**
- * Renders the password generator inside the right pane.
+ * The password generator, in the small popup.
  * Passwords come from the background `generate` request.
  */
 export function renderGenerator(
   container: HTMLElement,
   env: PopupEnv,
   defaults: GeneratorOptions,
+  /** The page in the tab can take a password; without one, copying is the main thing to do. */
+  canFill = true,
 ): () => void {
   let disposed = false;
   const options: GeneratorOptions = { ...defaults };
-  container.className = 'pane-surface generator-pane pane-fade';
-  container.setAttribute('aria-label', env.t('passwordGenerator'));
+  container.className = 'pane generator-pane';
+  container.setAttribute('aria-label', env.t('makePassword'));
 
   let sequence = 0;
   let current = '';
 
-  // Top bar (44 px)
-  const paneTitle = el('h2', 'pane-title', env.t('passwordGenerator'));
-  const again = el('button', 'pane-icon-btn gen-again');
+  const again = el('button', 'quiet icon-button gen-again', icon('refresh', 17));
   again.type = 'button';
   again.id = 'gen-regenerate';
   again.setAttribute('aria-label', env.t('genRegenerate'));
   again.title = env.t('genRegenerate');
-  again.append(icon('refresh', 16));
 
-  const closeBtn = el('button', 'pane-icon-btn');
-  closeBtn.type = 'button';
-  closeBtn.id = 'gen-close';
-  closeBtn.setAttribute('aria-label', env.t('close'));
-  closeBtn.title = env.t('close');
-  closeBtn.append(icon('x', 16));
-  closeBtn.addEventListener('click', () => env.closeRightPane());
-
-  const topBar = el('div', 'detail-top', paneTitle, el('div', 'detail-top-actions', again, closeBtn));
-
-  // Large monospace password field + strength meter
+  // The password, whole, and how strong it is
   const output = el('div', 'gen-output');
   output.dir = 'ltr';
 
@@ -140,7 +117,7 @@ export function renderGenerator(
   const strengthWord = el('span', 'detail-strength gen-strength-word');
   const bitsLabel = el('span', 'gen-bits tech');
   const strengthRow = el('div', 'gen-strength', bar, strengthWord, bitsLabel);
-  const outputCard = el('div', 'gen-output-card', output, strengthRow);
+  const outputCard = el('div', 'gen-card', el('div', 'gen-line', output, again), strengthRow);
 
   const regenerate = () => {
     options.length = Math.min(64, Math.max(8, Math.trunc(options.length) || 20));
@@ -182,24 +159,24 @@ export function renderGenerator(
   });
   const passwordFields = el(
     'div',
-    'detail-group gen-fields',
+    'group gen-fields',
     length.row,
-    toggleRow('gen-letters', env.t('genLetters'), options.letters, checked => {
+    switchRow('gen-letters', env.t('genLetters'), options.letters, checked => {
       options.letters = checked;
       regenerate();
     }),
-    toggleRow('gen-digits', env.t('genDigits'), options.digits, checked => {
+    switchRow('gen-digits', env.t('genDigits'), options.digits, checked => {
       options.digits = checked;
       regenerate();
     }),
-    toggleRow('gen-symbols', env.t('genSymbols'), options.symbols, checked => {
+    switchRow('gen-symbols', env.t('genSymbols'), options.symbols, checked => {
       options.symbols = checked;
       regenerate();
     }),
-    toggleRow('gen-avoid', env.t('genAvoidLookAlikes'), options.avoidLookAlikes, checked => {
+    switchRow('gen-avoid', env.t('genAvoidLookAlikes'), options.avoidLookAlikes, checked => {
       options.avoidLookAlikes = checked;
       regenerate();
-    }),
+    }, env.t('genAvoidHint')),
   );
 
   const words = sliderRow('gen-words', env.t('genWords'), 3, 10, options.words, value => {
@@ -216,16 +193,16 @@ export function renderGenerator(
     options.separator = separator.value;
     regenerate();
   });
-  const sepLabel = el('label', 'gen-toggle-label', env.t('genSeparator'));
+  const sepLabel = el('label', 'line-text', env.t('genSeparator'));
   sepLabel.htmlFor = separator.id;
-  const separatorRow = el('div', 'gen-group-row gen-toggle-row', sepLabel, separator);
+  const separatorRow = el('div', 'line', sepLabel, separator);
 
   const passphraseFields = el(
     'div',
-    'detail-group gen-fields',
+    'group gen-fields',
     words.row,
     separatorRow,
-    toggleRow('gen-capitalise', env.t('genCapitalise'), options.capitalize, checked => {
+    switchRow('gen-capitalise', env.t('genCapitalise'), options.capitalize, checked => {
       options.capitalize = checked;
       regenerate();
     }),
@@ -252,31 +229,30 @@ export function renderGenerator(
   });
   paintModes();
 
-  const segmented = el('div', 'gen-segmented', passwordMode, passphraseMode);
+  const segmented = el('div', 'gen-segmented', passphraseMode, passwordMode);
   segmented.setAttribute('role', 'group');
-  segmented.setAttribute('aria-label', env.t('generator'));
+  segmented.setAttribute('aria-label', env.t('genKind'));
 
-  const copy = el('button', 'primary gen-copy', env.t('genCopy'));
+  const copy = el('button', canFill ? 'quiet gen-copy' : 'primary gen-copy', copyBadge(), env.t('copy'));
   copy.type = 'button';
   copy.id = 'gen-copy';
-  copy.addEventListener('click', async () => {
-    try {
-      await env.copyText(current, 'password');
-    } catch {
-      env.toast(env.t('copyError'), true);
-    }
+  copy.addEventListener('click', () => {
+    void env.copyText(current, 'password')
+      .then(() => showCopied(copy))
+      .catch(() => env.toast(env.t('copyError'), true));
   });
 
-  const fill = el('button', 'btn-outline gen-fill', env.t('genFill'));
+  const fill = el('button', 'primary gen-fill', env.t('genFill'));
   fill.type = 'button';
   fill.id = 'gen-fill';
   fill.addEventListener('click', () => {
     void env.fillGenerated(current).catch(() => env.toast(env.t('fillError'), true));
   });
 
-  const actions = el('div', 'generator-actions', copy, fill);
-  const body = el('div', 'pane-scroll generator-scroll', outputCard, segmented, passwordFields, passphraseFields, actions);
-  container.replaceChildren(topBar, body);
+  const actions = el('div', 'pane-actions', ...(canFill ? [fill, copy] : [copy]));
+  container.replaceChildren(
+    paneTitle([env.t('makePassword')], env.t('back'), () => env.goHome()),
+    el('div', 'pane-scroll', outputCard, segmented, passwordFields, passphraseFields), actions);
   regenerate();
 
   return () => {

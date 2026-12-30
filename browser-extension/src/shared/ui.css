@@ -85,3 +85,63 @@ kbd {
 .time-bar { height: 3px; border-radius: var(--radius-pill); background: var(--bg-control-hover); overflow: hidden; }
 .time-bar > i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .time-bar > i { transition: width 250ms linear; } }
+
+/* The door (shared/door.ts): the locked logo at the size of the window, deep green in both themes. */
+.door { position: relative; overflow: hidden; background: var(--door); color: var(--door-title); }
+.door > *:not(.door-lattice) { position: relative; }
+.door-lattice { position: absolute; inset: 0; color: var(--door-title); opacity: .05; pointer-events: none; }
+.door-lock { flex: none; display: block; overflow: visible; }
+.door-letter { stroke: var(--door-title); }
+.door-band { fill: var(--door-raised); }
+.door-socket { fill: var(--door); }
+.door-pin { fill: var(--pin); }
+.door-lock[data-state="open"] .mark-bolt { visibility: hidden; }
+.door p { color: var(--door-text); }
+.door button.primary { background: var(--bolt); color: var(--bolt-on); }
+.door button.primary:hover { background: var(--pin); }
+.door button.ghost { color: var(--door-text); }
+.door button.ghost:hover { background: var(--door-raised); color: var(--door-title); }
+.door :focus-visible { outline-color: var(--bolt); }
+.door-layer { position: fixed; inset: 0; z-index: 100; overflow: hidden; pointer-events: none; }
+.door-layer > * { position: absolute; inset: 0; margin: 0; }
+.door-layer > .door { background: none; }
+
+/* A group: rows that belong together, one block cut by thin gaps (DESIGN.md 23). */
+.group { display: grid; gap: 2px; }
+.group > * { background: var(--bg-surface); border-radius: var(--radius-xs); }
+.group > :first-child { border-start-start-radius: var(--radius-lg); border-start-end-radius: var(--radius-lg); }
+.group > :last-child { border-end-start-radius: var(--radius-lg); border-end-end-radius: var(--radius-lg); }
+
+/* A line in a group: an icon, words, and what is at its end. */
+.line {
+  display: flex; align-items: center; justify-content: start; gap: 12px; width: 100%;
+  min-height: 46px; padding: 6px 12px; text-align: start; font-weight: 400;
+}
+.line-button { border-radius: var(--radius-xs); }
+.line-button:hover { background: var(--bg-surface-alt); }
+.line-button:active:not(:disabled) { scale: 1; }
+.line-icon { flex: none; display: inline-flex; color: var(--text-secondary); }
+.line-text { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.line-detail { color: var(--text-secondary); font-size: var(--text-sm); text-wrap: pretty; }
+.line-go, .line-count { flex: none; color: var(--text-secondary); }
+.line-count { font-variant-numeric: tabular-nums; }
+.line-switch { cursor: pointer; }
+.line-switch:has(input:disabled) { cursor: default; }
+
+.qafl-switch {
+  -webkit-appearance: none; appearance: none; position: relative; flex: none;
+  width: 40px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: var(--border-input); cursor: pointer; transition: background var(--motion);
+}
+.qafl-switch::after {
+  content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--bg-surface); transition: inset-inline-start var(--motion);
+}
+.qafl-switch:checked { background: var(--accent); }
+.qafl-switch:checked::after { inset-inline-start: 19px; }
+.qafl-switch:disabled { opacity: .45; cursor: default; }
+@media (forced-colors: active) {
+  .qafl-switch { border: 1px solid ButtonText; }
+  .qafl-switch::after { background: ButtonText; }
+  .qafl-switch:checked { background: Highlight; }
+}

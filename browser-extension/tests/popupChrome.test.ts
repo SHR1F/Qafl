@@ -15,7 +15,9 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { entry, fakeBackground, installChrome, mountPopupDom, typeSearch, unlockedSession } from './popupHarness';
+import {
+  entry, fakeBackground, installChrome, mountPopupDom, typeSearch, unlockedSession, said,
+} from './popupHarness';
 
 const alice = entry('uuid-alice', { username: 'alice@example.com' });
 let fake: ReturnType<typeof fakeBackground>;
@@ -30,19 +32,19 @@ beforeAll(async () => {
   });
   openOptionsPage = installChrome(fake).openOptionsPage;
   await import('../src/popup/popup');
-  await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
+  await vi.waitFor(() => expect(document.querySelector('.site-card')).toBeTruthy());
 });
 
-describe('popup header and two-pane chrome', () => {
-  it('renders exactly one 20 px Qafl mark and omits segmented tabs, status dot and footer', () => {
-    const marks = document.querySelectorAll('#popup-header svg.qafl-mark');
+describe('popup header', () => {
+  it('is the live logo, the vault\'s name and three quiet buttons', () => {
+    const marks = document.querySelectorAll<SVGSVGElement>('#popup-header svg.live-mark');
     expect(marks).toHaveLength(1);
-    expect(marks[0].getAttribute('width')).toBe('20');
-    expect(document.querySelector('#tab-vault')).toBeNull();
-    expect(document.querySelector('#tab-generator')).toBeNull();
-    expect(document.querySelector('#popup-status')).toBeNull();
-    expect(document.querySelector('.status-dot')).toBeNull();
-    expect(document.querySelector('#popup-footer')).toBeNull();
+    expect(marks[0]!.dataset.state).toBe('open');
+    expect(document.querySelector('#open-qafl')?.textContent).toBe('Personal');
+    expect(document.querySelector('#popup-mark')?.getAttribute('aria-label')).toBe('Lock the vault now');
+    expect([...document.querySelectorAll('.header-actions button')].map(b => b.getAttribute('aria-label')))
+      .toEqual(['Make a password', 'New login', 'Settings']);
+    expect(document.querySelector('[role="menu"], .status-dot, #popup-footer')).toBeNull();
   });
 
   it('hides the / keycap while typing in search and restores it when cleared', () => {
@@ -57,41 +59,44 @@ describe('popup header and two-pane chrome', () => {
     expect(kbd.hidden).toBe(false);
   });
 
-  it('exposes Password generator, New item and 3-dot overflow menu buttons in header', () => {
-    expect(document.querySelector('#open-generator')?.getAttribute('aria-label')).toBe('Password generator');
-    expect(document.querySelector('#new-item')?.getAttribute('aria-label')).toBe('New item');
-    expect(document.querySelector('#header-menu-btn')?.getAttribute('aria-label')).toBe('More options');
-  });
-
-  it('"+ New item" opens the save form in the right pane and Esc closes it', async () => {
+  it('+ opens a new login for this site, and Esc goes back', async () => {
     document.querySelector<HTMLButtonElement>('#new-item')!.click();
-    await vi.waitFor(() => expect(document.querySelector('#popup-detail .save-form')).toBeTruthy());
-    expect(document.querySelector<HTMLInputElement>('.save-form input')!.value).toBe('example.com');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(document.querySelector('.save-form')).toBeNull());
+    expect(document.querySelector('#popup-detail #save-form')).toBeTruthy();
+    expect(document.querySelector<HTMLElement>('#popup-list-pane')?.hidden).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('#save-title')!.value).toBe('example.com');
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(document.querySelector('#save-form')).toBeNull();
+    expect(document.querySelector('.site-card')).toBeTruthy();
   });
 
-  it('overflow menu has Open Qafl, Settings and Lock Qafl and each performs its action', async () => {
-    const trigger = document.querySelector<HTMLButtonElement>('#header-menu-btn')!;
-    trigger.click();
-    const menu = document.querySelector<HTMLElement>('#header-menu')!;
-    expect(menu.hidden).toBe(false);
-    const labels = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map(b => b.textContent);
-    expect(labels).toEqual(['Open Qafl', 'Settings', 'Lock Qafl']);
-
-    document.querySelector<HTMLButtonElement>('#menu-settings')!.click();
+  it('settings open from their button, and the vault\'s name brings the Qafl app forward', async () => {
+    document.querySelector<HTMLButtonElement>('#open-settings')!.click();
     expect(openOptionsPage).toHaveBeenCalledTimes(1);
-    expect(menu.hidden).toBe(true);
-
-    trigger.click();
-    document.querySelector<HTMLButtonElement>('#menu-open-qafl')!.click();
+    document.querySelector<HTMLButtonElement>('#open-qafl')!.click();
     await vi.waitFor(() => expect(fake.calls('openInQafl')).toContainEqual({ type: 'openInQafl', uuid: 'uuid-alice' }));
+  });
 
-    trigger.click();
-    document.querySelector<HTMLButtonElement>('#menu-lock-qafl')!.click();
-    await vi.waitFor(() => expect(fake.calls('lock')).toHaveLength(1));
-    await vi.waitFor(() => expect(document.querySelector('#popup-toast')!.textContent).toBe('Vault locked'));
-    expect(document.body.dataset.state).toBe('locked');
+  it('the logo locks: the door covers at once, before the app answers, and nothing of the vault stays behind it', async () => {
+    document.querySelector<HTMLButtonElement>('#popup-mark')!.click();
     expect(document.querySelector<HTMLElement>('#popup-state')?.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>('#popup-shell')?.hidden).toBe(true);
+    expect(document.body.dataset.state).toBe('locked');
+    expect(document.body.textContent).not.toContain('alice@example.com');
+    await vi.waitFor(() => expect(fake.calls('lock')).toHaveLength(1));
+    await vi.waitFor(() => expect(document.querySelector('.state-title')?.textContent).toBe('Your vault is locked'));
+  });
+
+  it('comes back with a word when the app could not lock', async () => {
+    fake.dispatch(unlockedSession());
+    await vi.waitFor(() => expect(document.querySelector('.site-card')).toBeTruthy());
+    const answer = fake.sendMessage.getMockImplementation()!;
+    fake.sendMessage.mockImplementation(async (message: { type: string }) =>
+      (message.type === 'lock' ? { ok: false, error: 'no' } : answer(message)));
+    document.querySelector<HTMLButtonElement>('#popup-mark')!.click();
+    expect(document.body.dataset.state).toBe('locked');
+    await vi.waitFor(() => expect(said()).toBe('Not locked. Lock it in the Qafl app.'));
+    expect(document.body.dataset.state).toBe('unlocked');
+    expect(document.querySelector('.site-card')).toBeTruthy();
+    fake.sendMessage.mockImplementation(answer);
   });
 });

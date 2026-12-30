@@ -12,8 +12,10 @@ Every surface is taken in `light`, `dark`, `ar` (Arabic, right to left) and `ar-
 
 | Surface | Files |
 | --- | --- |
-| Popup, 360 px wide | `popup-home`, `popup-focus`, `popup-detail`, `popup-generator`, `popup-locked`, `popup-disconnected`, `popup-unassociated`, `popup-empty` |
-| Settings | `popup-settings` (opened from the popup), `options`, `logo-options`, `logo-popup` |
+| Popup, small | `popup-home`, `popup-focus`, `popup-copied`, `popup-accounts`, `popup-none`, `popup-off-site`, `popup-empty`, `popup-site`, `popup-new`, `popup-generator` |
+| Popup, wide | `popup-item`, `popup-search`, `popup-nothing` |
+| Popup, the door | `popup-locked`, `popup-waiting`, `popup-disconnected`, `popup-unassociated` |
+| Settings | `options`, `logo-options`, `logo-popup` |
 | Inline menu | `menu-logins`, `menu-generated`, `menu-code`, `menu-cross-site`, `menu-account`, `menu-no-account`, `menu-focus`, `menu-search`, `menu-other-site`, `menu-nothing-saved`, `menu-locked`, `menu-not-running`, `menu-not-paired` |
 | Save card | `save-card` |
 

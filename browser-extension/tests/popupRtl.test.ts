@@ -27,21 +27,22 @@ beforeAll(async () => {
 });
 
 describe('popup RTL mirroring', () => {
-  it('renders the popup right-to-left with Arabic strings across header, list and detail', () => {
+  it('is right to left, in Arabic words, from the header to an item', () => {
     expect(document.documentElement.dir).toBe('rtl');
     expect(document.documentElement.lang).toBe('ar');
-    expect(document.querySelector<HTMLInputElement>('#popup-search')?.placeholder).toBe('ابحث في قفل');
-    expect(document.querySelector('#open-generator')?.getAttribute('aria-label')).toBe('مولّد كلمات المرور');
-    expect(document.querySelector('#new-item')?.getAttribute('aria-label')).toBe('عنصر جديد');
-    expect(document.body.textContent).toContain('اقتراحات لـ example.com');
+    expect(document.querySelector<HTMLInputElement>('#popup-search')?.placeholder).toBe('ابحث في كل عناصرك');
+    expect(document.querySelector('#open-generator')?.getAttribute('aria-label')).toBe('إنشاء كلمة مرور');
+    expect(document.querySelector('#new-item')?.getAttribute('aria-label')).toBe('بيانات دخول جديدة');
+    expect(document.querySelector('#site-fill')?.textContent).toBe('املأ هذه الصفحة');
+    expect(document.body.textContent).toContain('خيارات example.com');
     expect(document.body.textContent).toContain('كل العناصر');
-    expect(document.querySelector('.detail-fill')?.textContent).toBe('تعبئة تلقائية');
   });
 
   // "482 913" must never read "913 482": every value in the detail pane is laid out left to right.
   it('keeps usernames, passwords and codes left to right', () => {
     const css = readFileSync('src/shared/ui.css', 'utf8');
     expect(css).toMatch(/\.tech\s*\{[^}]*direction:\s*ltr;[^}]*unicode-bidi:\s*isolate/);
+    document.querySelector<HTMLButtonElement>('.site-card-details')!.click();
     const values = document.querySelectorAll('.detail-value');
     expect(values.length).toBeGreaterThanOrEqual(2);
     for (const value of values) expect(value.classList.contains('tech')).toBe(true);
@@ -49,6 +50,7 @@ describe('popup RTL mirroring', () => {
 
   it('moves keyboard focus to detail with ArrowLeft in RTL and back to the list with ArrowRight', () => {
     const box = document.querySelector<HTMLInputElement>('#popup-search')!;
+    keydown(box, { key: 'Escape' });
     box.focus();
     keydown(box, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(box);
@@ -58,5 +60,8 @@ describe('popup RTL mirroring', () => {
 
     keydown(document.activeElement as HTMLElement, { key: 'ArrowRight' });
     expect(document.activeElement?.id).toBe('popup-row-0');
+    // And once more to the small popup.
+    keydown(document.activeElement as HTMLElement, { key: 'ArrowRight' });
+    expect(document.body.dataset.layout).toBe('small');
   });
 });

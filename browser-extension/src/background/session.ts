@@ -81,6 +81,8 @@ const DEFAULT_UNLOCK_TIMEOUT_MS = 60_000;
 const SUMMARY_CACHE_TTL_MS = 5_000;
 /** Page addresses remembered per item; the last few are all a fill needs. */
 const MAX_OFFERED_URLS = 20;
+/** The most items one search answers with; the popup's list of everything stops there too. */
+const HOME_LIMIT = 50;
 // Optional clipboard-timeout fields a protocol-2 desktop may report in its
 // qafl-capabilities reply; the spec fixes only protocol/appVersion/features,
 // so several spellings are accepted and 30 s is the default.
@@ -452,7 +454,7 @@ export class Session {
   async search(query: string, limit: number): Promise<EntrySummary[]> {
     await this.ensureUnlocked();
     if (this.protocol !== 2) return []; // protocol-1 fallback: site logins only
-    const clampedLimit = Math.min(50, Math.max(1, Math.trunc(limit) || 1));
+    const clampedLimit = Math.min(HOME_LIMIT, Math.max(1, Math.trunc(limit) || 1));
     const reply = await this.call('qafl-search', () => ({
       query,
       limit: clampedLimit,
@@ -464,7 +466,7 @@ export class Session {
       return summary ? [summary] : [];
     });
     this.remember(entries);
-    if (query === '' && clampedLimit >= 50) {
+    if (query === '' && clampedLimit >= HOME_LIMIT) {
       this.homeAllCache = { entries: entries.map(e => ({ ...e })), fetchedAt: Date.now() };
     }
     return entries;
@@ -522,15 +524,16 @@ export class Session {
           : this.siteLogins(url).catch(() => []);
       const allPromise = homeHit
         ? Promise.resolve(this.homeAllCache!.entries.map(e => ({ ...e })))
-        : this.search('', 50).catch(() => []);
+        : this.search('', HOME_LIMIT).catch(() => undefined);
 
       if (siteHit && url) void this.refreshSiteCache(url);
       if (homeHit) void this.refreshHomeCache();
 
-      const [forSite, all] = await Promise.all([forSitePromise, allPromise]);
+      const [forSite, listed] = await Promise.all([forSitePromise, allPromise]);
+      const all = listed ?? [];
       const favorites = all.filter(entry => entry.favorite).slice(0, 5);
       const recent = all.filter(entry => !entry.favorite).slice(0, 5);
-      return { site, forSite, favorites, recent };
+      return { site, forSite, favorites, recent, ...(listed && all.length < HOME_LIMIT ? { total: all.length } : {}) };
     }
     const forSite = url && this.connection.kind === 'unlocked' ? await this.siteLogins(url).catch(() => []) : [];
     return { site, forSite, favorites: [], recent: [] };
@@ -657,7 +660,7 @@ export class Session {
     if (this.homeRefreshing || !this.liveVerified || this.connection.kind !== 'unlocked' || this.protocol !== 2) return;
     this.homeRefreshing = true;
     try {
-      await this.search('', 50);
+      await this.search('', HOME_LIMIT);
     } catch {
       // State transitions (e.g. lock/disconnect) are already applied by call().
     } finally {

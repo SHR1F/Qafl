@@ -16,14 +16,15 @@ The popup, the inline menu, the save card and the settings page share one scale,
 
 | Token | Value | Used for |
 |---|---|---|
-| `--radius-xs` | 4 px | keycaps, small badges |
-| `--radius-sm` | 6 px | quiet text buttons and links |
-| `--radius` | 8 px | controls, rows, inner panels |
-| `--radius-lg` | 12 px | outer surfaces: the menu, the save card, popup panels, settings sections |
+| `--radius-xs` | 5 px | keycaps, small badges, the cut between grouped rows |
+| `--radius-sm` | 8 px | quiet text buttons and links |
+| `--radius` | 10 px | controls, rows, inner panels |
+| `--radius-lg` | 14 px | outer surfaces: the menu, the save card, popup panels, settings sections |
+| `--radius-bolt` | 9 / 20 px | the one main action of a screen, and nothing else |
 | `--text-xs` / `--text-sm` / `--text-md` | 11 / 12 / 13 px | captions and hints / secondary lines / body |
 | `--text-heading` / `--text-lg` | 14 / 16 px | card and section headings / page titles |
-| `--control-h` / `--control-h-lg` | 32 / 36 px | buttons and fields / the main action of a card or bar |
-| `--row-h` | 44 px | a login row and a settings row: the touch target |
+| `--control-h` / `--control-h-lg` | 34 / 38 px | buttons and fields / the main action of a card or bar |
+| `--row-h` / `--row-h-menu` | 44 / 54 px | a settings row / a login row in the menu in the page |
 
 Colours come only from the light and dark token sets (identity C), so every surface switches theme together; Arabic switches direction together through `applyLanguage`. A new surface uses these tokens and no raw corner value.
 
@@ -64,56 +65,56 @@ EntrySummary = { uuid, title, username, url, group, database, hasTotp, hasPasske
 
 The button tells the state at a glance. Unlocked, it uses the normal icon and shows a small badge with the number of saved logins for the page in the tab (nothing when there are none, `9+` past nine); its tooltip reads "Qafl: 2 logins for example.com". Locked or not connected, it switches to the locked or disconnected icon, shows no count, and the tooltip says why. The count is a number only. The toolbar never asks the vault by itself, because asking for a site's logins can make the desktop show its access dialog: it shows the count the extension already got for its own reasons (a page with a sign-in form asking whether to open the menu, or the popup listing the site's logins), and clears it when the tab goes to another page or the vault locks.
 
-## Popup (380 × 560)
+## Popup (380 px for this page, 680 × 540 for the vault)
+
+The popup opens small and answers "sign me in here". It grows to two columns only for browsing: an item, search results or all items. The body carries `data-layout` (`small` or `wide`), and nothing is taller than 600 px, the most a browser allows.
+
 **Header**, 56 px:
-- the Qafl mark (24 px)
-- the search field, which fills the remaining width, is autofocused, and has the placeholder "Search Qafl"
-- the vault status dot (green = unlocked, amber = locked, grey = not connected), with a tooltip
+- the live logo, which is also the lock button: one press locks the vault. The door covers the popup before the desktop app answers; if the app cannot lock, the door goes away again and the logo says so
+- the vault's name, a button that brings the Qafl app forward
+- *Make a password*, *New login* (+) and *Settings*. There is no overflow menu
+- messages appear beside the logo, in place of the name: "Password copied, clears in 30 seconds" with the seconds counting down, "Saved", or why something did not happen. There are no toasts
 
-**Body**, scrolls:
-- With no query:
-  1. A **"For {site}"** section listing matching logins. The first row is selected.
-  2. A **"Favorites"** section with up to 5 rows.
-  3. A **"Recently used"** section with up to 5 rows.
-  A section with no rows is hidden. If the site has no match, show a slim row "No logins for {site}" with a "＋ Save a login" text button.
-  Under the lists, a folded **"Options for {site}"** holds three switches for that site only: **Show the Qafl icon in fields**, **Offer to save logins** and **Sign in automatically**. Turning one off adds the site to the matching list in Settings; turning it on takes the site (and its host) out. A switch that is off for every site in Settings shows off, cannot be changed here, and says so. Below it, the quiet **Report a problem on this site** link.
-- While typing: a single result list across the whole vault, best matches first, updated after a 60 ms debounce.
-- **Row**, 52 px:
-  - a 32 px tile (site logo or initials, as on the desktop)
-  - the title (body strong) over `username · domain` (caption, secondary)
-  - trailing, on hover or selection only: icon buttons **Copy username**, **Copy password**, and **Copy code** (only when the item has a code; it shows a small countdown ring)
-  The selected row has an accent-subtle background with a 3 px accent leading edge.
-- **Keyboard:**
-  - ↑ ↓ move
-  - Enter fills the selected row into the active tab, then closes the popup. When the row is a login for another site (a favourite, a search result, or any login while the tab shows no site), Enter is **Open and fill**: the login's site opens in a new tab and its sign-in is filled when it appears there, step by step, and pressed when "Sign in automatically" allows it. Shift+Enter always opens and fills. The detail view's main button says **Fill** or **Open and fill** to match. Only http(s) addresses open, and nothing fills on any other site than the login's own
-  - → or Space opens the detail view
-  - Ctrl+C copies the password, Ctrl+B the username, Ctrl+T the code
-  - Esc clears the search, or closes the popup if it is already empty
-  - `/` focuses search
-  Hint keycaps appear in the footer.
+**Search**, under the header, always focused. "Search all {n} items" when the vault has fewer than 50, else "Search all your items". Screen readers hear what Enter does now ("Enter fills Example"); on screen the green button or the chosen row carries the ↵.
 
-**Detail view**, which slides in from the trailing side, with a back arrow:
-- a 48 px tile, the title and the domain link
-- field rows: Username, Password (masked, with reveal), One-time code (large monospace digits in groups of 3, with a countdown ring), and Notes (collapsed)
-- every value copies on click, with a toast "Copied · clears in 30 s" that uses the desktop's clear timeout
-- a primary **Fill** button, and a secondary **Open in Qafl**, which asks the desktop to show the item
+**Home**, with no query:
+- **This page's login** as a card: tile, name, account, the one-time code with its time, one green **Fill this page**, and **Username** and **Password** to copy. It is the best match, or the account being signed in to
+- **Other accounts here**, then **Favorites** (up to 5), or **Used lately** when nothing is a favourite and away from the web
+- **Options for {site}** and **All items**
+- with nothing saved for the site: a note that says so, with **Add**. When another account is being signed in to, it names that account
+- an empty vault says how to fill it (import in the app, or sign in somewhere), with no search box
 
-**Footer**, 44 px, a tab bar with three equal tabs: **Vault**, **Generator** and **Settings** (Settings opens the options page). The hint keycaps sit above it while the search field has focus.
+**Rows**, 56 px, are the buttons: a press opens the item. The chosen row says what Enter does, *Fill* or *Open*. A row's copy buttons show while it is chosen or under the pointer.
 
-**Generator tab:**
-- the password on two lines at most, in monospace, with digits and symbols tinted (`--pw-digit`, `--pw-symbol`)
-- a strength bar
-- Length is a slider (8–64, default 20) next to a number field
-- toggles: Letters, Digits, Symbols, and "Avoid look-alikes"
-- a segmented control: Password | Passphrase (words 3–10, separator, capitalise)
-- actions: **Copy**, **Fill** (fills the focused password field), and **Regenerate** (↻)
-- the generator runs locally, through the desktop's `generate-password` only when "Use desktop rules" is on
+**Search results** replace the home, best matches first over the whole vault. Nothing found offers to add what was typed. When nothing matches, the same keys are tried on the other keyboard layout (Arabic and English), and the list says so.
 
-**States**, which replace the body:
-- **Not connected**: an illustration-free card titled "Connect Qafl for desktop", with 3 numbered steps (install or open Qafl; Settings → Browser & passkeys → turn on this browser; come back here) and a **Try again** button.
-- **Not associated**: "Connect this browser to {database}?" with a **Connect** button, which runs `associate`. The desktop shows its own confirmation.
-- **Locked**: the lock glyph, "Qafl is locked" and a primary **Unlock Qafl** button (`get-databasehash` with `triggerUnlock`). The popup refreshes itself when the vault unlocks.
-- **Version mismatch**: the notice card from `compat.ts` at the top of the body. The rest keeps working.
+**An item**:
+- the tile, the name and the site; the pencil opens it in the Qafl app, which is where items are edited
+- one green button: **Fill this page**, or **Open and fill** for another site
+- each value is a line and pressing it copies it; the password has its own *Show password*. Codes, notes, the site, the folder and the last change follow. Secrets are asked for only when they are shown or copied
+
+**Site options** is a page of its own: *Show Qafl's button in fields*, *Offer to save*, *Sign in by itself*, for this site only, then *Report a problem*. The three switches write to the same three lists as Settings. A switch that is off for every site in Settings shows off, cannot be changed here, and says so. A report copies a description of the form and sends nothing.
+
+**New login** fills in the site and a strong password; the account is the first field to type in.
+
+**The generator** keeps the options used last. Filling the page's password field is its green button when the page can take one, else copying is.
+
+**Keyboard:**
+- ↑ ↓ move, over the card and the rows
+- Enter fills the chosen login into the active tab, then closes the popup. When it is a login for another site, Enter is **Open and fill**: the login's site opens in a new tab and its sign-in is filled when it appears there, step by step, and pressed when automatic sign-in allows it. Shift+Enter always opens and fills. Only http(s) addresses open, and nothing fills on any other site than the login's own
+- → opens the item; ← goes back (the other way round in Arabic)
+- Ctrl+C copies the password, Ctrl+B the username, Ctrl+T the code
+- Esc goes one step back: from a page to the home, then clears the search, then closes the popup
+- `/` focuses search
+
+**The door**: what stands in place of the popup while the vault is out of reach. Deep green in both themes, with the logo as a lock, one sentence and one button.
+- **Locked**: "Your vault is locked", **Open the vault** (`get-databasehash` with `triggerUnlock`)
+- **Waiting**: the pins take turns while the app asks for the password; **Cancel** stops asking
+- **Not running**: "Qafl is not running", **Try again**, and *Setup help*
+- **Not connected**: "Connect to {database}?" with **Connect**, which runs `associate`. The desktop shows its own confirmation
+- when the vault opens, the bolt draws back and the door folds into the logo in the header (DESIGN.md section 14.2). The vault is usable under it from the first moment: any key, click or turn of the wheel ends the motion and does its own job. With reduced motion there is no fold
+
+**Version mismatch**: an amber note from `compat.ts` above the home. The rest keeps working.
 
 ## In-page UI
 **Field icon:**
@@ -126,7 +127,7 @@ The button tells the state at a glance. Unlocked, it uses the normal icon and sh
 **Inline menu**, an iframe as wide as its field (280 to 360 px) that hangs under it, flipping above it when there is no room. It answers one question, "which login?", and keeps everything else one press away in its foot:
 - **login fields:** up to 5 matching logins (rows of 54 px: tile, name, account; the saved site only when it is not this one). The row itself fills. The first row leads: it shows ↓ while the keyboard is still in the field and ↵ once it is in the menu. Nothing is chosen before that, except the one account of step two.
 - **foot:** *Search* (typing a letter opens it too), then *New password* on a password field, *Open Qafl* on a username field, or *Another account (n)* on step two.
-- **search:** replaces the list; up to 6 results over the whole vault, the site's own logins first. A result saved for another site carries an "Other site" tag, and choosing it replaces the list with an amber note naming both sites. The keyboard lands on **Go back**; only **Fill here anyway** sends the choice, marked as another site's: the background fills it only when confirmed, only on an https page (or one on this computer), only in the page's own frame, and never presses a button for it. Inside a frame from another site, other sites' logins are not offered. Enter in the box takes the highlighted result, else the first; Esc clears the search first, then closes the menu.
+- **search:** replaces the list; up to 6 results over the whole vault, the site's own logins first. A result saved for another site carries an "Other site" tag, and choosing it replaces the list with an amber note naming both sites. The keyboard lands on **Go back**; only **Fill here anyway** sends the choice, marked as another site's: the background fills it only when confirmed, only on an https page (or one on this computer), only in the page's own frame, and never presses a button for it. Inside a frame from another site, other sites' logins are not offered. Enter in the box takes the highlighted result, else the first; Esc clears the search first, then closes the menu. When nothing matches, the same keys are tried on the other keyboard layout, and a line says so.
 - **new-password fields:** the whole new password, and one green button that fills both password fields. On a sign-up form the password is also saved to the vault at once (title: the site; username: what is typed in the form's account field, if anything), so it is never lost if the sign-up fails or the tab closes. Not on a form that changes an existing password (the menu then says it asks to update the login afterwards), and not where Qafl may not offer to save; the line under the password says only what is true here. After the sign-up, the save card stays away when the saved login already matches, or offers "Add {username} to the new login for {site}?" when the account was typed after the password.
 - **one-time-code fields:** the matching item's code, large, over a bar that runs down with its time; the row fills it. When a new code comes its digits fall into place (DESIGN.md section 14). Split code boxes fill one digit per box.
 - **nothing saved here:** says so, and that Qafl offers to save after the sign-in (only where that is on), with *Search Qafl* and *Not on this site*, which turns the icon off here.

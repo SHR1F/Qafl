@@ -2,11 +2,7 @@
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  entry,
-  fakeBackground,
-  installChrome,
-  mountPopupDom,
-  unlockedSession,
+  entry, fakeBackground, installChrome, mountPopupDom, unlockedSession, selectedUuid, said,
 } from './popupHarness';
 
 const alice = entry('uuid-alice', { title: 'Example', username: 'alice@example.com' });
@@ -24,42 +20,91 @@ beforeAll(async () => {
   });
   installChrome(fake);
   await import('../src/popup/popup');
-  await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
+  await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(2));
 });
 
-describe('popup home two-pane layout', () => {
-  it('shows Suggestions for the site and All items below it', () => {
-    const headings = [...document.querySelectorAll('.section-title')].map(h => h.textContent);
-    expect(headings).toEqual(['Suggestions for example.com', 'All items']);
+describe('the small popup on a site with a saved login', () => {
+  it('leads with this page\'s login: who it is, one green button, and its values to copy', () => {
+    expect(document.body.dataset.layout).toBe('small');
+    const card = document.querySelector<HTMLElement>('.site-card')!;
+    expect(card.dataset.uuid).toBe('uuid-alice');
+    expect(card.querySelector('.site-card-title')?.textContent).toBe('Example');
+    expect(card.querySelector('.site-card-account')?.textContent).toBe('alice@example.com');
+    expect(document.querySelectorAll('#popup-shell button.primary')).toHaveLength(1);
+    expect(card.querySelector('#site-fill')?.textContent).toBe('Fill this page');
+    expect([...card.querySelectorAll('.site-copy')].map(button => button.textContent)).toEqual(['Username', 'Password']);
   });
 
-  it('selects the first suggestion on open, focuses search, and renders its detail in the right pane', () => {
+  it('lists the site\'s other login, then the vault, each under its own words', () => {
+    const headings = [...document.querySelectorAll('.section-title')].map(h => h.textContent);
+    expect(headings).toEqual(['Other accounts here', 'Favorites']);
+    expect(document.querySelector('#site-options')?.textContent).toBe('Options for example.com');
+    expect(document.querySelector('#all-items')?.textContent).toBe('All items');
+  });
+
+  it('starts with the search focused and this page\'s login chosen', () => {
     const search = document.querySelector<HTMLInputElement>('#popup-search')!;
     expect(document.activeElement).toBe(search);
-    expect(search.getAttribute('aria-activedescendant')).toBe('popup-row-0');
-    expect(document.querySelector('.row[data-selected="true"]')?.id).toBe('popup-row-0');
     expect(search.getAttribute('role')).toBe('combobox');
-    expect(document.querySelector('#popup-list')?.getAttribute('role')).toBe('listbox');
-    expect(document.querySelector('#popup-detail .detail-title')?.textContent).toBe('Example');
-    expect(document.querySelector('#popup-detail [data-field="username"]')?.textContent).toContain('alice@example.com');
+    expect(selectedUuid()).toBe('uuid-alice');
+    expect(document.querySelector('#enter-hint')?.textContent).toBe('Enter fills Example');
+    for (const id of search.getAttribute('aria-controls')!.split(' ')) {
+      expect(document.getElementById(id)?.getAttribute('role')).toBe('listbox');
+    }
   });
 
-  it('renders clean rows with deterministic host tiles, title and username only', () => {
+  it('says what Enter does with each row: fill here, or open its own site', () => {
     const rows = [...document.querySelectorAll<HTMLElement>('.row')];
-    expect(rows[0].querySelector('.site-tile-sm')?.textContent).toBe('E');
-    expect(rows[0].querySelector('.row-title')?.textContent).toBe('Example');
-    expect(rows[0].querySelector('.row-username')?.textContent).toBe('alice@example.com');
-    expect(rows[2].querySelector('.site-tile-sm')?.textContent).toBe('B');
-    expect(rows[2].querySelector('.row-username')?.textContent).toBe('alice@bank.test');
+    expect(rows.map(row => row.querySelector('.row-hint')?.textContent)).toEqual(['Fill↵', 'Open↵']);
+    expect(rows[1]!.querySelector('.site-tile')?.textContent).toBe('B');
+    expect(rows[1]!.querySelector('.row-username')?.textContent).toBe('alice@bank.test');
   });
 
-  it('moves selection on row click and updates the right pane detail immediately', async () => {
-    document.querySelectorAll<HTMLElement>('.row')[2].click();
-    await vi.waitFor(() =>
-      expect(document.querySelector<HTMLInputElement>('#popup-search')?.getAttribute('aria-activedescendant'))
-        .toBe('popup-row-2'),
-    );
+  it('copies from the card, and the logo says it and counts down', async () => {
+    document.querySelector<HTMLButtonElement>('[data-copy="password"]')!.click();
+    await vi.waitFor(() => expect(said()).toBe('Password copied, clears in 30 seconds'));
+    expect(document.querySelector('#island-count')?.textContent).toBe('30');
+    expect(document.querySelector<HTMLElement>('#island')?.dataset.says).toBe('info');
+    expect(document.querySelector<HTMLElement>('[data-copy="password"] .copy-badge')?.dataset.copied).toBe('true');
+  });
+
+  it('a row opens its details in the wide popup, and back returns to the small one', async () => {
+    document.querySelectorAll<HTMLElement>('.row')[1]!.click();
+    expect(document.body.dataset.layout).toBe('wide');
     expect(document.querySelector('#popup-detail .detail-title')?.textContent).toBe('Bank');
     expect(document.querySelector('#popup-detail .detail-host')?.textContent).toBe('bank.test');
+    expect(document.querySelector('#popup-search')?.getAttribute('aria-activedescendant')).toBe('popup-row-2');
+    // The whole list is asked for behind it; the open item stays open.
+    await vi.waitFor(() => expect(fake.calls('search')).toContainEqual({ type: 'search', query: '', limit: 50 }));
+    expect(selectedUuid()).toBe(document.querySelectorAll<HTMLElement>('.row')[2]!.dataset.uuid);
+    document.querySelector<HTMLButtonElement>('#popup-back')!.click();
+    expect(document.body.dataset.layout).toBe('small');
+    expect(selectedUuid()).toBe('uuid-alice');
+  });
+});
+
+describe('the small popup elsewhere', () => {
+  const open = async (home: unknown) => {
+    vi.resetModules();
+    mountPopupDom();
+    const background = fakeBackground({ session: () => unlockedSession(), home });
+    installChrome(background);
+    await import('../src/popup/popup');
+    await vi.waitFor(() => expect(document.body.dataset.state).toBe('unlocked'));
+    return background;
+  };
+
+  it('off the web: what was used lately, with no word about a site', async () => {
+    await open({ forSite: [], favorites: [], recent: [favourite], total: 28 });
+    expect(document.querySelector('.site-card, .note, #site-options')).toBeNull();
+    expect([...document.querySelectorAll('.section-title')].map(h => h.textContent)).toEqual(['Used lately']);
+    expect(document.querySelector<HTMLInputElement>('#popup-search')?.placeholder).toBe('Search all 28 items');
+    expect(document.querySelector('#all-items .line-count')?.textContent).toBe('28');
+  });
+
+  it('an empty vault says how to fill it and offers nothing to search', async () => {
+    await open({ forSite: [], favorites: [], recent: [], total: 0 });
+    expect(document.querySelector('.empty-state h2')?.textContent).toBe('Your vault is empty');
+    expect(document.querySelector<HTMLElement>('#search-row')?.hidden).toBe(true);
   });
 });

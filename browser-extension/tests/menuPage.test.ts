@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { otherLayout } from '../src/shared/keyboardLayout';
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountMatch, EntrySummary } from '../src/shared/contract';
@@ -518,6 +519,14 @@ describe('inline menu: searching the whole vault', () => {
     expect((doc().querySelector('.entry-row[data-active="true"]') as HTMLElement | null)?.dataset.uuid).toBe('u2');
     key(input, 'Enter');
     expect(parentMessages('qafl:menu-select')[0]).toMatchObject({ uuid: 'u2' });
+  });
+
+  it('finds what was typed with the other keyboard layout on, and says so', async () => {
+    await loadMenu('password');
+    const name = (doc().querySelector('.entry-row strong')!.textContent ?? '').slice(0, 4).toLowerCase();
+    await search(otherLayout(name)!);
+    expect(doc().querySelector('.result-row')).not.toBeNull();
+    expect(doc().querySelector('.other-layout')!.textContent).toContain(`“${name}”`);
   });
 
   it('inside a frame from another site, logins saved for other sites are not offered', async () => {

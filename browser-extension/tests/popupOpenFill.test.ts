@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { entry, fakeBackground, installChrome, keydown, mountPopupDom, unlockedSession } from './popupHarness';
+import {
+  entry, fakeBackground, installChrome, keydown, mountPopupDom, unlockedSession, selectedUuid,
+} from './popupHarness';
 
 // Before this change, Enter on a login for another site asked the current
 // tab to fill it, which could never work, and showed "couldn't fill".
@@ -16,7 +18,7 @@ function search(): HTMLInputElement {
 
 function select(uuid: string): void {
   for (let i = 0; i < 4; i += 1) {
-    if (document.querySelector<HTMLElement>('.row[data-selected="true"]')?.dataset.uuid === uuid) return;
+    if (selectedUuid() === uuid) return;
     keydown(search(), { key: 'ArrowDown' });
   }
   throw new Error('row not found: ' + uuid);
@@ -32,7 +34,7 @@ beforeAll(async () => {
   });
   installChrome(fake);
   await import('../src/popup/popup');
-  await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(2));
+  await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
 });
 
 let mark = 0;
@@ -65,11 +67,12 @@ describe('popup: Open and fill', () => {
     expect(sent('openAndFill')).toEqual([{ type: 'openAndFill', uuid: 'uuid-alice' }]);
   });
 
-  it('the right-pane detail action says Autofill for this site and Open and fill elsewhere', () => {
+  it('an item\'s green button says Fill this page here, and Open and fill for another site', () => {
     select('uuid-alice');
-    expect(document.querySelector('.detail-fill')!.textContent).toBe('Autofill');
+    expect(document.querySelector('#site-fill')!.textContent).toBe('Fill this page');
 
     select('uuid-carol');
+    keydown(search(), { key: 'ArrowRight' });
     expect(document.querySelector('.detail-fill')!.textContent).toBe('Open and fill');
     document.querySelector<HTMLButtonElement>('.detail-fill')!.click();
     expect(sent('openAndFill')).toEqual([{ type: 'openAndFill', uuid: 'uuid-carol' }]);

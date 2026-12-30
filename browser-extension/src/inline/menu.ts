@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import { otherLayout } from '../shared/keyboardLayout';
 import { request } from '../shared/contract';
 import type {
   AccountMatch, BackgroundEvent, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState, Settings,
@@ -439,11 +440,12 @@ function resultRow(entry: EntrySummary, forSite: boolean): HTMLElement {
   return row;
 }
 
-function showResults(rows: EntrySummary[], siteIds: Set<string>, query: string): void {
+function showResults(rows: EntrySummary[], siteIds: Set<string>, query: string, other?: string): void {
   if (!resultsEl) return;
   selectables = [];
   selected = -1;
   resultsEl.replaceChildren(...rows.map(entry => resultRow(entry, siteIds.has(entry.uuid))));
+  if (other) resultsEl.prepend(node('p', 'other-layout', t(language, 'otherLayout', { other })));
   if (!rows.length && query) {
     resultsEl.append(node('div', 'empty no-results',
       node('strong', '', t(language, 'noResults')), node('p', '', t(language, 'noResultsBody'))));
@@ -453,22 +455,33 @@ function showResults(rows: EntrySummary[], siteIds: Set<string>, query: string):
   reportHeight();
 }
 
-async function runSearch(query: string, siteEntries: EntrySummary[]): Promise<void> {
-  const seq = ++searchSeq;
-  const siteIds = new Set(siteEntries.map(entry => entry.uuid));
-  let found: EntrySummary[] = [];
-  try {
-    found = await request('search', { query, limit: 8 });
-  } catch {
-    found = [];
-  }
-  if (seq !== searchSeq || !resultsEl) return;
+/** This site's logins that match, then the vault's; none from another site inside a foreign frame. */
+async function findLogins(query: string, siteEntries: EntrySummary[], siteIds: Set<string>): Promise<EntrySummary[]> {
+  const found = await request('search', { query, limit: 8 }).catch((): EntrySummary[] => []);
   // The site's own logins first (also when the desktop cannot search the vault).
   const local = siteEntries.filter(entry => matchesQuery(entry, query));
   const seen = new Set<string>();
-  const merged = [...local, ...found].filter(entry => !seen.has(entry.uuid) && !!seen.add(entry.uuid));
-  // Another site's login is never offered inside a frame from another site.
-  showResults(merged.filter(entry => siteIds.has(entry.uuid) || !crossFrame).slice(0, 6), siteIds, query);
+  return [...local, ...found]
+    .filter(entry => !seen.has(entry.uuid) && !!seen.add(entry.uuid))
+    // Another site's login is never offered inside a frame from another site.
+    .filter(entry => siteIds.has(entry.uuid) || !crossFrame)
+    .slice(0, 6);
+}
+
+async function runSearch(query: string, siteEntries: EntrySummary[]): Promise<void> {
+  const seq = ++searchSeq;
+  const siteIds = new Set(siteEntries.map(entry => entry.uuid));
+  let rows = await findLogins(query, siteEntries, siteIds);
+  let other: string | undefined;
+  if (!rows.length && seq === searchSeq) {
+    const flipped = otherLayout(query);
+    if (flipped) {
+      rows = await findLogins(flipped, siteEntries, siteIds);
+      if (rows.length) other = flipped;
+    }
+  }
+  if (seq !== searchSeq || !resultsEl) return;
+  showResults(rows, siteIds, query, other);
   searchWaiting = false;
   const enter = pendingEnter;
   pendingEnter = undefined;

@@ -78,6 +78,8 @@ export interface PopupHome {
   account?: { mode: AccountMatch['mode']; identifier?: string };
   favorites: EntrySummary[];
   recent: EntrySummary[];
+  /** How many items the vault holds, when the list was not cut short (fewer than 50). */
+  total?: number;
 }
 
 export type FieldKind = 'username' | 'password' | 'newPassword' | 'otp';
