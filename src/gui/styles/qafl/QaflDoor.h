@@ -109,6 +109,8 @@ namespace Qafl::Door
     // instead, with a smaller lock and the headline alone.
     class Side final : public QWidget
     {
+        Q_OBJECT
+
     public:
         Side(const QString& headline, const QString& sentence, QWidget* parent = nullptr);
 
