@@ -231,12 +231,31 @@ for (const look of LOOKS) {
 
   test(`screens: options (${look})`, async ({ sitePage: page }) => {
     await dress(page, look);
-    await page.setViewportSize({ width: 900, height: 900 });
+    await page.setViewportSize({ width: 820, height: 760 });
     await page.goto('chrome-extension://' + readState().extId + '/options.html');
-    await expect(page.locator('.page-title svg')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#in-fields')).toBeEnabled({ timeout: 15_000 });
     await page.waitForTimeout(400);
-    save(`options-${look}`, await page.screenshot());
+    save(`options-none-${look}`, await page.screenshot({ fullPage: true }));
     save(`logo-options-${look}`, await page.locator('.page-title').screenshot());
+    // Two sites with their own rules, then something that is not a site.
+    for (const [site, rule] of [['docs.example', 0], ['lumen-bank.example', 2]] as const) {
+      await page.locator('#add-site').fill(site);
+      await page.keyboard.press('Enter');
+      await page.locator(`[id="rule-${rule}-${site}"]`).click();
+    }
+    await page.locator('#add-site').fill('my bank');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#add-site')).toHaveAttribute('aria-invalid', 'true');
+    await page.waitForTimeout(400);
+    save(`options-${look}`, await page.screenshot({ fullPage: true }));
+    await page.setViewportSize({ width: 420, height: 760 });
+    await page.waitForTimeout(200);
+    save(`options-narrow-${look}`, await page.screenshot({ fullPage: true }));
+    // Back to no exceptions, for the tests that follow.
+    for (let left = await page.locator('.remove-site').count(); left > 0; left--) {
+      await page.locator('.remove-site').first().click();
+      await expect(page.locator('.remove-site')).toHaveCount(left - 1);
+    }
     await page.setViewportSize({ width: 760, height: 620 });
     await page.goto('chrome-extension://' + readState().extId + '/popup.html');
     await page.waitForTimeout(600);

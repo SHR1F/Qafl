@@ -174,7 +174,15 @@ The popup opens small and answers "sign me in here". It grows to two columns onl
 - **Corpus:** `e2e/sites/` holds at least 40 fixture pages covering each intent, each language family, shadow DOM, iframes, split OTP, SPA navigation and error pages. The vitest classifier tests run on the same HTML. Target: at least 95 % of fixtures correct, measured and printed by the test.
 
 ## Settings (options page)
-Sections: **Autofill** (field icon on/off; open the menu on focus; per-site exceptions list), **Saving** (offer to save; never-save list), **Clipboard** (follows the desktop timeout; shows the value), **Shortcuts** (a link to the browser's shortcut page, showing the current keys), **About** (versions, protocol, and the compatibility state).
+One page. It opens with a sentence that says what Qafl does in this browser, and the choices in the sentence are the settings:
+
+> Qafl **shows my logins when I click a field**, **signs in for me**, and **offers to save new logins**.
+
+- The first choice stands for two saved settings, the button in fields and opening on a click, in their four combinations. Each saved setting keeps its key and its meaning.
+- **Clear what I copy after** (10 s, 30 s, 60 s, Never) and **Language** (Like the browser, English, العربية).
+- **Sites with their own rules**: one table, a row for each site and a switch for each rule (*ق in fields*, *Sign in for me*, *Offer to save*). It is a view over the three saved lists, which stay three. A rule that is off for every site is off here too and says so. A row stays while the page is open, so a press can be taken back; its × makes the site like every other. *Add a site* accepts an address or a name, and explains itself when it gets something else.
+- **Shortcuts** as the browser has them, and the way to the browser's page that changes them. **About**: both versions and whether they work together.
+- The logo at the top is live and stays in sight; a change that could not be saved is taken back and said there. A switch turned in the popup shows here at once.
 
 ## Words
 These are plain and short. They are the same in English and Arabic, are used in all surfaces, and live in the extension's i18n table. The UI never uses "credential", "entry" or "KeePassXC"; say "login" and "item".
