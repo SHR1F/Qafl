@@ -107,6 +107,12 @@ data class QaflMetrics(
     val softIcon: Dp = 40.dp,
     /** The logo in a header: the button that locks. */
     val logoHeader: Dp = 36.dp,
+
+    /** The logo at the top of a prompt over another app. */
+    val logoPrompt: Dp = 48.dp,
+
+    /** The tallest and the widest such a prompt gets. */
+    val promptMaxHeight: Dp = 640.dp,
     val tileSize: Dp = 42.dp,
     val crestSheet: Dp = 42.dp,
     val tileSizeHero: Dp = 68.dp,
