@@ -406,7 +406,7 @@ namespace Qafl::Shell
         auto* search = toolbar->findChild<SearchWidget*>();
         toolbar->setFixedHeight(Metrics::s(TopBarHeight));
         toolbar->setIconSize(Metrics::size(TopBarIconSize, TopBarIconSize));
-        toolbar->setContentsMargins(Metrics::margins(14, 1));
+        toolbar->setContentsMargins(0, Metrics::s(1), 0, Metrics::s(1));
         if (auto* toolbarLayout = toolbar->layout()) {
             toolbarLayout->setSpacing(Metrics::s(Metrics::Space2));
         }
@@ -668,6 +668,7 @@ namespace Qafl::Shell
             if (!database || sidebarFor(database)) {
                 return;
             }
+            const Layout::KeepFocus keep;
             new Sidebar(database, tabs, safety, settingsAction, searchEdit);
             applyFocusToVault(database);
         };
@@ -933,6 +934,12 @@ namespace Qafl::Shell
         }
     }
 
+    bool reveal(DatabaseWidget* database, Entry* entry)
+    {
+        auto* sidebar = sidebarFor(database);
+        return sidebar && sidebar->reveal(entry);
+    }
+
     bool isOpeningToday(const QWidget* view)
     {
         for (auto* parent = view; parent; parent = parent->parentWidget()) {
@@ -942,6 +949,20 @@ namespace Qafl::Shell
             }
         }
         return false;
+    }
+
+    std::shared_ptr<void> keepNothingChosen(const DatabaseWidget* database, bool hold)
+    {
+        auto* sidebar = hold && isActive() ? sidebarFor(database) : nullptr;
+        if (!sidebar || sidebar->isOpeningToday()) {
+            return {};
+        }
+        sidebar->setOpeningToday(true);
+        return {nullptr, [sidebar = QPointer<Sidebar>(sidebar)](void*) {
+                    if (sidebar) {
+                        sidebar->setOpeningToday(false);
+                    }
+                }};
     }
 
     void showSafety(DatabaseWidget* database)
@@ -984,13 +1005,13 @@ namespace Qafl::Shell
     BrowserStatusInfo browserStatusInfo(bool enabled, int activeProxies, const QString& browserName)
     {
         if (!enabled) {
-            return {Text::tr("Set up browser filling"), 1};
+            return {Text::tr("Set up browser filling"), false};
         }
         if (activeProxies > 0) {
             const QString name = browserName.isEmpty() ? Text::tr("Browser") : browserName;
-            return {Text::tr("%1 connected").arg(name), 2};
+            return {Text::tr("%1 connected").arg(name), true};
         }
-        return {Text::tr("Browser extension off"), 0};
+        return {Text::tr("Browser extension off"), false};
     }
 
     SyncChipInfo syncChipInfo(int syncState, bool configured, const QString& lastError)

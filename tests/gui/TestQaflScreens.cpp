@@ -47,7 +47,11 @@
 #include "gui/MainWindow.h"
 #include "gui/entry/EntryView.h"
 #include "gui/qafl/quick/QaflQuickAccess.h"
+#include "gui/qafl/safety/QaflSafetyPins.h"
+#include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflMotion.h"
+#include "gui/styles/qafl/QaflPalette.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
@@ -55,19 +59,23 @@
 #include <QApplication>
 #include <QDateTime>
 #include <QDialog>
+#include <QDesktopServices>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QAbstractItemView>
 #include <QDateTimeEdit>
 #include <QLineEdit>
+#include <QListView>
 #include <QListWidget>
 #include <QMenu>
 #include <QRandomGenerator>
 #include <QScreen>
 #include <QPainter>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStackedWidget>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QScrollArea>
 #include <QTest>
@@ -415,7 +423,10 @@ private slots:
         QVERIFY(QDir().mkpath(outDir()));
         Config::createConfigFromFile(m_dir.filePath(QStringLiteral("keepassxc.ini")),
                                      m_dir.filePath(QStringLiteral("keepassxc-local.ini")));
-        config()->set(Config::GUI_ApplicationTheme, qEnvironmentVariable("QAFL_SCREENS_THEME", QStringLiteral("light")));
+        // "contrast" and "contrast-dark" are the two contrast themes of Windows.
+        const auto theme = qEnvironmentVariable("QAFL_SCREENS_THEME", QStringLiteral("light"));
+        const bool contrast = theme.startsWith(QStringLiteral("contrast"));
+        config()->set(Config::GUI_ApplicationTheme, contrast ? QStringLiteral("auto") : theme);
         config()->set(Config::GUI_CheckForUpdates, false);
         if (const auto name = qEnvironmentVariable("QAFL_SCREENS_NAME"); !name.isEmpty()) {
             Qafl::Settings::setHomeUserName(name);
@@ -430,6 +441,10 @@ private slots:
         Application::bootstrap(arabic ? "ar" : "en_US");
         Qafl::applyUiLayoutDirection();
         kpxcApp->applyTheme();
+        if (contrast) {
+            QStandardPaths::setTestModeEnabled(true); // a contrast theme can only be asked for in tests
+            Qafl::setSystemHighContrastForTesting(true, theme.endsWith(QStringLiteral("dark")));
+        }
         QVERIFY(writeVault(makeLargeVault(), m_dir.filePath(QStringLiteral("large.kdbx"))));
         QVERIFY(writeVault(makeEmptyVault(), m_dir.filePath(QStringLiteral("empty.kdbx"))));
         QVERIFY(writeVault(makeSampleVault(arabic), m_dir.filePath(QStringLiteral("sample.kdbx"))));
@@ -774,6 +789,216 @@ private slots:
         }
     }
 
+    // The codes, Safety with each of its pins, and the guided change.
+    void safetyPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("safety.kdbx"));
+        QVERIFY(writeVault(makeSampleVault(arabic), path));
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(800);
+        const auto press = [&](const char* name) {
+            auto* button = window->findChild<QAbstractButton*>(QLatin1String(name));
+            if (button) {
+                button->click();
+                settle(150);
+            }
+            return button != nullptr;
+        };
+        QVERIFY(press("qaflOneTimeCodes"));
+        shot(window.get(), QStringLiteral("safety-codes"));
+        auto* codes = window->findChild<QListView*>(QStringLiteral("qaflCodesList"));
+        QVERIFY(codes);
+        QTest::keyClick(codes, Qt::Key_Down);
+        QTest::keyClick(codes, Qt::Key_Return);
+        settle(30);
+        shot(window.get(), QStringLiteral("safety-codes-copied"));
+
+        QVERIFY(press("qaflSafetyCheck"));
+        settle(700);
+        shot(window.get(), QStringLiteral("safety-page"));
+        for (const auto* pin : {"Leaked", "Reused", "Weak", "Ending", "SignIn", "Old"}) {
+            press((QByteArray("qaflSafetyPin") + pin).constData());
+            shot(window.get(), QStringLiteral("safety-pin-") + QLatin1String(pin));
+        }
+        press("qaflSafetyPinReused");
+        auto* items = window->findChild<QListView*>(QStringLiteral("qaflRadarItems"));
+        QVERIFY(items && items->isVisible());
+        items->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(items, Qt::Key_Down);
+        settle(50);
+        shot(window.get(), QStringLiteral("safety-focus"));
+        QTest::keyClick(items, Qt::Key_Space);
+        settle(150);
+        auto* change = window->findChild<QDialog*>(QStringLiteral("qaflChange"));
+        QVERIFY(change && change->isVisible());
+        shotWith(window.get(), change, QStringLiteral("safety-change"));
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), this, "ignoreAddress");
+        change->findChild<QPushButton*>(QStringLiteral("qaflChangeMain"))->click();
+        settle(50);
+        shotWith(window.get(), change, QStringLiteral("safety-change-left"));
+        change->findChild<QPushButton*>(QStringLiteral("qaflChangeOther"))->click();
+        change->findChild<QPushButton*>(QStringLiteral("qaflChangeOther"))->click();
+        change->findChild<QPushButton*>(QStringLiteral("qaflChangeCopy"))->click();
+        settle(50);
+        shotWith(window.get(), change, QStringLiteral("safety-change-copied"));
+        change->reject();
+        settle(1200);
+        shot(window.get(), QStringLiteral("safety-asks"));
+        items->setCurrentIndex(items->model()->index(0, 0));
+        QTest::keyClick(items, Qt::Key_Return);
+        settle(150);
+        shot(window.get(), QStringLiteral("safety-asks-item"));
+        press("qaflAllItems");
+        shot(window.get(), QStringLiteral("safety-asks-today"));
+    }
+
+    // The pins while they move: frame by frame, for a look at how one moment replaces another.
+    void safetyMotion()
+    {
+        Qafl::Motion::setEnabledOverride(true);
+        const auto restore = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
+        const auto db = QSharedPointer<Database>::create();
+        const auto add = [&db](const QString& title, const QString& password) {
+            auto* entry = new Entry();
+            entry->setUuid(QUuid::createUuid());
+            entry->setTitle(title);
+            entry->setPassword(password);
+            entry->setGroup(db->rootGroup());
+            return entry;
+        };
+        auto* weak = add(QStringLiteral("Weak"), QStringLiteral("password"));
+        add(QStringLiteral("Strong"), QStringLiteral("Zq7!vR2#mK9$tL4@xW8&nP5^"));
+        Qafl::Watchtower::Widget page;
+        page.resize(760, 560);
+        page.load(db);
+        page.show();
+        auto* pins = page.findChild<Qafl::Watchtower::Pins*>();
+        QTRY_VERIFY(page.isLoaded());
+        const auto film = [&](const char* name, int frames) {
+            QList<QPair<qint64, QPixmap>> taken;
+            QElapsedTimer clock;
+            clock.start();
+            for (int i = 0; i < frames; ++i) {
+                taken.append({clock.elapsed(), pins->grab()});
+                settle(16);
+            }
+            for (int i = 0; i < taken.size(); ++i) {
+                taken.at(i).second.save(
+                    QDir(outDir()).filePath(prefix()
+                                            + QStringLiteral("motion-%1-%2-%3ms.png")
+                                                  .arg(QLatin1String(name))
+                                                  .arg(i, 2, 10, QLatin1Char('0'))
+                                                  .arg(taken.at(i).first, 4, 10, QLatin1Char('0'))));
+            }
+        };
+        settle(400);
+        weak->setPassword(QStringLiteral("Bq7!vR2#mK9$tL4@xW8&nP5^"));
+        QTRY_VERIFY(pins->isMoving());
+        film("close", 24);
+        QTRY_VERIFY(!pins->isMoving());
+        weak->setPassword(QStringLiteral("password"));
+        QTRY_VERIFY(pins->isMoving());
+        film("open", 14);
+        QTRY_VERIFY(!pins->isMoving());
+        weak->setPassword(QStringLiteral("Bq7!vR2#mK9$tL4@xW8&nP5^"));
+        QTRY_VERIFY(pins->bolt() > 0.4);
+        weak->setPassword(QStringLiteral("password"));
+        Qafl::Watchtower::Analysis::forDatabase(db.data())->request(true);
+        film("turn", 24);
+    }
+
+    // Hundreds of items with long names in both languages, for rows and cards that run out of room.
+    void safetyFull()
+    {
+        const auto db = QSharedPointer<Database>::create();
+        const QStringList names = {QStringLiteral("The Extraordinarily Long Name of a Regional Savings Bank and Trust"),
+                                   QStringLiteral("حساب الجمعية التعاونية للإسكان والتعمير فرع المحلة الكبرى الرئيسي"),
+                                   QStringLiteral("GitHub"),
+                                   QStringLiteral("بريد")};
+        for (int i = 0; i < 320; ++i) {
+            auto* entry = new Entry();
+            entry->setUuid(QUuid::createUuid());
+            entry->setTitle(names.at(i % names.size()) + QStringLiteral(" %1").arg(i));
+            entry->setUsername(i % 3 ? QStringLiteral("a.very.long.address.for.one.person@subdomain.example.com")
+                                     : QStringLiteral("سارة"));
+            entry->setPassword(i % 2 ? QStringLiteral("password%1").arg(i % 40)
+                                     : QStringLiteral("Zq7!vR2#mK9$tL4@xW8&nP5^%1").arg(i));
+            entry->setUrl(QStringLiteral("https://accounts.long-company-name-%1.example.com/login").arg(i));
+            if (i % 5 == 0) {
+                entry->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP"), i % 25 ? 6 : 8, i % 15 ? 30 : 60));
+            }
+            entry->setGroup(db->rootGroup());
+        }
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create(QString::fromLatin1(VaultPassword)));
+        db->setKey(key);
+        const auto path = m_dir.filePath(QStringLiteral("full.kdbx"));
+        QVERIFY(writeVault(db, path));
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(900);
+        window->findChild<QAbstractButton*>(QStringLiteral("qaflOneTimeCodes"))->click();
+        settle(150);
+        shot(window.get(), QStringLiteral("safety-full-codes"));
+        window->findChild<QAbstractButton*>(QStringLiteral("qaflSafetyCheck"))->click();
+        settle(900);
+        shot(window.get(), QStringLiteral("safety-full"));
+        auto* items = window->findChild<QListView*>(QStringLiteral("qaflRadarItems"));
+        QVERIFY(items && items->isVisible());
+        items->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(items, Qt::Key_Down);
+        settle(50);
+        shot(window.get(), QStringLiteral("safety-full-focus"));
+        QTest::keyClick(items, Qt::Key_Space);
+        settle(150);
+        auto* change = window->findChild<QDialog*>(QStringLiteral("qaflChange"));
+        QVERIFY(change && change->isVisible());
+        shotWith(window.get(), change, QStringLiteral("safety-full-change"));
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), this, "ignoreAddress");
+        change->findChild<QPushButton*>(QStringLiteral("qaflChangeMain"))->click();
+        change->reject();
+        settle(200);
+        shot(window.get(), QStringLiteral("safety-full-asks"));
+    }
+
+    // A vault where every pin is home, and one with nothing in it.
+    void safetyClosed()
+    {
+        const auto look = [&](const QSharedPointer<Database>& db, const char* name) {
+            auto key = QSharedPointer<CompositeKey>::create();
+            key->addKey(QSharedPointer<PasswordKey>::create(QString::fromLatin1(VaultPassword)));
+            db->setKey(key);
+            const auto path = m_dir.filePath(QLatin1String(name) + QStringLiteral(".kdbx"));
+            QVERIFY(writeVault(db, path));
+            auto window = newWindow();
+            window->openDatabase(path, QString::fromLatin1(VaultPassword));
+            settle(900);
+            auto* safety = window->findChild<QAbstractButton*>(QStringLiteral("qaflSafetyCheck"));
+            QVERIFY(safety);
+            safety->click();
+            settle(700);
+            shot(window.get(), QStringLiteral("safety-") + QLatin1String(name));
+            if (auto* codes = window->findChild<QAbstractButton*>(QStringLiteral("qaflOneTimeCodes"))) {
+                codes->click();
+                settle(100);
+                shot(window.get(), QStringLiteral("safety-") + QLatin1String(name) + QStringLiteral("-codes"));
+            }
+        };
+        const auto strong = QSharedPointer<Database>::create();
+        for (int i = 0; i < 3; ++i) {
+            auto* entry = new Entry();
+            entry->setUuid(QUuid::createUuid());
+            entry->setTitle(QStringLiteral("Quartz %1").arg(i));
+            entry->setUsername(QStringLiteral("sara"));
+            entry->setPassword(QStringLiteral("Zq7!vR2#mK9$tL4@xW8&nP5^%1").arg(i));
+            entry->setGroup(strong->rootGroup());
+        }
+        look(strong, "closed");
+        look(QSharedPointer<Database>::create(), "nothing");
+    }
+
     void settingsPages()
     {
         auto window = newWindow();
@@ -795,6 +1020,11 @@ private slots:
                 }
             }
         }
+    }
+
+public slots:
+    void ignoreAddress(const QUrl&)
+    {
     }
 
 private:

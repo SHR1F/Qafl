@@ -1128,9 +1128,9 @@ namespace Qafl::Cards
                 if (!entry) {
                     return {};
                 }
-                const auto* safety = Watchtower::Analysis::cachedReport(entry->database());
-                if (m_lastSafetyReport != safety) {
-                    m_lastSafetyReport = safety;
+                const auto* safety = Watchtower::Analysis::shownReport(entry->database());
+                if (const quint64 serial = safety ? safety->serial : 0; m_lastSafetySerial != serial) {
+                    m_lastSafetySerial = serial;
                     m_metaCache.clear();
                 }
                 const auto it = m_metaCache.constFind(entry->uuid());
@@ -1220,7 +1220,7 @@ namespace Qafl::Cards
                 }
                 m_headerRowsValid = true;
             }
-            mutable const void* m_lastSafetyReport = nullptr;
+            mutable quint64 m_lastSafetySerial = 0;
             mutable QFont m_cachedAppFont;
             mutable int m_cachedZoom = 0;
             mutable bool m_fontCacheValid = false;
@@ -1671,6 +1671,9 @@ namespace Qafl::Cards
             bool eventFilter(QObject* watched, QEvent* event) override
             {
                 if (watched == m_view->viewport()) {
+                    if (event->type() == QEvent::Resize) {
+                        keepCurrentInView(static_cast<QResizeEvent*>(event)->size().height());
+                    }
                     return m_active && copyFromRow(event);
                 }
                 if (watched == m_view && event->type() == QEvent::KeyPress && isSelecting()
@@ -1701,6 +1704,24 @@ namespace Qafl::Cards
             }
 
         private:
+            // The open item stays in sight when the list gets shorter, like under the way back to Safety.
+            void keepCurrentInView(int height)
+            {
+                const QPersistentModelIndex current = m_view->currentIndex();
+                const auto row = current.isValid() ? m_view->visualRect(current) : QRect();
+                if (row.isEmpty() || row.top() < 0 || row.top() >= m_view->viewport()->height() || row.bottom() < height) {
+                    return;
+                }
+                QMetaObject::invokeMethod(
+                    m_view,
+                    [view = m_view, current] {
+                        if (current.isValid() && view->currentIndex() == current) {
+                            view->scrollTo(current);
+                        }
+                    },
+                    Qt::QueuedConnection);
+            }
+
             // The copy button at the end of the row under the pointer. The press never reaches the list, so the
             // item that is open stays open.
             bool copyFromRow(QEvent* event)

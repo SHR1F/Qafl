@@ -30,6 +30,7 @@
 #include <QAbstractSpinBox>
 #include <QComboBox>
 #include <QCursor>
+#include <QFocusEvent>
 #include <QHash>
 #include <QLineEdit>
 #include <QList>
@@ -48,6 +49,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeView>
+#include <QTextOption>
 #include <QWidget>
 
 #include <cmath>
@@ -85,6 +87,53 @@ namespace Qafl::Painter
         }
         const auto* window = widget->window();
         return window && window->testAttribute(Qt::WA_KeyboardFocusChange);
+    }
+
+    namespace
+    {
+        constexpr auto UsesKeys = "qaflUsesKeys";
+
+        class KeyFollower final : public QObject
+        {
+        public:
+            using QObject::QObject;
+
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                auto* view = static_cast<QAbstractItemView*>(parent());
+                const auto set = [view](bool keys) {
+                    if (view->property(UsesKeys).toBool() != keys) {
+                        view->setProperty(UsesKeys, keys);
+                        view->viewport()->update();
+                    }
+                };
+                if (event->type() == QEvent::KeyPress && watched == view) {
+                    set(true);
+                } else if (event->type() == QEvent::MouseButtonPress) {
+                    set(false);
+                } else if (event->type() == QEvent::FocusIn && watched == view) {
+                    const auto reason = static_cast<QFocusEvent*>(event)->reason();
+                    // A menu or another window gives the focus back to the list as it was.
+                    if (reason != Qt::PopupFocusReason && reason != Qt::ActiveWindowFocusReason) {
+                        set(reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason);
+                    }
+                }
+                return QObject::eventFilter(watched, event);
+            }
+        };
+    } // namespace
+
+    void followKeys(QAbstractItemView* view)
+    {
+        auto* follower = new KeyFollower(view);
+        view->installEventFilter(follower);
+        view->viewport()->installEventFilter(follower);
+    }
+
+    bool shouldDrawRowRing(const QStyleOptionViewItem& option)
+    {
+        return option.state.testFlag(QStyle::State_HasFocus)
+               && (Settings::alwaysShowFocusRings() || (option.widget && option.widget->property(UsesKeys).toBool()));
     }
 
     void drawFocusRing(QPainter& painter, const QRectF& rect, qreal radius, bool outerOffset, const QColor& color)
@@ -215,6 +264,24 @@ namespace Qafl::Painter
         }
         painter.strokePath(shape, QPen(QColor(isHighContrast() ? t.borderStrong : t.borderSubtle), line));
         painter.restore();
+    }
+
+    void drawItemText(QPainter& painter,
+                      const QRectF& rect,
+                      const QString& text,
+                      const QFont& font,
+                      const QColor& color,
+                      bool rightToLeft)
+    {
+        if (text.isEmpty() || rect.width() <= 0) {
+            return;
+        }
+        painter.setFont(font);
+        painter.setPen(color);
+        QTextOption option(Qt::AlignAbsolute | Qt::AlignVCenter | (rightToLeft ? Qt::AlignRight : Qt::AlignLeft));
+        option.setWrapMode(QTextOption::NoWrap);
+        option.setTextDirection(text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight);
+        painter.drawText(rect, QFontMetricsF(font).elidedText(text, Qt::ElideRight, rect.width()), option);
     }
 
     void drawPopoverCard(QPainter& painter, const QRectF& cardRect)

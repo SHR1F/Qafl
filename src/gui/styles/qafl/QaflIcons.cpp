@@ -875,6 +875,15 @@ namespace Qafl::IconTheme
         return origin.isValid() && !brandSlug(origin).isEmpty();
     }
 
+    // The browser gives every login it saves the same globe and every passkey the same key. Nobody chose those, so
+    // they count as no picture at all.
+    bool isUnchosenIcon(int number)
+    {
+        constexpr int BrowserLogin = 1;
+        constexpr int BrowserPasskey = 13;
+        return number == 0 || number == BrowserLogin || number == BrowserPasskey;
+    }
+
     namespace
     {
         struct EntryIcon
@@ -886,10 +895,11 @@ namespace Qafl::IconTheme
         EntryIcon iconByName(const QString& title, const QUrl& origin, int number, IconSize size, int tileSize, qreal scale)
         {
             const auto mode = Settings::letterTiles();
-            if (mode == Settings::LetterTiles::Never || (mode == Settings::LetterTiles::Default && number != 0)) {
+            const bool chosen = !isUnchosenIcon(number);
+            if (mode == Settings::LetterTiles::Never || (mode == Settings::LetterTiles::Default && chosen)) {
                 return {databaseIcons()->icon(number, size)};
             }
-            if (number == 0 && origin.isValid()) {
+            if (!chosen && origin.isValid()) {
                 if (const auto pixmap = brandIcon(origin, tileSize, scale); !pixmap.isNull()) {
                     return {pixmap, true};
                 }
@@ -920,7 +930,7 @@ namespace Qafl::IconTheme
             }
 
             const auto origin = normalizedOrigin(entry);
-            if (entry->iconNumber() == 0 && !origin.isValid()) {
+            if (isUnchosenIcon(entry->iconNumber()) && !origin.isValid()) {
                 return {withBadge(typeTile(NewItem::detectType(entry), tileSize, scale)), true};
             }
             const auto icon = iconByName(entry->title(), origin, entry->iconNumber(), size, tileSize, scale);
@@ -937,7 +947,7 @@ namespace Qafl::IconTheme
     {
         const auto scale = widget ? widget->devicePixelRatioF() : qGuiApp->devicePixelRatio();
         const auto origin = originOf(address);
-        if (number == 0 && !origin.isValid()) {
+        if (isUnchosenIcon(number) && !origin.isValid()) {
             return typeTile(NewItem::detectType(nullptr), tileSize, scale);
         }
         return iconByName(title, origin, number, size, tileSize, scale).pixmap;

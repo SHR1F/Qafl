@@ -485,9 +485,7 @@ namespace Qafl::Edit::detail
     void Card::focusTitle()
     {
         m_title->setFocus(Qt::OtherFocusReason);
-        if (m_create) {
-            m_title->end(false); // a name brought from the search goes on where it ends
-        }
+        m_title->end(false); // typing goes on where the name ends
     }
 
     QList<QWidget*> Card::focusOrder() const
@@ -741,8 +739,7 @@ namespace Qafl::Edit::detail
         edit->setCursorPosition(0);
         edit->setMinimumHeight(Metrics::s(36));
         if (ltr) {
-            edit->setLayoutDirection(Qt::LeftToRight);
-            edit->setAlignment(Qt::AlignLeft);
+            setLtrText(edit);
         }
         return edit;
     }

@@ -213,7 +213,7 @@ namespace Qafl::SettingsPages
             auto* inputRow = new QHBoxLayout();
             inputRow->setContentsMargins(0, 0, 0, 0);
             inputRow->setSpacing(Metrics::s(Metrics::Space2));
-            pathEdit->setLayoutDirection(Qt::LeftToRight);
+            Qafl::setLtrText(pathEdit);
             pathEdit->setAccessibleDescription(description);
             browseButton->setAccessibleDescription(description);
             inputRow->addWidget(pathEdit, 1);

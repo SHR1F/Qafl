@@ -45,6 +45,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/DatabaseTabWidget.cpp` | `#include "gui/styles/qafl/QaflIcons.h"`, `watchPublicTabIcons` in the constructor | refresh public database icons in tabs |
 | `src/gui/DatabaseOpenWidget.cpp` | `#include "gui/styles/qafl/QaflIcons.h"`, `watchPublicUnlockIcon` after UI setup | refresh the public database icon on the unlock screen |
 | `src/gui/DatabaseOpenWidget.cpp` | `QaflOnboarding.h` and `QaflPalette.h` includes, `installUnlock` at the end of construction, `setUnlockTitle` in `load`, and `showUnlockFailure` after the existing error banner | restyle and arrange the original unlock controls, display public vault information, and mark the failure visually |
+| `src/gui/DatabaseWidget.cpp` | `Qafl::Shell::keepNothingChosen` in `search` when it refreshes the list | the Today page stays open when the browser saves a login behind it |
 | `src/gui/DatabaseWidget.cpp` | `QaflOnboarding.h` and `QaflPalette.h` includes, and `installEmptyState` beside the search banner setup | show empty vault, group, and search states in the Qafl cards view |
 | `src/gui/dbsettings/DatabaseSettingsWidgetGeneral.cpp` | `#include "gui/styles/qafl/QaflIcons.h"`, `watchPublicIconButton` after UI setup | refresh the public icon button in database settings |
 | `src/gui/DatabaseWidgetStateSync.cpp` | `#include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: card list state guard` | declare the Cards-mode guard |

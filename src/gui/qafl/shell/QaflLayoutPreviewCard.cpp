@@ -283,16 +283,16 @@ namespace Qafl::Layout
             // At most one thing worth looking at, right under the name.
             m_safety = new SafetySummary::Section(m_page);
             m_pageLayout->addWidget(m_safety);
-            connect(m_safety, &SafetySummary::Section::rotatePasswordRequested, this, &PreviewCard::startGuidedRotation);
+            connect(m_safety, &SafetySummary::Section::rotatePasswordRequested, this, &PreviewCard::startGuidedChange);
             connect(m_safety, &SafetySummary::Section::moveNoteSecretRequested, this, &PreviewCard::moveDetectedNoteSecret);
 
-            m_rotationWrap = new QWidget(m_page);
-            m_rotationWrap->setObjectName(QStringLiteral("qaflRotationWrap"));
-            m_rotationLayout = new QVBoxLayout(m_rotationWrap);
-            m_rotationLayout->setContentsMargins(0, 0, 0, 0);
-            m_rotationLayout->setSpacing(0);
-            m_rotationWrap->hide();
-            m_pageLayout->addWidget(m_rotationWrap);
+            m_changing = new Note(m_page);
+            m_changing->setObjectName(QStringLiteral("qaflItemChanging"));
+            m_changing->hide();
+            m_pageLayout->insertWidget(m_pageLayout->indexOf(m_safety), m_changing);
+            connect(m_changing->mainButton(), &QPushButton::clicked, this, [this] { Change::confirm(m_entry); });
+            connect(m_changing->otherButton(), &QPushButton::clicked, this, [this] { Change::drop(m_entry); });
+            connect(Change::notifier(), &Change::Notifier::changed, this, &PreviewCard::askAboutChange);
         }
 
         FieldRow* PreviewCard::addFieldRow(const char* objectName, QVBoxLayout*& words, QHBoxLayout*& name, QHBoxLayout*& end)

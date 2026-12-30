@@ -562,11 +562,11 @@ namespace Qafl::Edit::detail
             });
         }
         if (row.protectedValue) {
-            add("qaflEditShowAttribute", QStringLiteral("password-show-on"), tr("Always show it"), [remake] {
+            add("qaflEditShowAttribute", QLatin1String(IconTheme::OpenEye), tr("Always show it"), [remake] {
                 remake(false, false);
             });
         } else {
-            add("qaflEditHideAttribute", QStringLiteral("password-show-off"), tr("Keep it hidden"), [remake] {
+            add("qaflEditHideAttribute", QLatin1String(IconTheme::CrossedEye), tr("Keep it hidden"), [remake] {
                 remake(false, true);
             });
         }

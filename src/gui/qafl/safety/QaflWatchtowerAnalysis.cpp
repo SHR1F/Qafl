@@ -129,6 +129,12 @@ namespace Qafl::Watchtower
         {
             return {reinterpret_cast<const char*>(password.constData()), password.size() * qsizetype(sizeof(QChar))};
         }
+
+        bool isLogin(const Entry* entry)
+        {
+            static const int login = NewItem::typeIndex(u"login");
+            return entry && NewItem::detectTypeIndex(entry) == login;
+        }
     } // namespace detail
 
     using detail::entryTitle;
@@ -165,6 +171,7 @@ namespace Qafl::Watchtower
             QByteArray salt;
             QDateTime now;
             int loginType = -1;
+            Leaks leaks;
 
             ~Snapshot()
             {
@@ -226,6 +233,7 @@ namespace Qafl::Watchtower
             bool suggestTotp = false;
             bool suggestPasskey = false;
             int clusterSize = 0;
+            bool plainHttp = false;
         };
 
         struct AnalysisResult
@@ -243,7 +251,7 @@ namespace Qafl::Watchtower
                 Strength strength;
                 QString family;
                 bool mixedFamily = false;
-                bool fair = false;
+                bool leaked = false;
             };
 
             /// Sorts the entries of a detached vault snapshot into the Safety check categories (reused, weak,
@@ -277,16 +285,17 @@ namespace Qafl::Watchtower
                         const auto password = QString::fromRawData(
                             reinterpret_cast<const QChar*>(entry.password.constData()),
                             entry.password.size() / qsizetype(sizeof(QChar)));
-                        const PasswordHealth health(password);
-                        const auto strength = strengthOf(health);
-                        const bool isFair = strength == Strength::Weak && health.score() >= 60;
+                        const auto strength = strengthOf(PasswordHealth(password));
+                        const auto& leaks = snapshot.leaks;
+                        const bool leaked = !leaks.hashes.isEmpty()
+                                            && leaks.hashes.contains(saltedPasswordHash(leaks.salt, entry.password));
                         facts = passwords.insert(hash,
                                                  {static_cast<int>(passwords.size()) + 1,
                                                   0,
                                                   strength,
                                                   fam,
                                                   fam.isEmpty(),
-                                                  isFair});
+                                                  leaked});
                     } else if (facts->family.isEmpty() || fam != facts->family) {
                         facts->mixedFamily = true;
                     }
@@ -313,7 +322,6 @@ namespace Qafl::Watchtower
                 result.findings[indexOf(category)].append(std::move(finding));
             };
 
-            qint64 penaltyTenths = 0;
             for (int i = 0; i < snapshot.entries.size(); ++i) {
                 if (canceled()) {
                     snapshot.wipePasswords();
@@ -325,7 +333,7 @@ namespace Qafl::Watchtower
                     continue;
                 }
 
-                int penalty = 0;
+                bool open = false; // a place to close; the rest is advice
                 if (entry.expiry.isValid()) {
                     nextTransition(entry.expiry.addDays(-ExpiringWithinDays));
                     nextTransition(entry.expiry);
@@ -334,7 +342,7 @@ namespace Qafl::Watchtower
                         append(expired ? Category::Expired : Category::Expiring,
                                {i, 0, (expired ? Text::tr("Expired %1") : Text::tr("Expires on %1"))
                                           .arg(formatDate(entry.expiry))});
-                        penalty = expired ? 6 : 2;
+                        open = true;
                     }
                 }
 
@@ -349,7 +357,7 @@ namespace Qafl::Watchtower
                         append(Category::Upgrades, {i, 0, {}, totp, passkey});
                     }
                     if (!entry.password.isEmpty() && usesPlainHttp(entry.url)) {
-                        append(Category::Upgrades, {i, 0, Text::tr("Website uses http, not https"), false, false});
+                        append(Category::Upgrades, {i, 0, Text::tr("Website uses http, not https"), false, false, 0, true});
                         upgrade = true;
                     }
                 }
@@ -364,16 +372,20 @@ namespace Qafl::Watchtower
                 const auto& facts = factsByEntry.at(i);
                 if (facts.count > 1) {
                     append(Category::Reused, {i, facts.cluster, {}, false, false, facts.count});
-                    penalty = qMax(penalty, 8);
+                    open = true;
                 }
                 if (facts.strength <= Strength::Weak) {
                     const QString reason = facts.strength == Strength::VeryWeak
                                                ? Text::tr("Very weak")
-                                               : (facts.fair ? Text::tr("Fair") : Text::tr("Weak"));
+                                               : Text::tr("Weak");
                     append(Category::Weak, {i, 0, reason});
-                    penalty = qMax(penalty, facts.fair ? 5 : 10);
+                    open = true;
                 }
-                if (penalty > 0) {
+                if (facts.leaked) {
+                    append(Category::Breached, {i});
+                    open = true;
+                }
+                if (open) {
                     result.affectedIndexes.append(i);
                 }
 
@@ -383,11 +395,8 @@ namespace Qafl::Watchtower
                 if (old) {
                     append(Category::Old, {i, 0, Text::tr("Not changed since %1").arg(formatDate(entry.passwordChanged))});
                 }
-                result.report.attention += penalty > 0 || old || upgrade || lowRecovery;
-                if (!entry.password.isEmpty()) {
-                    ++result.report.eligible;
-                    penaltyTenths += qMax(penalty, old ? 3 : 0);
-                }
+                result.report.attention += open || old || upgrade || lowRecovery;
+                result.report.eligible += !entry.password.isEmpty();
             }
             snapshot.wipePasswords();
 
@@ -415,9 +424,6 @@ namespace Qafl::Watchtower
                 }
                 i += size;
             }
-            if (result.report.eligible > 0) {
-                result.report.score = qBound(0, qRound(100.0 - 10.0 * penaltyTenths / result.report.eligible), 100);
-            }
             return result;
         }
 
@@ -431,7 +437,7 @@ namespace Qafl::Watchtower
                     const auto& handle = handles.at(finding.entryIndex);
                     Q_ASSERT(!handle.entry || handle.entry->uuid() == handle.uuid);
                     items.append({handle.entry, finding.cluster, finding.reason, finding.suggestTotp,
-                                  finding.suggestPasskey, finding.clusterSize});
+                                  finding.suggestPasskey, finding.clusterSize, finding.plainHttp});
                 }
             }
             result.report.affectedEntries.reserve(result.affectedIndexes.size());
@@ -443,6 +449,50 @@ namespace Qafl::Watchtower
             }
             result.report.uniqueAttention = static_cast<int>(result.report.affectedEntries.size());
             return std::move(result.report);
+        }
+
+        constexpr int RecheckMs = 600;
+
+        bool isGone(const QPointer<Entry>& entry)
+        {
+            return !entry || !entry->group() || entry->isRecycled();
+        }
+
+        // Takes the items that were deleted out of a result. A password that nobody shares any more is not reused.
+        bool dropGone(Report& report)
+        {
+            QSet<QUuid> kept;
+            qsizetype dropped = 0;
+            for (auto& items : report.items) {
+                dropped += items.removeIf([](const Item& item) { return isGone(item.entry); });
+            }
+            auto& reused = report.items[indexOf(Category::Reused)];
+            QHash<int, int> sizes;
+            for (const auto& item : std::as_const(reused)) {
+                ++sizes[item.cluster];
+            }
+            dropped += reused.removeIf([&](const Item& item) { return sizes.value(item.cluster) < 2; });
+            if (dropped == 0) {
+                return false;
+            }
+            report.reuseHeaders.clear();
+            report.priorityReuseIndex = 0;
+            int row = 0;
+            for (qsizetype i = 0; i < reused.size(); ++i, ++row) {
+                reused[i].clusterSize = sizes.value(reused.at(i).cluster);
+                if (i == 0 || reused.at(i).cluster != reused.at(i - 1).cluster) {
+                    report.reuseHeaders.append(row++);
+                }
+            }
+            for (const auto category :
+                 {Category::Reused, Category::Weak, Category::Breached, Category::Expired, Category::Expiring}) {
+                for (const auto& item : report.of(category)) {
+                    kept.insert(item.entry->uuid());
+                }
+            }
+            report.affectedEntries.intersect(kept);
+            report.uniqueAttention = static_cast<int>(report.affectedEntries.size());
+            return true;
         }
     } // namespace
 
@@ -580,10 +630,7 @@ namespace Qafl::Watchtower
 
     QString attentionText(int count)
     {
-        if (count == 0) {
-            return Text::tr("Nothing to fix right now");
-        }
-        return count == 1 ? Text::tr("1 item worth fixing") : Text::tr("%n items worth fixing", nullptr, count);
+        return count == 0 ? Text::tr("Nothing urgent") : Text::tr("%n place(s) to close", nullptr, count);
     }
 
     bool usesPlainHttp(const QString& url)
@@ -727,7 +774,11 @@ namespace Qafl::Watchtower
         QList<Entry*> pending;
         QList<EntryHandle> handles;
         qsizetype cursor = 0;
+        QTimer recheck;
         bool running = false;
+        bool outdated = false;
+        bool keepFresh = false;
+        Leaks leaks;
     };
 
     Analysis* Analysis::forDatabase(Database* database)
@@ -739,11 +790,11 @@ namespace Qafl::Watchtower
         return analysis ? analysis : new Analysis(database);
     }
 
-    const Report* Analysis::cachedReport(const Database* database)
+    const Report* Analysis::shownReport(const Database* database)
     {
         const auto* analysis = database ? database->findChild<Analysis*>(QString(), Qt::FindDirectChildrenOnly)
                                         : nullptr;
-        return analysis ? analysis->latest() : nullptr;
+        return analysis ? analysis->shown() : nullptr;
     }
 
     Analysis::Analysis(Database* database)
@@ -756,6 +807,9 @@ namespace Qafl::Watchtower
         state.work.setSingleShot(true);
         state.expiry.setSingleShot(true);
         state.expiry.setTimerType(Qt::PreciseTimer);
+        state.recheck.setSingleShot(true);
+        state.recheck.setInterval(RecheckMs);
+        connect(&state.recheck, &QTimer::timeout, this, [this] { request(); });
         connect(&state.work, &QTimer::timeout, this, [this] {
             if (m_state->snapshot) {
                 collect();
@@ -763,22 +817,22 @@ namespace Qafl::Watchtower
                 start();
             }
         });
-        connect(&state.expiry, &QTimer::timeout, this, &Analysis::clear);
+        connect(&state.expiry, &QTimer::timeout, this, &Analysis::outdate);
         connect(database, &Database::databaseDiscarded, this, &Analysis::clear);
         connect(database, &Database::modified, this, [this] {
             if (m_state->revision != m_state->database->dirtyRevision()) {
-                clear();
+                outdate();
             }
         });
         const auto topologyChanged = [this] {
             watchGroups();
-            clear();
+            outdate();
         };
         connect(database, &Database::groupAdded, this, topologyChanged);
         connect(database, &Database::groupRemoved, this, topologyChanged);
         connect(database, &Database::groupMoved, this, topologyChanged);
-        connect(database, &Database::groupDataChanged, this, &Analysis::clear);
-        connect(database->metadata(), &ModifiableObject::modified, this, &Analysis::clear);
+        connect(database, &Database::groupDataChanged, this, &Analysis::outdate);
+        connect(database->metadata(), &ModifiableObject::modified, this, &Analysis::outdate);
         watchGroups();
     }
 
@@ -798,25 +852,91 @@ namespace Qafl::Watchtower
         auto* receiver = state.groupConnections.get();
         connect(state.root.data(), &QObject::destroyed, receiver, [this] { clear(); });
         for (const auto* group : state.root->groupsRecursive(true)) {
-            connect(group, &Group::entryModified, receiver, [this] { clear(); });
-            connect(group, &Group::entryAdded, receiver, [this] { clear(); });
-            connect(group, &Group::entryRemoved, receiver, [this] { clear(); });
+            connect(group, &Group::entryModified, receiver, [this] { outdate(); });
+            connect(group, &Group::entryAdded, receiver, [this] { outdate(); });
+            connect(group, &Group::entryRemoved, receiver, [this] { outdate(); });
         }
+    }
+
+    const Report* Analysis::shown() const
+    {
+        const auto& state = *m_state;
+        return state.report && state.root && state.root == state.database->rootGroup() ? &*state.report : nullptr;
     }
 
     const Report* Analysis::latest() const
     {
         const auto& state = *m_state;
-        return state.report && state.root && state.root == state.database->rootGroup()
+        return state.report && !state.outdated && state.root && state.root == state.database->rootGroup()
                        && state.revision == state.database->dirtyRevision()
                    ? &*state.report
                    : nullptr;
     }
 
+    // The vault changed: what was found stays on screen until the next check is done, without the items that went.
+    void Analysis::outdate()
+    {
+        auto& state = *m_state;
+        if (!state.report || !state.root || state.root != state.database->rootGroup()) {
+            clear();
+        } else {
+            const bool changed = state.running || !state.outdated;
+            state.generation->fetch_add(1, std::memory_order_relaxed);
+            state.revision = state.database->dirtyRevision();
+            state.expiry.stop();
+            state.work.stop();
+            state.running = false;
+            state.outdated = true;
+            state.snapshot.reset();
+            state.pending.clear();
+            state.handles.clear();
+            const bool shorter = dropGone(*state.report);
+            if (changed || shorter) {
+                emit reportChanged();
+            }
+            // An item that is being deleted right now still looks alive.
+            QMetaObject::invokeMethod(
+                this,
+                [this] {
+                    if (m_state->report && dropGone(*m_state->report)) {
+                        emit reportChanged();
+                    }
+                },
+                Qt::QueuedConnection);
+        }
+        if (state.keepFresh) {
+            state.recheck.start();
+        }
+    }
+
+    void Analysis::keepFresh()
+    {
+        auto& state = *m_state;
+        state.keepFresh = true;
+        if (!latest() && !state.running) {
+            state.recheck.start();
+        }
+    }
+
+    void Analysis::setLeaks(const Leaks& leaks)
+    {
+        outdate();
+        m_state->leaks = leaks;
+        request();
+    }
+
+    const Leaks& Analysis::leaks() const
+    {
+        return m_state->leaks;
+    }
+
     void Analysis::clear()
     {
         auto& state = *m_state;
+        state.leaks = {};
         const bool changed = state.running || state.report.has_value();
+        state.recheck.stop();
+        state.outdated = false;
         state.generation->fetch_add(1, std::memory_order_relaxed);
         state.revision = state.database->dirtyRevision();
         state.expiry.stop();
@@ -843,9 +963,10 @@ namespace Qafl::Watchtower
             watchGroups();
             clear();
         } else if (state.revision != state.database->dirtyRevision()) {
-            clear();
+            outdate();
         }
-        if (state.root && !state.running && (refresh || !state.report)) {
+        state.recheck.stop();
+        if (state.root && !state.running && (refresh || !latest())) {
             state.running = true;
             state.work.start(0);
         }
@@ -863,6 +984,7 @@ namespace Qafl::Watchtower
         state.snapshot->now = QDateTime::currentDateTime();
         state.snapshot->salt = randomGen()->randomArray(32);
         state.snapshot->loginType = NewItem::typeIndex(u"login");
+        state.snapshot->leaks = state.leaks;
         state.pending = state.root->entriesRecursive();
         state.snapshot->entries.reserve(state.pending.size());
         state.handles.reserve(state.pending.size());
@@ -874,7 +996,7 @@ namespace Qafl::Watchtower
     {
         auto& state = *m_state;
         if (!state.root || state.root != state.database->rootGroup() || state.revision != state.database->dirtyRevision()) {
-            clear();
+            outdate();
             return;
         }
         const auto end = qMin(state.cursor + 128, state.pending.size());
@@ -896,17 +1018,20 @@ namespace Qafl::Watchtower
             }
             if (!currentState.root || currentState.root != currentState.database->rootGroup()
                 || currentState.revision != currentState.database->dirtyRevision()) {
-                clear();
+                outdate();
                 return;
             }
             auto result = watcher->result();
             const auto validUntil = result.validUntil;
             const auto milliseconds = QDateTime::currentDateTime().msecsTo(validUntil);
             if (validUntil.isValid() && milliseconds <= 0) {
-                clear();
+                outdate();
                 return;
             }
             currentState.report = attachEntries(std::move(result), currentState.handles);
+            static quint64 serial = 0;
+            currentState.report->serial = ++serial;
+            currentState.outdated = false;
             currentState.handles.clear();
             currentState.running = false;
             if (validUntil.isValid()) {

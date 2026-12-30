@@ -134,6 +134,7 @@ namespace Qafl::Home
 
         Note* m_advice;
         std::function<void()> m_adviceStep;
+        QPointer<Entry> m_changing; // its new password waits for an answer
 
         QLabel* m_recentHeading;
         QWidget* m_tilesHost;

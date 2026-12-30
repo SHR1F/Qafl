@@ -25,6 +25,7 @@
 #include <QStyleOptionTab>
 #include <QStyleOptionViewItem>
 
+class QAbstractItemView;
 class QPainter;
 class QWidget;
 
@@ -41,6 +42,10 @@ namespace Qafl::Painter
     // Settings::alwaysShowFocusRings() is enabled.
     bool shouldDrawFocusRing(const QStyleOption* option);
     bool shouldDrawFocusRing(const QWidget* widget);
+    // Lists without a colour for the chosen row show the ring on it while someone uses the keys there, and
+    // not after a click or when the page only put the focus into the list.
+    void followKeys(QAbstractItemView* view);
+    bool shouldDrawRowRing(const QStyleOptionViewItem& option);
     void drawFocusRing(QPainter& painter,
                        const QRectF& rect,
                        qreal radius,
@@ -78,6 +83,15 @@ namespace Qafl::Painter
     // (each is limited to half the height). Mirrored in a right-to-left layout.
     QPainterPath boltPath(const QRectF& rect, qreal start, qreal end, bool rightToLeft);
     QPainterPath boltPath(const QRectF& rect, bool rightToLeft);
+
+    // One line of an item's own words in a painted row. It stands at the start of the row whichever language it is
+    // in, and is cut at its own end.
+    void drawItemText(QPainter& painter,
+                      const QRectF& rect,
+                      const QString& text,
+                      const QFont& font,
+                      const QColor& color,
+                      bool rightToLeft);
 
     // Soft card shadow: blur Metrics::s(24), y offset Metrics::s(8), 8% black in light
     // themes and 30% black in dark themes. Drawn behind the card (the caller paints the

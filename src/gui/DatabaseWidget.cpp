@@ -2245,6 +2245,7 @@ void DatabaseWidget::runSearch(const QString& searchtext, bool refreshing)
     }
 
     auto* selectedEntry = refreshing ? m_entryView->currentEntry() : nullptr;
+    const auto nothingChosen = Qafl::Shell::keepNothingChosen(this, refreshing && !selectedEntry); // QAFL-HOOK: Today stays when the browser saves a login
     m_searchGroupPathsDirty = false;
     emit searchModeAboutToActivate();
     m_entryView->displaySearch(results);

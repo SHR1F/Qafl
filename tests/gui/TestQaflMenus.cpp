@@ -411,7 +411,7 @@ private slots:
         auto* passwordLine = info->findChild<QLabel*>("qaflMenuPassword");
         QCOMPARE(passwordLine->isVisible(), password);
         if (password) {
-            QVERIFY(passwordLine->text().startsWith("Password: Excellent"));
+            QVERIFY(passwordLine->text().startsWith("Password: Strong"));
             const auto expected = history ? QStringLiteral(" · changed 4 months ago")
                                           : QStringLiteral(" · Item changed 1 month ago");
             QVERIFY2(passwordLine->text().endsWith(expected), qPrintable(passwordLine->text()));

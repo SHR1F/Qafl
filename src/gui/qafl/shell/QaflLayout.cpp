@@ -569,6 +569,18 @@ namespace Qafl::Layout
         }
     } // namespace
 
+    KeepFocus::KeepFocus()
+        : m_focused(QApplication::focusWidget())
+    {
+    }
+
+    KeepFocus::~KeepFocus()
+    {
+        if (m_focused && m_focused != QApplication::focusWidget()) {
+            m_focused->setFocus(Qt::OtherFocusReason);
+        }
+    }
+
     void polishDatabaseWidget(QSplitter* mainSplitter,
                               QSplitter* groupSplitter,
                               QSplitter* previewSplitter,
@@ -611,6 +623,7 @@ namespace Qafl::Layout
 
             mainLayout->setContentsMargins(0, 0, 0, 0);
             splitterLayout->setContentsMargins(0, 0, 0, 0);
+            const KeepFocus keep;
 
             // Keep the banner's outer inset local to the banner and reclaim it when hidden.
             mainLayout->removeWidget(message);

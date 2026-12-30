@@ -16,6 +16,10 @@ class QLineEdit;
 namespace Qafl
 {
     void applyUiLayoutDirection();
+    // Typed text starts where the field starts, whichever language it is in, so the cursor of an empty field
+    // stands at its placeholder and nothing typed lies across the room from its label.
+    void keepTextAtStart(QLineEdit* edit);
+    // The same for what always reads left to right, such as a password, a website or a file's place.
     void setLtrText(QLineEdit* edit);
 
     QString isolateLtr(const QString& text);

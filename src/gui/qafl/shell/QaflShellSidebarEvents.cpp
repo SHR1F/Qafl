@@ -353,9 +353,10 @@ namespace Qafl::Shell
             const bool inReports = m_database->currentMode() == DatabaseWidget::Mode::ReportsMode;
             const bool safety = isSafetyVisible() && !inReports;
             const bool browser = isBrowserHubVisible() && !inReports;
-            const bool entries = !safety && !browser && !inReports;
+            const bool codes = isCodesVisible() && !inReports;
+            const bool entries = !safety && !codes && !browser && !inReports;
             m_all->setChecked(entries && search == u"*");
-            m_codes->setChecked(entries && isCodesQuery(search));
+            m_codes->setChecked(codes || (entries && isCodesQuery(search)));
             m_safety->setChecked(safety);
             refreshBrowserStatus();
             if (m_browserBtn) {

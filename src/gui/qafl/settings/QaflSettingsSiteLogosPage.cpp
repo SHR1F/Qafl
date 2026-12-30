@@ -166,7 +166,6 @@ namespace Qafl::SettingsPages
                 m_input->setAccessibleDescription(Text::tr("Test how Qafl matches a website address to a built-in logo "
                                                            "offline without contacting any server."));
                 Qafl::setLtrText(m_input);
-                m_input->setLayoutDirection(Qt::LeftToRight);
                 inputCol->addWidget(m_input);
 
                 auto* chipsRow = new QHBoxLayout();

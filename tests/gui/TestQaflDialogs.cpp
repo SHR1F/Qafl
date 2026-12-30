@@ -29,6 +29,7 @@
 #include "crypto/kdf/Kdf.h"
 #include "format/KeePass2.h"
 #include "QaflScreenshotFont.h"
+#include "QaflTextFields.h"
 #include "gui/AboutDialog.h"
 #include "gui/Application.h"
 #include "gui/ApplicationSettingsWidget.h"
@@ -628,8 +629,7 @@ private slots:
         auto* edit = generator.findChild<QLineEdit*>("passwordEdit");
         QVERIFY(edit);
         QCOMPARE(edit->layoutDirection(), Qt::RightToLeft);
-        QVERIFY(edit->alignment() & Qt::AlignLeft);
-        QVERIFY(edit->alignment() & Qt::AlignAbsolute);
+        QVERIFY(Qafl::Test::readsLtrFromItsLabel(edit));
     }
 
     void generatorSliderShowsKeyboardFocus()
@@ -1083,7 +1083,7 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(categories->mapTo(&settings, QPoint()).x() > stack->mapTo(&settings, QPoint()).x());
         QCOMPARE(settings.findChild<QWidget*>("qaflSettingsGeneralPage")->layoutDirection(), Qt::RightToLeft);
-        QCOMPARE(settings.findChild<QLineEdit*>("backupFilePath")->layoutDirection(), Qt::LeftToRight);
+        QVERIFY(Qafl::Test::readsLtrFromItsLabel(settings.findChild<QLineEdit*>("backupFilePath")));
         QCOMPARE(settings.findChild<QSpinBox*>("clearClipboardSpinBox")->layoutDirection(), Qt::LeftToRight);
         QCOMPARE(settings.findChild<QSpinBox*>("autoTypeStartDelaySpinBox")->layoutDirection(), Qt::LeftToRight);
         if (auto* shortcutWidget = settings.findChild<QLineEdit*>("autoTypeShortcutWidget")) {
@@ -1928,7 +1928,7 @@ private slots:
         auto* password = page->findChild<PasswordWidget*>("passwordEdit");
         QVERIFY(password);
         auto* line = password->findChild<QLineEdit*>("passwordEdit");
-        QVERIFY(line && (line->alignment() & Qt::AlignAbsolute) && (line->alignment() & Qt::AlignLeft));
+        QVERIFY(Qafl::Test::readsLtrFromItsLabel(line));
         QCOMPARE(line->layoutDirection(), Qt::RightToLeft);
         line->setFocus(Qt::TabFocusReason);
         const auto idle = input->grab().toImage();
@@ -2142,7 +2142,7 @@ private slots:
         QCoreApplication::processEvents();
         auto* fileEdit = wizard.currentPage()->findChild<QLineEdit*>("importFileEdit");
         QVERIFY(fileEdit);
-        QCOMPARE(fileEdit->layoutDirection(), Qt::LeftToRight);
+        QVERIFY(Qafl::Test::readsLtrFromItsLabel(fileEdit));
         fileEdit->setText(csvPath);
         QCoreApplication::processEvents();
 
@@ -2465,8 +2465,8 @@ private slots:
         QCOMPARE(dialog.findChild<QSpinBox*>("transformRoundsSpinBox")->layoutDirection(), Qt::LeftToRight);
         QCOMPARE(dialog.findChild<QSpinBox*>("memorySpinBox")->layoutDirection(), Qt::LeftToRight);
         QCOMPARE(dialog.findChild<QSpinBox*>("parallelismSpinBox")->layoutDirection(), Qt::LeftToRight);
-        QCOMPARE(dialog.findChild<QLineEdit*>("downloadCommand")->layoutDirection(), Qt::LeftToRight);
-        QCOMPARE(dialog.findChild<QLineEdit*>("uploadCommand")->layoutDirection(), Qt::LeftToRight);
+        QVERIFY(Qafl::Test::readsLtrFromItsLabel(dialog.findChild<QLineEdit*>("downloadCommand")));
+        QVERIFY(Qafl::Test::readsLtrFromItsLabel(dialog.findChild<QLineEdit*>("uploadCommand")));
         QCOMPARE(dialog.findChild<QSpinBox*>("downloadTimeoutSec")->layoutDirection(), Qt::LeftToRight);
         QCOMPARE(dialog.findChild<QSpinBox*>("uploadTimeoutSec")->layoutDirection(), Qt::LeftToRight);
 

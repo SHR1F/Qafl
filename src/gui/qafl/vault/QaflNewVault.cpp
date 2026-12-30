@@ -1105,11 +1105,11 @@ namespace Qafl
                         break;
                     case PasswordHealth::Quality::Good:
                         bars = 3;
-                        word = tr("Strong");
+                        word = tr("Good");
                         break;
                     case PasswordHealth::Quality::Excellent:
                         bars = 4;
-                        word = tr("Very strong");
+                        word = tr("Strong");
                         break;
                     }
                 }

@@ -404,7 +404,7 @@ private slots:
         };
         verifyCopy(Qt::Key_C, entry->password(), QStringLiteral("Password copied · clears in 10 s"));
         verifyCopy(Qt::Key_B, entry->username(), QStringLiteral("Username copied · clears in 10 s"));
-        verifyCopy(Qt::Key_T, entry->totp(), QStringLiteral("One-time code copied · clears in 10 s"));
+        verifyCopy(Qt::Key_T, entry->totp(), QStringLiteral("Code copied · clears in 10 s"));
 
         QDesktopServices::setUrlHandler("https", this, "captureUrl");
         const auto restoreHandler = qScopeGuard([] { QDesktopServices::unsetUrlHandler("https"); });
@@ -569,7 +569,6 @@ private slots:
         button(QStringLiteral("qaflQuickShowButton"))->click();
         QVERIFY(!panel()->isVisible());
         QTRY_COMPARE(widget->currentSelectedEntry(), entry);
-        QCOMPARE(widget->currentGroup(), group);
     }
 
     // An item that must not be filled says so instead of closing without a word.

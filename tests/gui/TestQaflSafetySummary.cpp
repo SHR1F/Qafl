@@ -358,10 +358,9 @@ private slots:
         QTest::addColumn<QString>("label");
         QTest::addColumn<int>("tone");
         QTest::newRow("Very weak") << int(Quality::Poor) << 0 << 39 << QString("Very weak") << int(Tone::Bad);
-        QTest::newRow("Weak") << int(Quality::Weak) << 40 << 59 << QString("Weak") << int(Tone::Bad);
-        QTest::newRow("Fair") << int(Quality::Weak) << 60 << 74 << QString("Fair") << int(Tone::Attention);
+        QTest::newRow("Weak") << int(Quality::Weak) << 40 << 74 << QString("Weak") << int(Tone::Bad);
         QTest::newRow("Good") << int(Quality::Good) << 75 << 99 << QString("Good") << int(Tone::Good);
-        QTest::newRow("Excellent") << int(Quality::Excellent) << 100 << 1000 << QString("Excellent") << int(Tone::Good);
+        QTest::newRow("Strong") << int(Quality::Excellent) << 100 << 1000 << QString("Strong") << int(Tone::Good);
     }
 
     void testStrengthBadge()
@@ -388,7 +387,7 @@ private slots:
         QVERIFY(!preview->findChild<QWidget*>("qaflReusePill"));
         QCOMPARE(badge->text(), label);
         const auto colors = Qafl::current();
-        const bool weak = tone == int(Tone::Bad) || tone == int(Tone::Attention);
+        const bool weak = tone == int(Tone::Bad);
         // Amber is "yours to look at"; red is kept for what loses something.
         QCOMPARE(badge->palette().color(QPalette::WindowText),
                  QColor(weak ? colors.warning : colors.accentSubtleText));
@@ -402,9 +401,8 @@ private slots:
             const auto safety = preview->findChild<QWidget*>("qaflSafetySummary");
             QVERIFY(safety && safety->isVisible());
             QCOMPARE(preview->findChild<QLabel*>("qaflNoteTitle")->text(),
-                     tone == int(Tone::Attention) ? QStringLiteral("This password could be stronger")
-                     : label == QLatin1String("Weak") ? QStringLiteral("This password is easy to guess")
-                                                      : QStringLiteral("This password is very easy to guess"));
+                     label == QLatin1String("Weak") ? QStringLiteral("This password is easy to guess")
+                                                    : QStringLiteral("This password is very easy to guess"));
             QCOMPARE(preview->findChild<QLabel*>("qaflNoteDetail")->text(), QStringLiteral("A longer one is safer."));
         }
         // The word stands in the password's row, on the line of its name.
@@ -518,8 +516,7 @@ private slots:
         QVERIFY(twin);
         const auto summary = S::summarize(excluded, Now);
         QVERIFY(summary.problems.isEmpty());
-        QVERIFY(summary.strength.text == QString("Weak") || summary.strength.text == QString("Fair")
-                || summary.strength.text == QString("Very weak"));
+        QVERIFY(summary.strength.text == QString("Weak") || summary.strength.text == QString("Very weak"));
     }
 
 
@@ -575,8 +572,7 @@ private slots:
                 QCOMPARE(summary.strength.text, weakReason);
                 const QHash<QString, QString> sentences{
                     {QStringLiteral("Very weak"), QStringLiteral("This password is very easy to guess")},
-                    {QStringLiteral("Weak"), QStringLiteral("This password is easy to guess")},
-                    {QStringLiteral("Fair"), QStringLiteral("This password could be stronger")}};
+                    {QStringLiteral("Weak"), QStringLiteral("This password is easy to guess")}};
                 QVERIFY2(sentences.contains(weakReason), qPrintable(weakReason));
                 QCOMPARE(problems.contains(sentences.value(weakReason)), !isReused);
             } else {

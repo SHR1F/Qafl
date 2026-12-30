@@ -4,6 +4,7 @@
  */
 
 
+#include "gui/TotpSetupDialog.h"
 #include "gui/qafl/shell/QaflShell.h"
 #include "gui/qafl/shell/QaflShell_p.h"
 #include "config-keepassx.h"
@@ -540,6 +541,40 @@ namespace Qafl::Shell
             return m_contentStack && m_contentStack->currentWidget() == m_safetyPage;
         }
 
+        bool Sidebar::isCodesVisible() const
+        {
+            return m_codesPage && m_contentStack && m_contentStack->currentWidget() == m_codesPage;
+        }
+
+        void Sidebar::showCodes()
+        {
+            if (!m_contentStack || m_database->isLocked() || !Edit::allowLeaving(m_database) || m_database->isLocked()) {
+                refresh();
+                return;
+            }
+            if (!m_database->isEntryViewActive()) {
+                m_database->switchToMainView();
+            }
+            dismissSafetyReturn();
+            if (!m_codesPage) {
+                m_codesPage = new Codes::Page(m_database, m_contentStack);
+                m_contentStack->addWidget(m_codesPage);
+                connect(m_codesPage, &Codes::Page::scanRequested, this, [this] {
+                    if (auto* scan = window()->findChild<QAction*>(QStringLiteral("qaflActionScanQr"))) {
+                        scan->trigger();
+                    }
+                });
+                connect(m_codesPage, &Codes::Page::entryOpenRequested, this, [this](Entry* entry) {
+                    if (reveal(entry)) {
+                        m_database->entryView()->setFocus();
+                    }
+                });
+            }
+            m_contentStack->setCurrentWidget(m_codesPage);
+            m_codesPage->focusCodes();
+            refresh();
+        }
+
         void Sidebar::showSafety()
         {
             if (!m_safetyPage || m_database->isLocked() || !m_database->database()->isInitialized()
@@ -566,6 +601,12 @@ namespace Qafl::Shell
                 m_safetyAnalysis.clear();
             }
             setSafetyAttention(-1);
+            if (m_codesPage) {
+                m_codesPage->clear();
+                if (isCodesVisible()) {
+                    showList();
+                }
+            }
             if (m_safetyPage) {
                 m_safetyPage->clear();
                 if (isSafetyVisible()) {
@@ -593,54 +634,36 @@ namespace Qafl::Shell
             }
         }
 
-        void Sidebar::openSafetyEntry(Entry* entry, bool rotate)
+        void Sidebar::openSafetyEntry(Entry* entry, bool change)
         {
             if (!entry || !entry->group() || m_database->isLocked() || !isSafetyVisible()) {
                 return;
             }
-            const auto issue = m_safetyPage->issueContext();
-            showList();
-            Cards::resetTypeFilter(m_database->entryView());
-            m_database->endSearch();
-            m_groups->setCurrentGroup(entry->group());
-            auto* view = m_database->entryView();
-            view->setCurrentEntry(entry);
-            const auto index = view->indexFromEntry(entry);
-            if (!index.isValid()) {
+            if (change) {
+                // On top of the page: the pin sinks in front of the person when the site took the new password.
+                Change::open(m_database, entry);
                 return;
             }
-            view->scrollTo(index);
-            view->setFocus();
+            const auto issue = m_safetyPage->issueContext();
+            if (!reveal(entry)) {
+                return;
+            }
+            m_database->entryView()->setFocus();
             m_returnEntry = entry;
             if (m_returnBar) {
                 m_returnContext->setText(issue);
                 m_returnBar->show();
             }
-            if (rotate && m_database->currentSelectedEntry() == entry) {
-                m_database->switchToEntryEdit();
-                auto* editor = m_database->findChild<QWidget*>(QStringLiteral("qaflEditCard"));
-                if (editor && editor->isVisible() && !editor->findChild<QWidget*>(QStringLiteral("qaflGuidedRotation"))) {
-                    if (auto* layout = qobject_cast<QVBoxLayout*>(editor->layout())) {
-                        QLabel* context = nullptr;
-                        m_editReturnBar = createSafetyReturnBar(editor, &context);
-                        context->setText(issue);
-                        layout->insertWidget(0, m_editReturnBar);
-                        m_editReturnBar->show();
-                        auto* bar = new Cockpit::GuidedRotationBar(editor, entry, m_database);
-                        layout->insertWidget(1, bar);
-                        bar->show();
-                        auto* cancel = editor->findChild<QPushButton*>(QStringLiteral("qaflEditCancel"));
-                        connect(bar, &Cockpit::GuidedRotationBar::finished, editor, [this, cancel](bool) {
-                            if (cancel && Edit::isEditing(m_database)) {
-                                cancel->click();
-                            }
-                        });
-                        if (auto* copyNew = bar->findChild<QPushButton*>(QStringLiteral("qaflRotateCopyNew"))) {
-                            copyNew->setFocus(Qt::OtherFocusReason);
-                        }
-                    }
-                }
+        }
+
+        void Sidebar::addCode(Entry* entry)
+        {
+            if (!entry || !entry->group() || m_database->isLocked()) {
+                return;
             }
+            auto* setup = new TotpSetupDialog(m_database, entry);
+            connect(m_database, &DatabaseWidget::databaseLockRequested, setup, &TotpSetupDialog::close);
+            setup->open();
         }
 
         void Sidebar::onDatabaseUnlocked()
@@ -669,12 +692,13 @@ namespace Qafl::Shell
             auto* analysis = Watchtower::Analysis::forDatabase(m_database->database().data());
             if (m_safetyAnalysis != analysis) {
                 m_safetyAnalysis = analysis;
-                connect(analysis, &Watchtower::Analysis::reportChanged, this, [this] {
-                    const auto* report = m_safetyAnalysis ? m_safetyAnalysis->latest() : nullptr;
+                const auto tell = [this] {
+                    const auto* report = m_safetyAnalysis ? m_safetyAnalysis->shown() : nullptr;
                     setSafetyAttention(report ? report->uniqueAttention : -1);
-                });
-                const auto* report = analysis->latest();
-                setSafetyAttention(report ? report->uniqueAttention : -1);
+                };
+                connect(analysis, &Watchtower::Analysis::reportChanged, this, tell);
+                tell();
+                analysis->keepFresh();
             }
         }
 
@@ -691,7 +715,7 @@ namespace Qafl::Shell
             bar->setObjectName(QStringLiteral("qaflSafetyReturnBar"));
             auto* layout = new QHBoxLayout(bar);
             layout->setContentsMargins(Metrics::margins(8, 2));
-            auto* back = new QPushButton(Text::tr("Back to Safety Check"), bar);
+            auto* back = new QPushButton(Text::tr("Back to Safety"), bar);
             back->setObjectName(QStringLiteral("qaflSafetyReturn"));
             back->setAutoDefault(false);
             back->setIconSize(Metrics::size(14, 14));
@@ -709,8 +733,13 @@ namespace Qafl::Shell
             layout->addWidget(*context, 1);
             auto* dismiss = new QToolButton(bar);
             dismiss->setObjectName(QStringLiteral("qaflSafetyReturnDismiss"));
-            dismiss->setText(QStringLiteral("×"));
-            dismiss->setAccessibleName(Text::tr("Dismiss Safety Check return"));
+            dismiss->setAutoRaise(true);
+            dismiss->setFixedSize(Metrics::size(32, 32));
+            dismiss->setIconSize(Metrics::size(16, 16));
+            const auto updateDismissIcon = [dismiss] { dismiss->setIcon(icons()->icon(QStringLiteral("dialog-close"))); };
+            updateDismissIcon();
+            installThemeRefresh(dismiss, updateDismissIcon);
+            dismiss->setAccessibleName(Text::tr("Close"));
             dismiss->setToolTip(dismiss->accessibleName());
             layout->addWidget(dismiss);
             connect(back, &QPushButton::clicked, this, &Sidebar::showSafety);
@@ -725,11 +754,6 @@ namespace Qafl::Shell
             if (m_returnBar) {
                 m_returnBar->hide();
                 m_returnContext->clear();
-            }
-            if (m_editReturnBar) {
-                m_editReturnBar->hide();
-                m_editReturnBar->deleteLater();
-                m_editReturnBar.clear();
             }
         }
 
@@ -774,12 +798,59 @@ namespace Qafl::Shell
             return m_openingToday;
         }
 
+        void Sidebar::setOpeningToday(bool opening)
+        {
+            m_openingToday = opening;
+        }
+
         void Sidebar::showList()
         {
             if (m_contentStack && m_contentStack->currentWidget() != m_listPane) {
                 m_contentStack->setCurrentWidget(m_listPane);
             }
             refresh();
+        }
+
+        // The list keeps what it shows while the item is in it, unless that is a search somebody typed, whose words are
+        // gone from the box by now. Otherwise it goes to the whole vault, and to the item's own folder only for what
+        // the vault leaves out, such as the recycle bin.
+        bool Sidebar::reveal(Entry* entry)
+        {
+            const QPointer<Entry> item(entry);
+            const auto usable = [&] { return item && item->group() && m_database && !m_database->isLocked(); };
+            if (!usable()) {
+                return false;
+            }
+            showList();
+            auto* view = m_database->entryView();
+            const auto listed = [&] { return usable() && view->indexFromEntry(item).isValid(); };
+            const auto search = m_database->getCurrentSearch();
+            const bool typed = m_database->isSearchActive() && !Layout::isSidebarQuery(search)
+                               && !(m_tags && m_tags->selectionModel() && m_tags->selectionModel()->hasSelection())
+                               && std::none_of(m_pinnedButtons.cbegin(), m_pinnedButtons.cend(), [&](const auto* pin) {
+                                      return pin->property("qaflPinnedQuery").toString() == search;
+                                  });
+            if (typed || !listed()) {
+                Cards::resetTypeFilter(view);
+            }
+            if (typed || !listed()) {
+                if (config()->get(Config::SearchLimitGroup).toBool() && m_database->database()) {
+                    m_groups->setCurrentGroup(m_database->database()->rootGroup());
+                }
+                activateSearch(QStringLiteral("*"));
+            }
+            if (usable() && !listed()) {
+                m_database->endSearch();
+                m_groups->setCurrentGroup(item->group());
+            }
+            if (!listed()) {
+                return false;
+            }
+            view->setCurrentEntry(item);
+            if (const auto index = view->indexFromEntry(item); index.isValid()) {
+                view->scrollTo(index);
+            }
+            return m_database->currentSelectedEntry() == item;
         }
 
         void Sidebar::insertFocusOrder(QList<QWidget*>& sequence)

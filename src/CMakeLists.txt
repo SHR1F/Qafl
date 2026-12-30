@@ -116,6 +116,8 @@ set(gui_SOURCES
         gui/styles/qafl/QaflCode.cpp # QAFL-HOOK: the one-time code and the time it has left
         gui/styles/qafl/QaflDateBox.cpp # QAFL-HOOK: one date and time box
         gui/styles/qafl/QaflSmallWindow.cpp # QAFL-HOOK: the one shape of small windows
+        gui/styles/qafl/QaflEmptyPlace.cpp # QAFL-HOOK: a page with nothing on it
+        gui/qafl/safety/QaflCodes.cpp # QAFL-HOOK: every one-time code on one page
         gui/styles/qafl/QaflNote.cpp # QAFL-HOOK: a tinted note with a sentence and a button
         gui/qafl/shell/QaflLayout.cpp # QAFL-HOOK: Qafl layout
         gui/qafl/shell/QaflDetailSheet.cpp # QAFL-HOOK: the item page's sheet and its joined row
@@ -166,7 +168,10 @@ set(gui_SOURCES
         gui/qafl/entry/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet
         gui/qafl/safety/QaflWatchtower.cpp # QAFL-HOOK: Qafl Watchtower page
         gui/qafl/safety/QaflWatchtowerAnalysis.cpp # QAFL-HOOK: Qafl Watchtower analysis
-        gui/qafl/safety/QaflWatchtowerBreach.cpp # QAFL-HOOK: Qafl Watchtower breach check
+        gui/qafl/safety/QaflSafetyLeaks.cpp # QAFL-HOOK: the leak check of the Safety page
+        gui/qafl/safety/QaflSafetyList.cpp # QAFL-HOOK: the items of one Safety check
+        gui/qafl/safety/QaflSafetyPins.cpp # QAFL-HOOK: the Safety checks as pins
+        gui/qafl/safety/QaflChange.cpp # QAFL-HOOK: the guided change of a password
         gui/qafl/safety/QaflSafetySummary.cpp # QAFL-HOOK: Qafl account safety summary
         gui/styles/qafl/QaflDialogs.cpp # QAFL-HOOK: Qafl generator and application settings
         gui/qafl/settings/QaflSettingsPages.cpp # QAFL-HOOK: Qafl 7-page application settings

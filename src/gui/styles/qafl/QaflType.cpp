@@ -23,10 +23,15 @@
 #include <QApplication>
 #include <QEvent>
 #include <QFontDatabase>
+#include <QLabel>
+#include <QPointer>
 #include <QResource>
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <QWidget>
+#include <QtMath>
+
+#include <algorithm>
 
 // Q_INIT_RESOURCE must be used outside of any namespace.
 static void initQaflFontResources()
@@ -38,6 +43,8 @@ namespace Qafl::Type
 {
     namespace
     {
+        constexpr auto DisplayFamily = "Qafl Display";
+
         bool useBundledFonts()
         {
             return isActive() && Settings::fontMode() == Settings::FontMode::Qafl;
@@ -77,9 +84,20 @@ namespace Qafl::Type
         QFont heading(QFont font)
         {
             if (useBundledFonts()) {
-                font.setFamilies(QStringList{QStringLiteral("Qafl Display")} + font.families());
+                font.setFamilies(QStringList{QLatin1String(DisplayFamily)} + font.families());
             }
             return font;
+        }
+
+        // The display face hangs its Arabic letters lower than the line that it reports, and a label cuts off what
+        // is below its last line. Headings in Latin letters keep their height.
+        constexpr qreal ArabicBelowLine = 0.2; // em
+
+        bool hasArabic(const QString& text)
+        {
+            return std::any_of(text.cbegin(), text.cend(), [](QChar one) {
+                return one.script() == QChar::Script_Arabic && one.isLetter();
+            });
         }
 
         class WidgetFont : public QObject
@@ -92,6 +110,8 @@ namespace Qafl::Type
             {
                 setObjectName(QStringLiteral("qaflWidgetFont"));
                 widget->installEventFilter(this);
+                m_label = qobject_cast<QLabel*>(widget);
+                followParent();
                 refresh();
             }
 
@@ -102,8 +122,20 @@ namespace Qafl::Type
             }
 
         protected:
-            bool eventFilter(QObject*, QEvent* event) override
+            bool eventFilter(QObject* watched, QEvent* event) override
             {
+                if (watched != m_widget) {
+                    // A new text asks for a new layout, and the room has to be there when it is made.
+                    if (event->type() == QEvent::LayoutRequest) {
+                        makeRoom();
+                    }
+                    return false;
+                }
+                if (event->type() == QEvent::ParentChange) {
+                    followParent();
+                } else if (event->type() == QEvent::Show) {
+                    makeRoom();
+                }
                 if (event->type() == QEvent::ApplicationFontChange
                     || (isActive() && (event->type() == QEvent::StyleChange || event->type() == QEvent::Polish
                                        || event->type() == QEvent::FontChange))) {
@@ -123,9 +155,45 @@ namespace Qafl::Type
                     const QScopedValueRollback guard(m_refreshing, true);
                     m_widget->setFont(font);
                 }
+                makeRoom();
+            }
+
+            void followParent()
+            {
+                if (!m_label || m_parent == m_label->parentWidget()) {
+                    return;
+                }
+                if (m_parent) {
+                    m_parent->removeEventFilter(this);
+                }
+                m_parent = m_label->parentWidget();
+                if (m_parent) {
+                    m_parent->installEventFilter(this);
+                }
+            }
+
+            void makeRoom()
+            {
+                if (!m_label) {
+                    return;
+                }
+                const auto& font = m_label->font();
+                const bool display = font.families().value(0) == QLatin1String(DisplayFamily);
+                const int room = display && hasArabic(m_label->text())
+                                     ? qCeil(QFontInfo(font).pixelSize() * ArabicBelowLine)
+                                     : 0;
+                if (room != m_room) {
+                    auto margins = m_label->contentsMargins();
+                    margins.setBottom(margins.bottom() + room - m_room);
+                    m_room = room;
+                    m_label->setContentsMargins(margins);
+                }
             }
 
             QWidget* const m_widget;
+            QLabel* m_label = nullptr;
+            QPointer<QWidget> m_parent;
+            int m_room = 0;
             Style m_style;
             bool m_refreshing = false;
         };

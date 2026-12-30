@@ -401,7 +401,7 @@ namespace Qafl::Motion
         switch (field) {
         case CopiedField::Password: what = QCoreApplication::translate(context, "Password copied"); break;
         case CopiedField::Username: what = QCoreApplication::translate(context, "Username copied"); break;
-        case CopiedField::OneTimeCode: what = QCoreApplication::translate(context, "One-time code copied"); break;
+        case CopiedField::OneTimeCode: what = QCoreApplication::translate(context, "Code copied"); break;
         case CopiedField::Website: what = QCoreApplication::translate(context, "Website copied"); break;
         case CopiedField::Value: what = QCoreApplication::translate(context, "Copied"); break;
         }

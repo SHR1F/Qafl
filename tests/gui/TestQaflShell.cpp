@@ -68,7 +68,9 @@
 #include "gui/qafl/shell/QaflShell.h"
 #include "gui/qafl/shell/QaflShortcuts.h"
 #include "gui/styles/qafl/QaflType.h"
+#include "gui/qafl/safety/QaflCodes.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
+#include "gui/qafl/shell/QaflCommandPalette.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
@@ -1338,7 +1340,8 @@ private slots:
         // Codes.
         codes->click();
         QCoreApplication::processEvents();
-        QCOMPARE(dbWidget->getCurrentSearch(), Qafl::Shell::codesQuery());
+        auto* codesPage = dbWidget->findChild<QWidget*>("qaflCodesPage");
+        QVERIFY(codesPage && codesPage->isVisible());
         QVERIFY(codes->isChecked());
         QVERIFY(!all->isChecked());
 
@@ -1347,6 +1350,7 @@ private slots:
         QCoreApplication::processEvents();
         auto* watchtower = dbWidget->findChild<QWidget*>("qaflWatchtower");
         QVERIFY(watchtower && watchtower->isVisible());
+        QVERIFY(!codesPage->isVisible() && !codes->isChecked());
         QVERIFY(all->isVisible());
         all->click();
         QCoreApplication::processEvents();
@@ -3038,7 +3042,6 @@ private slots:
             int count;
         } views[] = {
             {"qaflAllItems", "All items", 9},
-            {"qaflOneTimeCodes", "Codes", 1},
         };
         for (const auto& view : views) {
             auto* button = database->findChild<QToolButton*>(view.button);
@@ -3077,9 +3080,24 @@ private slots:
         QCOMPARE(search->text(), QStringLiteral("cedar"));
         tabs->setCurrentIndex(tabs->indexOf(database));
         QTRY_VERIFY(search->text().isEmpty());
-        QCOMPARE(database->getCurrentSearch(), Qafl::Shell::codesQuery());
-        QCOMPARE(Qafl::Cards::entryCount(database->entryView()), 1);
+        QCOMPARE(database->getCurrentSearch(), QStringLiteral("*"));
+        QCOMPARE(Qafl::Cards::entryCount(database->entryView()), 9);
         QVERIFY(banner->isHidden());
+
+        // Words typed on the Codes page search the vault, and the page makes room for what they find.
+        auto* codes = database->findChild<QToolButton*>("qaflOneTimeCodes");
+        codes->click();
+        auto* page = database->findChild<QWidget*>("qaflCodesPage");
+        QTRY_VERIFY(page && page->isVisible());
+        QVERIFY(search->text().isEmpty());
+        search->setFocus();
+        QTest::keyClicks(search, "cedar");
+        QTRY_VERIFY(palette->isVisible());
+        QTest::keyClick(search, Qt::Key_Escape);
+        QTest::keyClick(search, Qt::Key_Return);
+        QTRY_COMPARE(database->getCurrentSearch(), QStringLiteral("cedar"));
+        QVERIFY(!page->isVisible() && !codes->isChecked());
+        QCOMPARE(Qafl::Cards::entryCount(database->entryView()), 2);
     }
 
     void testListTitleFilters()
@@ -5052,11 +5070,13 @@ private slots:
 
         codes->click();
         QCoreApplication::processEvents();
-        QCOMPARE(dbWidget->getCurrentSearch(), Qafl::Shell::codesQuery());
         QVERIFY(codes->isChecked());
-        QCOMPARE(Qafl::Cards::entryCount(view), 1);
-        QTRY_COMPARE(listTitle(dbWidget), QStringLiteral("Codes · 1"));
-        QCOMPARE(view->currentEntry()->title(), QStringLiteral("Totp Account"));
+        auto* page = dbWidget->findChild<Qafl::Codes::Page*>("qaflCodesPage");
+        QVERIFY(page && page->isVisible());
+        QCOMPARE(page->count(), 1); // not the one in the recycle bin
+        auto* cards = page->findChild<QListView*>("qaflCodesList");
+        QVERIFY(cards->model()->index(0, 0).data(Qt::AccessibleTextRole).toString().contains(
+            QStringLiteral("Totp Account")));
 
         // Passkeys are a filter behind the list's title.
         openToday(dbWidget);
@@ -5074,6 +5094,9 @@ private slots:
         QVERIFY(emptyCodes);
         QCOMPARE(emptyCodes->property("qaflCount").toInt(), -1);
         QVERIFY(emptyCodes->isVisible());
+        emptyCodes->click();
+        QTRY_VERIFY(emptyWidget->findChild<QWidget*>("qaflCodesEmpty"));
+        QVERIFY(emptyWidget->findChild<QWidget*>("qaflCodesEmpty")->isVisible());
     }
 
     void testD1BrowserStatusRowStates()
@@ -5083,16 +5106,16 @@ private slots:
         // the production row uses).
         const auto setup = Qafl::Shell::browserStatusInfo(false, 0, QStringLiteral("Firefox"));
         QCOMPARE(setup.text, QStringLiteral("Set up browser filling"));
-        QCOMPARE(setup.dotKind, 1);
+        QVERIFY(!setup.connected);
         const auto off = Qafl::Shell::browserStatusInfo(true, 0, QStringLiteral("Firefox"));
         QCOMPARE(off.text, QStringLiteral("Browser extension off"));
-        QCOMPARE(off.dotKind, 0);
+        QVERIFY(!off.connected);
         const auto connected = Qafl::Shell::browserStatusInfo(true, 2, QStringLiteral("Firefox"));
         QCOMPARE(connected.text, QStringLiteral("Firefox connected"));
-        QCOMPARE(connected.dotKind, 2);
+        QVERIFY(connected.connected);
         const auto connectedUnknown = Qafl::Shell::browserStatusInfo(true, 1, QString());
         QCOMPARE(connectedUnknown.text, QStringLiteral("Browser connected"));
-        QCOMPARE(connectedUnknown.dotKind, 2);
+        QVERIFY(connectedUnknown.connected);
 
 #ifdef KPXC_FEATURE_BROWSER
         const auto restoreBrowser = qScopeGuard([] {
@@ -5390,6 +5413,181 @@ private slots:
         QVERIFY(maxX >= 0);
         QVERIFY2((minX + maxX) / 2 > image.width() / 2,
                  qPrintable(QStringLiteral("letter strip x range %1..%2 of %3").arg(minX).arg(maxX).arg(image.width())));
+    }
+
+    // The browser saves a login while Today is open: the page stays, and so does what Safety found until the next
+    // check is done, which comes by itself.
+    void testBrowserSaveLeavesTheScreenAlone()
+    {
+        Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::Home);
+        const auto restore = qScopeGuard([] { Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems); });
+        auto db = makeVault(QStringLiteral("Browser save"), true);
+        auto* root = db->rootGroup();
+        auto* first = addEntry(root, QStringLiteral("Alpha"), QStringLiteral("alpha.user"));
+        auto* second = addEntry(root, QStringLiteral("Beta"), QStringLiteral("beta.user"));
+        first->setPassword(QStringLiteral("Shared-4711-lantern"));
+        second->setPassword(QStringLiteral("Shared-4711-lantern"));
+        db->markAsClean();
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        openToday(dbWidget);
+        QTRY_VERIFY(Qafl::Home::isVisibleFor(dbWidget));
+        auto* safety = dbWidget->findChild<QToolButton*>("qaflSafetyCheck");
+        QVERIFY(safety);
+        const auto told = [safety] { return safety->accessibleDescription(); };
+        QTRY_VERIFY(!told().isEmpty());
+        const auto twoItems = told();
+
+        QStringList seen;
+        connect(Qafl::Watchtower::Analysis::forDatabase(db.data()), &Qafl::Watchtower::Analysis::reportChanged, safety, [&] {
+            seen.append(told());
+        });
+        auto* saved = new Entry();
+        saved->setUuid(QUuid::createUuid());
+        saved->setTitle(QStringLiteral("aaa.example"));
+        saved->setIcon(1);
+        saved->setUsername(QStringLiteral("new.user"));
+        saved->setPassword(QStringLiteral("Shared-4711-lantern"));
+        saved->setGroup(root);
+        QTRY_COMPARE(dbWidget->entryView()->model()->rowCount(), 3);
+        QTRY_VERIFY(told() != twoItems);
+        QVERIFY(!told().isEmpty());
+        QVERIFY(!seen.contains(QString()));
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+        QVERIFY(!dbWidget->currentSelectedEntry());
+
+        // The same when one goes: never an empty moment.
+        const auto threeItems = told();
+        delete saved;
+        QTRY_COMPARE(told(), twoItems);
+        QVERIFY(threeItems != twoItems);
+        QVERIFY(!seen.contains(QString()));
+        QVERIFY(Qafl::Home::isVisibleFor(dbWidget));
+    }
+
+    // Choosing an item in the search leaves the list as it stands when the item is in it.
+    void testFoundItemKeepsTheList()
+    {
+        auto db = makeVault(QStringLiteral("Kept list"), true);
+        auto* root = db->rootGroup();
+        auto* folder = new Group();
+        folder->setUuid(QUuid::createUuid());
+        folder->setName(QStringLiteral("Bills"));
+        folder->setParent(root);
+        auto* inFolder = addEntry(folder, QStringLiteral("Power"), QStringLiteral("power.user"));
+        inFolder->setTags(QStringLiteral("Favorite"));
+        auto* onTop = addEntry(root, QStringLiteral("Mail"), QStringLiteral("mail.user"));
+        db->markAsClean();
+
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        auto* dbWidget = addOpenVault(window, db);
+        window.show();
+        openToday(dbWidget);
+        auto* all = dbWidget->findChild<QToolButton*>("qaflAllItems");
+        auto* view = dbWidget->entryView();
+        QVERIFY(all);
+
+        for (auto* found : {onTop, inFolder}) {
+            Qafl::QaflCommandPalette::showItem(&window, dbWidget, found);
+            QCOMPARE(dbWidget->currentSelectedEntry(), found);
+            QCOMPARE(view->model()->rowCount(), 2);
+            QVERIFY(all->isChecked());
+            QVERIFY(view->hasFocus());
+        }
+
+        // In a folder, an item of that folder keeps the folder, and any other shows the whole vault.
+        dbWidget->endSearch();
+        dbWidget->groupView()->setCurrentGroup(folder);
+        QCOMPARE(view->model()->rowCount(), 1);
+        Qafl::QaflCommandPalette::showItem(&window, dbWidget, inFolder);
+        QCOMPARE(dbWidget->currentSelectedEntry(), inFolder);
+        QCOMPARE(dbWidget->currentGroup(), folder);
+        QVERIFY(!dbWidget->isSearchActive());
+        Qafl::QaflCommandPalette::showItem(&window, dbWidget, onTop);
+        QCOMPARE(dbWidget->currentSelectedEntry(), onTop);
+        QCOMPARE(view->model()->rowCount(), 2);
+        QVERIFY(all->isChecked());
+
+        // An item the chosen kind leaves out brings the other kinds back.
+        QVERIFY(filterList(dbWidget, "qaflAttributeFilter_favorite"));
+        QTRY_COMPARE(view->model()->rowCount(), 1);
+        Qafl::QaflCommandPalette::showItem(&window, dbWidget, onTop);
+        QCOMPARE(dbWidget->currentSelectedEntry(), onTop);
+        QCOMPARE(view->model()->rowCount(), 2);
+    }
+
+    // A vault that has just opened: the keyboard is in the list, never on a button at the side.
+    void testKeyboardStartsInTheList()
+    {
+        for (const auto openTo : {Qafl::Settings::OpenTo::Home, Qafl::Settings::OpenTo::AllItems}) {
+            Qafl::Settings::setOpenTo(openTo);
+            const auto restore = qScopeGuard([] { Qafl::Settings::setOpenTo(Qafl::Settings::OpenTo::AllItems); });
+            Entry* primary = nullptr;
+            auto seed = makeDemoVault("Keyboard", primary);
+            const QString path = m_configDir.filePath("keyboard.kdbx");
+            QVERIFY(seed->saveAs(path));
+            auto& window = createWindow();
+            const auto hideWindow = qScopeGuard([&] { window.hide(); });
+            window.resize(1200, 760);
+            window.show();
+            auto* tabs = window.findChild<DatabaseTabWidget*>("tabWidget");
+            tabs->addDatabaseTab(path);
+            auto* dbWidget = tabs->currentDatabaseWidget();
+            QVERIFY(dbWidget && dbWidget->isLocked());
+            window.activateWindow();
+            QLineEdit* edit = nullptr;
+            QTRY_VERIFY([&] {
+                for (auto* candidate : window.findChildren<QLineEdit*>(QStringLiteral("passwordEdit"))) {
+                    if (candidate->isVisible() && candidate->parentWidget()->objectName() == u"editPassword") {
+                        edit = candidate;
+                    }
+                }
+                return edit != nullptr;
+            }());
+            edit->setFocus();
+            edit->setText(QStringLiteral("shell-test"));
+            QTest::keyClick(edit, Qt::Key_Return);
+            QTRY_VERIFY_WITH_TIMEOUT(!dbWidget->isLocked(), 15000);
+            QTest::qWait(1200);
+            auto* focused = QApplication::focusWidget();
+            QVERIFY(focused);
+            QVERIFY2(focused == dbWidget->entryView(), qPrintable(focused->objectName()));
+        }
+    }
+
+    void testTopBarMirrors()
+    {
+        const auto edges = [this](Qt::LayoutDirection direction) {
+            auto& window = createWindow();
+            window.setLayoutDirection(direction);
+            window.resize(1200, 760);
+            auto db = makeVault(QStringLiteral("Mirror"), true);
+            db->markAsClean();
+            addOpenVault(window, db);
+            window.show();
+            QCoreApplication::processEvents();
+            auto* mark = window.findChild<QWidget*>("qaflLock");
+            auto* more = window.findChild<QWidget*>("qaflMore");
+            const auto left = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).x(); };
+            QPair<int, int> found;
+            if (mark && more) {
+                found = direction == Qt::LeftToRight
+                            ? qMakePair(left(mark), window.width() - left(more) - more->width())
+                            : qMakePair(window.width() - left(mark) - mark->width(), left(more));
+            }
+            window.hide();
+            return found;
+        };
+        const auto english = edges(Qt::LeftToRight);
+        const auto arabic = edges(Qt::RightToLeft);
+        QVERIFY(english.second > 0);
+        QCOMPARE(arabic, english);
     }
 
     void testD1SidebarKeyboardAcrossSections()

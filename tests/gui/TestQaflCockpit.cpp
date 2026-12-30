@@ -38,8 +38,10 @@
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/styles/qafl/QaflCode.h"
 #include "gui/styles/qafl/QaflFieldRow.h"
+#include "gui/styles/qafl/QaflNote.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflRows.h"
+#include "gui/qafl/safety/QaflChange.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "keys/CompositeKey.h"
@@ -47,6 +49,7 @@
 
 #include <QCheckBox>
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QGroupBox>
@@ -382,60 +385,72 @@ private slots:
         QVERIFY(actionBtn && actionBtn->isVisible());
         QCOMPARE(actionBtn->text(), QStringLiteral("Change it"));
 
-        // Click Guided Rotate -> inline 3-step bar pinned above fields card.
+        // "Change it" opens the guided change on top of the item.
         actionBtn->click();
-        auto* bar = preview->findChild<QWidget*>("qaflGuidedRotation");
-        auto* fieldsCard = preview->findChild<QWidget*>("qaflFieldsCard");
-        QVERIFY(bar && bar->isVisible() && fieldsCard);
-        QVERIFY(bar->mapTo(preview, QPoint()).y() < fieldsCard->mapTo(preview, QPoint()).y());
+        const auto window = [&widget] { return widget.findChild<QDialog*>("qaflChange"); };
+        const auto press = [&window](const char* name) {
+            auto* button = window()->findChild<QPushButton*>(QLatin1String(name));
+            QVERIFY2(button && button->isVisible() && button->isEnabled(), name);
+            button->click();
+        };
+        const auto shown = [&window] { return window()->findChild<QLabel*>("qaflChangePassword")->text(); };
+        const auto gone = [&window] {
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            return !window();
+        };
+        QVERIFY(window() && window()->isVisible());
+        QVERIFY(!shown().isEmpty());
+        QVERIFY(!window()->findChild<QPushButton*>("qaflChangeCopy")->isVisible());
 
-        auto* staged = bar->findChild<QLabel*>("qaflRotateStaged");
-        auto* regen = bar->findChild<QPushButton*>("qaflRotateRegenerate");
-        auto* copyNew = bar->findChild<QPushButton*>("qaflRotateCopyNew");
-        auto* save = bar->findChild<QPushButton*>("qaflRotateSave");
-        auto* cancel = bar->findChild<QPushButton*>("qaflRotateCancel");
-        QVERIFY(staged && regen && copyNew && save && cancel);
-        QVERIFY(!staged->text().isEmpty());
-        QVERIFY(!save->isEnabled());
+        // Three kinds of password, round and round, so one that a site already took can be found again.
+        const auto first = shown();
+        press("qaflChangeOther");
+        QVERIFY(shown() != first);
+        press("qaflChangeOther");
+        press("qaflChangeOther");
+        QCOMPARE(shown(), first);
+
+        // "Not now" leaves nothing behind.
+        press("qaflChangeSecond");
+        QVERIFY(gone());
         QCOMPARE(weak->password(), originalPassword);
+        QVERIFY(Qafl::Change::waitingPassword(weak).isEmpty());
+        QVERIFY(weak->historyItems().isEmpty());
 
-        const QString firstStagedHtml = staged->text();
-        regen->click();
-        QVERIFY(staged->text() != firstStagedHtml);
-        QVERIFY(!save->isEnabled());
-
-        // Cancel wipes without modifying entry.
-        cancel->click();
-        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QVERIFY(!preview->findChild<QWidget*>("qaflGuidedRotation"));
-        QCOMPARE(weak->password(), originalPassword);
-
-        // Lock wipes without modifying entry.
+        // Off to the site: the old password is copied, the new one is in the vault. The vault then locks behind
+        // the browser, and the item asks about it the next time it is on screen.
+        QDesktopServices::setUrlHandler(QStringLiteral("https"), this, "ignoreAddress");
+        const auto restoreHandler = qScopeGuard([] { QDesktopServices::unsetUrlHandler(QStringLiteral("https")); });
         actionBtn->click();
-        QPointer<QWidget> lockBar = preview->findChild<QWidget*>("qaflGuidedRotation");
-        QVERIFY(lockBar && lockBar->isVisible());
+        press("qaflChangeMain");
+        QCOMPARE(QApplication::clipboard()->text(), originalPassword);
+        const auto waiting = Qafl::Change::waitingPassword(weak);
+        QVERIFY(!waiting.isEmpty() && waiting != originalPassword);
+        auto* question = preview->findChild<Qafl::Note*>("qaflItemChanging");
+        QVERIFY(question && !question->isVisible());
         emit widget.databaseLockRequested();
-        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QVERIFY(lockBar.isNull() || !lockBar->isVisible());
+        QVERIFY(gone());
+        QCOMPARE(weak->password(), originalPassword);
+        QCOMPARE(Qafl::Change::waitingPassword(weak), waiting);
+        QTRY_VERIFY(question->isVisible());
+
+        // It didn't work: the old one stays.
+        question->otherButton()->click();
+        QTRY_VERIFY(!question->isVisible());
+        QVERIFY(Qafl::Change::waitingPassword(weak).isEmpty());
         QCOMPARE(weak->password(), originalPassword);
 
-        // Full 3-step save archives old password in KDBX History.
+        // All three steps. The old password goes to the earlier versions.
         actionBtn->click();
-        bar = preview->findChild<QWidget*>("qaflGuidedRotation");
-        QVERIFY(bar && bar->isVisible());
-        copyNew = bar->findChild<QPushButton*>("qaflRotateCopyNew");
-        save = bar->findChild<QPushButton*>("qaflRotateSave");
-        copyNew->click();
-        QVERIFY(save->isEnabled());
-        QCOMPARE(weak->password(), originalPassword);
+        press("qaflChangeMain");
+        press("qaflChangeCopy");
         const QString copiedNew = QApplication::clipboard()->text();
         QVERIFY(!copiedNew.isEmpty() && copiedNew != originalPassword);
-
-        save->click();
-        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QVERIFY(!preview->findChild<QWidget*>("qaflGuidedRotation"));
+        QCOMPARE(weak->password(), originalPassword);
+        press("qaflChangeMain");
+        QVERIFY(gone());
+        QVERIFY(!question->isVisible());
         QCOMPARE(weak->password(), copiedNew);
-        QCOMPARE(weak->historyItems().size(), 1);
         QCOMPARE(weak->historyItems().constLast()->password(), originalPassword);
         QTRY_VERIFY(history->detail().contains(QStringLiteral("1 earlier version kept.")));
     }
@@ -527,6 +542,11 @@ private slots:
     void cleanupTestCase()
     {
         m_window.release();
+    }
+
+public slots:
+    void ignoreAddress(const QUrl&)
+    {
     }
 
 private:

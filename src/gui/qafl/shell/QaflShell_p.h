@@ -41,6 +41,8 @@
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/entry/QaflSiteLogos.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
+#include "gui/qafl/safety/QaflChange.h"
+#include "gui/qafl/safety/QaflCodes.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "core/Config.h"
@@ -278,7 +280,7 @@ namespace Qafl::Shell
 
             void setStatus(const BrowserStatusInfo& info)
             {
-                m_dotKind = info.dotKind;
+                m_connected = info.connected;
                 setText(info.text);
                 setAccessibleName(info.text);
                 setToolTip(info.text);
@@ -343,12 +345,7 @@ namespace Qafl::Shell
                                    hasFocus(),
                                    layoutDirection() == Qt::RightToLeft,
                                    collapsed);
-                QColor dotColor(colors.textSecondary);
-                if (m_dotKind == 2) {
-                    dotColor = QColor(colors.success);
-                } else if (m_dotKind == 1) {
-                    dotColor = QColor(colors.accent);
-                }
+                const QColor dotColor(m_connected ? colors.success : colors.textSecondary);
                 const int dotSide = Metrics::s(8);
                 const QRect dotRect = collapsed
                                           ? QRect((width() - dotSide) / 2, (height() - dotSide) / 2, dotSide, dotSide)
@@ -364,8 +361,7 @@ namespace Qafl::Shell
                                               ? QColor(colors.textDisabled)
                                               : isChecked()
                                                     ? QColor(colors.accentSubtleText)
-                                                    : (m_dotKind == 0 ? QColor(colors.textSecondary)
-                                                                    : QColor(colors.textPrimary));
+                                                    : QColor(m_connected ? colors.textPrimary : colors.textSecondary);
                 painter.setPen(textColor);
                 const int textStart = Metrics::s(13) + Metrics::iconSizeSmall() + 10; // in line with the other rows
                 const auto label = visual(rect().adjusted(textStart, 0, Metrics::s(-12), 0));
@@ -377,7 +373,7 @@ namespace Qafl::Shell
         private:
             Motion::HoverFader m_hover{this};
             std::function<void(int)> m_onArrow;
-            int m_dotKind = 0;
+            bool m_connected = false;
         };
 
         class SyncChipButton final : public QToolButton
@@ -1422,10 +1418,13 @@ namespace Qafl::Shell
             bool isSafetyVisible() const;
 
             void showSafety();
+            bool isCodesVisible() const;
+            void showCodes();
 
             void clearSafety();
 
-            void openSafetyEntry(Entry* entry, bool rotate);
+            void openSafetyEntry(Entry* entry, bool change);
+            void addCode(Entry* entry);
             void openSafetyList(Watchtower::Category category);
 
             void bindSafetyAnalysis();
@@ -1444,8 +1443,10 @@ namespace Qafl::Shell
             void showVault();
             // True only while showVault() fills the list: its first item must not open by itself then.
             bool isOpeningToday() const;
+            void setOpeningToday(bool opening);
             // Brings the list and the item page back from Safety or the browser page.
             void showList();
+            bool reveal(Entry* entry);
 
             void insertFocusOrder(QList<QWidget*>& sequence);
 
@@ -1518,13 +1519,13 @@ namespace Qafl::Shell
             QWidget* m_listPane = nullptr;
             Home::Widget* m_homePage = nullptr;
             Watchtower::Widget* m_safetyPage = nullptr;
+            Codes::Page* m_codesPage = nullptr; // made when it is first opened
             QWidget* m_browserPageHost = nullptr;
             QWidget* m_browserPlaceholder = nullptr;
             QPointer<QWidget> m_browserHubWidget;
             QPointer<Watchtower::Analysis> m_safetyAnalysis;
             QWidget* m_returnBar = nullptr;
             QLabel* m_returnContext = nullptr;
-            QPointer<QWidget> m_editReturnBar;
             QPointer<Entry> m_returnEntry;
             bool m_openingToday = false;
             QString m_sidebarQuery;

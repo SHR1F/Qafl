@@ -33,6 +33,7 @@ namespace Qafl
         constexpr int IconSide = 20;
         // Narrower than this, the buttons stand under the words instead of beside them.
         constexpr int SideBySide = 440;
+        constexpr int LeastWords = 250;
 
         void paint(QLabel* label, const QColor& color)
         {
@@ -209,7 +210,9 @@ namespace Qafl
     void Note::arrange()
     {
         const bool buttons = !m_main->isHidden() || !m_other->isHidden();
-        const bool stacked = buttons && width() < Metrics::s(SideBySide);
+        // Two long buttons beside them would leave the words one narrow column.
+        const int words = width() - m_buttons->sizeHint().width() - Metrics::s(IconSide + 4 * Metrics::Space4);
+        const bool stacked = buttons && (width() < Metrics::s(SideBySide) || words < Metrics::s(LeastWords));
         const auto direction = stacked ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
         if (m_line->direction() != direction) {
             m_line->setDirection(direction);

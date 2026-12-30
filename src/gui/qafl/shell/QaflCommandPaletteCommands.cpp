@@ -15,6 +15,7 @@
 #ifdef KPXC_FEATURE_NETWORK
 #include "gui/qafl/entry/QaflSiteLogos.h"
 #endif
+#include "gui/styles/qafl/QaflIcons.h"
 
 #include <QMenu>
 #include <QMenuBar>
@@ -84,8 +85,8 @@ namespace Qafl
 
             {"qaflFocusMode", Area::Look, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Focus mode"), "panel-left", "focus|zen|hide sidebar|تركيز|وضع التركيز", false, true},
             {"actionAlwaysOnTop", Area::Look, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Keep window on top"), "monitor", "always on top|pin|فوق النوافذ"},
-            {"actionHideUsernames", Area::Look, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Hide usernames"), "password-show-off", "privacy|اخفاء اسماء المستخدمين"},
-            {"actionHidePasswords", Area::Look, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Hide passwords"), "password-show-off", "privacy|اخفاء كلمات المرور"},
+            {"actionHideUsernames", Area::Look, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Hide usernames"), IconTheme::CrossedEye, "privacy|اخفاء اسماء المستخدمين"},
+            {"actionHidePasswords", Area::Look, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Hide passwords"), IconTheme::CrossedEye, "privacy|اخفاء كلمات المرور"},
             {"actionAllowScreenCapture", Area::Look, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Allow screen capture"), "monitor", "screenshot|capture|privacy|تصوير الشاشه", false, true},
             {"actionThemeClassic", Area::Look, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Classic KeePassXC look"), "monitor", "theme|classic|كلاسيك|الشكل القديم"},
 
