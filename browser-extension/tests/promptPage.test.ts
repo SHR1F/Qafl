@@ -3,6 +3,7 @@
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveDraft } from '../src/shared/contract';
+import { folderLabel } from '../src/shared/folders';
 
 const TOKEN = 'cd'.repeat(16);
 
@@ -117,6 +118,18 @@ async function show(draft: SaveDraft) {
   deliverDraft(draft);
   await vi.waitFor(() => expect(heading()).not.toBe(''));
 }
+
+describe('save card: folders', () => {
+  it('goes by the folder\'s own name, and by its path only when two share a name', () => {
+    const groups = [
+      { name: 'Personal', uuid: 'a', path: '' },
+      { name: 'Banks', uuid: 'b', path: 'Family/Banks' },
+      { name: 'Mail', uuid: 'c', path: 'Family/Mail' },
+      { name: 'Mail', uuid: 'd', path: 'Work/Mail' },
+    ];
+    expect(groups.map(group => folderLabel(group, groups))).toEqual(['', 'Banks', 'Family/Mail', 'Work/Mail']);
+  });
+});
 
 describe('save card: a new login', () => {
   it('asks one question, names the site, and offers one green button', async () => {

@@ -19,6 +19,12 @@ import type { Group } from './contract';
 export const APP_LOGIN_FOLDER = 'KeePassXC-Browser Passwords';
 export const APP_PASSKEY_FOLDER = 'KeePassXC-Browser Passkeys';
 
+/** A folder by its own name; by its whole path when another folder has that name. Empty for the top level. */
+export function folderLabel(group: Group, groups: readonly Group[]): string {
+  if (!group.path) return '';
+  return group.name && groups.filter(other => other.name === group.name).length === 1 ? group.name : group.path;
+}
+
 /** Where a new login goes when nobody chose: the folder the browser's logins are already in, else the top level. */
 export function usualFolder(groups: readonly Group[]): Group | undefined {
   return groups.find(group => group.name === APP_LOGIN_FOLDER) ?? groups.find(group => !group.path) ?? groups[0];
