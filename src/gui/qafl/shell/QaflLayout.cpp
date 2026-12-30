@@ -44,6 +44,7 @@
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/entry/QaflTypeCards.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
+#include "gui/qafl/windows/QaflWindowForm.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
@@ -142,6 +143,7 @@ namespace Qafl::Layout
                 setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
                 setColor(viewport(), &Tokens::bgSurface, {QPalette::Base, QPalette::Window});
 
+                // One column in the middle, no wider than it reads well.
                 auto* body = new QWidget;
                 auto* sides = new QHBoxLayout(body);
                 sides->setContentsMargins(Metrics::margins(22, 22));
@@ -423,21 +425,24 @@ namespace Qafl::Layout
                     return;
                 }
                 auto* model = qobject_cast<GroupModel*>(m_database->groupView()->model());
-                QDialog dialog(this);
+                QDialog dialog(window());
                 dialog.setObjectName(QStringLiteral("qaflBulkFolderPicker"));
-                dialog.setWindowTitle(m_move->text());
+                Windows::Form form(&dialog, EntryPreviewWidget::tr("Move to which folder?"));
                 closeOnLockOrReload(dialog);
-                auto* layout = new QVBoxLayout(&dialog);
                 auto* folders = new QTreeView(&dialog);
                 folders->setObjectName(QStringLiteral("qaflBulkFolders"));
                 folders->setModel(model);
                 folders->setHeaderHidden(true);
                 folders->setEditTriggers(QAbstractItemView::NoEditTriggers);
                 folders->setAccessibleName(m_move->text());
-                layout->addWidget(folders);
+                SettingsPages::styleProperty(folders, "qaflFieldFrame", true);
+                folders->setFixedHeight(Metrics::s(280));
+                form.add(folders);
 
                 auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-                layout->addWidget(buttons);
+                buttons->button(QDialogButtonBox::Ok)->setText(EntryPreviewWidget::tr("Move"));
+                form.endWith(buttons);
+                dialog.setProperty("qaflSheetRoom", 420);
                 const auto canMoveTo = [this, model, &entries](const QModelIndex& index) {
                     const auto* group = index.isValid() ? model->groupFromIndex(index) : nullptr;
                     const auto current = selection();
@@ -478,34 +483,28 @@ namespace Qafl::Layout
                 if (!canEdit(entries)) {
                     return;
                 }
-                QDialog popup(this, Qt::Popup);
+                QDialog popup(window());
                 popup.setObjectName(QStringLiteral("qaflBulkTagPopup"));
-                popup.setWindowTitle(m_tag->text());
+                Windows::Form form(&popup, EntryPreviewWidget::tr("Add a tag"));
                 closeOnLockOrReload(popup);
-                auto* layout = new QHBoxLayout(&popup);
                 auto* field = new QLineEdit(&popup);
                 field->setObjectName(QStringLiteral("qaflBulkTagField"));
                 field->setPlaceholderText(EntryPreviewWidget::tr("Tag name"));
                 field->setAccessibleName(field->placeholderText());
                 field->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[^,;\\t]*")), field));
-                layout->addWidget(field);
+                form.add(field);
                 auto* add = new QPushButton(EntryPreviewWidget::tr("Add"), &popup);
                 add->setDefault(true);
                 add->setEnabled(false);
-                layout->addWidget(add);
+                auto* leave = new QPushButton(EntryPreviewWidget::tr("Cancel"), &popup);
+                connect(leave, &QPushButton::clicked, &popup, &QDialog::reject);
+                form.endWith(add, {}, leave);
+                popup.setProperty("qaflSheetRoom", 420);
                 connect(field, &QLineEdit::textChanged, add, [add](const QString& text) {
                     add->setEnabled(!text.trimmed().isEmpty());
                 });
                 connect(add, &QPushButton::clicked, &popup, &QDialog::accept);
                 field->setFocus();
-                popup.adjustSize();
-                const auto bounds = m_tag->screen()->availableGeometry();
-                auto pos = m_tag->mapToGlobal(QPoint(isRightToLeft() ? m_tag->width() - popup.width() : 0, m_tag->height()));
-                pos.setX(qBound(bounds.left(), pos.x(), qMax(bounds.left(), bounds.right() - popup.width() + 1)));
-                if (pos.y() + popup.height() > bounds.bottom() + 1) {
-                    pos.setY(m_tag->mapToGlobal(QPoint()).y() - popup.height());
-                }
-                popup.move(pos);
                 if (popup.exec() != QDialog::Accepted || selection() != entries || !canEdit(entries)) {
                     return;
                 }

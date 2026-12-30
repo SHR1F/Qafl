@@ -18,6 +18,7 @@
 #include "TotpExportSettingsDialog.h"
 
 #include "core/Totp.h"
+#include "gui/styles/qafl/QaflSheet.h" // QAFL-HOOK: one shape for every small window
 #include "gui/Clipboard.h"
 #include "gui/MainWindow.h"
 #include "gui/SquareSvgWidget.h"
@@ -43,6 +44,7 @@ TotpExportSettingsDialog::TotpExportSettingsDialog(DatabaseWidget* parent, Entry
     , m_buttonBox(new QDialogButtonBox(QDialogButtonBox::Close | QDialogButtonBox::Ok))
 {
     setObjectName("entryQrCodeWidget");
+    Qafl::Sheet::dress(this); // QAFL-HOOK: one shape for every small window
     m_totpSvgContainerWidget->addWidget(m_totpSvgWidget);
 
     m_verticalLayout->addWidget(m_warningLabel);

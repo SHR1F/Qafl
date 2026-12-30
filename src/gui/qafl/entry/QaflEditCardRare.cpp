@@ -29,12 +29,14 @@
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/styles/qafl/QaflDateBox.h"
 #include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflSheet.h"
 #include "gui/styles/qafl/QaflSmallWindow.h"
 #include "gui/widgets/ElidedLabel.h"
 #ifdef KPXC_FEATURE_BROWSER
 #include "browser/BrowserService.h"
 #endif
 
+#include <QApplication>
 #include <QDateTimeEdit>
 #include <QGuiApplication>
 #include <QListView>
@@ -65,27 +67,6 @@ namespace Qafl::Edit::detail
             NeverThere,
         };
 
-        // "Work / Clients": the way to a folder, without the vault's own name in front of every one.
-        QString pathOf(const Group* group)
-        {
-            QStringList names;
-            for (const auto* at = group; at && at->parentGroup(); at = at->parentGroup()) {
-                names.prepend(at->name());
-            }
-            return names.isEmpty() ? group->name()
-                                   : formatBreadcrumb(names, QGuiApplication::layoutDirection() == Qt::RightToLeft);
-        }
-
-        bool isInside(const Group* group, const Group* ancestor)
-        {
-            for (; group; group = group->parentGroup()) {
-                if (group == ancestor) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         QLabel* smallHeading(const QString& text, QWidget* parent)
         {
             auto* label = new QLabel(text, parent);
@@ -95,6 +76,26 @@ namespace Qafl::Edit::detail
             return label;
         }
     } // namespace
+
+    QString pathOf(const Group* group)
+    {
+        QStringList names;
+        for (const auto* at = group; at && at->parentGroup(); at = at->parentGroup()) {
+            names.prepend(at->name());
+        }
+        return names.isEmpty() ? group->name()
+                               : formatBreadcrumb(names, QGuiApplication::layoutDirection() == Qt::RightToLeft);
+    }
+
+    bool isInside(const Group* group, const Group* ancestor)
+    {
+        for (; group; group = group->parentGroup()) {
+            if (group == ancestor) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     Card::Fold Card::addFold(const char* name, const QString& glyph, const QString& title)
     {
@@ -818,16 +819,32 @@ namespace Qafl::Edit::detail
 
     void Card::openPicture()
     {
-        auto* window = new SmallWindow(m_database, tr("Picture"), SmallWindow::Width::Wide);
-        window->setObjectName(QStringLiteral("qaflEditPictureWindow"));
-        window->setAttribute(Qt::WA_DeleteOnClose);
-        window->closeWith(m_database);
-        auto* choice = new EditWidgetIcons(window);
-        choice->setShowApplyIconToButton(false);
         IconStruct now;
         now.uuid = m_iconUuid;
         now.number = m_iconNumber;
-        choice->load(m_entry->uuid(), m_database->database(), now, m_url->text());
+        choosePicture(m_database, m_entry->uuid(), now, m_url->text(), [card = QPointer<Card>(this)](const IconStruct& chosen) {
+            if (card && !card->m_retired) {
+                card->m_iconUuid = chosen.uuid;
+                card->m_iconNumber = chosen.number < 0 ? Entry::DefaultIconNumber : chosen.number;
+                card->refreshPicture();
+            }
+        });
+    }
+
+    void choosePicture(DatabaseWidget* database,
+                       const QUuid& owner,
+                       const IconStruct& now,
+                       const std::optional<QString>& address,
+                       const std::function<void(const IconStruct&)>& chosen)
+    {
+        auto* over = address ? static_cast<QWidget*>(database) : QApplication::activeModalWidget();
+        auto* window = new SmallWindow(over ? over : database, Text::tr("Picture"), SmallWindow::Width::Wide);
+        window->setObjectName(QStringLiteral("qaflEditPictureWindow"));
+        Sheet::deleteAfterUse(window);
+        window->closeWith(database);
+        auto* choice = new EditWidgetIcons(window);
+        choice->setShowApplyIconToButton(!address); // a folder can hand its picture on to what is in it
+        choice->load(owner, database->database(), now, address.value_or(QString()));
         // Only the list that is being picked from shows.
         const QPair<const char*, const char*> lists[] = {{"defaultIconsRadio", "defaultIconsView"},
                                                          {"customIconsRadio", "customIconsView"}};
@@ -837,30 +854,22 @@ namespace Qafl::Edit::detail
             if (radio && view) {
                 view->setFrameShape(QFrame::NoFrame);
                 view->setVisible(radio->isChecked());
-                connect(radio, &QRadioButton::toggled, view, &QWidget::setVisible);
+                QObject::connect(radio, &QRadioButton::toggled, view, &QWidget::setVisible);
             }
         }
         window->body()->addWidget(choice);
         auto* told = window->addText({});
         told->hide();
-        connect(choice, &EditWidgetIcons::messageEditEntry, told, [told](const QString& text) {
+        QObject::connect(choice, &EditWidgetIcons::messageEditEntry, told, [told](const QString& text) {
             told->setText(text);
             told->setVisible(!text.isEmpty());
         });
-        connect(choice, &EditWidgetIcons::messageEditEntryDismiss, told, &QWidget::hide);
-        auto* done = window->addMainButton(tr("Use it"));
+        QObject::connect(choice, &EditWidgetIcons::messageEditEntryDismiss, told, &QWidget::hide);
+        auto* done = window->addMainButton(Text::tr("Use it"));
         done->setObjectName(QStringLiteral("qaflEditPictureDone"));
-        connect(done, &QPushButton::clicked, window, &QDialog::accept);
-        connect(window->addWordButton(tr("Cancel")), &QPushButton::clicked, window, &QDialog::reject);
-        connect(window, &QDialog::accepted, this, [this, choice] {
-            if (m_retired) {
-                return;
-            }
-            const auto chosen = choice->state();
-            m_iconUuid = chosen.uuid;
-            m_iconNumber = chosen.number < 0 ? Entry::DefaultIconNumber : chosen.number;
-            refreshPicture();
-        });
+        QObject::connect(done, &QPushButton::clicked, window, &QDialog::accept);
+        QObject::connect(window->addWordButton(Text::tr("Cancel")), &QPushButton::clicked, window, &QDialog::reject);
+        QObject::connect(window, &QDialog::accepted, choice, [choice, chosen] { chosen(choice->state()); });
         window->open();
     }
 } // namespace Qafl::Edit::detail

@@ -62,7 +62,7 @@
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;%1 &lt;/span&gt;is requesting access to the following entries:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;%1 &lt;/span&gt;يطلب الوصول إلى المدخلات التالية:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>‏&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;%1 &lt;/span&gt;يطلب الوصول إلى المدخلات التالية:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>Name</source>
@@ -182,19 +182,19 @@
     <name>Application</name>
     <message>
         <source>Import settings from KeePassXC?</source>
-        <translation>هل تريد استيراد الإعدادات من KeePassXC؟</translation>
+        <translation>برنامج KeePassXC موجود على هذا الكمبيوتر. هل تنقل إعداداته؟</translation>
     </message>
     <message>
         <source>Import</source>
-        <translation>استيراد</translation>
+        <translation>انقلها</translation>
     </message>
     <message>
         <source>Start fresh</source>
-        <translation>البدء من جديد</translation>
+        <translation>ابدأ من جديد</translation>
     </message>
     <message>
         <source>Settings could not be copied. Qafl will start fresh.</source>
-        <translation>تعذّر نسخ الإعدادات. سيبدأ Qafl بالإعدادات الافتراضية.</translation>
+        <translation>تعذّر نسخ إعدادات KeePassXC، لذلك يبدأ قفل بإعداداته.</translation>
     </message>
 </context>
 <context>
@@ -273,7 +273,7 @@
     </message>
     <message>
         <source>You must restart the application to set the new language. Would you like to restart now?</source>
-        <translation>يجب إعادة تشغيل التطبيق لتعيين اللغة الجديدة. هل تود إعادة التشغيل الآن؟</translation>
+        <translation>تظهر اللغة الجديدة بعد إعادة التشغيل. وتُقفل خزنتك أولًا.</translation>
     </message>
     <message>
         <source>Select backup storage directory</source>
@@ -281,11 +281,11 @@
     </message>
     <message>
         <source>Confirm Reset</source>
-        <translation>أكّد التصفير</translation>
+        <translation>هل تعود إلى الإعدادات الافتراضية؟</translation>
     </message>
     <message>
         <source>Are you sure you want to reset all settings to default?</source>
-        <translation>هل أنت متأكد أنك تريد تصفير كافة الإعدادات إلى الوضع الافتراضي؟</translation>
+        <translation>تبدأ السمة والاختصارات والقفل واختيارات المتصفح من جديد. وتبقى خزنتك كما هي.</translation>
     </message>
     <message>
         <source>Import Qafl Settings</source>
@@ -403,6 +403,10 @@
         <source>This setting is managed by your organization.</source>
         <translation>يُدار هذا الإعداد بواسطة مؤسستك.</translation>
     </message>
+    <message>
+        <source>Restart Qafl to apply the Auto-Type desktop portals preference.</source>
+        <translation>أعد تشغيل قفل لتطبيق هذا الاختيار للكتابة التلقائية.</translation>
+    </message>
 </context>
 <context>
     <name>ApplicationSettingsWidgetGeneral</name>
@@ -428,7 +432,7 @@
     </message>
     <message>
         <source>Minimize window after unlocking database</source>
-        <translation> تصغير النافذة التطبيق بعد فتح قاعدة البيانات</translation>
+        <translation> تصغير النافذة التطبيق بعد فتح الخزنة</translation>
     </message>
     <message>
         <source>Remember previously used databases</source>
@@ -440,11 +444,11 @@
     </message>
     <message>
         <source>Load previously open databases on startup</source>
-        <translation>عند بدء التشغيل تحميل قواعد البيانات المفتوحة سابقاً</translation>
+        <translation>عند بدء التشغيل تحميل الخزن المفتوحة سابقاً</translation>
     </message>
     <message>
         <source>Remember database key files and security dongles</source>
-        <translation>تذكّر ملفات مفاتيح قاعدة البيانات وأجهزة الوصول الآمن</translation>
+        <translation>تذكّر ملفات مفاتيح الخزنة وأجهزة الوصول الآمن</translation>
     </message>
     <message>
         <source>Check for updates at application startup once per week</source>
@@ -464,19 +468,19 @@
     </message>
     <message>
         <source>Automatically save when locking database</source>
-        <translation>الحفظ تلقائيا عند قفل قاعدة البيانات</translation>
+        <translation>الحفظ تلقائيا عند قفل الخزنة</translation>
     </message>
     <message>
         <source>Automatically save non-data changes when locking database</source>
-        <translation>الحفظ تلقائيا للتغيرات غير البيانية عند قفل قاعدة البيانات</translation>
+        <translation>الحفظ تلقائيا للتغيرات غير البيانية عند قفل الخزنة</translation>
     </message>
     <message>
         <source>Automatically reload the database when modified externally</source>
-        <translation>إعادة تحميل قاعدة البيانات تلقائيا عند تعديلها خارجيًا</translation>
+        <translation>إعادة تحميل الخزنة تلقائيا عند تعديلها خارجيًا</translation>
     </message>
     <message>
         <source>Backup database file before saving</source>
-        <translation>إحتفظ بنسخة من ملف قاعدة البيانات قبل الحفظ</translation>
+        <translation>إحتفظ بنسخة من ملف الخزنة قبل الحفظ</translation>
     </message>
     <message>
         <source>{DB_FILENAME}.old.kdbx</source>
@@ -492,15 +496,15 @@
     </message>
     <message>
         <source>Directly write to database file (dangerous)</source>
-        <translation>الكتابة مباشرة إلى ملف قاعدة البيانات (خطير)</translation>
+        <translation>الكتابة مباشرة إلى ملف الخزنة (خطير)</translation>
     </message>
     <message>
         <source>Entry Management</source>
-        <translation>إدارة الإدخالات</translation>
+        <translation>إدارة العناصر</translation>
     </message>
     <message>
         <source>Use group icon on entry creation</source>
-        <translation>استخدم رمز المجموعة عند إنشاء الإدخال</translation>
+        <translation>استخدم أيقونة المجلد عند إنشاء العنصر</translation>
     </message>
     <message>
         <source>Minimize when opening a URL</source>
@@ -597,11 +601,11 @@
     </message>
     <message>
         <source>Use entry title to match windows for global Auto-Type</source>
-        <translation>استخدم عنوان الإدخال لمطابقة النوافذ للكتابة التلقائية العالمية</translation>
+        <translation>استخدم عنوان العنصر لمطابقة النوافذ للكتابة التلقائية العالمية</translation>
     </message>
     <message>
         <source>Use entry URL to match windows for global Auto-Type</source>
-        <translation>استخدم عنوان URL الإدخال لمطابقة النوافذ للكتابة التلقائية العالمية</translation>
+        <translation>استخدم عنوان URL العنصر لمطابقة النوافذ للكتابة التلقائية العالمية</translation>
     </message>
     <message>
         <source>Always ask before performing Auto-Type</source>
@@ -609,11 +613,11 @@
     </message>
     <message>
         <source>Hide expired entries from Auto-Type</source>
-        <translation>اخفِ الإدخالات منتهية الصلاحية من الكتابة التلقائية</translation>
+        <translation>اخفِ العناصر منتهية الصلاحية من الكتابة التلقائية</translation>
     </message>
     <message>
         <source>Re-lock previously locked database after performing Auto-Type</source>
-        <translation>أعد قفل قاعدة البيانات التي تم قفلها سابقًا بعد تنفيذ الكتابة التلقائية</translation>
+        <translation>أعد قفل الخزنة التي تم قفلها سابقًا بعد تنفيذ الكتابة التلقائية</translation>
     </message>
     <message>
         <source>Auto-Type start delay:</source>
@@ -646,15 +650,15 @@
     </message>
     <message>
         <source>Remember last typed entry for:</source>
-        <translation>تذكر آخر إدخال مكتوب ل:</translation>
+        <translation>تذكر آخر عنصر مكتوب ل:</translation>
     </message>
     <message>
         <source>On database unlock, show entries that will expire within</source>
-        <translation>عند فتح قاعدة البيانات، اعرض الإدخالات التي ستنتهي صلاحيتها خلال</translation>
+        <translation>عند فتح الخزنة، اعرض العناصر التي ستنتهي صلاحيتها خلال</translation>
     </message>
     <message>
         <source>On database unlock, show entries that will expire within </source>
-        <translation>عند فتح قاعدة البيانات، اعرض الإدخالات التي ستنتهي صلاحيتها خلال </translation>
+        <translation>عند فتح الخزنة، اعرض العناصر التي ستنتهي صلاحيتها خلال </translation>
     </message>
     <message>
         <source> days</source>
@@ -667,7 +671,7 @@
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{DB_FILENAME}&lt;/span&gt; is replaced with the filename of the saved database without extension&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{TIME:&amp;lt;format&amp;gt;}&lt;/span&gt; is replaced with the specified time format (default: dd_MM_yyyy_hh-mm-ss)&lt;/p&gt;&lt;p&gt;See the User Guide for more details&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{DB_FILENAME}&lt;/span&gt; يتم استبداله باسم ملف قاعدة البيانات المحفوظة بدون امتداد&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{TIME:&amp;lt;format&amp;gt;}&lt;/span&gt; يتم استبداله بتنسيق الوقت المُحدّد (الافتراضي: dd_MM_yyyy_hh-mm-ss)&lt;/p&gt;&lt;p&gt;انظر دليل المستخدم لمزيد من التفاصيل&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{DB_FILENAME}&lt;/span&gt; يتم استبداله باسم ملف الخزنة المحفوظة بدون امتداد&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{TIME:&amp;lt;format&amp;gt;}&lt;/span&gt; يتم استبداله بتنسيق الوقت المُحدّد (الافتراضي: dd_MM_yyyy_hh-mm-ss)&lt;/p&gt;&lt;p&gt;انظر دليل المستخدم لمزيد من التفاصيل&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>Choose folder...</source>
@@ -675,11 +679,11 @@
     </message>
     <message>
         <source>Show confirmation before moving entries to recycle bin</source>
-        <translation>أظهِر التأكيد قبل نقل الإدخالات إلى سلة المهملات</translation>
+        <translation>أظهِر التأكيد قبل نقل العناصر إلى المحذوفات</translation>
     </message>
     <message>
         <source>Copy data on double clicking field in entry view</source>
-        <translation>انسخ البيانات عند النقر المزدوج على الحقل في عرض الإدخال</translation>
+        <translation>انسخ البيانات عند النقر المزدوج على الحقل في عرض العنصر</translation>
     </message>
     <message>
         <source>Show toolbar</source>
@@ -711,7 +715,7 @@
     </message>
     <message>
         <source>Skip confirmation for main window Auto-Type actions</source>
-        <translation type="unfinished"/>
+        <translation>لا تسأل قبل الكتابة التلقائية من النافذة الرئيسية</translation>
     </message>
     <message>
         <source>Double-click action for URL:</source>
@@ -739,23 +743,23 @@
     </message>
     <message>
         <source>Keep remote desktop connection open after performing Auto-Type</source>
-        <translation type="unfinished"/>
+        <translation>أبقِ جلسة سطح المكتب البعيد مفتوحة بعد الكتابة التلقائية</translation>
     </message>
     <message>
         <source>Remote desktop mode:</source>
-        <translation type="unfinished"/>
+        <translation>وضع سطح المكتب البعيد:</translation>
     </message>
     <message>
         <source>Never remember session</source>
-        <translation type="unfinished"/>
+        <translation>لا تتذكر الجلسة أبدًا</translation>
     </message>
     <message>
         <source>Remember session until exit</source>
-        <translation type="unfinished"/>
+        <translation>تذكّر الجلسة حتى الخروج</translation>
     </message>
     <message>
         <source>Remember session until revoked by desktop</source>
-        <translation type="unfinished"/>
+        <translation>تذكّر الجلسة حتى يلغيها سطح المكتب</translation>
     </message>
     <message>
         <source>None</source>
@@ -767,11 +771,11 @@
     </message>
     <message>
         <source>Use remote desktop for clipboard access</source>
-        <translation type="unfinished"/>
+        <translation>استخدم سطح المكتب البعيد للوصول إلى الحافظة</translation>
     </message>
     <message>
         <source>Experimental: Prefer desktop portals (Wayland implementation)</source>
-        <translation type="unfinished"/>
+        <translation>تجريبي: فضّل بوابات سطح المكتب (Wayland)</translation>
     </message>
     <message>
         <source>Show autocomplete suggestions for username and additional attributes</source>
@@ -786,7 +790,7 @@
     </message>
     <message>
         <source>Database lock timeout seconds</source>
-        <translation> المهلة الزنسة لقفل قواعد البيانات </translation>
+        <translation> المهلة الزنسة لقفل الخزن </translation>
     </message>
     <message>
         <source> sec</source>
@@ -812,7 +816,7 @@
     </message>
     <message>
         <source>Lock databases after inactivity of</source>
-        <translation>اقفل قواعد البيانات بعد حالة عدم النشاط ل</translation>
+        <translation>اقفل الخزن بعد حالة عدم النشاط ل</translation>
     </message>
     <message>
         <source>Convenience</source>
@@ -820,15 +824,15 @@
     </message>
     <message>
         <source>Enable database quick unlock (Touch ID / Windows Hello)</source>
-        <translation>تمكين إلغاء القفل السريع لقاعدة البيانات (Touch ID / Windows Hello)</translation>
+        <translation>تمكين إلغاء القفل السريع للخزنة (Touch ID / Windows Hello)</translation>
     </message>
     <message>
         <source>Lock databases when session is locked or lid is closed</source>
-        <translation>اقفل قواعد البيانات عندما تنقفل الجلسة أو يتم إغلاق اللابتوب</translation>
+        <translation>اقفل الخزن عندما تنقفل الجلسة أو يتم إغلاق اللابتوب</translation>
     </message>
     <message>
         <source>Lock databases after minimizing the window</source>
-        <translation>اقفل قواعد البيانات عند تصغير النافذة</translation>
+        <translation>اقفل الخزن عند تصغير النافذة</translation>
     </message>
     <message>
         <source>Hide passwords when editing them</source>
@@ -856,7 +860,7 @@
     </message>
     <message>
         <source>Lock databases when switching user</source>
-        <translation>اقفل قواعد البيانات عند تبديل المستخدم</translation>
+        <translation>اقفل الخزن عند تبديل المستخدم</translation>
     </message>
     <message>
         <source>Lock Options</source>
@@ -864,7 +868,7 @@
     </message>
     <message>
         <source>Hide notes in the entry preview panel</source>
-        <translation>اخفِ الملاحظات في لوحة معاينة الإدخال</translation>
+        <translation>اخفِ الملاحظات في لوحة معاينة العنصر</translation>
     </message>
 </context>
 <context>
@@ -886,23 +890,23 @@
     </message>
     <message>
         <source>Auto-Type Error</source>
-        <translation>خطأ في الكتابة التلقائية</translation>
+        <translation>لم تعمل الكتابة التلقائية</translation>
     </message>
     <message>
         <source>Permission Required</source>
-        <translation>إذن السماح مطلوب</translation>
+        <translation>يجب أن يسمح الكمبيوتر بهذا أولًا</translation>
     </message>
     <message>
         <source>KeePassXC requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation>يحتاج قفل إلى إذن تسهيلات الاستخدام لإجراء الكتابة التلقائية لإدخال. إذا منحت الإذن بالفعل، فقد تحتاج إلى إعادة تشغيل قفل.</translation>
+        <translation>يحتاج قفل إلى إذن تسهيلات الاستخدام لإجراء الكتابة التلقائية لعنصر. إذا منحت الإذن بالفعل، فقد تحتاج إلى إعادة تشغيل قفل.</translation>
     </message>
     <message>
         <source>KeePassXC requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation>يحتاج قفل إلى إذني تسهيلات الاستخدام وتسجيل الشاشة لإجراء الكتابة التلقائية العامة. يتيح إذن تسجيل الشاشة استخدام عنوان النافذة للعثور على الإدخالات. إذا منحت الإذنين بالفعل، فقد تحتاج إلى إعادة تشغيل قفل.</translation>
+        <translation>يحتاج قفل إلى إذني تسهيلات الاستخدام وتسجيل الشاشة لإجراء الكتابة التلقائية العامة. يتيح إذن تسجيل الشاشة استخدام عنوان النافذة للعثور على العناصر. إذا منحت الإذنين بالفعل، فقد تحتاج إلى إعادة تشغيل قفل.</translation>
     </message>
     <message>
         <source>Invalid entry provided</source>
-        <translation> إدخال غير صالح</translation>
+        <translation>لا يوجد عنصر لكتابته</translation>
     </message>
     <message>
         <source>Bracket imbalance detected, found extra { or }</source>
@@ -922,7 +926,7 @@
     </message>
     <message>
         <source>Entry does not have attribute for PICKCHARS: %1</source>
-        <translation>لا يحتوي الإدخال على صفة ل PICKCHARS: %1</translation>
+        <translation>لا يوجد في العنصر حقل باسم %1 لاختيار الحروف منه</translation>
     </message>
     <message>
         <source>Invalid placeholder: %1</source>
@@ -930,7 +934,7 @@
     </message>
     <message>
         <source>Entry has invalid TOTP settings</source>
-        <translation>الإدخال يحتوي على إعدادات TOTP غير صالحة</translation>
+        <translation>إعداد الرمز لمرة واحدة في هذا العنصر غير صحيح</translation>
     </message>
 </context>
 <context>
@@ -956,7 +960,7 @@
     <name>AutoTypeMatchModel</name>
     <message>
         <source>Group</source>
-        <translation>المجموعة</translation>
+        <translation>المجلد</translation>
     </message>
     <message>
         <source>Title</source>
@@ -1009,11 +1013,11 @@
     </message>
     <message>
         <source>Double click a row to perform Auto-Type or find an entry using the search:</source>
-        <translation>انقر نقرا مزدوجا فوق صَفٍ لإجراء الكتابة التلقائية أو البحث عن إدخال باستخدام البحث:</translation>
+        <translation>انقر نقرا مزدوجا فوق صَفٍ لإجراء الكتابة التلقائية أو البحث عن عنصر باستخدام البحث:</translation>
     </message>
     <message>
         <source>Search all open databases</source>
-        <translation>بحث جميع قواعد البيانات المفتوحة</translation>
+        <translation>بحث جميع الخزن المفتوحة</translation>
     </message>
     <message>
         <source>Search…</source>
@@ -1025,7 +1029,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation>ألغِ</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Type {USERNAME}</source>
@@ -1080,7 +1084,7 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     </message>
     <message>
         <source>You can use advanced search queries to find any entry in your open databases.</source>
-        <translation type="unfinished"/>
+        <translation>يمكنك استخدام البحث المتقدم للعثور على أي عنصر في خزنك المفتوحة.</translation>
     </message>
 </context>
 <context>
@@ -1102,11 +1106,11 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     </message>
     <message>
         <source>%1 is requesting access to the following entries:</source>
-        <translation>يطلب %1 الوصول إلى الإدخالات التالية:</translation>
+        <translation>يطلب %1 الوصول إلى العناصر التالية:</translation>
     </message>
     <message>
         <source>Remember access to checked entries</source>
-        <translation>تذكر الوصول إلى الإدخالات المحددة</translation>
+        <translation>تذكر الوصول إلى العناصر المحددة</translation>
     </message>
     <message>
         <source>Remember</source>
@@ -1114,7 +1118,7 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     </message>
     <message>
         <source>Allow access to entries</source>
-        <translation>السماح بالوصول إلى الإدخالات</translation>
+        <translation>السماح بالوصول إلى العناصر</translation>
     </message>
     <message>
         <source>Allow Selected</source>
@@ -1141,24 +1145,24 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     </message>
     <message>
         <source>Cancel</source>
-        <translation>ألغ</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>You have multiple databases open.
 Please select the correct database for saving credentials.</source>
-        <translation> لديك العديد من قواعد البيانات مفتوحة 
-الرجاء إختيار قاعدة البيانات الصحيحة لحفظ المسوغات </translation>
+        <translation> لديك العديد من الخزن مفتوحة 
+الرجاء إختيار الخزنة الصحيحة لحفظ المسوغات </translation>
     </message>
     <message>
         <source>KeePassXC - Select Database</source>
-        <translation>قفل - اختيار قاعدة بيانات</translation>
+        <translation>قفل - اختيار خزنة</translation>
     </message>
 </context>
 <context>
     <name>BrowserPasskeysConfirmationDialog</name>
     <message>
         <source>Cancel</source>
-        <translation>ألغِ</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Update</source>
@@ -1178,7 +1182,14 @@ Please select the correct database for saving credentials.</source>
     </message>
     <message numerus="yes">
         <source>Timeout in &lt;b&gt;%n&lt;/b&gt; seconds...</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation>
+            <numerusform>انتهى الوقت</numerusform>
+            <numerusform>ينتظر &lt;b&gt;ثانية&lt;/b&gt; أخرى</numerusform>
+            <numerusform>ينتظر &lt;b&gt;ثانيتين&lt;/b&gt; أخريين</numerusform>
+            <numerusform>ينتظر &lt;b&gt;%n&lt;/b&gt; ثوانٍ أخرى</numerusform>
+            <numerusform>ينتظر &lt;b&gt;%n&lt;/b&gt; ثانية أخرى</numerusform>
+            <numerusform>ينتظر &lt;b&gt;%n&lt;/b&gt; ثانية أخرى</numerusform>
+        </translation>
     </message>
     <message>
         <source>Relying Party: %1</source>
@@ -1194,24 +1205,25 @@ Please select the correct database for saving credentials.</source>
     </message>
     <message>
         <source>Add to existing entry</source>
-        <translation>أضِف إلى الإدخال الموجود</translation>
+        <translation>أضِف إلى العنصر الموجود</translation>
     </message>
     <message>
         <source>Existing passkey found.
 Do you want to register a new passkey for:</source>
-        <translation type="unfinished"/>
+        <translation>يوجد مفتاح مرور بالفعل.
+هل تنشئ مفتاحًا جديدًا لـ:</translation>
     </message>
     <message>
         <source>Select the existing passkey and press Update to replace it.</source>
-        <translation type="unfinished"/>
+        <translation>اختر المفتاح الموجود واضغط «حدّث» لاستبداله.</translation>
     </message>
     <message>
         <source>Authenticate passkey credentials for:</source>
-        <translation type="unfinished"/>
+        <translation>الدخول بمفتاح المرور إلى:</translation>
     </message>
     <message>
         <source>Do you want to register a passkey for:</source>
-        <translation type="unfinished"/>
+        <translation>هل تنشئ مفتاح مرور لـ:</translation>
     </message>
 </context>
 <context>
@@ -1220,9 +1232,7 @@ Do you want to register a new passkey for:</source>
         <source>A request for creating a new group &quot;%1&quot; has been received.
 Do you want to create this group?
 </source>
-        <translation>تم استلام طلب إنشاء مجموعة جديدة &quot;%1&quot;.
-هل تريد إنشاء هذه المجموعة؟
-</translation>
+        <translation>يطلب المتصفح مجلدًا باسم «%1».</translation>
     </message>
     <message>
         <source>You have received an association request for the following database:
@@ -1230,32 +1240,26 @@ Do you want to create this group?
 
 Give the connection a unique name or ID, for example:
 chrome-laptop.</source>
-        <translation>لقد تلقيت طلب اقتران لقاعدة البيانات التالية:
-%1
-
-أدخل اسما فريدا أو معرفا فريدا للاتصال، على سبيل المثال:
-حاسوب-chrome.</translation>
+        <translation>يستطيع ملء بيانات الدخول وحفظها في %1 ما دامت الخزنة مفتوحة. سمّه باسم تعرفه، مثل: كروم في البيت.</translation>
     </message>
     <message>
         <source>Save and allow access</source>
-        <translation>حفظ والسماح بالوصول</translation>
+        <translation>وصّله</translation>
     </message>
     <message>
         <source>A shared encryption key with the name &quot;%1&quot; already exists.
 Do you want to overwrite it?</source>
-        <translation>مفتاح التعمية المشتركة مع إسم &quot;%1&quot; موجود بالفعل.
-هل تريد الكتابة عليه؟</translation>
+        <translation>يوجد متصفح متصل باسم «%1» بالفعل. إذا استبدلته فعليه أن يتصل من جديد.</translation>
     </message>
     <message>
         <source>Do you want to update the information in %1 - %2?</source>
-        <translation>هل تريد تحديث المعلومات في %1 - %2؟</translation>
+        <translation>لدى المتصفح بيانات جديدة لـ %1 (%2). وتبقى القديمة في نسخ العنصر السابقة.</translation>
     </message>
     <message>
         <source>A request for deleting entry &quot;%1&quot; has been received.
 Do you want to delete the entry?
 </source>
-        <translation>تم استلام طلب حذف الإدخال &quot;%1&quot;.
-هل تريد حذف الإدخال؟</translation>
+        <translation>يطلب المتصفح حذف «%1».</translation>
     </message>
     <message>
         <source>%1 (Passkey)</source>
@@ -1263,7 +1267,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Create a new group</source>
-        <translation>قفل - إنشاء مجموعة جديدة</translation>
+        <translation>هل تنشئ مجلدًا جديدًا؟</translation>
     </message>
     <message>
         <source>Disable</source>
@@ -1271,19 +1275,19 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Overwrite existing key?</source>
-        <translation>قفل - هل تريد استبدال المفتاح الحالي؟</translation>
+        <translation>هل تستخدم هذا الاسم مرة أخرى؟</translation>
     </message>
     <message>
         <source>KeePassXC - Update Entry</source>
-        <translation>قفل - تحديث الإدخال</translation>
+        <translation>هل تحدّث بيانات الدخول هذه؟</translation>
     </message>
     <message>
         <source>KeePassXC - Delete entry</source>
-        <translation>قفل - حذف الإدخال</translation>
+        <translation>هل تحذف هذا العنصر؟</translation>
     </message>
     <message>
         <source>KeePassXC - New key association request</source>
-        <translation>قفل - طلب ربط مفتاح جديد</translation>
+        <translation>هل توصّل هذا المتصفح؟</translation>
     </message>
     <message>
         <source>Passkey</source>
@@ -1295,16 +1299,16 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>Register a new passkey to this entry:</source>
-        <translation type="unfinished"/>
+        <translation>أضف مفتاح المرور إلى هذا العنصر:</translation>
     </message>
     <message>
         <source>KeePassXC - Update passkey</source>
-        <translation>قفل - تحديث مفتاح المرور</translation>
+        <translation>هل تستبدل مفتاح المرور؟</translation>
     </message>
     <message>
         <source>Entry already has a passkey.
 Do you want to overwrite the passkey in %1 - %2?</source>
-        <translation type="unfinished"/>
+        <translation>في %1 (%2) مفتاح مرور بالفعل. سيحل الجديد محله.</translation>
     </message>
     <message>
         <source>Register</source>
@@ -1319,7 +1323,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>This is required for accessing your databases with KeePassXC-Browser</source>
-        <translation>هذا الخيار مطلوب للوصول إلى قواعد بياناتك باستخدام KeePassXC-Browser</translation>
+        <translation>هذا الخيار مطلوب للوصول إلى خزنك باستخدام KeePassXC-Browser</translation>
     </message>
     <message>
         <source>Enable browser integration</source>
@@ -1368,11 +1372,11 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Request to unlock the database if it is locked</source>
-        <translation>طلب إلغاء قفل قاعدة البيانات إذا كانت مقفلة</translation>
+        <translation>طلب إلغاء قفل الخزنة إذا كانت مقفلة</translation>
     </message>
     <message>
         <source>Only entries with the same scheme (http://, https://, …) are returned.</source>
-        <translation>يتم إرجاع الإدخالات التي لها نفس المخطط فقط (//:http:// ، https ، ...).</translation>
+        <translation>يتم إرجاع العناصر التي لها نفس المخطط فقط (//:http:// ، https ، ...).</translation>
     </message>
     <message>
         <source>Match URL scheme (e.g., https://example.com)</source>
@@ -1380,7 +1384,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Only returns the best matches for a specific URL instead of all entries for the whole domain.</source>
-        <translation>لا تعرض سوى أفضل التطابقات لعنوان URL المحدد بدلًا من جميع الإدخالات للنطاق بأكمله.</translation>
+        <translation>لا تعرض سوى أفضل التطابقات لعنوان URL المحدد بدلًا من جميع العناصر للنطاق بأكمله.</translation>
     </message>
     <message>
         <source>Return only best-matching credentials</source>
@@ -1396,12 +1400,12 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>All databases connected to the extension will return matching credentials.</source>
-        <translation>ستعرض جميع قواعد البيانات المتصلة بالامتداد بيانات اعتماد مطابقة.</translation>
+        <translation>ستعرض جميع الخزن المتصلة بالامتداد بيانات اعتماد مطابقة.</translation>
     </message>
     <message>
         <source>Search in all opened databases for matching credentials</source>
         <extracomment>Credentials mean login data requested via browser extension</extracomment>
-        <translation>البحث في جميع قواعد البيانات المفتوحة عن بيانات اعتماد المطابقة</translation>
+        <translation>البحث في جميع الخزن المفتوحة عن بيانات اعتماد المطابقة</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -1518,11 +1522,11 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Allow keepassxc-proxy to list all entries with their title, URL and UUID in connected databases.</source>
-        <translation type="unfinished"/>
+        <translation>اسمح لبرنامج keepassxc-proxy بعرض كل العناصر بعناوينها وروابطها ومعرّفاتها في الخزن المتصلة.</translation>
     </message>
     <message>
         <source>Allow limited access to all entries in connected databases (ignores site access restrictions)</source>
-        <translation type="unfinished"/>
+        <translation>اسمح بوصول محدود إلى كل العناصر في الخزن المتصلة (يتجاهل قيود المواقع)</translation>
     </message>
     <message>
         <source>&lt;b&gt;Warning:&lt;/b&gt; Only adjust these settings if necessary.</source>
@@ -1542,11 +1546,11 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Allows using insecure http://localhost with passkeys for testing purposes.</source>
-        <translation type="unfinished"/>
+        <translation>يسمح باستخدام http://localhost غير الآمن مع مفاتيح المرور لأغراض الاختبار.</translation>
     </message>
     <message>
         <source>Allow using localhost with passkeys</source>
-        <translation type="unfinished"/>
+        <translation>اسمح باستخدام localhost مع مفاتيح المرور</translation>
     </message>
     <message>
         <source>KeePassXC-Browser is needed for the browser integration to work. &lt;br /&gt;Download it for %1 and %2 and %3.</source>
@@ -1600,7 +1604,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Group</source>
-        <translation>المجموعة</translation>
+        <translation>المجلد</translation>
     </message>
     <message>
         <source>URL</source>
@@ -1700,13 +1704,12 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>No Title Selected</source>
-        <translation>لا يوجد عنوان مُحدّد</translation>
+        <translation>هل تستورد دون أسماء؟</translation>
     </message>
     <message>
         <source>No title column was selected, entries will be hard to tell apart.
 Are you sure you want to import?</source>
-        <translation>لم يتم تحديد عمود عنوان، وسيكون من الصعب تمييز الإدخالات.
-هل أنت متأكد أنك تريد الاستيراد؟</translation>
+        <translation>لم تحدد عمودًا للاسم، لذلك سيصعب التمييز بين العناصر.</translation>
     </message>
     <message>
         <source>Tags</source>
@@ -1743,29 +1746,29 @@ Are you sure you want to import?</source>
     </message>
     <message>
         <source>Error while reading the database: %1</source>
-        <translation>خطأ أثناء قراءة قاعدة البيانات: %1</translation>
+        <translation>خطأ أثناء قراءة الخزنة: %1</translation>
     </message>
     <message>
         <source>Could not save, database does not point to a valid file.</source>
-        <translation>تعذر الحفظ ، لا تشير قاعدة البيانات إلى ملف صالح.</translation>
+        <translation>لا يوجد ملف لحفظ الخزنة فيه.</translation>
     </message>
     <message>
         <source>Database save is already in progress.</source>
-        <translation>حفظ قاعدة البيانات قيد التقدم بالفعل.</translation>
+        <translation>يجري حفظ الخزنة بالفعل.</translation>
     </message>
     <message>
         <source>Could not save, database has not been initialized!</source>
-        <translation>تعذر الحفظ ، لم تتم تهيئة قاعدة البيانات!</translation>
+        <translation>الخزنة غير جاهزة للحفظ.</translation>
     </message>
     <message>
         <source>Database file has unmerged changes.</source>
-        <translation>يحتوي ملف قاعدة البيانات على تغييرات غير مدمجة.</translation>
+        <translation>في ملف الخزنة تغييرات لم تصل إلى هنا بعد.</translation>
     </message>
     <message>
         <source>%1
 Backup database located at %2</source>
-        <translation>%1
-قاعدة البيانات الاحتياطية موجودة في %2</translation>
+        <translation>‏%1
+الخزنة الاحتياطية موجودة في %2</translation>
     </message>
     <message>
         <source>Key not transformed. This is a bug, please report it to the developers.</source>
@@ -1777,7 +1780,7 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>Database file read error.</source>
-        <translation>خطأ في قراءة ملف قاعدة البيانات.</translation>
+        <translation>تعذّرت قراءة ملف الخزنة.</translation>
     </message>
     <message>
         <source>No file path was provided.</source>
@@ -1788,14 +1791,14 @@ Backup database located at %2</source>
     <name>DatabaseOpenDialog</name>
     <message>
         <source>Unlock Database - Qafl</source>
-        <translation>افتح قاعدة البيانات - قفل</translation>
+        <translation>افتح خزنتك</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
         <source>Unlock Qafl Database</source>
-        <translation>افتح قاعدة بيانات قفل</translation>
+        <translation>افتح خزنة قفل</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1811,7 +1814,7 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>Key file to unlock the database</source>
-        <translation>ملف المفتاح لفتح قاعدة البيانات</translation>
+        <translation>ملف المفتاح لفتح الخزنة</translation>
     </message>
     <message>
         <source>Browse for key file</source>
@@ -1823,11 +1826,11 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>Unlock Database</source>
-        <translation>افتح قاعدة البيانات</translation>
+        <translation>افتح الخزنة</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation>ألغ</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Unlock</source>
@@ -1839,7 +1842,7 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>Database Version Mismatch</source>
-        <translation>عدم تطابق إصدار قاعدة البيانات</translation>
+        <translation>هذه الخزنة من إصدار أحدث</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
@@ -1849,39 +1852,30 @@ You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
 We recommend you update your Qafl installation.</source>
-        <translation>كانت قاعدة البيانات التي تحاول فتحها على الأرجح
-تم إنشاؤه بواسطة إصدار أحدث من قفل.
-
-يمكنك محاولة فتحه على أي حال ، لكنه قد يكون غير مكتمل
-وحفظ أي تغييرات قد يؤدي إلى فقدان البيانات.
-
-نوصيك بتحديث تثبيت قفل الخاص بك.</translation>
+        <translation>أنشأها إصدار أحدث من قفل. إذا فتحتها هنا فقد لا تظهر بعض أجزائها، وقد يؤدي حفظها إلى فقدانها. الأسلم أن تحدّث قفل أولًا.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
-        <translation>افتح قاعدة البيانات على أي حال</translation>
+        <translation>افتحها على أي حال</translation>
     </message>
     <message>
         <source>Database unlock canceled.</source>
-        <translation>أُلغِيَ إلغاء قفل قاعدة البيانات.</translation>
+        <translation>توقّف الفتح. تبقى الخزنة مقفلة.</translation>
     </message>
     <message>
         <source>Unlock failed and no password given</source>
-        <translation>فشل الفتح ولم يتم إعطاء كلمة السر</translation>
+        <translation>هل تجرّب دون كلمة مرور؟</translation>
     </message>
     <message>
         <source>Unlocking the database failed and you did not enter a password.
 Do you want to retry with an &quot;empty&quot; password instead?
 
 To prevent this error from appearing, you must go to &quot;Database Settings / Security&quot; and reset your password.</source>
-        <translation>فشل فتح قاعدة البيانات ولم تقم بإدخال كلمة مرور.
-هل تريد إعادة المحاولة باستخدام كلمة مرور &quot;فارغة&quot; بدلا من ذلك؟
-
-لمنع ظهور هذا الخطأ ، يجب عليك الانتقال إلى &quot;إعدادات قاعدة البيانات / الأمان&quot; وتصفير كلمة مرورك.</translation>
+        <translation>لم تُفتح الخزنة، وحقل كلمة المرور فارغ. ينجح هذا فقط إذا أُنشئت الخزنة بكلمة مرور فارغة.</translation>
     </message>
     <message>
         <source>Retry with empty password</source>
-        <translation>أعِد المحاولة بكلمة مرور فارغة</translation>
+        <translation>جرّب</translation>
     </message>
     <message>
         <source>Failed to open key file: %1</source>
@@ -1889,15 +1883,15 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
     </message>
     <message>
         <source>Old key file format</source>
-        <translation>تنسيق ملف المفتاح قديم</translation>
+        <translation>ملف المفتاح هذا من نوع قديم</translation>
     </message>
     <message>
         <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation>أنت تستخدم تنسيق ملف مفتاح قديم قد يقوم به KEEPASSXC&lt;br&gt;توقف عن الدعم في المستقبل.&lt;br&gt;&lt;br&gt;يرجى التفكير في إنشاء ملف مفتاح جديد بالانتقال إلى:&lt;br&gt;&lt;strong&gt;قاعدة البيانات &amp;gt; أمان قاعدة البيانات &amp;gt; تغيير ملف المفتاح.&lt;/strong&gt;&lt;br&gt;</translation>
+        <translation>يعمل الآن، لكن قد يتوقف إصدار لاحق من قفل عن قراءته. أنشئ ملفًا جديدًا عندما يتاح لك الوقت من إعدادات الخزنة.</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
-        <translation>لا تُظهر هذا التحذير مرة أخرى</translation>
+        <translation>لا تُظهر هذا مرة أخرى</translation>
     </message>
     <message>
         <source>All files</source>
@@ -1913,11 +1907,11 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
     </message>
     <message>
         <source>Cannot use database file as key file</source>
-        <translation>لا يمكن استخدام ملف قاعدة البيانات كملف مفتاح</translation>
+        <translation>هذه هي الخزنة نفسها</translation>
     </message>
     <message>
         <source>authenticate to access the database</source>
-        <translation>الاستيثاق للوصول إلى قاعدة البيانات</translation>
+        <translation>افتح خزنتك</translation>
     </message>
     <message>
         <source>Failed to authenticate with Quick Unlock: %1</source>
@@ -1941,7 +1935,7 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
     </message>
     <message>
         <source>&lt;p&gt;In addition to a password, you can use a secret file to enhance the security of your database. This file can be generated in your database&apos;s security settings.&lt;/p&gt;&lt;p&gt;This is &lt;strong&gt;not&lt;/strong&gt; your *.kdbx database file!&lt;/p&gt;</source>
-        <translation>&lt;p&gt;بالإضافة إلى كلمة المرور، يمكنك استخدام ملف سري لتعزيز أمان قاعدة بياناتك. يمكن تولّيد هذا الملف في إعدادات أمان قاعدة بياناتك.&lt;/p&gt;&lt;p&gt;هذا &lt;strong&gt;ليس&lt;/strong&gt; ملف قاعدة بيانات *.kdbx الخاص بك!</translation>
+        <translation>&lt;p&gt;بالإضافة إلى كلمة المرور، يمكنك استخدام ملف سري لتعزيز أمان خزنتك. يمكن تولّيد هذا الملف في إعدادات أمان خزنتك.&lt;/p&gt;&lt;p&gt;هذا &lt;strong&gt;ليس&lt;/strong&gt; ملف خزنة *.kdbx الخاص بك!</translation>
     </message>
     <message>
         <source>Use hardware key [Serial: %1]</source>
@@ -1954,23 +1948,18 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
     <message>
         <source>Your database file is NOT a key file!
 If you don&apos;t have a key file or don&apos;t know what that is, you don&apos;t have to select one.</source>
-        <translation>ملف قاعدة البيانات الخاص بك ليس  key file!
-إذا لم يكن لديك ملف مفتاح أو لا تعرف ما هو، فلا داعي لتحديد واحد.</translation>
+        <translation>ملف المفتاح ملف ثانٍ تحتاجه بعض الخزن مع كلمة المرور. إذا لم تنشئ واحدًا فاترك هذا الحقل فارغًا.</translation>
     </message>
     <message>
         <source>KeePassXC database file selected</source>
-        <translation>تم تحديد ملف قاعدة بيانات بتنسيق KeePassXC</translation>
+        <translation>يبدو هذا خزنة لا ملف مفتاح</translation>
     </message>
     <message>
         <source>The file you selected looks like a database file.
 A database file is NOT a key file!
 
 Are you sure you want to continue with this file?.</source>
-        <translation>يبدو أن الملف الذي حددته هو ملف قاعدة بيانات.
-
-ملف قاعدة البيانات ليس  key file!
-
-هل أنت متأكد من أنك تريد الاستمرار بهذا الملف؟</translation>
+        <translation>تُفتح معظم الخزن بكلمة المرور وحدها. استخدم هذا الملف فقط إذا اخترته بنفسك ملفًا للمفتاح.</translation>
     </message>
     <message>
         <source>No hardware keys found.</source>
@@ -1990,7 +1979,7 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Press ESC again to close this database</source>
-        <translation>اضغط ESC مرة أخرى لإغلاق قاعدة البيانات هذه</translation>
+        <translation>اضغط Esc مرة أخرى لإغلاق هذه الخزنة</translation>
     </message>
     <message>
         <source>I have a key file</source>
@@ -2060,7 +2049,7 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Database Credentials</source>
-        <translation>بيانات اعتماد قاعدة البيانات</translation>
+        <translation>بيانات اعتماد الخزنة</translation>
     </message>
     <message>
         <source>Encryption Settings</source>
@@ -2084,11 +2073,11 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Remote Sync</source>
-        <translation type="unfinished"/>
+        <translation>المزامنة بالأوامر</translation>
     </message>
     <message>
         <source>Database Settings: %1</source>
-        <translation>إعدادات قاعدة البيانات: %1</translation>
+        <translation>إعدادات الخزنة: %1</translation>
     </message>
 </context>
 <context>
@@ -2099,15 +2088,15 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Disconnect all browsers</source>
-        <translation>افصل جميع المتصفحات</translation>
+        <translation>هل تفصل كل المتصفحات؟</translation>
     </message>
     <message>
         <source>Forget all site-specific settings on entries</source>
-        <translation>نسيان جميع الإعدادات الخاصة بالموقع على الإدخالات</translation>
+        <translation>هل تنسى المواقع المسموح لها؟</translation>
     </message>
     <message>
         <source>Refresh database root group ID</source>
-        <translation>حدّث معرّف مجموعة جذر قاعدة البيانات</translation>
+        <translation>امنح الخزنة معرّفًا جديدًا</translation>
     </message>
     <message>
         <source>Stored keys</source>
@@ -2127,13 +2116,12 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Delete the selected key?</source>
-        <translation>حذف المفتاح المحدد؟</translation>
+        <translation>هل تفصل هذا المتصفح؟</translation>
     </message>
     <message>
         <source>Do you really want to delete the selected key?
 This may prevent connection to the browser plugin.</source>
-        <translation>هل تريد حقا حذف المفتاح المحدد؟
-قد يمنع هذا الاتصال بالمكون الإضافي للمتصفح.</translation>
+        <translation>لن يستطيع الملء من هذه الخزنة حتى توصله من جديد.</translation>
     </message>
     <message>
         <source>Key</source>
@@ -2154,55 +2142,59 @@ This may prevent connection to the browser plugin.</source>
     <message>
         <source>Do you really want to disconnect all browsers?
 This may prevent connection to the browser plugin.</source>
-        <translation>هل تريد حقا فصل جميع المتصفحات؟
-قد يمنع هذا الاتصال بالمكون الإضافي للمتصفح.</translation>
+        <translation>لن يستطيع أي منها الملء من هذه الخزنة حتى توصله من جديد.</translation>
     </message>
     <message>
         <source>No shared encryption keys found in Qafl settings.</source>
-        <translation>لم يتم العثور على مفاتيح تعمية مشتركة في إعدادات قفل.</translation>
+        <translation>لا يوجد ما يُفصل.</translation>
     </message>
     <message numerus="yes">
         <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
         <translation>
-            <numerusform>لم تُزَل أي مفاتيح تشفير من إعدادات قفل.</numerusform>
-            <numerusform>أُزيل مفتاح تشفير واحد من إعدادات قفل.</numerusform>
-            <numerusform>أُزيل مفتاحا تشفير من إعدادات قفل.</numerusform>
-            <numerusform>أُزيلت %Ln مفاتيح تشفير من إعدادات قفل.</numerusform>
-            <numerusform>أُزيل %Ln مفتاحًا للتشفير من إعدادات قفل.</numerusform>
-            <numerusform>أُزيل %Ln مفتاح تشفير من إعدادات قفل.</numerusform>
+            <numerusform>لا يوجد متصفح يحتاج إلى الاتصال من جديد.</numerusform>
+            <numerusform>على متصفح واحد أن يتصل من جديد.</numerusform>
+            <numerusform>على متصفحين أن يتصلا من جديد.</numerusform>
+            <numerusform>على %n متصفحات أن تتصل من جديد.</numerusform>
+            <numerusform>على %n متصفحًا أن يتصل من جديد.</numerusform>
+            <numerusform>على %n متصفح أن يتصل من جديد.</numerusform>
         </translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
 Permissions to access entries will be revoked.</source>
-        <translation>هل تريد حقا نسيان جميع الإعدادات الخاصة بالموقع في كل إدخال؟
-سيتم إبطال إذن الوصول إلى الإدخالات.</translation>
+        <translation>سيسأل كل موقع من جديد في المرة القادمة.</translation>
     </message>
     <message>
         <source>Removing stored permissions…</source>
-        <translation>إزالة الصلاحيات المخزنة...</translation>
+        <translation>يجري مسح ما سُمح به للمتصفح…</translation>
     </message>
     <message>
         <source>Abort</source>
-        <translation>إجهاض </translation>
+        <translation>إيقاف</translation>
     </message>
     <message numerus="yes">
         <source>Successfully removed permissions from %n entry(s).</source>
-        <translation><numerusform>تمت إزالة الأذونات بنجاح من إدخال/إدخالات٪ n.</numerusform><numerusform>تمت إزالة الأذونات بنجاح من إدخال/إدخالات٪ n.</numerusform><numerusform>تمت إزالة الأذونات بنجاح من إدخال/إدخالات٪ n.</numerusform><numerusform>تمت إزالة الأذونات بنجاح من إدخال/إدخالات٪ n.</numerusform><numerusform>تمت إزالة الأذونات بنجاح من إدخال/إدخالات٪ n.</numerusform><numerusform>تمت إزالة لإذن بنجاح من إدخال/إدخالات %n.</numerusform></translation>
+        <translation>
+            <numerusform>لم يتغير أي عنصر.</numerusform>
+            <numerusform>أُزيل الإذن من عنصر واحد.</numerusform>
+            <numerusform>أُزيلت الأذونات من عنصرين.</numerusform>
+            <numerusform>أُزيلت الأذونات من %n عناصر.</numerusform>
+            <numerusform>أُزيلت الأذونات من %n عنصرًا.</numerusform>
+            <numerusform>أُزيلت الأذونات من %n عنصر.</numerusform>
+        </translation>
     </message>
     <message>
         <source>The active database does not contain an entry with permissions.</source>
-        <translation>لا تحتوي قاعدة البيانات النشطة على إدخال مع صلاحيات.</translation>
+        <translation>لا يوجد موقع له إذن في هذه الخزنة.</translation>
     </message>
     <message>
         <source>Refresh database ID</source>
-        <translation>تحديث معرف قاعدة البيانات</translation>
+        <translation>هل تمنح هذه الخزنة معرّفًا جديدًا؟</translation>
     </message>
     <message>
         <source>Do you really want refresh the database ID?
 This is only necessary if your database is a copy of another and the browser extension cannot connect.</source>
-        <translation>هل تريد حقًا تحديث معرّف قاعدة البيانات؟
-يعد هذا ضروريًا فقط إذا كانت قاعدة بياناتك نسخة من أخرى ولا يمكن توصيل امتداد المتصفح.</translation>
+        <translation>لا يلزم هذا إلا إذا كانت الخزنة نسخة من أخرى ولا يستطيع المتصفح التمييز بينهما.</translation>
     </message>
     <message>
         <source>Convert legacy KeePassHTTP attributes to KeePassXC-Browser compatible custom data</source>
@@ -2210,19 +2202,19 @@ This is only necessary if your database is a copy of another and the browser ext
     </message>
     <message>
         <source>No keys found</source>
-        <translation>لم يتم العثور على مفاتيح</translation>
+        <translation>لا يوجد متصفح متصل</translation>
     </message>
     <message>
         <source>Removed keys from database</source>
-        <translation>أُزيلت المفاتيح من قاعدة البيانات.</translation>
+        <translation>تم الفصل</translation>
     </message>
     <message>
         <source>Removed permissions</source>
-        <translation>أُزيلت الأذونات</translation>
+        <translation>ستسأل كل المواقع من جديد</translation>
     </message>
     <message>
         <source>No entry with permissions found!</source>
-        <translation>لم يتم العثور على إدخال بأذونات!</translation>
+        <translation>لا يوجد ما يُنسى</translation>
     </message>
 </context>
 <context>
@@ -2233,27 +2225,25 @@ This is only necessary if your database is a copy of another and the browser ext
     </message>
     <message>
         <source>No password set</source>
-        <translation>لم يتم تعيين كلمة مرور</translation>
+        <translation>هل تتابع دون كلمة مرور؟</translation>
     </message>
     <message>
         <source>WARNING! You have not set a password. Using a database without a password is strongly discouraged!
 
 Are you sure you want to continue without a password?</source>
-        <translation>تحذير! لم تقم بتعيين كلمة مرور. لا ينصح بشدة استخدام قاعدة بيانات بدون كلمة مرور!
-
-هل أنت متأكد من أنك تريد المتابعة بدون كلمة مرور؟</translation>
+        <translation>عندها لا يحمي الخزنة إلا ملف المفتاح أو مفتاح الأمان. ومن يحصل عليه يستطيع فتح كل شيء.</translation>
     </message>
     <message>
         <source>Continue without password</source>
-        <translation>المتابعة بدون كلمة مرور</translation>
+        <translation>تابع دونها</translation>
     </message>
     <message>
         <source>No encryption key added</source>
-        <translation>لم تتم إضافة مفتاح تعمية</translation>
+        <translation>تحتاج الخزنة إلى كلمة مرور</translation>
     </message>
     <message>
         <source>You must add at least one encryption key to secure your database!</source>
-        <translation>يجب عليك إضافة مفتاح تعمية واحد على الأقل لتأمين قاعدة بياناتك!</translation>
+        <translation>اختر كلمة مرور رئيسية، أو طريقة أخرى لفتحها.</translation>
     </message>
     <message>
         <source>Unknown error</source>
@@ -2261,19 +2251,19 @@ Are you sure you want to continue without a password?</source>
     </message>
     <message>
         <source>Failed to change database credentials</source>
-        <translation>فشل تغيير بيانات اعتماد قاعدة البيانات</translation>
+        <translation>لم تتغيّر طريقة الفتح</translation>
     </message>
     <message>
         <source>Weak password</source>
-        <translation>كلمة المرور ضعيفة</translation>
+        <translation>كلمة المرور هذه سهلة التخمين</translation>
     </message>
     <message>
         <source>This is a weak password! For better protection of your secrets, you should choose a stronger password.</source>
-        <translation>هذه كلمة مرور ضعيفة! لحماية أسرارك بشكل أفضل، يجب عليك اختيار كلمة مرور أقوى.</translation>
+        <translation>إنها تحمي كل ما في الخزنة. كلمة إضافية أو كلمتان تصنعان فرقًا كبيرًا.</translation>
     </message>
     <message>
         <source>The provided password does not meet the minimum quality requirement.</source>
-        <translation>كلمة المرور المقدمة لا تلبي الحد الأدنى من متطلبات الجودة.</translation>
+        <translation>تحتاج هذه الخزنة إلى كلمة أقوى. أضف كلمة أو كلمتين.</translation>
     </message>
 </context>
 <context>
@@ -2288,23 +2278,23 @@ Are you sure you want to continue without a password?</source>
     </message>
     <message>
         <source>Higher values offer more protection, but opening the database will take longer.</source>
-        <translation>توفر القيم الأعلى مزيدا من الحماية ، لكن فتح قاعدة البيانات سيستغرق وقتا أطول.</translation>
+        <translation>توفر القيم الأعلى مزيدا من الحماية ، لكن فتح الخزنة سيستغرق وقتا أطول.</translation>
     </message>
     <message>
         <source>Database format:</source>
-        <translation>صيغة قاعدة البيانات:</translation>
+        <translation>صيغة الخزنة:</translation>
     </message>
     <message>
         <source>Database format</source>
-        <translation>تنسيق قاعدة البيانات</translation>
+        <translation>تنسيق الخزنة</translation>
     </message>
     <message>
         <source>Format cannot be changed: Your database uses KDBX 4 features</source>
-        <translation>لا يمكن تغيير التنسيق: تستخدم قاعدة البيانات ميزات KDBX 4</translation>
+        <translation>لا يمكن تغيير التنسيق: تستخدم الخزنة ميزات KDBX 4</translation>
     </message>
     <message>
         <source>Unless you need to open your database with other programs, always use the latest format.</source>
-        <translation>ما لم تكن بحاجة إلى فتح قاعدة البيانات الخاصة بك مع برامج أخرى ، استخدم دائما أحدث تنسيق.</translation>
+        <translation>ما لم تكن بحاجة إلى فتح خزنتك مع برامج أخرى ، استخدم دائما أحدث تنسيق.</translation>
     </message>
     <message>
         <source>Encryption Algorithm:</source>
@@ -2356,7 +2346,7 @@ Are you sure you want to continue without a password?</source>
     </message>
     <message>
         <source>KDBX 4 (recommended)</source>
-        <translation>KDBX 4 (موصى به)</translation>
+        <translation>‏KDBX 4 (موصى به)</translation>
     </message>
     <message>
         <source>KDBX 3</source>
@@ -2365,44 +2355,40 @@ Are you sure you want to continue without a password?</source>
     <message>
         <source>Number of rounds too high</source>
         <comment>Key transformation rounds</comment>
-        <translation>عدد الجولات عالي جدًا</translation>
+        <translation>ستستغرق هذه الخزنة وقتًا طويلًا جدًا لتُفتح</translation>
     </message>
     <message>
         <source>You are using a very high number of key transform rounds with Argon2.
 
 If you keep this number, your database may take hours, days, or even longer to open.</source>
-        <translation>أنت تستخدم عددًا كبيرًا جدًا من جولات التحويل الرئيسية مع Argon2.
-
-إذا احتفظت بهذا العدد، فقد يستغرق فتح قاعدة بياناتك ساعات أو أيامًا أو حتى وقتًا أطول.</translation>
+        <translation>بهذا العدد من الجولات قد يستغرق ذلك ساعات أو حتى أيامًا، في كل مرة.</translation>
     </message>
     <message>
         <source>Understood, keep number</source>
-        <translation>مفهوم، حافظ على العدد</translation>
+        <translation>أبقه على أي حال</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation>ألغِ</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Number of rounds too low</source>
         <comment>Key transformation rounds</comment>
-        <translation>عدد الجولات منخفض جدًا</translation>
+        <translation>سيسهل اختراق هذه الخزنة</translation>
     </message>
     <message>
         <source>You are using a very low number of key transform rounds with AES-KDF.
 
 If you keep this number, your database will not be protected from brute force attacks.</source>
-        <translation>أنت تستخدم عددا منخفضا جدا من جولات تحويل المفاتيح مع AES-KDF.
-
-إذا احتفظت بهذا الرقم ، فلن تكون قاعدة البيانات الخاصة بك محمية من هجمات القوة الغاشمة.</translation>
+        <translation>بهذا العدد القليل من الجولات يستطيع من لديه الملف تجربة كلمات مرور كثيرة بسرعة كبيرة.</translation>
     </message>
     <message>
         <source>KDF unchanged</source>
-        <translation>KDF دون تغيير</translation>
+        <translation>لم يتغيّر وقت الفتح</translation>
     </message>
     <message>
         <source>Failed to transform key with new KDF parameters; KDF unchanged.</source>
-        <translation>أخفق تحويل المفتاح مع معطيات KDF الجديدة; KDF دون تغيير.</translation>
+        <translation>تعذّر تجهيز الخزنة بالقيم الجديدة. وتُفتح كما كانت.</translation>
     </message>
     <message numerus="yes">
         <source> MiB</source>
@@ -2431,15 +2417,15 @@ If you keep this number, your database will not be protected from brute force at
     <name>DatabaseSettingsWidgetFdoSecrets</name>
     <message>
         <source>Exposed Entries</source>
-        <translation>الإدخالات المكشوفة</translation>
+        <translation>العناصر المكشوفة</translation>
     </message>
     <message>
         <source>Don&apos;t expose this database</source>
-        <translation>لا تكشف قاعدة البيانات هذه</translation>
+        <translation>لا تكشف الخزنة هذه</translation>
     </message>
     <message>
         <source>Expose entries under this group:</source>
-        <translation>إعرض الإدخالات ضمن هذه المجموعة:</translation>
+        <translation>اعرض العناصر الموجودة في هذا المجلد:</translation>
     </message>
     <message>
         <source>Enable Secret Service to access these settings.</source>
@@ -2450,23 +2436,23 @@ If you keep this number, your database will not be protected from brute force at
     <name>DatabaseSettingsWidgetGeneral</name>
     <message>
         <source>Database Metadata</source>
-        <translation>البيانات الوصفية لقاعدة البيانات</translation>
+        <translation>البيانات الوصفية للخزنة</translation>
     </message>
     <message>
         <source>Database name:</source>
-        <translation>إسم قاعدة البيانات:</translation>
+        <translation>إسم الخزنة:</translation>
     </message>
     <message>
         <source>Database name field</source>
-        <translation>حقل الإسم في قاعدة البيانات</translation>
+        <translation>حقل الإسم في الخزنة</translation>
     </message>
     <message>
         <source>Database description:</source>
-        <translation>وصف قاعدة البيانات:</translation>
+        <translation>وصف الخزنة:</translation>
     </message>
     <message>
         <source>Database description field</source>
-        <translation>حقل الوصف في قاعدة البيانات</translation>
+        <translation>حقل الوصف في الخزنة</translation>
     </message>
     <message>
         <source>Default username:</source>
@@ -2482,11 +2468,11 @@ If you keep this number, your database will not be protected from brute force at
     </message>
     <message>
         <source>Maximum number of history items per entry</source>
-        <translation>الحد الأقصى لعدد عناصر المحفوظات لكل إدخال</translation>
+        <translation>الحد الأقصى لعدد عناصر المحفوظات لكل عنصر</translation>
     </message>
     <message>
         <source>Maximum size of history per entry</source>
-        <translation>الحد الأقصى لحجم السجل لكل إدخال</translation>
+        <translation>الحد الأقصى لحجم السجل لكل عنصر</translation>
     </message>
     <message>
         <source> MiB</source>
@@ -2494,11 +2480,11 @@ If you keep this number, your database will not be protected from brute force at
     </message>
     <message>
         <source>Use recycle bin</source>
-        <translation>استخدم سلة المهملات</translation>
+        <translation>احتفظ بالعناصر المحذوفة لفترة</translation>
     </message>
     <message>
         <source>Additional Database Settings</source>
-        <translation>إعدادات قاعدة البيانات الإضافية</translation>
+        <translation>إعدادات الخزنة الإضافية</translation>
     </message>
     <message>
         <source>Enable compression (recommended)</source>
@@ -2506,13 +2492,12 @@ If you keep this number, your database will not be protected from brute force at
     </message>
     <message>
         <source>Delete Recycle Bin</source>
-        <translation>احذف سلة المهملات</translation>
+        <translation>هل تحذف أيضًا ما في المحذوفات؟</translation>
     </message>
     <message>
         <source>Do you want to delete the current recycle bin and all its contents?
 This action is not reversible.</source>
-        <translation>هل تريد حذف سلة المهملات الحالية وجميع محتوياتها؟
-هذا الإجراء لا يمكن عكسه.</translation>
+        <translation>لن تُحفظ العناصر المحذوفة من الآن. أما الموجودة فيها فيمكن حذفها نهائيًا دون رجعة، أو إبقاؤها.</translation>
     </message>
     <message>
         <source> (old)</source>
@@ -2523,38 +2508,35 @@ This action is not reversible.</source>
 the oldest history items of an entry will be
 removed such that only the specified amount
 of entries remain at most.</source>
-        <translation>عند حفظ هذا الإعداد أو تحرير إدخال
-ستكون أقدم عناصر التاريخ في الإدخال
+        <translation>عند حفظ هذا الإعداد أو تحرير عنصر
+ستكون أقدم عناصر التاريخ في العنصر
 تمت إزالته بحيث يكون الحجم المحدد فقط
-من الإدخالات تبقى على الأكثر.</translation>
+من العناصر تبقى على الأكثر.</translation>
     </message>
     <message>
         <source>Limit the amount of history items per entry to:</source>
-        <translation>حدد مقدار عناصر المحفوظات لكل إدخال بما يلي:</translation>
+        <translation>حدد مقدار عناصر المحفوظات لكل عنصر بما يلي:</translation>
     </message>
     <message>
         <source>When saving this setting or editing an entry
 the oldest history items of an entry will be
 removed such that the remaining history items
 add up to the specified amount at most.</source>
-        <translation>عند حفظ هذا الإعداد أو تحرير إدخال
-ستكون أقدم عناصر التاريخ في الإدخال
+        <translation>عند حفظ هذا الإعداد أو تحرير عنصر
+ستكون أقدم عناصر التاريخ في العنصر
 تمت إزالته بحيث تكون عناصر المحفوظات المتبقية
 أضف ما يصل إلى الحجم المحدد على الأكثر.</translation>
     </message>
     <message>
         <source>Limit the total size of history items per entry to:</source>
-        <translation>حدد الحجم الإجمالي لعناصر المحفوظات لكل إدخال إلى:</translation>
+        <translation>حدد الحجم الإجمالي لعناصر المحفوظات لكل عنصر إلى:</translation>
     </message>
     <message>
         <source>Move entries to a recycle bin group
 instead of deleting them from the database.
 Entries deleted from the recycle bin are
 removed from the database.</source>
-        <translation>نقل الإدخالات إلى مجموعة سلة المهملات
-بدلا من حذفها من قاعدة البيانات.
-الإدخالات المحذوفة من سلة المهملات هي
-تمت إزالته من قاعدة البيانات.</translation>
+        <translation>تبقى العناصر المحذوفة في المحذوفات حتى تفرغها.</translation>
     </message>
     <message>
         <source>Autosave delay since last change</source>
@@ -2578,7 +2560,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Public Database Metadata</source>
-        <translation>بيانات الوصفية لقاعدة البيانات العامة</translation>
+        <translation>بيانات الوصفية للخزنة العامة</translation>
     </message>
     <message>
         <source>Warning: the following settings are not encrypted.</source>
@@ -2590,7 +2572,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Database public display name</source>
-        <translation>اسم العرض العام لقاعدة البيانات</translation>
+        <translation>اسم العرض العام للخزنة</translation>
     </message>
     <message>
         <source>Display color:</source>
@@ -2598,7 +2580,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Database public display color chooser</source>
-        <translation>أداة اختيار لون العرض العام لقاعدة البيانات</translation>
+        <translation>أداة اختيار لون العرض العام للخزنة</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -2610,15 +2592,15 @@ removed from the database.</source>
     </message>
     <message>
         <source>Select Database Icon</source>
-        <translation>حدد أيقونة قاعدة البيانات</translation>
+        <translation>أيقونة لهذه الخزنة</translation>
     </message>
     <message>
         <source>Publicly visible display name used on the unlock dialog</source>
-        <translation type="unfinished"/>
+        <translation>اسم يراه الجميع قبل فتح الخزنة</translation>
     </message>
     <message>
         <source>Publicly visible color used on the unlock dialog</source>
-        <translation type="unfinished"/>
+        <translation>لون يراه الجميع قبل فتح الخزنة</translation>
     </message>
 </context>
 <context>
@@ -2629,7 +2611,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Breadcrumb</source>
-        <translation type="unfinished"/>
+        <translation>المسار</translation>
     </message>
     <message>
         <source>Type</source>
@@ -2665,7 +2647,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Delete all custom icons not in use by any entry or group</source>
-        <translation>حذف جميع الأيقونات المخصصة غير المستخدمة من قبل أي إدخال أو مجموعة</translation>
+        <translation>احذف كل أيقونة لا يستخدمها أي عنصر أو مجلد</translation>
     </message>
     <message>
         <source>Purge unused icons</source>
@@ -2673,38 +2655,45 @@ removed from the database.</source>
     </message>
     <message>
         <source>Confirm Deletion</source>
-        <translation>تأكيد الحذف</translation>
+        <translation>هل تحذف أيقونات مستخدمة؟</translation>
     </message>
     <message>
         <source>At least one of the selected icons is currently in use by at least one entry or group. The icons of all affected entries and groups will be replaced by the default icon. Are you sure you want to delete icons that are currently in use?</source>
-        <translation>واحد على الأقل من الأيقونات المحددة قيد الاستخدام بواسطة إدخال أو مجموعة واحدة أو اكثر. سيتم استبدال أيقونات جميع الإدخالات والمجموعات المتأثرة بأيقونة افتراضية. هل تريد بالتأكيد حذف الأيقونات المستخدمة حاليا؟</translation>
+        <translation>ستحصل العناصر والمجلدات التي تستخدمها على الأيقونة المعتادة.</translation>
     </message>
     <message>
         <source>Custom Icons Are In Use</source>
-        <translation>الأيقونات المخصصة قيد الاستخدام</translation>
+        <translation>كل الأيقونات مستخدمة</translation>
     </message>
     <message>
         <source>All custom icons are in use by at least one entry or group.</source>
-        <translation>جميع الأيقونات المخصصة قيد الاستخدام بواسطة إدخال أو مجموعة واحدة على الأقل.</translation>
+        <translation>لا يوجد ما يُنظَّف.</translation>
     </message>
     <message>
         <source>Purged Unused Icons</source>
-        <translation>حُذفت الأيقونات غير المستخدمة</translation>
+        <translation>تم التنظيف</translation>
     </message>
     <message numerus="yes">
         <source>Purged %n icon(s) from the database.</source>
-        <translation><numerusform>إزالة ٪n رمز (رموز) من قاعدة البيانات.</numerusform><numerusform>إزالة ٪n رمز (رموز) من قاعدة البيانات.</numerusform><numerusform>إزالة ٪n رمز (رموز) من قاعدة البيانات.</numerusform><numerusform>إزالة ٪n رمز (رموز) من قاعدة البيانات.</numerusform><numerusform>إزالة ٪n رمز (رموز) من قاعدة البيانات.</numerusform><numerusform>إزالة %n رمز (رموز) من قاعدة البيانات.</numerusform></translation>
+        <translation>
+            <numerusform>لم تُحذف أي أيقونة.</numerusform>
+            <numerusform>حُذفت أيقونة واحدة غير مستخدمة.</numerusform>
+            <numerusform>حُذفت أيقونتان غير مستخدمتين.</numerusform>
+            <numerusform>حُذفت %n أيقونات غير مستخدمة.</numerusform>
+            <numerusform>حُذفت %n أيقونة غير مستخدمة.</numerusform>
+            <numerusform>حُذفت %n أيقونة غير مستخدمة.</numerusform>
+        </translation>
     </message>
 </context>
 <context>
     <name>DatabaseSettingsWidgetMetaDataSimple</name>
     <message>
         <source>Database Name:</source>
-        <translation>اسم قاعدة البيانات:</translation>
+        <translation>اسم الخزنة:</translation>
     </message>
     <message>
         <source>Database name field</source>
-        <translation>حقل إسم قاعدة البيانات</translation>
+        <translation>حقل إسم الخزنة</translation>
     </message>
     <message>
         <source>Description:</source>
@@ -2712,14 +2701,14 @@ removed from the database.</source>
     </message>
     <message>
         <source>Database description field</source>
-        <translation>حقل الوصف في قاعدة البيانات</translation>
+        <translation>حقل الوصف في الخزنة</translation>
     </message>
 </context>
 <context>
     <name>DatabaseSettingsWidgetRemote</name>
     <message>
         <source>Sync Commands</source>
-        <translation type="unfinished"/>
+        <translation>أوامر المزامنة</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -2735,7 +2724,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Save</source>
-        <translation>احفظ</translation>
+        <translation>حفظ</translation>
     </message>
     <message>
         <source>Download</source>
@@ -2751,7 +2740,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>e.g.: &quot;sftp user@hostname&quot; or &quot;scp user@hostname:DatabaseOnRemote.kdbx {TEMP_DATABASE}&quot;</source>
-        <translation type="unfinished"/>
+        <translation>مثال: ⁦sftp user@hostname⁩ أو ⁦scp user@hostname:DatabaseOnRemote.kdbx {TEMP_DATABASE}⁩</translation>
     </message>
     <message>
         <source>Input:</source>
@@ -2759,7 +2748,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Download input field</source>
-        <translation type="unfinished"/>
+        <translation>حقل إدخال التنزيل</translation>
     </message>
     <message>
         <source>Upload</source>
@@ -2767,11 +2756,11 @@ removed from the database.</source>
     </message>
     <message>
         <source>Upload command field</source>
-        <translation type="unfinished"/>
+        <translation>حقل أمر الرفع</translation>
     </message>
     <message>
         <source>e.g.: &quot;sftp user@hostname&quot; or &quot;scp {TEMP_DATABASE} user@hostname:DatabaseOnRemote.kdbx&quot;</source>
-        <translation type="unfinished"/>
+        <translation>مثال: ⁦sftp user@hostname⁩ أو ⁦scp {TEMP_DATABASE} user@hostname:DatabaseOnRemote.kdbx⁩</translation>
     </message>
     <message>
         <source>Upload input field</source>
@@ -2787,7 +2776,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Download command cannot be empty.</source>
-        <translation type="unfinished"/>
+        <translation>لا يمكن أن يكون أمر التنزيل فارغًا.</translation>
     </message>
     <message>
         <source>Download failed with error: %1</source>
@@ -2803,11 +2792,11 @@ removed from the database.</source>
     </message>
     <message>
         <source>Save Remote Settings</source>
-        <translation>احفظ إعدادات البعيدة</translation>
+        <translation>هل تحتفظ بالتغييرات؟</translation>
     </message>
     <message>
         <source>You have unsaved changes. Do you want to save them?</source>
-        <translation type="unfinished"/>
+        <translation>غيّرت طريقة مزامنة هذه الخزنة ولم تحفظها.</translation>
     </message>
     <message>
         <source>e.g.:
@@ -2831,7 +2820,7 @@ The command has to exit. In case of `sftp` as last command `exit` has to be sent
     </message>
     <message>
         <source>Timeout:</source>
-        <translation type="unfinished"/>
+        <translation>المهلة:</translation>
     </message>
     <message>
         <source> seconds</source>
@@ -2846,17 +2835,16 @@ The command has to exit. In case of `sftp` as last command `exit` has to be sent
     </message>
     <message>
         <source>Database creation error</source>
-        <translation>خطأ في إنشاء قاعدة البيانات</translation>
+        <translation>لم تُنشأ الخزنة</translation>
     </message>
     <message>
         <source>The created database has no key or KDF, refusing to save it.
 This is definitely a bug, please report it to the developers.</source>
-        <translation>قاعدة البيانات التي تم إنشاؤها لا تحتوي على مفتاح أو KDF، ترفض حفظها.
-هذا خطأ بالتأكيد، يُرجى إبلاغ المطورين.</translation>
+        <translation>ليس لها كلمة مرور ولا مفتاح بعد، لذلك لم يحفظها قفل. هذا خطأ في قفل، ونرجو أن تبلغنا به.</translation>
     </message>
     <message>
         <source>KeePass 2 Database</source>
-        <translation>قاعدة بيانات KeePass 2</translation>
+        <translation>خزنة KeePass 2</translation>
     </message>
     <message>
         <source>All files</source>
@@ -2864,7 +2852,7 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Open database</source>
-        <translation>افتح قاعدة بيانات</translation>
+        <translation>افتح خزنة</translation>
     </message>
     <message>
         <source>Failed to open %1. It either does not exist or is not accessible.</source>
@@ -2876,11 +2864,11 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Merge database</source>
-        <translation>دمج قاعدة بيانات</translation>
+        <translation>دمج خزنة</translation>
     </message>
     <message>
         <source>Export database to CSV file</source>
-        <translation>تصدير قاعدة البيانات إلى ملف CSV</translation>
+        <translation>تصدير الخزنة إلى ملف CSV</translation>
     </message>
     <message>
         <source>Writing the CSV file failed.</source>
@@ -2892,7 +2880,7 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Export database to XML file</source>
-        <translation>تصدير قاعدة البيانات إلى ملف XML</translation>
+        <translation>تصدير الخزنة إلى ملف XML</translation>
     </message>
     <message>
         <source>XML file</source>
@@ -2904,11 +2892,11 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Export Confirmation</source>
-        <translation>تأكيد التصدير</translation>
+        <translation>كتابة كل كلمات المرور في ملف عادي؟</translation>
     </message>
     <message>
         <source>You are about to export your database to an unencrypted file. This will leave your passwords and sensitive information vulnerable! Are you sure you want to continue?</source>
-        <translation>أنت على وشك تصدير قاعدة بياناتك إلى ملف غير مُعمّى. سيؤدي ذلك إلى ترك كلمات مرورك ومعلوماتك الحساسة عرضة للخطر! هل أنت متأكد أنك تريد الاستمرار؟</translation>
+        <translation>بلا أي تشفير. أي شخص أو برنامج يقرأ الملف يحصل على كل شيء.</translation>
     </message>
     <message>
         <source>%1 [Locked]</source>
@@ -2918,7 +2906,7 @@ This is definitely a bug, please report it to the developers.</source>
     <message>
         <source>%1 [Temporary]</source>
         <comment>Database tab name modifier</comment>
-        <translation type="unfinished"/>
+        <translation>%1 (مؤقتة)</translation>
     </message>
     <message>
         <source>Passwords</source>
@@ -2981,35 +2969,35 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Shared group…</source>
-        <translation>مجموعة مشتركة…</translation>
+        <translation>مجلد مشترك…</translation>
     </message>
     <message>
         <source>Confirm Auto-Type</source>
-        <translation>تأكيد الكتابة التلقائية</translation>
+        <translation>هل تكتب في النافذة السابقة؟</translation>
     </message>
     <message>
         <source>Perform Auto-Type into the previously active window?</source>
-        <translation>أجري الكتابة التلقائية في النافذة النشطة سابقا؟</translation>
+        <translation>يكتب قفل بيانات هذا العنصر في آخر نافذة استخدمتها.</translation>
     </message>
     <message>
         <source>Execute command?</source>
-        <translation>تنفيذ الأمر؟</translation>
+        <translation>هل تشغّل هذا الأمر؟</translation>
     </message>
     <message>
         <source>Do you really want to execute the following command?&lt;br&gt;&lt;br&gt;%1&lt;br&gt;</source>
-        <translation>هل تريد حقًا تنفيذ الأمر التالي؟&lt;br&gt;&lt;br&gt;%1&lt;br&gt;</translation>
+        <translation>يشغّل هذا العنصر برنامجًا على كمبيوترك:&lt;br&gt;&lt;br&gt;⁦%1⁩</translation>
     </message>
     <message>
         <source>Remember my choice</source>
-        <translation>تذكر ما اخترته</translation>
+        <translation>لا تسأل مرة أخرى لهذا العنصر</translation>
     </message>
     <message>
         <source>Do you really want to move the group &quot;%1&quot; to the recycle bin?</source>
-        <translation>هل تريد حقًا نقل المجموعة &quot;%1&quot; إلى سلة المهملات؟</translation>
+        <translation>ينتقل «%1» إلى المحذوفات بكل ما بداخله. ويمكنك استعادته.</translation>
     </message>
     <message>
         <source>Expired entries</source>
-        <translation>إدخالات منتهية الصلاحية</translation>
+        <translation>عناصر منتهية الصلاحية</translation>
     </message>
     <message numerus="yes">
         <source>Entries expiring within %1 day(s)</source>
@@ -3017,11 +3005,11 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>No current database.</source>
-        <translation>لا يوجد قاعدة بيانات حالية.</translation>
+        <translation>لا توجد خزنة مفتوحة.</translation>
     </message>
     <message>
         <source>No source database, nothing to do.</source>
-        <translation>لا يوجد قاعدة بيانات مصدرية, لا يوجد شيء لفعله.</translation>
+        <translation>لا توجد خزنة أخرى للدمج.</translation>
     </message>
     <message>
         <source>Search Results (%1)</source>
@@ -3033,53 +3021,41 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Enter a unique name or overwrite an existing search from the list:</source>
-        <translation>أدخل اسما فريدا أو اكتب فوق بحثا موجودا مسبقا من القائمة:</translation>
+        <translation>اختر له اسمًا. وإذا اخترت اسمًا من القائمة حلّ محل ذلك البحث.</translation>
     </message>
     <message>
         <source>Save Search</source>
-        <translation>حفظ البحث</translation>
+        <translation>احفظ هذا البحث</translation>
     </message>
     <message>
         <source>Lock Database?</source>
-        <translation>اقفل قاعدة البيانات؟</translation>
+        <translation>هل تقفل دون حفظ؟</translation>
     </message>
     <message>
         <source>You are editing an entry. Discard changes and lock anyway?</source>
-        <translation>أنت تقوم بتحرير إدخال. تجاهل التغييرات وقفل على أي حال؟</translation>
+        <translation>عدّلت هذا العنصر ولم تحفظه.</translation>
     </message>
     <message>
         <source>&quot;%1&quot; was modified.
 Save changes?</source>
-        <translation>&quot;%1&quot; مُعدل.
-هل تريد حفظ التغييرات؟</translation>
+        <translation>تغيّرت «%1» منذ آخر حفظ.</translation>
     </message>
     <message>
         <source>Database was modified.
 Save changes?</source>
-        <translation>تم تعديل قاعدة البيانات.
-حفظ التغييرات؟</translation>
+        <translation>تغيّرت هذه الخزنة منذ آخر حفظ.</translation>
     </message>
     <message>
         <source>Save changes?</source>
-        <translation>حفظ التغييرات؟</translation>
+        <translation>هل تحفظ التغييرات؟</translation>
     </message>
     <message>
         <source>File has changed</source>
-        <translation>الملف تغير</translation>
-    </message>
-    <message>
-        <source>Disable safe saves?</source>
-        <translation>هل تريد تعطيل الحفظ الآمن؟</translation>
-    </message>
-    <message>
-        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
-Disable safe saves and try again?</source>
-        <translation>قفل قد فشل في حفظ قاعدة البيانات عدة مرات. هذا غالبا ما يحدث بسبب خدمات مزامنة الملف حيث تقوم بمنع الكتابة على الملف.
-أتريد إلغاء خيار الحفظ الامن ثم المحاولة مرة أخرى؟</translation>
+        <translation>هل تعرض النسخة الأحدث؟</translation>
     </message>
     <message>
         <source>Writing the database failed: %1</source>
-        <translation>فشلت كتابة قاعدة البيانات: %1</translation>
+        <translation>تعذّر حفظ الخزنة: %1</translation>
     </message>
     <message>
         <source>Passwords</source>
@@ -3087,40 +3063,40 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Save database as</source>
-        <translation>احفظ قاعدة البيانات بإسم</translation>
+        <translation>احفظ الخزنة باسم</translation>
     </message>
     <message>
         <source>KeePass 2 Database</source>
-        <translation>قاعدة بيانات KeePass 2</translation>
+        <translation>خزنة KeePass 2</translation>
     </message>
     <message>
         <source>Empty recycle bin?</source>
-        <translation>إفراغ سلة المهملات؟</translation>
+        <translation>هل تحذف كل ما في المحذوفات نهائيًا؟</translation>
     </message>
     <message>
         <source>Are you sure you want to permanently delete everything from your recycle bin?</source>
-        <translation>هل أنت متأكد من حذف كل شيء من سلة المهملات نهائيًا؟</translation>
+        <translation>لا يمكن التراجع عن هذا.</translation>
     </message>
     <message>
         <source>Could not find database file: %1</source>
-        <translation>تعذر العثور على ملف قاعدة البيانات: %1</translation>
+        <translation>ملف الخزنة غير موجود: %1</translation>
     </message>
     <message>
         <source>New Database</source>
-        <translation>قاعدة بيانات جديدة</translation>
+        <translation>خزنة جديدة</translation>
     </message>
     <message>
         <source>%1 [New Database]</source>
         <comment>Database tab name modifier</comment>
-        <translation>%1 [قاعدة بيانات جديدة]</translation>
+        <translation>%1 (جديدة)</translation>
     </message>
     <message>
         <source>Remote Sync did not contain any download or upload commands.</source>
-        <translation type="unfinished"/>
+        <translation>لا تحتوي هذه المزامنة على أمر تنزيل أو رفع.</translation>
     </message>
     <message>
         <source>Remote sync &apos;%1&apos; completed successfully!</source>
-        <translation type="unfinished"/>
+        <translation>تمت مزامنة «%1».</translation>
     </message>
     <message>
         <source>Downloading...</source>
@@ -3128,15 +3104,15 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Do you want to remove the passkey from this entry?</source>
-        <translation>هل تريد إزالة مفتاح المرور (Passkey) من هذا العنصر؟</translation>
+        <translation>لن يستطيع هذا العنصر الدخول به بعد الآن. ويبقى معروفًا للموقع حتى تزيله من هناك أيضًا.</translation>
     </message>
     <message>
         <source>Do you want to load the changes?</source>
-        <translation>هل تريد تحميل التغييرات؟</translation>
+        <translation>ما تراه هنا أقدم.</translation>
     </message>
     <message>
         <source>Reloading database…</source>
-        <translation>جارِ إعادة تحميل قاعدة البيانات</translation>
+        <translation>تجري قراءة الخزنة من جديد…</translation>
     </message>
     <message>
         <source>Reload canceled</source>
@@ -3152,27 +3128,23 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was modified externally.&lt;br&gt;How would you like to proceed?&lt;br&gt;&lt;br&gt;Merge all changes&lt;br&gt;Ignore the changes on disk until save&lt;br&gt;Discard unsaved changes</source>
-        <translation>عُدّل ملف قاعدة البيانات &quot;%1&quot; خارجيًا.&lt;br&gt;كيف تود المتابعة؟&lt;br&gt;&lt;br&gt;دمج كل التغييرات&lt;br&gt;تجاهل التغييرات على القرص حتى الحفظ&lt;br&gt;أهمِل التغييرات غير المحفوظة</translation>
+        <translation>غيّر برنامج أو جهاز آخر «%1»، وغيّرتها أنت هنا.&lt;br&gt;&lt;br&gt;الدمج يحتفظ بالاثنين: يفوز التعديل الأحدث لكل عنصر، ويبقى الأقدم في نسخه السابقة.</translation>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was modified externally.&lt;br&gt;How would you like to proceed?&lt;br&gt;&lt;br&gt;Merge all changes then save&lt;br&gt;Overwrite the changes on disk&lt;br&gt;Discard unsaved changes</source>
-        <translation>عُدّل ملف قاعدة البيانات &quot;%1&quot; خارجيًا.&lt;br&gt;كيف تود المتابعة؟&lt;br&gt;&lt;br&gt;دمج كل التغييرات ثم الحفظ&lt;br&gt;الكتابة فوق التغييرات على القرص&lt;br&gt;أهمِل التغييرات غير المحفوظة</translation>
+        <translation>غيّر برنامج أو جهاز آخر «%1»، وغيّرتها أنت هنا.&lt;br&gt;&lt;br&gt;الدمج يحتفظ بالاثنين: يفوز التعديل الأحدث لكل عنصر، ويبقى الأقدم في نسخه السابقة.</translation>
     </message>
     <message>
         <source>Reload database</source>
-        <translation>أعد تحميل قاعدة البيانات</translation>
-    </message>
-    <message>
-        <source>Database file overwritten.</source>
-        <translation>كتب فوق ملف قاعدة البيانات.</translation>
+        <translation>تغيّرت هذه الخزنة في مكانين</translation>
     </message>
     <message>
         <source>Database file on disk cannot be unlocked with current credentials.&lt;br&gt;Enter new credentials and/or present hardware key to continue.</source>
-        <translation type="unfinished"/>
+        <translation>تُفتح الخزنة الموجودة على القرص الآن بكلمة مرور أو مفتاح آخر.&lt;br&gt;أدخله هنا للمتابعة.</translation>
     </message>
     <message>
         <source>Failed to save backup database: %1</source>
-        <translation>فشل حفظ النسخة الاحتياطية للخزنة: %1</translation>
+        <translation>لم تُحفظ النسخة الاحتياطية: %1</translation>
     </message>
     <message>
         <source>Save Database Backup</source>
@@ -3183,10 +3155,6 @@ Disable safe saves and try again?</source>
         <translation>تراجع</translation>
     </message>
     <message>
-        <source>Moved '%1' to Recycle bin</source>
-        <translation>تم نقل «%1» إلى سلة المحذوفات</translation>
-    </message>
-    <message>
         <source>Retry save</source>
         <translation>إعادة محاولة الحفظ</translation>
     </message>
@@ -3194,17 +3162,13 @@ Disable safe saves and try again?</source>
         <source>Save a copy elsewhere…</source>
         <translation>حفظ نسخة في مكان آخر…</translation>
     </message>
-    <message numerus="yes">
-        <source>Moved %n item(s) to Recycle bin</source>
-        <translation><numerusform>نُقل %n عنصر إلى سلة المحذوفات</numerusform><numerusform>نُقل عنصر واحد إلى سلة المحذوفات</numerusform><numerusform>نُقل عنصران إلى سلة المحذوفات</numerusform><numerusform>نُقلت %n عناصر إلى سلة المحذوفات</numerusform><numerusform>نُقل %n عنصرًا إلى سلة المحذوفات</numerusform><numerusform>نُقل %n عنصر إلى سلة المحذوفات</numerusform></translation>
-    </message>
     <message>
         <source>Database file missing</source>
-        <translation>ملف الخزنة مفقود</translation>
+        <translation>ملف الخزنة غير موجود</translation>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was removed. Save your changes to recreate it?</source>
-        <translation>تمت إزالة ملف الخزنة &quot;%1&quot;. هل تريد حفظ تغييراتك لإعادة إنشائه؟</translation>
+        <translation>نُقل «%1» أو حُذف. ما هو مفتوح هنا كامل، والحفظ ينشئ الملف من جديد.</translation>
     </message>
     <message>
         <source>The database file changed on disk. Resolve the conflict or save a copy.</source>
@@ -3246,6 +3210,60 @@ Disable safe saves and try again?</source>
         <source>Nothing left in this list. Safety Check updates after you save.</source>
         <translation>لم يتبقَّ شيء في هذه القائمة. يتحدث فحص الأمان بعد الحفظ.</translation>
     </message>
+    <message>
+        <source>Confirm Delete Group</source>
+        <translation>هل تحذف هذا المجلد نهائيًا؟</translation>
+    </message>
+    <message>
+        <source>Do you really want to permanently delete the group &quot;%1&quot;?</source>
+        <translation>سيُحذف «%1» وكل ما بداخله. ولا يمكن التراجع عن هذا.</translation>
+    </message>
+    <message>
+        <source>Confirm Recycle Group</source>
+        <translation>هل تحذف هذا المجلد؟</translation>
+    </message>
+    <message>
+        <source>Remove passkey from entry</source>
+        <translation>هل تزيل مفتاح المرور؟</translation>
+    </message>
+    <message>
+        <source>The database file &quot;%1&quot; was modified externally</source>
+        <translation>غيّر برنامج أو جهاز آخر «%1»</translation>
+    </message>
+    <message>
+        <source>Uploading...</source>
+        <translation>يجري الرفع…</translation>
+    </message>
+    <message>
+        <source>Syncing...</source>
+        <translation>تجري المزامنة…</translation>
+    </message>
+    <message>
+        <source>Error while saving database %1: %2</source>
+        <translation>تعذّر حفظ «%1»: %2</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Successfully merged the selected database.</source>
+        <translation>تم الدمج. كل ما في الخزنة الأخرى أصبح هنا.</translation>
+    </message>
+    <message>
+        <source>No changes were made by the merge operation.</source>
+        <translation>لا يوجد ما يُدمج. محتوى الخزنتين واحد.</translation>
+    </message>
+    <message>
+        <source>Merge canceled, no changes were made.</source>
+        <translation>لم يُدمج شيء.</translation>
+    </message>
+    <message>
+        <source>Remote sync &apos;%1&apos; failed:
+%2</source>
+        <translation>لم تتم مزامنة «%1»:
+%2</translation>
+    </message>
 </context>
 <context>
     <name>EditEntryAttachmentsDialog</name>
@@ -3282,11 +3300,11 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Confirm Removal</source>
-        <translation>تأكيد الإزالة</translation>
+        <translation>هل تزيله من هذا العنصر؟</translation>
     </message>
     <message>
         <source>Are you sure you want to remove this URL?</source>
-        <translation>هل أنت متاكد من إزالة هذا عنوان URL؟</translation>
+        <translation>لن يُعرض العنصر على ذلك الموقع بعد الآن.</translation>
     </message>
     <message>
         <source>Properties</source>
@@ -3294,7 +3312,7 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>History</source>
-        <translation>التاريخ</translation>
+        <translation>النسخ السابقة</translation>
     </message>
     <message>
         <source>SSH Agent</source>
@@ -3318,41 +3336,36 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Edit entry</source>
-        <translation>تعديل الإدخال</translation>
+        <translation>تعديل العنصر</translation>
     </message>
     <message>
         <source>Some Browser Integration settings are overridden by group settings.</source>
-        <translation>يتم تجاوز بعض إعدادات تكامل المتصفح بواسطة إعدادات المجموعة.</translation>
+        <translation>يحدد المجلد بعض هذه الإعدادات.</translation>
     </message>
     <message>
         <source>Invalid Entry</source>
-        <translation>إدخال غير صالح</translation>
+        <translation>حلّ عنصر آخر محل هذا</translation>
     </message>
     <message>
         <source>An external merge operation has invalidated this entry.
 Unfortunately, any changes made have been lost.</source>
-        <translation>لقد أبطلت عملية دمج خارجية هذا الإدخال.
-لسوء الحظ، تم فقدان أي تغييرات تم إجراؤها.</translation>
+        <translation>دُمجت الخزنة مع نسخة أخرى أثناء تعديلك، ولم يمكن الاحتفاظ بتغييراتك هنا. افتح العنصر من جديد لإجرائها.</translation>
     </message>
     <message>
         <source>Auto-Type Validation Error</source>
-        <translation>خطأ في التحقق من الكتابة التلقائية</translation>
+        <translation>في ترتيب الكتابة هذا خطأ</translation>
     </message>
     <message>
         <source>An error occurred while validating the custom Auto-Type sequence:
 %1
 Would you like to correct it?</source>
-        <translation>حدث خطأ أثناء التحقق من صحة تسلسل الكتابة التلقائية المخصَص:
-%1
-هل ترغب في تصحيح ذلك؟</translation>
+        <translation>لا يستطيع قفل كتابته: %1</translation>
     </message>
     <message>
         <source>An error occurred while validating the Auto-Type sequence for &quot;%1&quot;:
 %2
 Would you like to correct it?</source>
-        <translation>حدث خطأ أثناء التحقق من صحة تسلسل الكتابة التلقائية المخصّص &quot;%1&quot;:
-%2
-هل ترغب في تصحيح ذلك؟</translation>
+        <translation>لا يستطيع قفل كتابة ترتيب «%1»: %2</translation>
     </message>
     <message>
         <source>Entry updated successfully.</source>
@@ -3360,11 +3373,11 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Unsaved Changes</source>
-        <translation>التغييرات غير المحفوظة</translation>
+        <translation>هل تحتفظ بالتغييرات؟</translation>
     </message>
     <message>
         <source>Would you like to save changes to this entry?</source>
-        <translation>هل ترغب في حفظ التغييرات على هذا الإدخال؟</translation>
+        <translation>عدّلت هذا العنصر ولم تحفظه.</translation>
     </message>
     <message>
         <source>New attribute</source>
@@ -3376,7 +3389,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Are you sure you want to remove this attribute?</source>
-        <translation>هل أنت متاكد من إزالة هذه الصفة؟</translation>
+        <translation>سيُزال معه ما يحتويه هذا الحقل.</translation>
     </message>
     <message>
         <source>Reveal</source>
@@ -3409,6 +3422,14 @@ Would you like to correct it?</source>
     <message>
         <source>Failed to decrypt SSH key, ensure password is correct.</source>
         <translation>فشل فك تعمية مفتاح SSH، تأكد من صحة كلمة المرور.</translation>
+    </message>
+    <message>
+        <source>Remove Spaces in Password?</source>
+        <translation>هل تزيل المسافة حول كلمة المرور؟</translation>
+    </message>
+    <message>
+        <source>There are leading and/or trailing spaces in your password, would you like to remove them?</source>
+        <translation>تبدأ أو تنتهي بمسافة. يحدث هذا غالبًا عند اللصق.</translation>
     </message>
 </context>
 <context>
@@ -3471,11 +3492,11 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>If checked, the entry will not appear in reports like Health Check and HIBP even if it doesn&apos;t match the quality requirements.</source>
-        <translation>إذا تم تحديده، فلن يظهر الإدخال في تقارير مثل Health Check وHIBP حتى لو لم يكن مطابقًا لمتطلبات الجودة.</translation>
+        <translation>إذا تم تحديده، فلن يظهر العنصر في تقارير مثل Health Check وHIBP حتى لو لم يكن مطابقًا لمتطلبات الجودة.</translation>
     </message>
     <message>
         <source>Exclude from database reports</source>
-        <translation>استبعاد من تقارير قاعدة البيانات</translation>
+        <translation>استبعاد من تقارير الخزنة</translation>
     </message>
     <message>
         <source>Foreground Color:</source>
@@ -3502,7 +3523,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Inherit default Auto-Type sequence from the group</source>
-        <translation>ورث تسلسل الكتابة التلقائية الإفتراضي من المجموعة</translation>
+        <translation>اكتب بالترتيب الذي يستخدمه المجلد</translation>
     </message>
     <message>
         <source>Use custom Auto-Type sequence:</source>
@@ -3575,19 +3596,19 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Hide this entry from the browser extension</source>
-        <translation>اخفِ هذا الإدخال من امتداد المتصفح</translation>
+        <translation>اخفِ هذا العنصر من امتداد المتصفح</translation>
     </message>
     <message>
         <source>Skip Auto-Submit for this entry</source>
-        <translation>تخطي الإرسال التلقائي لهذا الإدخال</translation>
+        <translation>تخطي الإرسال التلقائي لهذا العنصر</translation>
     </message>
     <message>
         <source>Use this entry only with HTTP Basic Auth</source>
-        <translation>استخدم هذا الإدخال فقط مع HTTP Basic Auth</translation>
+        <translation>استخدم هذا العنصر فقط مع HTTP Basic Auth</translation>
     </message>
     <message>
         <source>Do not use this entry with HTTP Basic Auth</source>
-        <translation>لا تستخدم هذا الإدخال مع HTTP Basic Auth</translation>
+        <translation>لا تستخدم هذا العنصر مع HTTP Basic Auth</translation>
     </message>
     <message>
         <source>Add</source>
@@ -3603,7 +3624,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>These settings affect the entry&apos;s behaviour with the browser extension.</source>
-        <translation>تؤثر هذه الإعدادات على سلوك الإدخال مع امتداد المتصفح.</translation>
+        <translation>تؤثر هذه الإعدادات على سلوك العنصر مع امتداد المتصفح.</translation>
     </message>
     <message>
         <source>Additional URLs</source>
@@ -3611,22 +3632,22 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Only send this entry to the browser for HTTP Auth dialogs. If enabled, normal login forms will not show this entry for selection.</source>
-        <translation>أرسل هذا الإدخال إلى المتصفح فقط لمربعات HTTP Auth. إذا فُعّل هذا الخيار، فلن تعرض نماذج تسجيل الدخول العادية هذا الإدخال للاختيار.</translation>
+        <translation>أرسل هذا العنصر إلى المتصفح فقط لمربعات HTTP Auth. إذا فُعّل هذا الخيار، فلن تعرض نماذج تسجيل الدخول العادية هذا العنصر للاختيار.</translation>
     </message>
     <message>
         <source>Do not send this entry to the browser for HTTP Auth dialogs. If enabled, HTTP Auth dialogs will not show this entry for selection.</source>
-        <translation type="unfinished"/>
+        <translation>لا ترسل هذا العنصر إلى المتصفح في نوافذ دخول HTTP. عند التفعيل لن يظهر هذا العنصر فيها.</translation>
     </message>
 </context>
 <context>
     <name>EditEntryWidgetHistory</name>
     <message>
         <source>Entry history selection</source>
-        <translation>اختيار سجل الإدخال</translation>
+        <translation>اختيار سجل العنصر</translation>
     </message>
     <message>
         <source>Show entry at selected history state</source>
-        <translation>إظهار الإدخال في حالة السجل المحددة</translation>
+        <translation>إظهار العنصر في حالة السجل المحددة</translation>
     </message>
     <message>
         <source>Show</source>
@@ -3634,7 +3655,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Restore entry to selected history state</source>
-        <translation>استعادة الإدخال إلى حالة السجل المحددة</translation>
+        <translation>استعادة العنصر إلى حالة السجل المحددة</translation>
     </message>
     <message>
         <source>Restore</source>
@@ -3661,7 +3682,7 @@ Would you like to correct it?</source>
     <name>EditEntryWidgetMain</name>
     <message>
         <source>Edit Entry</source>
-        <translation>تعديل الإدخال</translation>
+        <translation>تعديل العنصر</translation>
     </message>
     <message>
         <source>Notes field</source>
@@ -3752,7 +3773,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Remove key from agent when database is closed/locked</source>
-        <translation>أزِل المفتاح من العميل عندما يتم قفل أو إغلاق قاعدة البيانات.</translation>
+        <translation>أزِل المفتاح من العميل عندما يتم قفل أو إغلاق الخزنة.</translation>
     </message>
     <message>
         <source>Comment</source>
@@ -3760,7 +3781,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Add key to agent when database is opened/unlocked</source>
-        <translation>أضِف مفتاح للعميل عندما يتم فتح قاعدة البيانات أو إلغاء القفل</translation>
+        <translation>أضِف مفتاح للعميل عندما يتم فتح الخزنة أو إلغاء القفل</translation>
     </message>
     <message>
         <source>Decrypt</source>
@@ -3848,7 +3869,7 @@ Would you like to correct it?</source>
     <name>EditGroupWidget</name>
     <message>
         <source>Group</source>
-        <translation>المجموعة</translation>
+        <translation>المجلد</translation>
     </message>
     <message>
         <source>Icon</source>
@@ -3860,15 +3881,15 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Add group</source>
-        <translation>إضافة مجموعة</translation>
+        <translation>مجلد جديد</translation>
     </message>
     <message>
         <source>Edit group</source>
-        <translation>تعديل مجموعة</translation>
+        <translation>تعديل المجلد</translation>
     </message>
     <message>
         <source>Group has unsaved changes</source>
-        <translation>تحتوي المجموعة على تغييرات غير محفوظة</translation>
+        <translation>عدّلت هذا المجلد ولم تحفظه.</translation>
     </message>
     <message>
         <source>Browser Integration</source>
@@ -3884,30 +3905,34 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Inherit from parent group (%1)</source>
-        <translation>ورث من المجموعة الرئيسية (%1)</translation>
+        <translation>مثل المجلد الأعلى (%1)</translation>
+    </message>
+    <message>
+        <source>Keep the changes to this folder?</source>
+        <translation>هل تحتفظ بالتغييرات في هذا المجلد؟</translation>
     </message>
 </context>
 <context>
     <name>EditGroupWidgetBrowser</name>
     <message>
         <source>These settings affect to the group&apos;s behaviour with the browser extension.</source>
-        <translation>تؤثر هذه الإعدادات على سلوك المجموعة مع امتداد المتصفح.</translation>
+        <translation>تحدد هذه الإعدادات كيف يتعامل المجلد مع إضافة المتصفح.</translation>
     </message>
     <message>
         <source>Hide entries from browser extension:</source>
-        <translation>اخفِ الإدخالات من امتداد المتصفح:</translation>
+        <translation>اخفِ العناصر من امتداد المتصفح:</translation>
     </message>
     <message>
         <source>Hide entries from browser extension toggle for this and sub groups</source>
-        <translation>اخفِ الإدخالات من تبديل امتداد المتصفح لهذه المجموعات الفرعية</translation>
+        <translation>إخفاء العناصر عن إضافة المتصفح لهذا المجلد وما بداخله</translation>
     </message>
     <message>
         <source>Skip Auto-Submit for entries:</source>
-        <translation>تخطي الإرسال التلقائي للإدخالات:</translation>
+        <translation>تخطي الإرسال التلقائي للعناصر:</translation>
     </message>
     <message>
         <source>Skip Auto-Submit toggle for this and sub groups</source>
-        <translation>تخطي تبديل الإرسال التلقائي لهذه المجموعة والمجموعات الفرعية</translation>
+        <translation>تخطي الإرسال التلقائي لهذا المجلد وما بداخله</translation>
     </message>
     <message>
         <source>Use entries only with HTTP Basic Auth:</source>
@@ -3915,7 +3940,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Only HTTP Auth toggle for this and sub groups</source>
-        <translation>فقط بدّل HTTP Basic Auth لهذه والمجموعات الفرعية</translation>
+        <translation>الاقتصار على HTTP Basic Auth لهذا المجلد وما بداخله</translation>
     </message>
     <message>
         <source>Do not use entries with HTTP Basic Auth:</source>
@@ -3923,7 +3948,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Do not use HTTP Auth toggle for this and sub groups</source>
-        <translation>لا تستخدم تبديل HTTP Basic Auth لهذه والمجموعات الفرعية</translation>
+        <translation>عدم استخدام HTTP Basic Auth لهذا المجلد وما بداخله</translation>
     </message>
     <message>
         <source>Omit WWW subdomain from matching:</source>
@@ -3931,15 +3956,19 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Omit WWW subdomain from matching toggle for this and sub groups</source>
-        <translation>إستبعد الجزء الفرعي WWW من تبديل التطابق لهذه والمجموعات الفرعية</translation>
+        <translation>تجاهل WWW عند المطابقة لهذا المجلد وما بداخله</translation>
     </message>
     <message>
         <source>Restrict matching to given browser key:</source>
-        <translation type="unfinished"/>
+        <translation>اقتصر على اتصال متصفح واحد:</translation>
     </message>
     <message>
         <source>Restrict matching to given browser key toggle for this and sub groups</source>
-        <translation type="unfinished"/>
+        <translation>الاقتصار على اتصال متصفح واحد لهذا المجلد وما بداخله</translation>
+    </message>
+    <message>
+        <source>These settings affect the group&apos;s behaviour with the browser extension.</source>
+        <translation>تحدد هذه الإعدادات كيف يتعامل المجلد مع إضافة المتصفح.</translation>
     </message>
 </context>
 <context>
@@ -4003,68 +4032,68 @@ Would you like to correct it?</source>
     <message>
         <source>Your KeePassXC version does not support sharing this container type.
 Supported extensions are: %1.</source>
-        <translation>لا يدعم إصدار قفل هذا مشاركة هذا النوع من الحاويات.
-الامتدادات المدعومة: %1.</translation>
+        <translation>لا يمكن مشاركة هذا النوع من الملفات.
+الأنواع الممكنة: ⁦%1⁩.</translation>
     </message>
     <message>
         <source>%1 is already being exported by this database.</source>
-        <translation>يتم بالفعل تصدير %1 بواسطة قاعدة البيانات هذه.</translation>
+        <translation>مجلد آخر في هذه الخزنة يرسل إلى ⁦%1⁩ بالفعل. اختر ملفًا آخر.</translation>
     </message>
     <message>
         <source>%1 is already being imported by this database.</source>
-        <translation>يتم بالفعل استيراد %1 بواسطة قاعدة البيانات هذه.</translation>
+        <translation>مجلد آخر في هذه الخزنة يستقبل من ⁦%1⁩ بالفعل.</translation>
     </message>
     <message>
         <source>%1 is being imported and exported by different groups in this database.</source>
-        <translation>يتم استيراد %1 وتصديره بواسطة مجموعات مختلفة في قاعدة البيانات هذه.</translation>
+        <translation>مجلد في هذه الخزنة يرسل إلى ⁦%1⁩ ومجلد آخر يستقبل منه.</translation>
     </message>
     <message>
         <source>KeeShare is currently disabled. You can enable import/export in the application settings.</source>
         <comment>KeeShare is a proper noun</comment>
-        <translation>KeeShare معطل حاليا. يمكنك تفعيل الاستيراد/التصدير في إعدادات التطبيق.</translation>
+        <translation>المشاركة متوقفة الآن. شغّلها من الإعدادات، ثم متقدم، ثم المجلدات المشتركة.</translation>
     </message>
     <message>
         <source>Database export is currently disabled by application settings.</source>
-        <translation>تصدير قاعدة البيانات حاليًا مٌعطل من خلال إعدادات التطبيق.</translation>
+        <translation>الإرسال متوقف الآن. شغّله من الإعدادات، ثم متقدم، ثم المجلدات المشتركة.</translation>
     </message>
     <message>
         <source>Database import is currently disabled by application settings.</source>
-        <translation>استيراد قاعدة البيانات حاليًا مٌعطل من خلال إعدادات التطبيق.</translation>
+        <translation>الاستقبال متوقف الآن. شغّله من الإعدادات، ثم متقدم، ثم المجلدات المشتركة.</translation>
     </message>
     <message>
         <source>KeeShare container</source>
-        <translation>حاوية KeeShare</translation>
+        <translation>ملف مشترك</translation>
     </message>
     <message>
         <source>KeeShare signed container</source>
-        <translation>حاوية KeeShare موقعة</translation>
+        <translation>ملف مشترك موقّع</translation>
     </message>
     <message>
         <source>Select import source</source>
-        <translation>حدد مصدر الاستيراد</translation>
+        <translation>اختر الملف الذي تستقبل منه</translation>
     </message>
     <message>
         <source>Select export target</source>
-        <translation>حدد هدف التصدير</translation>
+        <translation>اختر الملف الذي ترسل إليه</translation>
     </message>
     <message>
         <source>Select import/export file</source>
-        <translation>حدد ملف الاستيراد/التصدير</translation>
+        <translation>اختر الملف المشترك</translation>
     </message>
     <message>
         <source>Maintain group structure with shared database</source>
-        <translation type="unfinished"/>
+        <translation>حافظ على ترتيب المجلدات في الخزنة المشتركة</translation>
     </message>
     <message>
         <source>Keep Group Structure</source>
-        <translation type="unfinished"/>
+        <translation>حافظ على ترتيب المجلدات</translation>
     </message>
 </context>
 <context>
     <name>EditGroupWidgetMain</name>
     <message>
         <source>Edit Group</source>
-        <translation>تحرير المجموعة</translation>
+        <translation>تعديل المجلد</translation>
     </message>
     <message>
         <source>Toggle expiration</source>
@@ -4084,7 +4113,7 @@ Supported extensions are: %1.</source>
     </message>
     <message>
         <source>Use default Auto-Type sequence of parent group</source>
-        <translation>استخدم تسلسل الكتابة التلقائية الافتراضي للمجموعة الأصلية</translation>
+        <translation>اكتب بالترتيب الذي يستخدمه المجلد الأعلى</translation>
     </message>
     <message>
         <source>Auto-Type:</source>
@@ -4096,7 +4125,7 @@ Supported extensions are: %1.</source>
     </message>
     <message>
         <source>Auto-Type toggle for this and sub groups</source>
-        <translation>تبديل الكتابة التلقائية لهذه المجموعات والمجموعات الفرعية</translation>
+        <translation>الكتابة التلقائية لهذا المجلد وما بداخله</translation>
     </message>
     <message>
         <source>Notes:</source>
@@ -4120,7 +4149,7 @@ Supported extensions are: %1.</source>
     </message>
     <message>
         <source>Search toggle for this and sub groups</source>
-        <translation>تبديل البحث عن هذه والمجموعات الفرعية</translation>
+        <translation>البحث في هذا المجلد وما بداخله</translation>
     </message>
 </context>
 <context>
@@ -4155,7 +4184,7 @@ Supported extensions are: %1.</source>
     </message>
     <message>
         <source>Apply selected icon to subgroups and entries</source>
-        <translation>تطبيق الأيقونة المحدد على المجموعات الفرعية والإدخالات</translation>
+        <translation>استخدم الأيقونة المختارة لما بداخله أيضًا</translation>
     </message>
     <message>
         <source>Apply icon to…</source>
@@ -4163,15 +4192,15 @@ Supported extensions are: %1.</source>
     </message>
     <message>
         <source>Apply to this group only</source>
-        <translation>طبِّق على هذه المجموعة فقط</translation>
+        <translation>لهذا المجلد فقط</translation>
     </message>
     <message>
         <source>Also apply to child groups</source>
-        <translation>تنطبق أيضًا على المجموعات  الفرعية</translation>
+        <translation>وللمجلدات التي بداخله</translation>
     </message>
     <message>
         <source>Also apply to child entries</source>
-        <translation>تنطبق أيضًا على الإدخالات الفرعية</translation>
+        <translation>وللعناصر التي بداخله</translation>
     </message>
     <message>
         <source>Also apply to all children</source>
@@ -4207,7 +4236,7 @@ Supported extensions are: %1.</source>
     </message>
     <message numerus="yes">
         <source>%n icon(s) already exist in the database</source>
-        <translation><numerusform>٪ n أيقونة موجودة بالفعل في قاعدة البيانات</numerusform><numerusform>أيقونة موجودة بالفعل في قاعدة البيانات</numerusform><numerusform>أيقونتين موجودة بالفعل في قاعدة البيانات</numerusform><numerusform>٪ n أيقونات موجودة بالفعل في قاعدة البيانات</numerusform><numerusform>٪ n أيقونة موجودة بالفعل في قاعدة البيانات</numerusform><numerusform>%n أيقونات موجودة بالفعل في قاعدة البيانات</numerusform></translation>
+        <translation><numerusform>٪ n أيقونة موجودة بالفعل في الخزنة</numerusform><numerusform>أيقونة موجودة بالفعل في الخزنة</numerusform><numerusform>أيقونتين موجودة بالفعل في الخزنة</numerusform><numerusform>٪ n أيقونات موجودة بالفعل في الخزنة</numerusform><numerusform>٪ n أيقونة موجودة بالفعل في الخزنة</numerusform><numerusform>%n أيقونات موجودة بالفعل في الخزنة</numerusform></translation>
     </message>
     <message numerus="yes">
         <source>The following icon(s) failed:</source>
@@ -4262,13 +4291,12 @@ Supported extensions are: %1.</source>
     </message>
     <message>
         <source>Delete plugin data?</source>
-        <translation>حذف بيانات الإضافة؟</translation>
+        <translation>هل تزيل بيانات الإضافة هذه؟</translation>
     </message>
     <message>
         <source>Do you really want to delete the selected plugin data?
 This may cause the affected plugins to malfunction.</source>
-        <translation>هل تريد حقًا حذف بيانات الإضافة المحددة؟
-قد يؤدي إلى حدوث خلل في الإضافات المتأثرة.</translation>
+        <translation>وضعها برنامج آخر، وقد يتوقف عن العمل بدونها.</translation>
     </message>
     <message>
         <source>Key</source>
@@ -4283,7 +4311,7 @@ This may cause the affected plugins to malfunction.</source>
     <name>Entry</name>
     <message>
         <source>%1 - Clone</source>
-        <translation>%1 - استنساخ</translation>
+        <translation>%1 - نسخة</translation>
     </message>
     <message>
         <source>Passkey</source>
@@ -4313,7 +4341,7 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Password</source>
-        <translation type="unfinished"/>
+        <translation>كلمة المرور</translation>
     </message>
     <message>
         <source>URL</source>
@@ -4321,43 +4349,43 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Notes</source>
-        <translation type="unfinished"/>
+        <translation>ملاحظات</translation>
     </message>
     <message>
         <source>Custom Attributes</source>
-        <translation type="unfinished"/>
+        <translation>حقول إضافية</translation>
     </message>
     <message>
         <source>Icon</source>
-        <translation type="unfinished"/>
+        <translation>الأيقونة</translation>
     </message>
     <message>
         <source>Color</source>
-        <translation type="unfinished"/>
+        <translation>اللون</translation>
     </message>
     <message>
         <source>Expiration</source>
-        <translation type="unfinished"/>
+        <translation>تاريخ الانتهاء</translation>
     </message>
     <message>
         <source>TOTP</source>
-        <translation type="unfinished"/>
+        <translation>رمز لمرة واحدة</translation>
     </message>
     <message>
         <source>Custom Data</source>
-        <translation type="unfinished"/>
+        <translation>بيانات الإضافات</translation>
     </message>
     <message>
         <source>Attachments</source>
-        <translation type="unfinished"/>
+        <translation>الملفات</translation>
     </message>
     <message>
         <source>Auto-Type</source>
-        <translation type="unfinished"/>
+        <translation>الكتابة التلقائية</translation>
     </message>
     <message>
         <source>Tags</source>
-        <translation type="unfinished"/>
+        <translation>الوسوم</translation>
     </message>
 </context>
 <context>
@@ -4418,11 +4446,18 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Confirm remove</source>
-        <translation>تأكيد الإزالة</translation>
+        <translation>هل تزيل من هذا العنصر؟</translation>
     </message>
     <message numerus="yes">
         <source>Are you sure you want to remove %n attachment(s)?</source>
-        <translation><numerusform>هل أنت متأكد من إزالة %n مرفق؟</numerusform><numerusform>هل أنت متأكد من إزالة %n مرفق؟</numerusform><numerusform>هل أنت متأكد من إزالة مرفقين؟</numerusform><numerusform>هل أنت متأكد من إزالة %n مرفقات؟</numerusform><numerusform>هل أنت متأكد من إزالة %n مرفق؟</numerusform><numerusform>هل أنت متأكد من إزالة %n مرفقات؟</numerusform></translation>
+        <translation>
+            <numerusform>لن يُزال أي ملف.</numerusform>
+            <numerusform>سيُزال ملف واحد عندما تحفظ العنصر.</numerusform>
+            <numerusform>سيُزال ملفان عندما تحفظ العنصر.</numerusform>
+            <numerusform>ستُزال %n ملفات عندما تحفظ العنصر.</numerusform>
+            <numerusform>سيُزال %n ملفًا عندما تحفظ العنصر.</numerusform>
+            <numerusform>سيُزال %n ملف عندما تحفظ العنصر.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Save attachments</source>
@@ -4436,11 +4471,11 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Are you sure you want to overwrite the existing file &quot;%1&quot; with the attachment?</source>
-        <translation>هل أنت متاكد من إستبدال الملف الحالي &quot;%1&quot; بالمرفق؟</translation>
+        <translation>‏«%1» موجود في ذلك المجلد على كمبيوترك بالفعل.</translation>
     </message>
     <message>
         <source>Confirm overwrite</source>
-        <translation>تأكيد الإستبدال</translation>
+        <translation>هل تستبدل الملف الموجود؟</translation>
     </message>
     <message>
         <source>Unable to save attachments:
@@ -4473,47 +4508,36 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Confirm Overwrite Attachment</source>
-        <translation>تأكيد الكتابة فوق المرفق</translation>
+        <translation>هل تستبدل هذا الملف؟</translation>
     </message>
     <message>
         <source>Confirm Attachment</source>
-        <translation>تأكيد المرفق</translation>
+        <translation>هل تضيف هذا الملف الكبير؟</translation>
     </message>
     <message>
         <source>%1 is a big file (%2 MB).
 Your database may get very large and reduce performance.
 
 Are you sure to add this file?</source>
-        <translation>%1 هو ملف كبير الحجم (%2 ميجابايت).
-قد تصبح قاعدة البيانات الخاصة بك كبيرة جدًا وتقلل من الأداء.
-
-هل أنت متأكد من إضافة هذا الملف؟</translation>
+        <translation>حجم %1 هو %2 ميجابايت. ستكبر الخزنة بقدره، وتُفتح وتتزامن أبطأ.</translation>
     </message>
     <message>
         <source>Attachment modified</source>
-        <translation>عدّلت المرفق</translation>
-    </message>
-    <message>
-        <source>The attachment '%1' was modified.
-Do you want to save the changes to your database?</source>
-        <translation>عدّلت المرفق &apos;%1&apos;.
-هل تريد حفظ التغييرات في قاعدة بياناتك؟</translation>
+        <translation>هل تحتفظ بالنسخة الجديدة من هذا الملف؟</translation>
     </message>
     <message>
         <source>Saving attachment failed</source>
-        <translation>فشل حفظ المرفق</translation>
+        <translation>لم يُحفظ الملف</translation>
     </message>
     <message>
         <source>Saving updated attachment failed.
 Error: %1</source>
-        <translation>فشل حفظ المرفق المحدث.
-الخطأ: %1</translation>
+        <translation>السبب: %1</translation>
     </message>
     <message>
         <source>Attachment &quot;%1&quot; already exists. 
 Would you like to overwrite the existing attachment?</source>
-        <translation>المرفق &quot;%1&quot; موجود بالفعل.
-هل ترغب في الكتابة فوق المرفق الموجود؟</translation>
+        <translation>‏«%1» موجود في العنصر بالفعل.</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -4541,7 +4565,12 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>New Attachment</source>
-        <translation type="unfinished"/>
+        <translation>ملف جديد</translation>
+    </message>
+    <message>
+        <source>The attachment &apos;%1&apos; was modified.
+Do you want to save the changes to your database?</source>
+        <translation>غيّر برنامج آخر «%1».</translation>
     </message>
 </context>
 <context>
@@ -4587,7 +4616,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Group</source>
-        <translation>المجموعة</translation>
+        <translation>المجلد</translation>
     </message>
     <message>
         <source>Title</source>
@@ -4631,11 +4660,11 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Group name</source>
-        <translation>اسم المجموعة</translation>
+        <translation>اسم المجلد</translation>
     </message>
     <message>
         <source>Entry title</source>
-        <translation>عنوان الإدخال</translation>
+        <translation>عنوان العنصر</translation>
     </message>
     <message>
         <source>Password Strength</source>
@@ -4643,11 +4672,11 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Entry notes</source>
-        <translation>ملاحظات الإدخالات</translation>
+        <translation>ملاحظات العناصر</translation>
     </message>
     <message>
         <source>Entry expires at</source>
-        <translation>تنتهي صلاحية الإدخال في</translation>
+        <translation>تنتهي صلاحية العنصر في</translation>
     </message>
     <message>
         <source>Creation date</source>
@@ -4663,7 +4692,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Entry size</source>
-        <translation>حجم الإدخال</translation>
+        <translation>حجم العنصر</translation>
     </message>
     <message>
         <source>Has attachments</source>
@@ -4679,7 +4708,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Group Path</source>
-        <translation type="unfinished"/>
+        <translation>مسار المجلد</translation>
     </message>
 </context>
 <context>
@@ -4793,7 +4822,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Close</source>
-        <translation>أغلِق</translation>
+        <translation>إغلاق</translation>
     </message>
     <message>
         <source>General</source>
@@ -5029,7 +5058,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>History</source>
-        <translation>التاريخ</translation>
+        <translation>النسخ السابقة</translation>
     </message>
     <message>
         <source>Attach a file</source>
@@ -5173,6 +5202,18 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Add one-time code</source>
         <translation>أضف رمزًا لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Move to which folder?</source>
+        <translation>إلى أي مجلد تنقلها؟</translation>
+    </message>
+    <message>
+        <source>Move</source>
+        <translation>نقل</translation>
+    </message>
+    <message>
+        <source>Add a tag</source>
+        <translation>أضف وسمًا</translation>
     </message>
 </context>
 <context>
@@ -5353,18 +5394,18 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Sort entries by...</source>
-        <translation>فرز الإدخالات حسب...</translation>
+        <translation>فرز العناصر حسب...</translation>
     </message>
     <message>
         <source>You are about to export your database to an unencrypted file.
 This will leave your passwords and sensitive information vulnerable!
 </source>
-        <translation>أنت على وشك تصدير قاعدة بياناتك إلى ملف غير مُعمّى.
+        <translation>أنت على وشك تصدير خزنتك إلى ملف غير مُعمّى.
 سيؤدي هذا إلى ترك كلمات المرور ومعلوماتك الحساسة عرضة للخطر!</translation>
     </message>
     <message>
         <source>database order</source>
-        <translation>ترتيب قاعدة البيانات</translation>
+        <translation>ترتيب الخزنة</translation>
     </message>
     <message>
         <source>name (ascending)</source>
@@ -5376,7 +5417,7 @@ This will leave your passwords and sensitive information vulnerable!
     </message>
     <message>
         <source>Export database to HTML file</source>
-        <translation>تصدير قاعدة البيانات إلى ملف HTML</translation>
+        <translation>تصدير الخزنة إلى ملف HTML</translation>
     </message>
     <message>
         <source>HTML file</source>
@@ -5384,7 +5425,7 @@ This will leave your passwords and sensitive information vulnerable!
     </message>
     <message>
         <source>invalid sort order</source>
-        <translation type="unfinished"/>
+        <translation>ترتيب غير صالح</translation>
     </message>
 </context>
 <context>
@@ -5426,7 +5467,7 @@ This will leave your passwords and sensitive information vulnerable!
     </message>
     <message>
         <source>Failed to register database on DBus under the name &apos;%1&apos;</source>
-        <translation>فشل تسجيل قاعدة البيانات على DBus تحت اسم &apos;%1&apos;</translation>
+        <translation>فشل تسجيل الخزنة على DBus تحت اسم &apos;%1&apos;</translation>
     </message>
     <message>
         <source>Failed to register session on DBus at path &apos;%1&apos;</source>
@@ -5445,7 +5486,7 @@ This will leave your passwords and sensitive information vulnerable!
     <name>FdoSecrets::Item</name>
     <message>
         <source>Entry &quot;%1&quot; from database &quot;%2&quot; was used by %3</source>
-        <translation>تم استخدام الإدخال &quot;%1&quot; من قاعدة البيانات &quot;%2&quot; بواسطة %3</translation>
+        <translation>تم استخدام العنصر &quot;%1&quot; من الخزنة &quot;%2&quot; بواسطة %3</translation>
     </message>
 </context>
 <context>
@@ -5482,7 +5523,7 @@ This will leave your passwords and sensitive information vulnerable!
     <name>FdoSecrets::UnlockPrompt</name>
     <message>
         <source>%1 (PID: %2)</source>
-        <translation>%1 (رقم (هوية) العملية: %2) </translation>
+        <translation>‏%1 (رقم (هوية) العملية: %2) </translation>
     </message>
 </context>
 <context>
@@ -5496,19 +5537,19 @@ This will leave your passwords and sensitive information vulnerable!
     <name>GlobalShortcutsPortal</name>
     <message>
         <source>Qafl - Global Shortcuts</source>
-        <translation>قفل – الاختصارات العامة</translation>
+        <translation>مفاتيح تعمل في كل مكان</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
-        <translation type="unfinished"/>
+        <translation>لا يتيح سطح المكتب للبرامج استخدام المفاتيح في كل مكان (بوابة XDG للاختصارات العامة).</translation>
     </message>
     <message>
         <source>Global Auto-Type shortcut is already configured. To change it, open your system settings and navigate to the keyboard or application shortcuts section.</source>
-        <translation type="unfinished"/>
+        <translation>مفاتيح الكتابة التلقائية معيّنة بالفعل. لتغييرها افتح اختصارات لوحة المفاتيح في إعدادات نظامك.</translation>
     </message>
     <message>
         <source>Trigger global Auto-Type</source>
-        <translation type="unfinished"/>
+        <translation>الكتابة التلقائية في أي مكان</translation>
     </message>
 </context>
 <context>
@@ -5538,7 +5579,7 @@ This will leave your passwords and sensitive information vulnerable!
     </message>
     <message>
         <source>Cancel</source>
-        <translation>ألغِ</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Having trouble downloading icons?
@@ -5548,7 +5589,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Close</source>
-        <translation>أغلِق</translation>
+        <translation>إغلاق</translation>
     </message>
     <message>
         <source>URL</source>
@@ -5560,7 +5601,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Please wait, processing entry list…</source>
-        <translation>يرجى الانتظار ، معالجة قائمة الإدخالات ...</translation>
+        <translation>يجري تجهيز القائمة…</translation>
     </message>
     <message>
         <source>Downloading…</source>
@@ -5580,7 +5621,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Downloading favicons (%1/%2)…</source>
-        <translation>جارِ تنزيل أيقونات المواقع (%1/%2)…</translation>
+        <translation>أجاب %1 من %2</translation>
     </message>
 </context>
 <context>
@@ -5591,7 +5632,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Fit</source>
-        <translation type="unfinished"/>
+        <translation>ملاءمة</translation>
     </message>
 </context>
 <context>
@@ -5605,15 +5646,15 @@ You can enable the DuckDuckGo website icon service in the security section of th
     <name>ImportWizardPageReview</name>
     <message>
         <source>WizardPage</source>
-        <translation type="unfinished"/>
+        <translation>صفحة المعالج</translation>
     </message>
     <message>
         <source>Entry count: %1</source>
-        <translation>عدد الإدخال: %1</translation>
+        <translation>العناصر: %1</translation>
     </message>
     <message>
         <source>Group</source>
-        <translation>المجموعة</translation>
+        <translation>المجلد</translation>
     </message>
     <message>
         <source>Title</source>
@@ -5633,11 +5674,11 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Could not load key file.</source>
-        <translation type="unfinished"/>
+        <translation>تعذّرت قراءة ملف المفتاح.</translation>
     </message>
     <message>
         <source>Could not open remote database. Password or key file may be incorrect.</source>
-        <translation type="unfinished"/>
+        <translation>لم تُفتح تلك الخزنة. تأكد من كلمة مرورها وملف مفتاحها.</translation>
     </message>
 </context>
 <context>
@@ -5668,15 +5709,15 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>New Database</source>
-        <translation>قاعدة بيانات جديدة</translation>
+        <translation>خزنة جديدة</translation>
     </message>
     <message>
         <source>No unlocked databases available</source>
-        <translation>لا تتوفر قواعد بيانات مفتوحة</translation>
+        <translation>لا تتوفر خزن مفتوحة</translation>
     </message>
     <message>
         <source>Existing Database:</source>
-        <translation>قاعدة البيانات الحالية:</translation>
+        <translation>الخزنة الحالية:</translation>
     </message>
     <message>
         <source>Import File:</source>
@@ -5700,7 +5741,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>KeePass 1 Database (.kdb)</source>
-        <translation>قاعدة بيانات KeePass 1 (.kdb)</translation>
+        <translation>خزنة KeePass 1 (.kdb)</translation>
     </message>
     <message>
         <source>Open OPVault</source>
@@ -5740,7 +5781,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>KeePass1 Database</source>
-        <translation>قاعدة بيانات KeePass1</translation>
+        <translation>خزنة KeePass1</translation>
     </message>
     <message>
         <source>Proton Pass (.json)</source>
@@ -5752,7 +5793,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Temporary Database</source>
-        <translation type="unfinished"/>
+        <translation>مؤقتًا فقط</translation>
     </message>
     <message>
         <source>Command:</source>
@@ -5760,7 +5801,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>e.g.: &quot;sftp user@hostname&quot; or &quot;scp user@hostname:DatabaseOnRemote.kdbx {TEMP_DATABASE}&quot;</source>
-        <translation type="unfinished"/>
+        <translation>مثال: ⁦sftp user@hostname⁩ أو ⁦scp user@hostname:DatabaseOnRemote.kdbx {TEMP_DATABASE}⁩</translation>
     </message>
     <message>
         <source>Input:</source>
@@ -5778,14 +5819,14 @@ The command has to exit. In case of `sftp` as last commend `exit` has to be sent
     </message>
     <message>
         <source>Remote Database (.kdbx)</source>
-        <translation type="unfinished"/>
+        <translation>خزنة على خادم (⁦.kdbx⁩)</translation>
     </message>
 </context>
 <context>
     <name>KMessageWidget</name>
     <message>
         <source>&amp;Close</source>
-        <translation>&amp;أغلِق</translation>
+        <translation>إ&amp;غلاق</translation>
     </message>
     <message>
         <source>Close message</source>
@@ -5796,11 +5837,11 @@ The command has to exit. In case of `sftp` as last commend `exit` has to be sent
     <name>Kdbx3Reader</name>
     <message>
         <source>Missing database headers</source>
-        <translation>ترويسة قاعدة البيانات مفقودة</translation>
+        <translation>ترويسة الخزنة مفقودة</translation>
     </message>
     <message>
         <source>Unable to calculate database key</source>
-        <translation>غير قادر على حساب مفتاح قاعدة البيانات</translation>
+        <translation>غير قادر على حساب مفتاح الخزنة</translation>
     </message>
     <message>
         <source>Unable to issue challenge-response: %1</source>
@@ -5809,8 +5850,7 @@ The command has to exit. In case of `sftp` as last commend `exit` has to be sent
     <message>
         <source>Invalid credentials were provided, please try again.
 If this reoccurs, then your database file may be corrupt.</source>
-        <translation>تم تقديم بيانات اعتماد غير صالحة، يرجى المحاولة مرة أخرى.
-في حالة تكرار ذلك، قد يكون ملف قاعدة البيانات الخاص بك تالفا.</translation>
+        <translation>لم تفتح كلمة المرور هذه الخزنة. إذا كانت صحيحة فقد يكون ملف الخزنة تالفًا.</translation>
     </message>
     <message>
         <source>Header doesn&apos;t match hash</source>
@@ -5842,18 +5882,18 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Unable to calculate database key</source>
-        <translation>غير قادر على حساب مفتاح قاعدة البيانات</translation>
+        <translation>غير قادر على حساب مفتاح الخزنة</translation>
     </message>
 </context>
 <context>
     <name>Kdbx4Reader</name>
     <message>
         <source>missing database headers</source>
-        <translation>ترويسة قاعدة البيانات مفقودة</translation>
+        <translation>ترويسة الخزنة مفقودة</translation>
     </message>
     <message>
         <source>Unable to calculate database key: %1</source>
-        <translation>غير قادر على حساب مفتاح قاعدة البيانات: %1</translation>
+        <translation>غير قادر على حساب مفتاح الخزنة: %1</translation>
     </message>
     <message>
         <source>Invalid header checksum size</source>
@@ -5866,8 +5906,7 @@ If this reoccurs, then your database file may be corrupt.</source>
     <message>
         <source>Invalid credentials were provided, please try again.
 If this reoccurs, then your database file may be corrupt.</source>
-        <translation>تم تقديم بيانات اعتماد غير صالحة، يرجى المحاولة مرة أخرى.
-في حالة تكرار ذلك، قد يكون ملف قاعدة البيانات الخاص بك تالفا.</translation>
+        <translation>لم تفتح كلمة المرور هذه الخزنة. إذا كانت صحيحة فقد يكون ملف الخزنة تالفًا.</translation>
     </message>
     <message>
         <source>(HMAC mismatch)</source>
@@ -5991,7 +6030,7 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Unable to calculate database key: %1</source>
-        <translation>غير قادر على حساب مفتاح قاعدة البيانات: %1</translation>
+        <translation>غير قادر على حساب مفتاح الخزنة: %1</translation>
     </message>
     <message>
         <source>Failed to serialize KDF parameters variant map</source>
@@ -6047,26 +6086,26 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Failed to read database file.</source>
-        <translation>فشل في قراءة ملف قاعدة البيانات.</translation>
+        <translation>تعذّرت قراءة ملف الخزنة.</translation>
     </message>
     <message>
         <source>The selected file is an old KeePass 1 database (.kdb).
 
 You can import it by clicking on Database &gt; 'Import KeePass 1 database…'.
 This is a one-way migration. You won&apos;t be able to open the imported database with the old KeePassX 0.4 version.</source>
-        <translation>الملف المحدد عبارة عن قاعدة بيانات KeePass 1 قديمة (.kdb).
+        <translation>الملف المحدد عبارة عن خزنة KeePass 1 قديمة (.kdb).
 
-يمكنك استيرادها بالنقر فوق قاعدة البيانات &gt; &quot;استيراد قاعدة بيانات KeePass 1…&apos;.
+يمكنك استيرادها بالنقر فوق الخزنة &gt; &quot;استيراد خزنة KeePass 1…&apos;.
 
-هذه عملية انتقال في اتجاه واحد. لن تتمكن من فتح قاعدة البيانات المستوردة باستخدام إصدار KeePassX 0.4 القديم.</translation>
+هذه عملية انتقال في اتجاه واحد. لن تتمكن من فتح الخزنة المستوردة باستخدام إصدار KeePassX 0.4 القديم.</translation>
     </message>
     <message>
         <source>Not a KeePass database.</source>
-        <translation>ليس قاعدة بيانات KeePass</translation>
+        <translation>هذا ليس ملف خزنة.</translation>
     </message>
     <message>
         <source>Unsupported KeePass 2 database version.</source>
-        <translation>إصدار قاعدة بيانات 2 KeePass غير مدعوم.</translation>
+        <translation>هذا النوع من ملفات الخزن غير مدعوم.</translation>
     </message>
 </context>
 <context>
@@ -6077,17 +6116,19 @@ This is a one-way migration. You won&apos;t be able to open the imported databas
     </message>
     <message>
         <source>No root group</source>
-        <translation>لا يوجد مجموعة رئيسية</translation>
+        <translation>لا يوجد مجلد رئيسي</translation>
     </message>
     <message>
         <source>XML error:
 %1
 Line %2, column %3</source>
-        <translation type="unfinished"/>
+        <translation>خطأ في XML:
+%1
+السطر %2، العمود %3</translation>
     </message>
     <message>
         <source>Missing icon uuid or data</source>
-        <translation>uuid او بيانات الرمز مفقودة</translation>
+        <translation>‏uuid او بيانات الرمز مفقودة</translation>
     </message>
     <message>
         <source>Missing custom data key or value</source>
@@ -6095,15 +6136,15 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>Multiple group elements</source>
-        <translation>عناصر المجموعة المتعددة</translation>
+        <translation>عناصر مجلد متعددة</translation>
     </message>
     <message>
         <source>Null group uuid</source>
-        <translation>uuid المجموعة غير معروف</translation>
+        <translation>معرّف المجلد فارغ</translation>
     </message>
     <message>
         <source>Invalid group icon number</source>
-        <translation>رقم رمز المجموعة غير صحيح</translation>
+        <translation>رقم أيقونة المجلد غير صالح</translation>
     </message>
     <message>
         <source>Invalid EnableAutoType value</source>
@@ -6115,7 +6156,7 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>No group uuid found</source>
-        <translation>لم يُعثر على مُعرف المجموعة الفريد</translation>
+        <translation>لم يُعثر على معرّف المجلد</translation>
     </message>
     <message>
         <source>Null DeleteObject uuid</source>
@@ -6123,11 +6164,11 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>Missing DeletedObject uuid or time</source>
-        <translation>uuid او وقت DeletedObject مفقود</translation>
+        <translation>‏uuid او وقت DeletedObject مفقود</translation>
     </message>
     <message>
         <source>Null entry uuid</source>
-        <translation>uuid الإدخال غير معروف</translation>
+        <translation>‏uuid العنصر غير معروف</translation>
     </message>
     <message>
         <source>Invalid entry icon number</source>
@@ -6135,7 +6176,7 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>History element in history entry</source>
-        <translation>سجل العنصر في سجل الإدخال</translation>
+        <translation>سجل العنصر في سجل العنصر</translation>
     </message>
     <message>
         <source>No entry uuid found</source>
@@ -6151,7 +6192,7 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>Entry string key or value missing</source>
-        <translation>مفتاح سلسلة الإدخال أو القيمة مفقودة</translation>
+        <translation>مفتاح سلسلة العنصر أو القيمة مفقودة</translation>
     </message>
     <message>
         <source>Entry binary key or value missing</source>
@@ -6222,7 +6263,7 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>Not a KeePass database.</source>
-        <translation>ليس قاعدة بيانات KeePass</translation>
+        <translation>ليس خزنة KeePass</translation>
     </message>
     <message>
         <source>Unsupported encryption algorithm.</source>
@@ -6230,7 +6271,7 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>Unsupported KeePass database version.</source>
-        <translation>إصدار قاعدة بيانات KeePass غير مدعوم.</translation>
+        <translation>إصدار خزنة KeePass غير مدعوم.</translation>
     </message>
     <message>
         <source>Unable to read encryption IV</source>
@@ -6243,7 +6284,7 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>Invalid number of entries</source>
-        <translation>عدد الإدخالات غير صالح</translation>
+        <translation>عدد العناصر غير صالح</translation>
     </message>
     <message>
         <source>Invalid content hash size</source>
@@ -6267,7 +6308,7 @@ Line %2, column %3</source>
     </message>
     <message>
         <source>Unable to calculate database key</source>
-        <translation>غير قادر على حساب مفتاح قاعدة البيانات</translation>
+        <translation>غير قادر على حساب مفتاح الخزنة</translation>
     </message>
     <message>
         <source>unable to seek to content position</source>
@@ -6276,8 +6317,7 @@ Line %2, column %3</source>
     <message>
         <source>Invalid credentials were provided, please try again.
 If this reoccurs, then your database file may be corrupt.</source>
-        <translation>تم تقديم بيانات اعتماد غير صالحة، يرجى المحاولة مرة أخرى.
-في حالة تكرار ذلك، قد يكون ملف قاعدة البيانات الخاص بك تالفا.</translation>
+        <translation>لم تفتح كلمة المرور هذه الخزنة. إذا كانت صحيحة فقد يكون ملف الخزنة تالفًا.</translation>
     </message>
     <message>
         <source>Key transformation failed</source>
@@ -6341,11 +6381,11 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Read entry field data doesn&apos;t match size</source>
-        <translation>قراءة بيانات الحقل الإدخال لا تتطابق مع الحجم</translation>
+        <translation>قراءة بيانات الحقل العنصر لا تتطابق مع الحجم</translation>
     </message>
     <message>
         <source>Invalid entry UUID field size</source>
-        <translation type="unfinished"/>
+        <translation>حجم حقل UUID للعنصر غير صالح</translation>
     </message>
     <message>
         <source>Invalid entry group id field size</source>
@@ -6369,14 +6409,18 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Invalid entry field type</source>
-        <translation>نوع حقل الإدخال غير صحيح</translation>
+        <translation>نوع حقل العنصر غير صحيح</translation>
+    </message>
+    <message>
+        <source>Incomplete entry: No UUID or group ID</source>
+        <translation>عنصر غير مكتمل: لا يوجد UUID أو معرّف مجلد</translation>
     </message>
 </context>
 <context>
     <name>KeeShare</name>
     <message>
         <source>Invalid sharing reference</source>
-        <translation type="unfinished"/>
+        <translation>مرجع مشاركة غير صالح</translation>
     </message>
     <message>
         <source>Inactive share %1</source>
@@ -6423,11 +6467,11 @@ If this reoccurs, then your database file may be corrupt.</source>
     <name>KeyComponentWidget</name>
     <message>
         <source>Key Component</source>
-        <translation type="unfinished"/>
+        <translation>طريقة الفتح</translation>
     </message>
     <message>
         <source>Key Component Description</source>
-        <translation type="unfinished"/>
+        <translation>وصف طريقة الفتح</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -6435,7 +6479,7 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Key Component set, click to change or remove</source>
-        <translation type="unfinished"/>
+        <translation>معيّنة، اضغط لتغييرها أو إزالتها</translation>
     </message>
 </context>
 <context>
@@ -6450,11 +6494,11 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Generate a new key file or choose an existing one to protect your database.</source>
-        <translation>ولّد ملف مفتاح جديد أو اختيار ملف موجود لحماية قاعدة بياناتك.</translation>
+        <translation>ولّد ملف مفتاح جديد أو اختيار ملف موجود لحماية خزنتك.</translation>
     </message>
     <message>
         <source>Note: Do NOT use a file that may change as that will prevent you from unlocking your database.</source>
-        <translation>ملاحظة: لا تستخدم ملفًا قد يتغير، حيث سيمنعك ذلك من فتح قاعدة بياناتك.</translation>
+        <translation>ملاحظة: لا تستخدم ملفًا قد يتغير، حيث سيمنعك ذلك من فتح خزنتك.</translation>
     </message>
     <message>
         <source>Browse for key file</source>
@@ -6466,11 +6510,11 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Old key file format</source>
-        <translation>تنسيق ملف المفتاح قديم</translation>
+        <translation>ملف المفتاح هذا من نوع قديم</translation>
     </message>
     <message>
         <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation>لقد قمت بتحديد ملف مفتاح بتنسيق قديم قد يتوقف قفل&lt;br&gt; عن دعمه في المستقبل.&lt;br&gt;&lt;br&gt;يُرجى التفكير في إنشاء ملف مفتاح جديد بدلاً من ذلك.</translation>
+        <translation>يعمل الآن، لكن قد يتوقف إصدار لاحق من قفل عن قراءته. إنشاء ملف مفتاح جديد خيار أفضل.</translation>
     </message>
     <message>
         <source>Error loading the key file '%1'
@@ -6496,7 +6540,7 @@ Message: %2</source>
     </message>
     <message>
         <source>Key File set, click to change or remove</source>
-        <translation type="unfinished"/>
+        <translation>ملف المفتاح معيّن، اضغط لتغييره أو إزالته</translation>
     </message>
     <message>
         <source>&lt;p&gt;You can add a key file containing random bytes for additional security.&lt;/p&gt;&lt;p&gt;You must keep it secret and never lose it or you will be locked out.&lt;/p&gt;</source>
@@ -6516,11 +6560,11 @@ Message: %2</source>
     </message>
     <message>
         <source>Error creating key file</source>
-        <translation>خطأ في إنشاء ملف المفتاح</translation>
+        <translation>لم يُنشأ ملف المفتاح</translation>
     </message>
     <message>
         <source>Unable to create key file: %1</source>
-        <translation>غير قادر على إنشاء ملف المفتاح: %1</translation>
+        <translation>السبب: %1</translation>
     </message>
     <message>
         <source>Select a key file</source>
@@ -6528,21 +6572,20 @@ Message: %2</source>
     </message>
     <message>
         <source>Invalid Key File</source>
-        <translation>ملف المفتاح غير صالح</translation>
+        <translation>لا تصلح الخزنة مفتاحًا لنفسها</translation>
     </message>
     <message>
         <source>You cannot use the current database as its own keyfile. Please choose a different file or generate a new key file.</source>
-        <translation>لا يمكنك استخدام قاعدة البيانات الحالية كkeyfile خاص بها. يُرجى اختيار ملف مختلف أو إنشاء ملف مفتاح جديد.</translation>
+        <translation>اختر ملفًا آخر، أو أنشئ ملف مفتاح جديدًا.</translation>
     </message>
     <message>
         <source>Suspicious Key File</source>
-        <translation>ملف المفتاح مشبوه</translation>
+        <translation>قد يتغيّر هذا الملف</translation>
     </message>
     <message>
         <source>The chosen key file looks like a password database file. A key file must be a static file that never changes or you will lose access to your database forever.
 Are you sure you want to continue with this file?</source>
-        <translation>يبدو ملف المفتاح المختار كملف قاعدة بيانات كلمة المرور. يجب أن يكون ملف المفتاح ملفًا ثابتًا لا يتغير أبدًا وإلا ستفقد الوصول إلى قاعدة بياناتك إلى الأبد.
-هل أنت متأكد أنك تريد الاستمرار في هذا الملف؟</translation>
+        <translation>يبدو خزنة. يجب أن يبقى ملف المفتاح كما هو للأبد، فإذا تغيّر لن تُفتح هذه الخزنة مرة أخرى.</translation>
     </message>
 </context>
 <context>
@@ -6553,11 +6596,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Global shortcut already registered to %1</source>
-        <translation type="unfinished"/>
+        <translation>هذه المفاتيح مخصصة لـ «%1» بالفعل</translation>
     </message>
     <message>
         <source>Could not register global shortcut</source>
-        <translation type="unfinished"/>
+        <translation>يستخدم برنامج آخر هذه المفاتيح بالفعل</translation>
     </message>
 </context>
 <context>
@@ -6568,11 +6611,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Database</source>
-        <translation>&amp;قاعدة البيانات</translation>
+        <translation>&amp;الخزنة</translation>
     </message>
     <message>
         <source>&amp;Recent Databases</source>
-        <translation>قواعد البيانات المفتوحة مؤخرًا</translation>
+        <translation>الخزن المفتوحة مؤخرًا</translation>
     </message>
     <message>
         <source>&amp;Export</source>
@@ -6584,7 +6627,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Entries</source>
-        <translation>&amp;الإدخالات</translation>
+        <translation>&amp;العناصر</translation>
     </message>
     <message>
         <source>Copy Att&amp;ribute</source>
@@ -6600,7 +6643,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Groups</source>
-        <translation>&amp;المجموعات</translation>
+        <translation>&amp;المجلدات</translation>
     </message>
     <message>
         <source>&amp;Tools</source>
@@ -6628,43 +6671,43 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Open Database…</source>
-        <translation>&amp;افتح قاعدة بيانات…</translation>
+        <translation>&amp;افتح خزنة…</translation>
     </message>
     <message>
         <source>&amp;Save Database</source>
-        <translation>&amp;حفظ قاعدة البيانات</translation>
+        <translation>&amp;حفظ الخزنة</translation>
     </message>
     <message>
         <source>&amp;Close Database</source>
-        <translation>أغلِق قاعدة البيانات</translation>
+        <translation>أغلِق الخزنة</translation>
     </message>
     <message>
         <source>&amp;New Database…</source>
-        <translation>&amp;قاعدة بيانات جديدة…</translation>
+        <translation>&amp;خزنة جديدة…</translation>
     </message>
     <message>
         <source>&amp;Merge From Database…</source>
-        <translation>دمج من قاعدة بيانات ...</translation>
+        <translation>دمج من خزنة ...</translation>
     </message>
     <message>
         <source>&amp;New Entry…</source>
-        <translation>إدخال جديد...</translation>
+        <translation>عنصر جديد...</translation>
     </message>
     <message>
         <source>&amp;Edit Entry…</source>
-        <translation>&amp;تعديل الإدخال…</translation>
+        <translation>&amp;تعديل العنصر…</translation>
     </message>
     <message>
         <source>&amp;New Group…</source>
-        <translation>&amp;مجموعة جديدة…</translation>
+        <translation>مجلد &amp;جديد…</translation>
     </message>
     <message>
         <source>&amp;Edit Group…</source>
-        <translation>&amp;تعديل المجموعة...</translation>
+        <translation>&amp;تعديل المجلد…</translation>
     </message>
     <message>
         <source>&amp;Delete Group…</source>
-        <translation>&amp;احذف المجموعة…</translation>
+        <translation>&amp;احذف المجلد…</translation>
     </message>
     <message>
         <source>Download All &amp;Favicons…</source>
@@ -6680,31 +6723,31 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Sa&amp;ve Database As…</source>
-        <translation>ا&amp;حفظ قاعدة البيانات ك‍...</translation>
+        <translation>ا&amp;حفظ الخزنة ك‍...</translation>
     </message>
     <message>
         <source>Database &amp;Security…</source>
-        <translation>أمن &amp;قاعدة البيانات…</translation>
+        <translation>أمن &amp;الخزنة…</translation>
     </message>
     <message>
         <source>Database &amp;Reports…</source>
-        <translation>قاعدة البيانات والتقارير…</translation>
+        <translation>الخزنة والتقارير…</translation>
     </message>
     <message>
         <source>&amp;Database Settings…</source>
-        <translation>&amp;إعدادات قاعدة البيانات…</translation>
+        <translation>&amp;إعدادات الخزنة…</translation>
     </message>
     <message>
         <source>&amp;Clone Entry…</source>
-        <translation>&amp;إستنساخ الإدخال...</translation>
+        <translation>&amp;إستنساخ العنصر...</translation>
     </message>
     <message>
         <source>Move u&amp;p</source>
-        <translation type="unfinished"/>
+        <translation>انقل لأ&amp;على</translation>
     </message>
     <message>
         <source>Move do&amp;wn</source>
-        <translation type="unfinished"/>
+        <translation>انقل لأ&amp;سفل</translation>
     </message>
     <message>
         <source>Copy &amp;Username</source>
@@ -6736,11 +6779,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Lock Database</source>
-        <translation>&amp;اقفل قاعدة البيانات</translation>
+        <translation>&amp;اقفل الخزنة</translation>
     </message>
     <message>
         <source>Lock &amp;All Databases</source>
-        <translation>اقفل جميع قواعد البيانات</translation>
+        <translation>اقفل جميع الخزن</translation>
     </message>
     <message>
         <source>&amp;Title</source>
@@ -6764,7 +6807,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>KeePass 1 Database…</source>
-        <translation>قاعدة بيانات …KeePass 1</translation>
+        <translation>خزنة …KeePass 1</translation>
     </message>
     <message>
         <source>1Password Vault…</source>
@@ -6796,7 +6839,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>E&amp;mpty recycle bin</source>
-        <translation>أ&amp;فرِغ سلة المهملات</translation>
+        <translation>أ&amp;فرِغ المحذوفات</translation>
     </message>
     <message>
         <source>&amp;Donate</source>
@@ -6832,7 +6875,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Save Database Backup…</source>
-        <translation>احفظ النسخة الاحتياطية لقاعدة البيانات...</translation>
+        <translation>احفظ النسخة الاحتياطية للخزنة...</translation>
     </message>
     <message>
         <source>Add key to SSH Agent</source>
@@ -6888,7 +6931,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Clone Group...</source>
-        <translation>&amp;إستنساخ المجموعة...</translation>
+        <translation>انسخ المجلد…</translation>
     </message>
     <message>
         <source>&amp;XML File…</source>
@@ -6912,7 +6955,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message numerus="yes">
         <source>Restore Entry(s)</source>
-        <translation><numerusform>استعد الإدخالات</numerusform><numerusform>استعد الإدخالات</numerusform><numerusform>استعد الإدخالات</numerusform><numerusform>استعد الإدخالات</numerusform><numerusform>استعد الإدخالات</numerusform><numerusform>استعد الإدخالات</numerusform></translation>
+        <translation><numerusform>استعد العناصر</numerusform><numerusform>استعد العناصر</numerusform><numerusform>استعد العناصر</numerusform><numerusform>استعد العناصر</numerusform><numerusform>استعد العناصر</numerusform><numerusform>استعد العناصر</numerusform></translation>
     </message>
     <message>
         <source>Settings</source>
@@ -6920,15 +6963,15 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Check for updates on startup?</source>
-        <translation>التحقق من وجود تحديثات عند بدء التشغيل؟</translation>
+        <translation>هل يبحث قفل عن إصدارات جديدة عند بدء تشغيله؟</translation>
     </message>
     <message>
         <source>Would you like Qafl to check for updates on startup?</source>
-        <translation>هل ترغب في أن يقوم قفل بالتحقق من التحديثات عند بدء التشغيل؟</translation>
+        <translation>يسأل قفل GitHub عن رقم أحدث إصدار. ولا يُرسل أي شيء من خزنتك.</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
-        <translation>يمكنك دائمًا التحقق من التحديثات يدويًا من قائمة التطبيق.</translation>
+        <translation>يمكنك تغيير هذا في الإعدادات.</translation>
     </message>
     <message>
         <source>Toggle window</source>
@@ -6941,12 +6984,12 @@ Are you sure you want to continue with this file?</source>
     <message numerus="yes">
         <source>%1 Entry(s)</source>
         <translation>
-            <numerusform>عدد الإدخالات: %L1</numerusform>
-            <numerusform>عدد الإدخالات: %L1</numerusform>
-            <numerusform>عدد الإدخالات: %L1</numerusform>
-            <numerusform>عدد الإدخالات: %L1</numerusform>
-            <numerusform>عدد الإدخالات: %L1</numerusform>
-            <numerusform>عدد الإدخالات: %L1</numerusform>
+            <numerusform>عدد العناصر: %L1</numerusform>
+            <numerusform>عدد العناصر: %L1</numerusform>
+            <numerusform>عدد العناصر: %L1</numerusform>
+            <numerusform>عدد العناصر: %L1</numerusform>
+            <numerusform>عدد العناصر: %L1</numerusform>
+            <numerusform>عدد العناصر: %L1</numerusform>
         </translation>
     </message>
     <message>
@@ -6955,11 +6998,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Restart Application?</source>
-        <translation>إعادة تشغيل التطبيق؟</translation>
+        <translation>هل تعيد تشغيل قفل؟</translation>
     </message>
     <message>
         <source>You must restart the application to apply this setting. Would you like to restart now?</source>
-        <translation>يجب عليك إعادة تشغيل التطبيق لتطبيق هذا الإعداد. هل ترغب في إعادة تشغيل الآن؟</translation>
+        <translation>يسري هذا الاختيار بعد إعادة التشغيل. وتُقفل خزنتك أولًا.</translation>
     </message>
     <message>
         <source>Allow Screen Capture</source>
@@ -6987,7 +7030,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Remote S&amp;ync…</source>
-        <translation type="unfinished"/>
+        <translation>المزامنة &amp;بالأوامر…</translation>
     </message>
     <message>
         <source>Quit Application</source>
@@ -6995,23 +7038,23 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Open About Dialog</source>
-        <translation type="unfinished"/>
+        <translation>حول قفل</translation>
     </message>
     <message>
         <source>Open Database</source>
-        <translation>افتح قاعدة بيانات</translation>
+        <translation>افتح خزنة</translation>
     </message>
     <message>
         <source>Create Database</source>
-        <translation>أنشئ قاعدة البيانات</translation>
+        <translation>أنشئ الخزنة</translation>
     </message>
     <message>
         <source>Merge From Database</source>
-        <translation type="unfinished"/>
+        <translation>ادمج خزنة أخرى في هذه</translation>
     </message>
     <message>
         <source>Edit Entry</source>
-        <translation>تعديل الإدخال</translation>
+        <translation>تعديل العنصر</translation>
     </message>
     <message>
         <source>Delete Entry</source>
@@ -7019,43 +7062,43 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Create Group</source>
-        <translation>أنشئ مجموعة</translation>
+        <translation>أنشئ مجلدًا</translation>
     </message>
     <message>
         <source>Edit Group</source>
-        <translation>تحرير المجموعة</translation>
+        <translation>تعديل المجلد</translation>
     </message>
     <message>
         <source>Delete Group</source>
-        <translation>احذف مجموعة</translation>
+        <translation>احذف المجلد</translation>
     </message>
     <message>
         <source>Download All Favicons</source>
-        <translation type="unfinished"/>
+        <translation>أحضر أيقونات كل المواقع</translation>
     </message>
     <message>
         <source>Sort Groups A-Z</source>
-        <translation type="unfinished"/>
+        <translation>رتّب المجلدات تصاعديًا</translation>
     </message>
     <message>
         <source>Sort Groups Z-A</source>
-        <translation type="unfinished"/>
+        <translation>رتّب المجلدات تنازليًا</translation>
     </message>
     <message>
         <source>Save Database As</source>
-        <translation type="unfinished"/>
+        <translation>احفظ نسخة في مكان آخر</translation>
     </message>
     <message>
         <source>Show Database Security</source>
-        <translation type="unfinished"/>
+        <translation>غيّر طريقة فتح الخزنة</translation>
     </message>
     <message>
         <source>Show Database Reports</source>
-        <translation type="unfinished"/>
+        <translation>افتح الأمان</translation>
     </message>
     <message>
         <source>Show Database Settings</source>
-        <translation type="unfinished"/>
+        <translation>افتح إعدادات الخزنة</translation>
     </message>
     <message>
         <source>Show Passkeys</source>
@@ -7067,11 +7110,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Move Entry Up</source>
-        <translation type="unfinished"/>
+        <translation>انقل العنصر لأعلى</translation>
     </message>
     <message>
         <source>Move Entry Down</source>
-        <translation type="unfinished"/>
+        <translation>انقل العنصر لأسفل</translation>
     </message>
     <message>
         <source>Copy Username</source>
@@ -7083,11 +7126,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Show Application Settings</source>
-        <translation type="unfinished"/>
+        <translation>افتح الإعدادات</translation>
     </message>
     <message>
         <source>Show Password Generator</source>
-        <translation type="unfinished"/>
+        <translation>أنشئ كلمة مرور</translation>
     </message>
     <message>
         <source>Remove Passkey From Entry</source>
@@ -7095,27 +7138,27 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Perform Auto-Type: {USERNAME}</source>
-        <translation type="unfinished"/>
+        <translation>اكتب اسم المستخدم</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {USERNAME}{ENTER}</source>
-        <translation type="unfinished"/>
+        <translation>اكتب اسم المستخدم واضغط Enter</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {PASSWORD}</source>
-        <translation type="unfinished"/>
+        <translation>اكتب كلمة المرور</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {PASSWORD}{ENTER}</source>
-        <translation type="unfinished"/>
+        <translation>اكتب كلمة المرور واضغط Enter</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {TOTP}</source>
-        <translation type="unfinished"/>
+        <translation>اكتب الرمز لمرة واحدة</translation>
     </message>
     <message>
         <source>Copy Title</source>
-        <translation type="unfinished"/>
+        <translation>انسخ العنوان</translation>
     </message>
     <message>
         <source>Copy URL</source>
@@ -7123,7 +7166,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Copy Notes</source>
-        <translation type="unfinished"/>
+        <translation>انسخ الملاحظات</translation>
     </message>
     <message>
         <source>Export to CSV</source>
@@ -7135,71 +7178,71 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Import KeePass1 Database</source>
-        <translation>استيراد قاعدة بيانات KeePass1</translation>
+        <translation>استيراد خزنة KeePass1</translation>
     </message>
     <message>
         <source>Import 1Password Vault</source>
-        <translation type="unfinished"/>
+        <translation>استورد من ⁦1Password⁩</translation>
     </message>
     <message>
         <source>Import CSV File</source>
-        <translation type="unfinished"/>
+        <translation>استورد ملف CSV</translation>
     </message>
     <message>
         <source>Show TOTP QR Code</source>
-        <translation type="unfinished"/>
+        <translation>اعرض رمز QR للرمز لمرة واحدة</translation>
     </message>
     <message>
         <source>Set up TOTP</source>
-        <translation type="unfinished"/>
+        <translation>إعداد رمز لمرة واحدة</translation>
     </message>
     <message>
         <source>Empty Recycle Bin</source>
-        <translation>أفرِغ سلة المهملات</translation>
+        <translation>أفرِغ المحذوفات</translation>
     </message>
     <message>
         <source>Open Donation Website</source>
-        <translation type="unfinished"/>
+        <translation>افتح صفحة التبرع</translation>
     </message>
     <message>
         <source>Open Bug Report</source>
-        <translation type="unfinished"/>
+        <translation>أبلغ عن مشكلة</translation>
     </message>
     <message>
         <source>Open Online Documentation</source>
-        <translation type="unfinished"/>
+        <translation>افتح الدليل على الإنترنت</translation>
     </message>
     <message>
         <source>Open Keyboard Shortcuts Guide</source>
-        <translation type="unfinished"/>
+        <translation>اعرض الاختصارات</translation>
     </message>
     <message>
         <source>Save Database Backup</source>
-        <translation type="unfinished"/>
+        <translation>احفظ نسخة احتياطية</translation>
     </message>
     <message>
         <source>SSH Agent: Add Key</source>
-        <translation type="unfinished"/>
+        <translation>‏SSH: أضف المفتاح</translation>
     </message>
     <message>
         <source>SSH Agent: Remove Key</source>
-        <translation type="unfinished"/>
+        <translation>‏SSH: أزل المفتاح</translation>
     </message>
     <message>
         <source>Toggle Compact Mode</source>
-        <translation type="unfinished"/>
+        <translation>تشغيل أو إيقاف الصفوف المضغوطة</translation>
     </message>
     <message>
         <source>Set Theme: Automatic</source>
-        <translation type="unfinished"/>
+        <translation>المظهر: مثل النظام</translation>
     </message>
     <message>
         <source>Set Theme: Light</source>
-        <translation type="unfinished"/>
+        <translation>المظهر: فاتح</translation>
     </message>
     <message>
         <source>Set Theme: Dark</source>
-        <translation type="unfinished"/>
+        <translation>المظهر: داكن</translation>
     </message>
     <message>
         <source>Set Theme: Classic</source>
@@ -7211,15 +7254,15 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Toggle Show Toolbar</source>
-        <translation type="unfinished"/>
+        <translation>إظهار شريط الأدوات أو إخفاؤه</translation>
     </message>
     <message>
         <source>Toggle Show Preview Panel</source>
-        <translation type="unfinished"/>
+        <translation>إظهار صفحة العنصر أو إخفاؤها</translation>
     </message>
     <message>
         <source>Toggle Always on Top</source>
-        <translation type="unfinished"/>
+        <translation>البقاء في المقدمة، تشغيل أو إيقاف</translation>
     </message>
     <message>
         <source>Toggle Hide Usernames</source>
@@ -7235,15 +7278,15 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Toggle Allow Screen Capture</source>
-        <translation type="unfinished"/>
+        <translation>السماح بلقطات الشاشة، تشغيل أو إيقاف</translation>
     </message>
     <message>
         <source>Show Group Panel</source>
-        <translation>أظهر لوحة المجموعة</translation>
+        <translation>اعرض المجلدات</translation>
     </message>
     <message>
         <source>Toggle Show Group Panel</source>
-        <translation>بدّل إظهار لوحة المجموعة</translation>
+        <translation>إظهار المجلدات أو إخفاؤها</translation>
     </message>
     <message>
         <source>Setup Remote Sync…</source>
@@ -7284,23 +7327,23 @@ Are you sure you want to continue with this file?</source>
     <message numerus="yes">
         <source>Move selected entry(s) to the recycle bin</source>
         <translation>
-            <numerusform>لم تُحدَّد إدخالات لنقلها إلى سلة المهملات</numerusform>
-            <numerusform>انقل الإدخال المحدد إلى سلة المهملات</numerusform>
-            <numerusform>انقل الإدخالين المحددين إلى سلة المهملات</numerusform>
-            <numerusform>انقل الإدخالات المحددة إلى سلة المهملات</numerusform>
-            <numerusform>انقل الإدخالات المحددة إلى سلة المهملات</numerusform>
-            <numerusform>انقل الإدخالات المحددة إلى سلة المهملات</numerusform>
+            <numerusform>لم تُحدَّد عناصر لنقلها إلى المحذوفات</numerusform>
+            <numerusform>انقل العنصر المحدد إلى المحذوفات</numerusform>
+            <numerusform>انقل العنصرين المحددين إلى المحذوفات</numerusform>
+            <numerusform>انقل العناصر المحددة إلى المحذوفات</numerusform>
+            <numerusform>انقل العناصر المحددة إلى المحذوفات</numerusform>
+            <numerusform>انقل العناصر المحددة إلى المحذوفات</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Permanently delete the selected entry(s)</source>
         <translation>
-            <numerusform>لم تُحدَّد إدخالات لحذفها نهائيًا</numerusform>
-            <numerusform>احذف الإدخال المحدد نهائيًا</numerusform>
-            <numerusform>احذف الإدخالين المحددين نهائيًا</numerusform>
-            <numerusform>احذف الإدخالات المحددة نهائيًا</numerusform>
-            <numerusform>احذف الإدخالات المحددة نهائيًا</numerusform>
-            <numerusform>احذف الإدخالات المحددة نهائيًا</numerusform>
+            <numerusform>لم تُحدَّد عناصر لحذفها نهائيًا</numerusform>
+            <numerusform>احذف العنصر المحدد نهائيًا</numerusform>
+            <numerusform>احذف العنصرين المحددين نهائيًا</numerusform>
+            <numerusform>احذف العناصر المحددة نهائيًا</numerusform>
+            <numerusform>احذف العناصر المحددة نهائيًا</numerusform>
+            <numerusform>احذف العناصر المحددة نهائيًا</numerusform>
         </translation>
     </message>
     <message>
@@ -7342,14 +7385,6 @@ Are you sure you want to continue with this file?</source>
     <message>
         <source>Review update</source>
         <translation>مراجعة التحديث</translation>
-    </message>
-    <message>
-        <source>Open Qafl</source>
-        <translation>فتح قفل</translation>
-    </message>
-    <message>
-        <source>Hide Qafl</source>
-        <translation>إخفاء قفل</translation>
     </message>
     <message>
         <source>Qafl is still running in the background</source>
@@ -7410,28 +7445,34 @@ Are you sure you want to continue with this file?</source>
             <numerusform>%n عنصر</numerusform>
         </translation>
     </message>
+    <message>
+        <source>WARNING: You are using a development snapshot build of Qafl.
+Maintain a backup of your databases in the event of unknown bugs.
+This version is not meant for production use.</source>
+        <translation>هذه نسخة تجريبية من قفل. احتفظ بنسخة احتياطية من خزنتك أثناء تجربتها.</translation>
+    </message>
 </context>
 <context>
     <name>ManageDatabase</name>
     <message>
         <source>Database settings</source>
-        <translation>إعدادات قاعدة البيانات</translation>
+        <translation>إعدادات الخزنة</translation>
     </message>
     <message>
         <source>Edit database settings</source>
-        <translation>تعديل إعدادات قاعدة البيانات</translation>
+        <translation>تعديل إعدادات الخزنة</translation>
     </message>
     <message>
         <source>Unlock database</source>
-        <translation>افتح قاعدة البيانات</translation>
+        <translation>افتح الخزنة</translation>
     </message>
     <message>
         <source>Unlock database to show more information</source>
-        <translation>افتح قاعدة البيانات لإظهار المزيد من المعلومات</translation>
+        <translation>افتح الخزنة لإظهار المزيد من المعلومات</translation>
     </message>
     <message>
         <source>Lock database</source>
-        <translation>اقفل قاعدة البيانات</translation>
+        <translation>اقفل الخزنة</translation>
     </message>
 </context>
 <context>
@@ -7457,121 +7498,121 @@ Are you sure you want to continue with this file?</source>
     <name>MergeDialog</name>
     <message>
         <source>Database Merge Confirmation</source>
-        <translation type="unfinished"/>
+        <translation>تأكيد دمج الخزنة</translation>
     </message>
     <message>
         <source>Merge</source>
-        <translation type="unfinished"/>
+        <translation>ادمج</translation>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"/>
+        <translation>المجلد</translation>
     </message>
     <message>
         <source>Title</source>
-        <translation type="unfinished"/>
+        <translation>العنوان</translation>
     </message>
     <message>
         <source>UUID</source>
-        <translation type="unfinished"/>
+        <translation>UUID</translation>
     </message>
     <message>
         <source>Details</source>
-        <translation type="unfinished"/>
+        <translation>التفاصيل</translation>
     </message>
     <message>
         <source>Change</source>
-        <translation type="unfinished"/>
+        <translation>التغيير</translation>
     </message>
 </context>
 <context>
     <name>Merger</name>
     <message>
         <source>Changed deleted objects</source>
-        <translation type="unfinished"/>
+        <translation>تغيّرت قائمة المحذوف</translation>
     </message>
     <message>
         <source>Removed custom data %1 [%2]</source>
-        <translation type="unfinished"/>
+        <translation>أُزيلت بيانات الإضافة ⁦%1 [%2]⁩</translation>
     </message>
     <message>
         <source>Adding custom data %1 [%2]</source>
-        <translation type="unfinished"/>
+        <translation>أُضيفت بيانات الإضافة ⁦%1 [%2]⁩</translation>
     </message>
     <message>
         <source>Added</source>
-        <translation type="unfinished"/>
+        <translation>أُضيف</translation>
     </message>
     <message>
         <source>Modified</source>
-        <translation type="unfinished"/>
+        <translation>تغيّر</translation>
     </message>
     <message>
         <source>Moved</source>
-        <translation type="unfinished"/>
+        <translation>نُقل</translation>
     </message>
     <message>
         <source>Deleted</source>
-        <translation type="unfinished"/>
+        <translation>حُذف</translation>
     </message>
     <message>
         <source>Previous location: %1</source>
-        <translation type="unfinished"/>
+        <translation>كان في %1</translation>
     </message>
     <message>
         <source>Number of entries in group: %1</source>
-        <translation type="unfinished"/>
+        <translation>العناصر في المجلد: %1</translation>
     </message>
     <message>
         <source>Group name</source>
-        <translation type="unfinished"/>
+        <translation>اسم المجلد</translation>
     </message>
     <message>
         <source>Notes</source>
-        <translation type="unfinished"/>
+        <translation>ملاحظات</translation>
     </message>
     <message>
         <source>Icon (UUID)</source>
-        <translation type="unfinished"/>
+        <translation>الأيقونة</translation>
     </message>
     <message>
         <source>Icon (Number)</source>
-        <translation type="unfinished"/>
+        <translation>الأيقونة</translation>
     </message>
     <message>
         <source>Expiry time</source>
-        <translation type="unfinished"/>
+        <translation>تاريخ الانتهاء</translation>
     </message>
     <message>
         <source>Modification time</source>
-        <translation type="unfinished"/>
+        <translation>آخر تغيير</translation>
     </message>
     <message>
         <source>%1 (Add local modifications to new entry)</source>
-        <translation type="unfinished"/>
+        <translation>‏%1 (تنتقل نسختك إلى النسخ السابقة)</translation>
     </message>
     <message>
         <source>%1 (Add new modifications to existing entry)</source>
-        <translation type="unfinished"/>
+        <translation>‏%1 (نسختك أحدث وتبقى)</translation>
     </message>
     <message>
         <source>Explicit deletion</source>
-        <translation type="unfinished"/>
+        <translation>حُذف هناك</translation>
     </message>
     <message>
         <source>Implicit deletion (e.g. removal of parent group)</source>
-        <translation type="unfinished"/>
+        <translation>حُذف مجلده هناك</translation>
     </message>
     <message>
         <source>Adding new icon %1</source>
-        <translation type="unfinished"/>
+        <translation>أيقونة جديدة %1</translation>
     </message>
 </context>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
         <source>Create a new Qafl database…</source>
-        <translation>أنشئ قاعدة بيانات قفل جديدة…</translation>
+        <translation>أنشئ خزنة قفل جديدة…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -7583,7 +7624,7 @@ Are you sure you want to continue with this file?</source>
     <name>NewDatabaseWizardPage</name>
     <message>
         <source>WizardPage</source>
-        <translation type="unfinished"/>
+        <translation>صفحة المعالج</translation>
     </message>
     <message>
         <source>Encryption Settings</source>
@@ -7591,18 +7632,18 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Here you can adjust the database encryption settings. Don&apos;t worry, you can change them later in the database settings.</source>
-        <translation>يمكنك هنا ضبط إعدادات تعمية قاعدة البيانات. لا تقلق، يمكنك تغييرها لاحقًا في إعدادات قاعدة البيانات.</translation>
+        <translation>يمكنك هنا ضبط إعدادات تعمية الخزنة. لا تقلق، يمكنك تغييرها لاحقًا في إعدادات الخزنة.</translation>
     </message>
 </context>
 <context>
     <name>NewDatabaseWizardPageDatabaseKey</name>
     <message>
         <source>Database Credentials</source>
-        <translation>بيانات اعتماد قاعدة البيانات</translation>
+        <translation>بيانات اعتماد الخزنة</translation>
     </message>
     <message>
         <source>A set of credentials known only to you that protects your database.</source>
-        <translation>مجموعة من بيانات الاعتماد المعروفة لك فقط والتي تحمي قاعدة البيانات الخاصة بك.</translation>
+        <translation>مجموعة من بيانات الاعتماد المعروفة لك فقط والتي تحمي خزنتك.</translation>
     </message>
 </context>
 <context>
@@ -7613,18 +7654,18 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Here you can adjust the database encryption settings. Don&apos;t worry, you can change them later in the database settings.</source>
-        <translation>يمكنك هنا ضبط إعدادات تعمية قاعدة البيانات. لا تقلق، يمكنك تغييرها لاحقًا في إعدادات قاعدة البيانات.</translation>
+        <translation>يمكنك هنا ضبط إعدادات تعمية الخزنة. لا تقلق، يمكنك تغييرها لاحقًا في إعدادات الخزنة.</translation>
     </message>
 </context>
 <context>
     <name>NewDatabaseWizardPageMetaData</name>
     <message>
         <source>General Database Information</source>
-        <translation>معلومات قاعدة بيانات عامة</translation>
+        <translation>معلومات خزنة عامة</translation>
     </message>
     <message>
         <source>Please fill in the display name and an optional description for your new database:</source>
-        <translation>يُرجى ملء اسم العرض والوصف الاختياري لقاعدة بياناتك الجديدة:</translation>
+        <translation>يُرجى ملء اسم العرض والوصف الاختياري لخزنتك الجديدة:</translation>
     </message>
 </context>
 <context>
@@ -7635,18 +7676,18 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Global shortcut already registered to %1</source>
-        <translation type="unfinished"/>
+        <translation>هذه المفاتيح مخصصة لـ «%1» بالفعل</translation>
     </message>
     <message>
         <source>Could not register global shortcut</source>
-        <translation type="unfinished"/>
+        <translation>يستخدم برنامج آخر هذه المفاتيح بالفعل</translation>
     </message>
 </context>
 <context>
     <name>OpData01</name>
     <message>
         <source>Invalid OpData01, does not contain header</source>
-        <translation>OpData01 غير صالح، ولا يحتوي على ترويسة</translation>
+        <translation>‏OpData01 غير صالح، ولا يحتوي على ترويسة</translation>
     </message>
     <message>
         <source>Unable to read all IV bytes, wanted 16 but got %1</source>
@@ -7693,11 +7734,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Unable to decode masterKey: %1</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر فك ترميز المفتاح الرئيسي: %1</translation>
     </message>
     <message>
         <source>Unable to derive master key: %1</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر اشتقاق المفتاح الرئيسي: %1</translation>
     </message>
 </context>
 <context>
@@ -7744,7 +7785,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>AES-256/GCM is currently not supported</source>
-        <translation type="unfinished"/>
+        <translation>التشفير ⁦AES-256/GCM⁩ غير مدعوم حاليًا</translation>
     </message>
     <message>
         <source>Passphrase is required to decrypt this key</source>
@@ -7752,7 +7793,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Key derivation failed: %1</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر اشتقاق المفتاح: %1</translation>
     </message>
     <message>
         <source>Cipher IV is too short for MD5 kdf</source>
@@ -7760,11 +7801,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Unknown KDF: %1</source>
-        <translation>KDF غير معروف: %1</translation>
+        <translation>‏KDF غير معروف: %1</translation>
     </message>
     <message>
         <source>Failed to initialize cipher: %1</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر تجهيز التشفير: %1</translation>
     </message>
     <message>
         <source>Decryption failed: %1</source>
@@ -7776,11 +7817,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Unexpected EOF while reading key</source>
-        <translation type="unfinished"/>
+        <translation>انتهى الملف قبل اكتمال قراءة المفتاح</translation>
     </message>
     <message>
         <source>Unsupported key part</source>
-        <translation type="unfinished"/>
+        <translation>جزء من المفتاح غير مدعوم</translation>
     </message>
     <message>
         <source>Unexpected EOF while reading public key</source>
@@ -7816,18 +7857,18 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Failed to read key file: %1</source>
-        <translation type="unfinished"/>
+        <translation>تعذّرت قراءة ملف المفتاح: %1</translation>
     </message>
     <message>
         <source>Failed to read public key: %1</source>
-        <translation type="unfinished"/>
+        <translation>تعذّرت قراءة المفتاح العام: %1</translation>
     </message>
 </context>
 <context>
     <name>OpenSSHKeyGenDialog</name>
     <message>
         <source>SSH Key Generator</source>
-        <translation type="unfinished"/>
+        <translation>إنشاء مفتاح SSH</translation>
     </message>
     <message>
         <source>Type</source>
@@ -7835,7 +7876,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Bits</source>
-        <translation type="unfinished"/>
+        <translation>الحجم</translation>
     </message>
     <message>
         <source>Comment</source>
@@ -7854,7 +7895,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Export entries</source>
-        <translation>تصدير الإدخالات</translation>
+        <translation>تصدير العناصر</translation>
     </message>
     <message>
         <source>Export Selected</source>
@@ -7862,7 +7903,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Cancel</source>
-        <translation>ألغِ</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Export to folder</source>
@@ -7870,7 +7911,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Export the following passkey entries.</source>
-        <translation>تصدير إدخالات passkey التالية.</translation>
+        <translation>تصدير عناصر passkey التالية.</translation>
     </message>
 </context>
 <context>
@@ -7879,23 +7920,23 @@ Are you sure you want to continue with this file?</source>
         <source>File &quot;%1.passkey&quot; already exists.
 Do you want to overwrite it?
 </source>
-        <translation type="unfinished"/>
+        <translation>الملف «%1.passkey» موجود في ذلك المجلد بالفعل.</translation>
     </message>
     <message>
         <source>Cannot open file</source>
-        <translation>لا يمكن فتح الملف</translation>
+        <translation>لم يُحفظ مفتاح المرور</translation>
     </message>
     <message>
         <source>Cannot open file &quot;%1&quot; for writing.</source>
-        <translation>لا يمكن فتح الملف &quot;%1&quot; للكتابة.</translation>
+        <translation>لا يستطيع قفل كتابة «%1». اختر مجلدًا آخر.</translation>
     </message>
     <message>
         <source>Cannot write to file</source>
-        <translation>لا يمكن الكتابة إلى الملف</translation>
+        <translation>لم يُحفظ مفتاح المرور</translation>
     </message>
     <message>
         <source>Overwrite Existing File?</source>
-        <translation type="unfinished"/>
+        <translation>هل تستبدل الملف الموجود؟</translation>
     </message>
 </context>
 <context>
@@ -7910,11 +7951,11 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Group</source>
-        <translation>المجموعة</translation>
+        <translation>المجلد</translation>
     </message>
     <message>
         <source>Database</source>
-        <translation>قاعدة البيانات</translation>
+        <translation>الخزنة</translation>
     </message>
     <message>
         <source>Import Passkey</source>
@@ -7926,7 +7967,7 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Cancel</source>
-        <translation>ألغِ</translation>
+        <translation>إلغاء</translation>
     </message>
     <message>
         <source>Entry</source>
@@ -7934,7 +7975,7 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Create new entry</source>
-        <translation>أنشئ إدخال جديد</translation>
+        <translation>عنصر جديد</translation>
     </message>
     <message>
         <source>Relying Party: %1</source>
@@ -7942,22 +7983,22 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Import the following passkey:</source>
-        <translation type="unfinished"/>
+        <translation>مفتاح المرور الذي سيُستورد:</translation>
     </message>
     <message>
         <source>Import the following passkey to this entry:</source>
-        <translation type="unfinished"/>
+        <translation>مفتاح المرور الذي سيُضاف إلى هذا العنصر:</translation>
     </message>
     <message>
         <source>Default passkeys group (Imported Passkeys)</source>
-        <translation type="unfinished"/>
+        <translation>مفاتيح مرور مستوردة</translation>
     </message>
 </context>
 <context>
     <name>PasskeyImporter</name>
     <message>
         <source>Passkey file</source>
-        <translation type="unfinished"/>
+        <translation>ملف مفتاح مرور</translation>
     </message>
     <message>
         <source>All files</source>
@@ -7965,33 +8006,33 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Cannot open file</source>
-        <translation>لا يمكن فتح الملف</translation>
+        <translation>لم يُفتح ملف مفتاح المرور</translation>
     </message>
     <message>
         <source>Cannot open file &quot;%1&quot; for reading.</source>
-        <translation>لا يمكن فتح الملف &quot;%1&quot; للقراءة.</translation>
+        <translation>تأكد من أن «%1» لا يزال موجودًا وأن لك إذن قراءته.</translation>
     </message>
     <message>
         <source>Cannot import passkey file &quot;%1&quot;. Data is missing.</source>
-        <translation type="unfinished"/>
+        <translation>لا يوجد مفتاح مرور في «%1».</translation>
     </message>
     <message>
         <source>Cannot import passkey file &quot;%1&quot;.
 The following data is missing:
 %2</source>
-        <translation type="unfinished"/>
+        <translation>ينقص «%1» ما يلي: %2</translation>
     </message>
     <message>
         <source>Cannot import passkey file &quot;%1&quot;. Private key is missing or malformed.</source>
-        <translation type="unfinished"/>
+        <translation>الجزء السري من مفتاح المرور في «%1» مفقود أو تالف.</translation>
     </message>
     <message>
         <source>Open Passkey File</source>
-        <translation type="unfinished"/>
+        <translation>اختر ملف مفتاح المرور</translation>
     </message>
     <message>
         <source>Passkey Import Failed</source>
-        <translation type="unfinished"/>
+        <translation>هذا ليس ملف مفتاح مرور كاملًا</translation>
     </message>
 </context>
 <context>
@@ -8034,7 +8075,7 @@ The following data is missing:
     </message>
     <message>
         <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;كلمة المرور هي الطريقة الأساسية لتأمين قاعدة بياناتك.&lt;/p&gt;&lt;p&gt;كلمات المرور الجيدة طويلة وفريدة من نوعها. يمكن لـ قفل إنشاء واحد لك.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;كلمة المرور هي الطريقة الأساسية لتأمين خزنتك.&lt;/p&gt;&lt;p&gt;كلمات المرور الجيدة طويلة وفريدة من نوعها. يمكن لـ قفل إنشاء واحد لك.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -8045,7 +8086,7 @@ The following data is missing:
     <name>PasswordGeneratorWidget</name>
     <message>
         <source>Generate Password</source>
-        <translation>ولّد كلمة مرور</translation>
+        <translation>كلمة مرور جديدة</translation>
     </message>
     <message>
         <source>strength</source>
@@ -8130,7 +8171,7 @@ The following data is missing:
     </message>
     <message>
         <source>Extended ASCII</source>
-        <translation>ASCII الموسّعة</translation>
+        <translation>‏ASCII الموسّعة</translation>
     </message>
     <message>
         <source>Braces</source>
@@ -8162,7 +8203,7 @@ The following data is missing:
     </message>
     <message>
         <source>Character set to exclude from generated password</source>
-        <translation>مجموعة مِحرَفات لاستبعادها من كلمة المرور الموَلّدة</translation>
+        <translation>حروف لا تُستخدم في كلمة المرور</translation>
     </message>
     <message>
         <source>Excluded characters</source>
@@ -8178,7 +8219,7 @@ The following data is missing:
     </message>
     <message>
         <source>Pick characters from every group</source>
-        <translation>إختيار أحرف من كل مجموعة</translation>
+        <translation>استخدم حرفًا من كل نوع</translation>
     </message>
     <message>
         <source>Passphrase</source>
@@ -8210,7 +8251,7 @@ The following data is missing:
     </message>
     <message>
         <source>Close</source>
-        <translation>أغلِق</translation>
+        <translation>إغلاق</translation>
     </message>
     <message>
         <source>Esc</source>
@@ -8270,7 +8311,7 @@ The following data is missing:
     </message>
     <message>
         <source>Failed to delete wordlist</source>
-        <translation>فشل حذف قوائم الكلمات</translation>
+        <translation>لم تُزل قائمة الكلمات</translation>
     </message>
     <message>
         <source>Wordlists</source>
@@ -8286,17 +8327,16 @@ The following data is missing:
     </message>
     <message>
         <source>Overwrite Wordlist?</source>
-        <translation>كتابة القائمة الكلمات فوق القديمة؟</translation>
+        <translation>هل تستبدل قائمة الكلمات هذه؟</translation>
     </message>
     <message>
         <source>Wordlist &quot;%1&quot; already exists as a custom wordlist.
 Do you want to overwrite it?</source>
-        <translation>قائمة الكلمات &quot;%1&quot; موجودة بالفعل كقائمة كلمات مخصّصة.
-أتريد استبدالها؟</translation>
+        <translation>لديك واحدة باسم «%1» بالفعل.</translation>
     </message>
     <message>
         <source>Failed to add wordlist</source>
-        <translation>فشل إضافة قوائم الكلمات</translation>
+        <translation>لم تُضف قائمة الكلمات</translation>
     </message>
     <message>
         <source>Logograms</source>
@@ -8328,11 +8368,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Confirm Remove Wordlist</source>
-        <translation>أكِّد إزالة قائمة الكلمات</translation>
+        <translation>هل تزيل قائمة الكلمات هذه؟</translation>
     </message>
     <message>
         <source>Do you really want to remove the wordlist &quot;%1&quot;?</source>
-        <translation>أتريد حقًا إزالة قائمة الكلمات &quot;%1&quot;؟</translation>
+        <translation>ستُزال «%1». وتبقى كلمات المرور التي أنشأتها بها كما هي.</translation>
     </message>
 </context>
 <context>
@@ -8383,7 +8423,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Toggle password visibility using Control + H. Open the password generator using Control + G.</source>
-        <translation type="unfinished"/>
+        <translation>يُظهر Control + H كلمة المرور أو يخفيها. وينشئ Control + G كلمة جديدة.</translation>
     </message>
 </context>
 <context>
@@ -8398,7 +8438,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Press &amp;Tab between characters</source>
-        <translation type="unfinished"/>
+        <translation>اضغط &amp;Tab بين الحروف</translation>
     </message>
 </context>
 <context>
@@ -8409,7 +8449,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Preview: %1</source>
-        <translation type="unfinished"/>
+        <translation>%1</translation>
     </message>
     <message>
         <source>Save…</source>
@@ -8420,7 +8460,7 @@ Do you want to overwrite it?</source>
     <name>QMessageBox</name>
     <message>
         <source>Overwrite</source>
-        <translation>الكتابة فوقه</translation>
+        <translation>استبدال</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -8428,11 +8468,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Move</source>
-        <translation>تحريك</translation>
+        <translation>حذف</translation>
     </message>
     <message>
         <source>Empty</source>
-        <translation>تفريغ</translation>
+        <translation>حذف نهائي</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -8440,7 +8480,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Skip</source>
-        <translation>تخطي</translation>
+        <translation>تخطّه</translation>
     </message>
     <message>
         <source>Disable</source>
@@ -8448,26 +8488,26 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Merge</source>
-        <translation>دمج</translation>
+        <translation>ادمج الاثنين</translation>
     </message>
     <message>
         <source>Continue</source>
-        <translation>استمرار</translation>
+        <translation>متابعة</translation>
     </message>
     <message>
         <source>Continue with weak password</source>
-        <translation>تابع بكلمة مرور ضعيفة</translation>
+        <translation>استخدمها على أي حال</translation>
     </message>
 </context>
 <context>
     <name>QObject</name>
     <message>
         <source>Database not opened</source>
-        <translation>لم يتم فتح قاعدة البيانات</translation>
+        <translation>لم يتم فتح الخزنة</translation>
     </message>
     <message>
         <source>Database hash not available</source>
-        <translation>لا يتوفر هاش قاعدة البيانات</translation>
+        <translation>لا يتوفر هاش الخزنة</translation>
     </message>
     <message>
         <source>Client public key not received</source>
@@ -8519,11 +8559,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>No valid UUID provided</source>
-        <translation type="unfinished"/>
+        <translation>لم يُقدَّم UUID صالح</translation>
     </message>
     <message>
         <source>Username or password cannot contain references</source>
-        <translation type="unfinished"/>
+        <translation>لا يمكن أن يحتوي اسم المستخدم أو كلمة المرور على مراجع</translation>
     </message>
     <message>
         <source>Unknown error</source>
@@ -8535,11 +8575,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Browser Plugin Failure</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر الوصول إلى المتصفح</translation>
     </message>
     <message>
         <source>Could not save the native messaging script file for %1.</source>
-        <translation type="unfinished"/>
+        <translation>تعذّرت كتابة الملف الذي يحتاجه %1 للتواصل مع قفل.</translation>
     </message>
     <message>
         <source>Username for the entry.</source>
@@ -8559,7 +8599,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Notes for the entry.</source>
-        <translation>ملاحظات للإدخال.</translation>
+        <translation>ملاحظات للعنصر.</translation>
     </message>
     <message>
         <source>Notes</source>
@@ -8575,7 +8615,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Add a new entry to a database.</source>
-        <translation>أضِف مُدخل إلى قاعدة البيانات.</translation>
+        <translation>أضِف مُدخل إلى الخزنة.</translation>
     </message>
     <message>
         <source>Path of the entry to add.</source>
@@ -8599,11 +8639,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Successfully added entry %1.</source>
-        <translation>تمت إضافة الإدخال %1 بنجاح.</translation>
+        <translation>تمت إضافة العنصر %1 بنجاح.</translation>
     </message>
     <message>
         <source>Adds a new group to a database.</source>
-        <translation>يضيف مجموعة جديدة إلى قاعدة البيانات.</translation>
+        <translation>يضيف مجموعة جديدة إلى الخزنة.</translation>
     </message>
     <message>
         <source>Path of the group to add.</source>
@@ -8647,7 +8687,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Evaluating database entries using okon…</source>
-        <translation>تقييم إدخالات قاعدة البيانات باستخدام okon ...</translation>
+        <translation>تقييم عناصر الخزنة باستخدام okon ...</translation>
     </message>
     <message>
         <source>Failed to open HIBP file %1: %2</source>
@@ -8667,7 +8707,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Export an attachment of an entry.</source>
-        <translation>تصدير مرفق إدخال.</translation>
+        <translation>تصدير مرفق عنصر.</translation>
     </message>
     <message>
         <source>Path of the entry with the target attachment.</source>
@@ -8683,7 +8723,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Could not find entry with path %1.</source>
-        <translation>تعذر العثور على إدخال مع المسار %1.</translation>
+        <translation>تعذر العثور على عنصر مع المسار %1.</translation>
     </message>
     <message>
         <source>Could not find attachment with name %1.</source>
@@ -8699,7 +8739,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Successfully exported attachment %1 of entry %2 to %3.</source>
-        <translation>تم تصدير المرفق %1 من الإدخال %2 إلى %3 بنجاح.</translation>
+        <translation>تم تصدير المرفق %1 من العنصر %2 إلى %3 بنجاح.</translation>
     </message>
     <message>
         <source>Overwrite existing attachments.</source>
@@ -8707,11 +8747,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Imports an attachment to an entry.</source>
-        <translation>يستورد مرفق إلى إدخال.</translation>
+        <translation>يستورد مرفق إلى عنصر.</translation>
     </message>
     <message>
         <source>Path of the entry.</source>
-        <translation>مسار الإدخال.</translation>
+        <translation>مسار العنصر.</translation>
     </message>
     <message>
         <source>Name of the attachment to be added.</source>
@@ -8723,7 +8763,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Attachment %1 already exists for entry %2.</source>
-        <translation>المرفق %1 موجود بالفعل للإدخال %2.</translation>
+        <translation>المرفق %1 موجود بالفعل للعنصر %2.</translation>
     </message>
     <message>
         <source>Could not open attachment file %1.</source>
@@ -8731,11 +8771,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Successfully imported attachment %1 as %2 to entry %3.</source>
-        <translation>تم استيراد المرفق %1 كـ %2 إلى الإدخال %3 بنجاح.</translation>
+        <translation>تم استيراد المرفق %1 كـ %2 إلى العنصر %3 بنجاح.</translation>
     </message>
     <message>
         <source>Remove an attachment of an entry.</source>
-        <translation>إزالة مرفق إدخال.</translation>
+        <translation>إزالة مرفق عنصر.</translation>
     </message>
     <message>
         <source>Name of the attachment to be removed.</source>
@@ -8760,7 +8800,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Copy an entry&apos;s attribute to the clipboard.</source>
-        <translation>انسخ صفة الإدخال إلى الحافظة.</translation>
+        <translation>انسخ صفة العنصر إلى الحافظة.</translation>
     </message>
     <message>
         <source>Path of the entry to clip.</source>
@@ -8793,7 +8833,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Entry with path %1 has no TOTP set up.</source>
-        <translation>الإدخال ذو المسار %1 ليس له إعداد TOTP.</translation>
+        <translation>العنصر ذو المسار %1 ليس له إعداد TOTP.</translation>
     </message>
     <message>
         <source>ERROR: attribute %1 is ambiguous, it matches %2.</source>
@@ -8805,7 +8845,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Entry&apos;s &quot;%1&quot; attribute copied to the clipboard!</source>
-        <translation>نسخت صفة الإدخال &quot;%1&quot; إلى الحافظة!</translation>
+        <translation>نسخت صفة العنصر &quot;%1&quot; إلى الحافظة!</translation>
     </message>
     <message numerus="yes">
         <source>Clearing the clipboard in %1 second(s)...</source>
@@ -8817,7 +8857,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Close the currently opened database.</source>
-        <translation>أغلِق قاعدة البيانات المفتوحة حاليا.</translation>
+        <translation>أغلِق الخزنة المفتوحة حاليا.</translation>
     </message>
     <message>
         <source>Display this help.</source>
@@ -8829,7 +8869,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Key file of the database.</source>
-        <translation>ملف المفتاح لقاعدة البيانات.</translation>
+        <translation>ملف المفتاح للخزنة.</translation>
     </message>
     <message>
         <source>path</source>
@@ -8837,7 +8877,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Deactivate password key for the database.</source>
-        <translation>إلغاء تنشيط مفتاح كلمة المرور لقاعدة البيانات.</translation>
+        <translation>إلغاء تنشيط مفتاح كلمة المرور للخزنة.</translation>
     </message>
     <message>
         <source>Yubikey slot and optional serial used to access the database (e.g., 1:7370001).</source>
@@ -8857,11 +8897,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Path of the database.</source>
-        <translation>مسار قاعدة البيانات.</translation>
+        <translation>مسار الخزنة.</translation>
     </message>
     <message>
         <source>Target decryption time in MS for the database.</source>
-        <translation>وقت فك التعمية المستهدف بالميجا بايت لقاعدة البيانات.</translation>
+        <translation>وقت فك التعمية المستهدف بالميجا بايت للخزنة.</translation>
     </message>
     <message>
         <source>time</source>
@@ -8873,11 +8913,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Set a password for the database.</source>
-        <translation>عيّن كلمة مرور لقاعدة البيانات.</translation>
+        <translation>عيّن كلمة مرور للخزنة.</translation>
     </message>
     <message>
         <source>Create a new database.</source>
-        <translation>إنشاء قاعدة بيانات جديدة.</translation>
+        <translation>إنشاء خزنة جديدة.</translation>
     </message>
     <message>
         <source>Invalid decryption time %1.</source>
@@ -8889,7 +8929,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Failed to set database password.</source>
-        <translation>فشل في تعيين كلمة مرور قاعدة البيانات.</translation>
+        <translation>فشل في تعيين كلمة مرور الخزنة.</translation>
     </message>
     <message>
         <source>Loading the key file failed</source>
@@ -8909,7 +8949,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>error while setting database key derivation settings.</source>
-        <translation>خطأ أثناء تعيين إعدادات اشتقاق مفتاح قاعدة البيانات.</translation>
+        <translation>خطأ أثناء تعيين إعدادات اشتقاق مفتاح الخزنة.</translation>
     </message>
     <message>
         <source>File %1 already exists.</source>
@@ -8917,15 +8957,15 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Failed to save the database: %1.</source>
-        <translation>فشل حفظ قاعدة البيانات: %1.</translation>
+        <translation>فشل حفظ الخزنة: %1.</translation>
     </message>
     <message>
         <source>Successfully created new database.</source>
-        <translation>تم إنشاء قاعدة بيانات جديدة بنجاح.</translation>
+        <translation>تم إنشاء خزنة جديدة بنجاح.</translation>
     </message>
     <message>
         <source>Unset the password for the database.</source>
-        <translation>ألغِ تعيين كلمة المرور لقاعدة البيانات.</translation>
+        <translation>ألغِ تعيين كلمة المرور للخزنة.</translation>
     </message>
     <message>
         <source>Unset the key file for the database.</source>
@@ -8933,7 +8973,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Edit a database.</source>
-        <translation>حرّر قاعدة بيانات.</translation>
+        <translation>حرّر خزنة.</translation>
     </message>
     <message>
         <source>Cannot use %1 and %2 at the same time.</source>
@@ -8941,23 +8981,23 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Could not change the database key.</source>
-        <translation>تعذر تغيير مفتاح قاعدة البيانات.</translation>
+        <translation>تعذر تغيير مفتاح الخزنة.</translation>
     </message>
     <message>
         <source>Database was not modified.</source>
-        <translation>لم يتم تعديل قاعدة البيانات.</translation>
+        <translation>لم يتم تعديل الخزنة.</translation>
     </message>
     <message>
         <source>Writing the database failed: %1</source>
-        <translation>فشلت كتابة قاعدة البيانات: %1</translation>
+        <translation>فشلت كتابة الخزنة: %1</translation>
     </message>
     <message>
         <source>Successfully edited the database.</source>
-        <translation>تم تحرير قاعدة البيانات بنجاح.</translation>
+        <translation>تم تحرير الخزنة بنجاح.</translation>
     </message>
     <message>
         <source>Cannot remove password: The database does not have a password.</source>
-        <translation>لا يمكن إزالة كلمة المرور: لا تحتوي قاعدة البيانات على كلمة مرور.</translation>
+        <translation>لا يمكن إزالة كلمة المرور: لا تحتوي الخزنة على كلمة مرور.</translation>
     </message>
     <message>
         <source>Cannot remove file key: The database does not have a file key.</source>
@@ -8977,7 +9017,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Show a database&apos;s information.</source>
-        <translation>اظهار معلومات قاعدة البيانات</translation>
+        <translation>اظهار معلومات الخزنة</translation>
     </message>
     <message>
         <source>UUID: </source>
@@ -9001,11 +9041,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Recycle bin is enabled.</source>
-        <translation>سلة المهملات مُفعّلة.</translation>
+        <translation>المحذوفات مُفعّلة.</translation>
     </message>
     <message>
         <source>Recycle bin is not enabled.</source>
-        <translation>سلة المهملات غير مُفعّلة.</translation>
+        <translation>المحذوفات غير مُفعّلة.</translation>
     </message>
     <message>
         <source>Location</source>
@@ -9013,7 +9053,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Database created</source>
-        <translation>أُنشئت قاعدة البيانات</translation>
+        <translation>أُنشئت الخزنة</translation>
     </message>
     <message>
         <source>Last saved</source>
@@ -9037,7 +9077,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Number of entries</source>
-        <translation>عدد الإدخالات</translation>
+        <translation>عدد العناصر</translation>
     </message>
     <message>
         <source>Number of expired entries</source>
@@ -9065,7 +9105,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Entries excluded from reports</source>
-        <translation>الإدخالات المستبعدة من التقارير</translation>
+        <translation>العناصر المستبعدة من التقارير</translation>
     </message>
     <message>
         <source>Average password length</source>
@@ -9128,7 +9168,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Successfully edited entry %1.</source>
-        <translation>تم تعديل الإدخال %1 بنجاح.</translation>
+        <translation>تم تعديل العنصر %1 بنجاح.</translation>
     </message>
     <message>
         <source>Perform advanced analysis on the password.</source>
@@ -9248,11 +9288,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Exports the content of a database to standard output in the specified format.</source>
-        <translation>يقوم بتصدير محتوى قاعدة البيانات إلى إخراج قياسي بالتنسيق المحدد.</translation>
+        <translation>يقوم بتصدير محتوى الخزنة إلى إخراج قياسي بالتنسيق المحدد.</translation>
     </message>
     <message>
         <source>Unable to export database to XML: %1</source>
-        <translation>غير قادر على تصدير قاعدة البيانات إلى XML: ‏%1</translation>
+        <translation>غير قادر على تصدير الخزنة إلى XML: ‏%1</translation>
     </message>
     <message>
         <source>Unsupported format %1</source>
@@ -9332,11 +9372,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Path of the XML database export.</source>
-        <translation>مسار تصدير قاعدة بيانات XML.</translation>
+        <translation>مسار تصدير خزنة XML.</translation>
     </message>
     <message>
         <source>Path of the new database.</source>
-        <translation>مسار قاعدة البيانات الجديدة.</translation>
+        <translation>مسار الخزنة الجديدة.</translation>
     </message>
     <message>
         <source>Unable to import XML database: %1</source>
@@ -9382,7 +9422,7 @@ Available commands:
     </message>
     <message>
         <source>List database entries.</source>
-        <translation>إدراج مُدخلات قاعدة البيانات.</translation>
+        <translation>إدراج مُدخلات الخزنة.</translation>
     </message>
     <message>
         <source>Path of the group to list. Default is /</source>
@@ -9394,15 +9434,15 @@ Available commands:
     </message>
     <message>
         <source>Use the same credentials for both database files.</source>
-        <translation>استخدام نفس بيانات الاعتماد لكل من ملفات قاعدة البيانات.</translation>
+        <translation>استخدام نفس بيانات الاعتماد لكل من ملفات الخزنة.</translation>
     </message>
     <message>
         <source>Key file of the database to merge from.</source>
-        <translation>ملف المفتاح لقاعدة البيانات للدمج منه.</translation>
+        <translation>ملف المفتاح للخزنة للدمج منه.</translation>
     </message>
     <message>
         <source>Deactivate password key for the database to merge from.</source>
-        <translation>قم بإلغاء تنشيط مفتاح كلمة المرور لقاعدة البيانات المراد الدمج منها.</translation>
+        <translation>قم بإلغاء تنشيط مفتاح كلمة المرور للخزنة المراد الدمج منها.</translation>
     </message>
     <message>
         <source>Only print the changes detected by the merge operation.</source>
@@ -9410,7 +9450,7 @@ Available commands:
     </message>
     <message>
         <source>Yubikey slot for the second database.</source>
-        <translation>فتحة Yubikey ل قاعدة البيانات الثانية</translation>
+        <translation>فتحة Yubikey ل الخزنة الثانية</translation>
     </message>
     <message>
         <source>slot</source>
@@ -9418,11 +9458,11 @@ Available commands:
     </message>
     <message>
         <source>Merge two databases.</source>
-        <translation>دمج قاعدتي بيانات.</translation>
+        <translation>دمج خزنتي.</translation>
     </message>
     <message>
         <source>Path of the database to merge from.</source>
-        <translation>مسار قاعدة البيانات المُراد الدمج منها.</translation>
+        <translation>مسار الخزنة المُراد الدمج منها.</translation>
     </message>
     <message>
         <source>Error reading merge file:
@@ -9432,7 +9472,7 @@ Available commands:
     </message>
     <message>
         <source>Unable to save database to file : %1</source>
-        <translation>غير قادر على حفظ قاعدة البيانات في الملف : %1</translation>
+        <translation>غير قادر على حفظ الخزنة في الملف : %1</translation>
     </message>
     <message>
         <source>Successfully merged %1 into %2.</source>
@@ -9440,7 +9480,7 @@ Available commands:
     </message>
     <message>
         <source>Database was not modified by merge operation.</source>
-        <translation>لم يتم تعديل قاعدة البيانات من خلال عملية الدمج.</translation>
+        <translation>لم يتم تعديل الخزنة من خلال عملية الدمج.</translation>
     </message>
     <message>
         <source>Moves an entry to a new group.</source>
@@ -9464,11 +9504,11 @@ Available commands:
     </message>
     <message>
         <source>Successfully moved entry %1 to group %2.</source>
-        <translation>تم نقل الإدخال %1 بنجاح إلى المجموعة %2.</translation>
+        <translation>تم نقل العنصر %1 بنجاح إلى المجموعة %2.</translation>
     </message>
     <message>
         <source>Open a database.</source>
-        <translation>افتح قاعدة البيانات.</translation>
+        <translation>افتح الخزنة.</translation>
     </message>
     <message>
         <source>Path of the entry to remove.</source>
@@ -9476,7 +9516,7 @@ Available commands:
     </message>
     <message>
         <source>Unable to save database to file: %1</source>
-        <translation>غير قادر على حفظ قاعدة البيانات في الملف: %1</translation>
+        <translation>غير قادر على حفظ الخزنة في الملف: %1</translation>
     </message>
     <message>
         <source>Successfully recycled entry %1.</source>
@@ -9484,7 +9524,7 @@ Available commands:
     </message>
     <message>
         <source>Successfully deleted entry %1.</source>
-        <translation>حُذف الإدخال %1 بنجاح.</translation>
+        <translation>حُذف العنصر %1 بنجاح.</translation>
     </message>
     <message>
         <source>Path of the group to remove.</source>
@@ -9492,7 +9532,7 @@ Available commands:
     </message>
     <message>
         <source>Cannot remove root group from database.</source>
-        <translation>لا يمكن إزالة المجموعة الجذرية من قاعدة البيانات.</translation>
+        <translation>لا يمكن إزالة المجموعة الجذرية من الخزنة.</translation>
     </message>
     <message>
         <source>Successfully recycled group %1.</source>
@@ -9520,7 +9560,7 @@ Available commands:
     </message>
     <message>
         <source>Show all the attributes of the entry.</source>
-        <translation>إظهار جميع صفات الإدخال.</translation>
+        <translation>إظهار جميع صفات العنصر.</translation>
     </message>
     <message>
         <source>Show the attachments of the entry.</source>
@@ -9536,11 +9576,11 @@ Available commands:
     </message>
     <message>
         <source>Show an entry&apos;s information.</source>
-        <translation>إظهار معلومات الإدخال.</translation>
+        <translation>إظهار معلومات العنصر.</translation>
     </message>
     <message>
         <source>Name of the entry to show.</source>
-        <translation>اسم الإدخال للعرض.</translation>
+        <translation>اسم العنصر للعرض.</translation>
     </message>
     <message>
         <source>ERROR: unknown attribute %1.</source>
@@ -9556,15 +9596,15 @@ Available commands:
     </message>
     <message>
         <source>Failed to open database file %1: not found</source>
-        <translation>فشل فتح ملف قاعدة البيانات %1: غير موجود</translation>
+        <translation>فشل فتح ملف الخزنة %1: غير موجود</translation>
     </message>
     <message>
         <source>Failed to open database file %1: not a plain file</source>
-        <translation>فشل فتح ملف قاعدة البيانات %1: ليس ملفًا عاديًا</translation>
+        <translation>فشل فتح ملف الخزنة %1: ليس ملفًا عاديًا</translation>
     </message>
     <message>
         <source>Failed to open database file %1: not readable</source>
-        <translation>فشل فتح ملف قاعدة البيانات %1: غير قابل للقراءة</translation>
+        <translation>فشل فتح ملف الخزنة %1: غير قابل للقراءة</translation>
     </message>
     <message>
         <source>Enter password to unlock %1: </source>
@@ -9598,11 +9638,11 @@ Please consider generating a new key file.</source>
     </message>
     <message>
         <source>Enter password to encrypt database (optional): </source>
-        <translation>أدخل كلمة المرور لتعمية قاعدة البيانات (اختياري): </translation>
+        <translation>أدخل كلمة المرور لتعمية الخزنة (اختياري): </translation>
     </message>
     <message>
         <source>Do you want to create a database with an empty password? [y/N]: </source>
-        <translation>هل تريد إنشاء قاعدة بيانات بكلمة مرور فارغة؟ [y/N]: </translation>
+        <translation>هل تريد إنشاء خزنة بكلمة مرور فارغة؟ [y/N]: </translation>
     </message>
     <message>
         <source>Repeat password: </source>
@@ -9631,7 +9671,7 @@ Please consider generating a new key file.</source>
     </message>
     <message>
         <source>HIBP file, line %1: parse error</source>
-        <translation type="unfinished"/>
+        <translation>ملف HIBP، السطر %1: خطأ في القراءة</translation>
     </message>
     <message>
         <source>To use okon, you must provide a post-processed file (e.g. file.okon)</source>
@@ -9663,7 +9703,7 @@ Please consider generating a new key file.</source>
     </message>
     <message>
         <source>Used in %1/%2</source>
-        <translation type="unfinished"/>
+        <translation>مستخدمة في %1/%2</translation>
     </message>
     <message numerus="yes">
         <source>Password is used %1 time(s)</source>
@@ -9695,11 +9735,11 @@ Please consider generating a new key file.</source>
     </message>
     <message>
         <source>Version %1</source>
-        <translation type="unfinished"/>
+        <translation>الإصدار %1</translation>
     </message>
     <message>
         <source>Build Type: %1</source>
-        <translation type="unfinished"/>
+        <translation>نوع البناء: %1</translation>
     </message>
     <message>
         <source>Revision: %1</source>
@@ -9711,11 +9751,11 @@ Please consider generating a new key file.</source>
     </message>
     <message>
         <source>Debugging mode is disabled.</source>
-        <translation type="unfinished"/>
+        <translation>وضع التصحيح متوقف.</translation>
     </message>
     <message>
         <source>Debugging mode is enabled.</source>
-        <translation type="unfinished"/>
+        <translation>وضع التصحيح مفعّل.</translation>
     </message>
     <message>
         <source>Operating system: %1
@@ -9767,7 +9807,7 @@ Kernel: %3 %4</source>
     </message>
     <message numerus="yes">
         <source>%1 hour(s)</source>
-        <translation><numerusform>٪1 ساعة</numerusform><numerusform>ساعة</numerusform><numerusform>ساعتين</numerusform><numerusform>٪1 ساعات</numerusform><numerusform>٪1 ساعة</numerusform><numerusform>%1 ساعة/ات</numerusform></translation>
+        <translation><numerusform>٪1 ساعة</numerusform><numerusform>ساعة</numerusform><numerusform>ساعتين</numerusform><numerusform>٪1 ساعات</numerusform><numerusform>٪1 ساعة</numerusform><numerusform>‏%1 ساعة/ات</numerusform></translation>
     </message>
     <message numerus="yes">
         <source>%1 minute(s)</source>
@@ -9775,35 +9815,35 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Botan library must be at least %1, found %2.%3.%4</source>
-        <translation type="unfinished"/>
+        <translation>يجب ألا يقل إصدار مكتبة Botan عن %1، والموجود ⁦%2.%3.%4⁩</translation>
     </message>
     <message>
         <source>Cryptographic libraries:</source>
-        <translation type="unfinished"/>
+        <translation>مكتبات التشفير:</translation>
     </message>
     <message>
         <source>AES (%1 rounds)</source>
-        <translation type="unfinished"/>
+        <translation>⁦AES⁩ ‏(%1 جولة)</translation>
     </message>
     <message>
         <source>Argon2%1 (%2 rounds, %3 KB)</source>
-        <translation>Argon2%1 (%2 جولات، %3 ك.بايت)</translation>
+        <translation>‏Argon2%1 (%2 جولات، %3 ك.بايت)</translation>
     </message>
     <message>
         <source>SymmetricCipher::init: Invalid cipher mode.</source>
-        <translation type="unfinished"/>
+        <translation>⁦SymmetricCipher::init⁩: وضع تشفير غير صالح.</translation>
     </message>
     <message>
         <source>SymmetricCipher::init: Invalid IV size of %1 for %2.</source>
-        <translation type="unfinished"/>
+        <translation>⁦SymmetricCipher::init⁩: حجم IV ‏(%1) غير صالح لـ %2.</translation>
     </message>
     <message>
         <source>Cipher not initialized prior to use.</source>
-        <translation type="unfinished"/>
+        <translation>لم يُجهّز التشفير قبل استخدامه.</translation>
     </message>
     <message>
         <source>Cannot process 0 length data.</source>
-        <translation type="unfinished"/>
+        <translation>لا يمكن معالجة بيانات فارغة.</translation>
     </message>
     <message>
         <source>unknown executable (DBus address %1)</source>
@@ -9827,19 +9867,19 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>AES 256-bit</source>
-        <translation type="unfinished"/>
+        <translation>⁦AES 256-bit⁩</translation>
     </message>
     <message>
         <source>Twofish 256-bit</source>
-        <translation type="unfinished"/>
+        <translation>⁦Twofish 256-bit⁩</translation>
     </message>
     <message>
         <source>ChaCha20 256-bit</source>
-        <translation type="unfinished"/>
+        <translation>⁦ChaCha20 256-bit⁩</translation>
     </message>
     <message>
         <source>Argon2d (KDBX 4 – recommended)</source>
-        <translation>Argon2d (KDBX 4 – موصى به)</translation>
+        <translation>‏Argon2d (KDBX 4 – موصى به)</translation>
     </message>
     <message>
         <source>Argon2id (KDBX 4)</source>
@@ -9851,7 +9891,7 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>AES-KDF (KDBX 3)</source>
-        <translation type="unfinished"/>
+        <translation>⁦AES-KDF (KDBX 3)⁩</translation>
     </message>
     <message>
         <source>Existing single-instance lock file is invalid. Launching new instance.</source>
@@ -9904,7 +9944,7 @@ Kernel: %3 %4</source>
     <message numerus="yes">
         <source>%1 ms</source>
         <comment>milliseconds</comment>
-        <translation><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform></translation>
+        <translation><numerusform>‏%1 مللي ثانية</numerusform><numerusform>‏%1 مللي ثانية</numerusform><numerusform>‏%1 مللي ثانية</numerusform><numerusform>‏%1 مللي ثانية</numerusform><numerusform>‏%1 مللي ثانية</numerusform><numerusform>‏%1 مللي ثانية</numerusform></translation>
     </message>
     <message numerus="yes">
         <source>%1 s</source>
@@ -9913,15 +9953,29 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Do you really want to move entry &quot;%1&quot; to the recycle bin?</source>
-        <translation>هل تريد حقًا نقل الإدخال &quot;%1&quot; إلى سلة المهملات؟</translation>
+        <translation>ينتقل «%1» إلى المحذوفات. ويمكنك استعادته.</translation>
     </message>
     <message numerus="yes">
         <source>Do you really want to move %n entry(s) to the recycle bin?</source>
-        <translation><numerusform>هل تريد حقًا نقل %n إدخالاً إلى سلة المهملات؟</numerusform><numerusform>هل تريد حقًا نقل %n إدخالاً إلى سلة المهملات؟</numerusform><numerusform>هل تريد حقًا نقل %n إدخالاً إلى سلة المهملات؟</numerusform><numerusform>هل تريد حقًا نقل %n إدخالاً إلى سلة المهملات؟</numerusform><numerusform>هل تريد حقًا نقل %n إدخالاً إلى سلة المهملات؟</numerusform><numerusform>هل تريد حقًا نقل %n إدخالاً إلى سلة المهملات؟</numerusform></translation>
+        <translation>
+            <numerusform>تنتقل إلى المحذوفات. ويمكنك استعادتها.</numerusform>
+            <numerusform>ينتقل إلى المحذوفات. ويمكنك استعادته.</numerusform>
+            <numerusform>ينتقلان إلى المحذوفات. ويمكنك استعادتهما.</numerusform>
+            <numerusform>تنتقل إلى المحذوفات. ويمكنك استعادتها.</numerusform>
+            <numerusform>تنتقل إلى المحذوفات. ويمكنك استعادتها.</numerusform>
+            <numerusform>تنتقل إلى المحذوفات. ويمكنك استعادتها.</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Entry &quot;%1&quot; has %2 reference(s). Do you want to overwrite references with values, skip this entry, or delete anyway?</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation>
+            <numerusform>عناصر تأخذ بياناتها من «%1»: %2. انسخها إليها أولًا حتى لا تبقى فارغة.</numerusform>
+            <numerusform>عناصر تأخذ بياناتها من «%1»: %2. انسخها إليها أولًا حتى لا تبقى فارغة.</numerusform>
+            <numerusform>عناصر تأخذ بياناتها من «%1»: %2. انسخها إليها أولًا حتى لا تبقى فارغة.</numerusform>
+            <numerusform>عناصر تأخذ بياناتها من «%1»: %2. انسخها إليها أولًا حتى لا تبقى فارغة.</numerusform>
+            <numerusform>عناصر تأخذ بياناتها من «%1»: %2. انسخها إليها أولًا حتى لا تبقى فارغة.</numerusform>
+            <numerusform>عناصر تأخذ بياناتها من «%1»: %2. انسخها إليها أولًا حتى لا تبقى فارغة.</numerusform>
+        </translation>
     </message>
     <message>
         <source>User name</source>
@@ -9945,7 +9999,7 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Unsupported key file version: %1</source>
-        <translation type="unfinished"/>
+        <translation>إصدار ملف المفتاح غير مدعوم: %1</translation>
     </message>
     <message>
         <source>Checksum mismatch! Key file may be corrupt.</source>
@@ -9953,7 +10007,7 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Unexpected key file data! Key file may be corrupt.</source>
-        <translation type="unfinished"/>
+        <translation>بيانات غير متوقعة في ملف المفتاح، وقد يكون تالفًا.</translation>
     </message>
     <message>
         <source>Qafl - cross-platform password manager</source>
@@ -9961,7 +10015,7 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>filenames of the password databases to open (*.kdbx)</source>
-        <translation>أسماء ملفات قواعد بيانات كلمات المرور للفتح  (*.kdbx)</translation>
+        <translation>أسماء ملفات خزن كلمات المرور للفتح  (*.kdbx)</translation>
     </message>
     <message>
         <source>path to a custom config file</source>
@@ -9969,23 +10023,23 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>path to a custom local config file</source>
-        <translation type="unfinished"/>
+        <translation>مسار ملف إعدادات محلي مخصص</translation>
     </message>
     <message>
         <source>lock all open databases</source>
-        <translation>اقفل جميع قواعد البيانات المفتوحة</translation>
+        <translation>اقفل جميع الخزن المفتوحة</translation>
     </message>
     <message>
         <source>key file of the database</source>
-        <translation>ملف مفتاح قاعدة البيانات</translation>
+        <translation>ملف مفتاح الخزنة</translation>
     </message>
     <message>
         <source>read password of the database from stdin</source>
-        <translation>قراءة كلمة سر قاعدة البيانات من الدخل القياسي &quot;stdin&quot;</translation>
+        <translation>قراءة كلمة سر الخزنة من الدخل القياسي &quot;stdin&quot;</translation>
     </message>
     <message>
         <source>Database failed to lock.</source>
-        <translation>فشل قفل قاعدة البيانات.</translation>
+        <translation>فشل قفل الخزنة.</translation>
     </message>
     <message>
         <source>Another instance of Qafl is already running.</source>
@@ -9993,19 +10047,19 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Qafl is not running. No open database to lock</source>
-        <translation>قفل لا يعمل. لا توجد قاعدة بيانات مفتوحة لقفلها</translation>
+        <translation>قفل لا يعمل. لا توجد خزنة مفتوحة لقفلها</translation>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
-        <translation>خطأ فادح أثناء اختبار وظائف التشفير.</translation>
+        <translation>لم تنجح الأجزاء التي تقفل الخزن وتفتحها في اختبارها، لذلك لا يُفتح قفل.</translation>
     </message>
     <message>
         <source>Qafl - Error</source>
-        <translation>قفل - خطأ</translation>
+        <translation>لا يستطيع قفل أن يبدأ</translation>
     </message>
     <message>
         <source>Database password: </source>
-        <translation>كلمة مرور قاعدة البيانات: </translation>
+        <translation>كلمة مرور الخزنة: </translation>
     </message>
     <message>
         <source>Invalid Settings</source>
@@ -10019,11 +10073,11 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Failed to create Windows Hello credential.</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر إعداد Windows Hello.</translation>
     </message>
     <message>
         <source>Failed to sign challenge using Windows Hello.</source>
-        <translation type="unfinished"/>
+        <translation>لم يؤكد Windows Hello هويتك.</translation>
     </message>
     <message>
         <source>Warning: Failed to block screenshot capture on a top-level window.</source>
@@ -10035,11 +10089,11 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Invalid KDF</source>
-        <translation>KDF غير صالح</translation>
+        <translation>‏KDF غير صالح</translation>
     </message>
     <message>
         <source>Access to all entries is denied</source>
-        <translation type="unfinished"/>
+        <translation>رُفض الوصول إلى كل العناصر</translation>
     </message>
     <message>
         <source>allow screenshots and app recording (Windows/macOS)</source>
@@ -10052,15 +10106,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Databases have been locked.</source>
-        <translation>لقد قُفلت قواعد البيانات.</translation>
+        <translation>لقد قُفلت الخزن.</translation>
     </message>
     <message>
         <source>Attestation not supported</source>
-        <translation type="unfinished"/>
+        <translation>التصديق غير مدعوم</translation>
     </message>
     <message>
         <source>Credential is excluded</source>
-        <translation type="unfinished"/>
+        <translation>مفتاح المرور هذا مستبعد</translation>
     </message>
     <message>
         <source>Passkeys request canceled</source>
@@ -10068,7 +10122,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Invalid user verification</source>
-        <translation type="unfinished"/>
+        <translation>تحقق المستخدم غير صالح</translation>
     </message>
     <message>
         <source>Empty public key</source>
@@ -10084,7 +10138,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>AES initialization failed</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر تجهيز التشفير</translation>
     </message>
     <message>
         <source>AES encrypt failed</source>
@@ -10092,35 +10146,35 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Failed to store in Linux Keyring</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر الحفظ في سلسلة مفاتيح Linux</translation>
     </message>
     <message>
         <source>Polkit returned an error: %1</source>
-        <translation type="unfinished"/>
+        <translation>أعاد Polkit خطأ: %1</translation>
     </message>
     <message>
         <source>Could not locate key in keyring</source>
-        <translation type="unfinished"/>
+        <translation>لم يُعثر على المفتاح في سلسلة المفاتيح</translation>
     </message>
     <message>
         <source>Could not read key in keyring</source>
-        <translation type="unfinished"/>
+        <translation>تعذّرت قراءة المفتاح من سلسلة المفاتيح</translation>
     </message>
     <message>
         <source>AES decrypt failed</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر فك التشفير</translation>
     </message>
     <message>
         <source>No Polkit authentication agent was available</source>
-        <translation type="unfinished"/>
+        <translation>لا يوجد وكيل مصادقة Polkit متاح</translation>
     </message>
     <message>
         <source>Polkit authorization failed</source>
-        <translation type="unfinished"/>
+        <translation>لم تنجح مصادقة Polkit</translation>
     </message>
     <message>
         <source>No Quick Unlock provider is available</source>
-        <translation type="unfinished"/>
+        <translation>لا توجد طريقة فتح سريع على هذا الكمبيوتر</translation>
     </message>
     <message>
         <source>Failed to init KeePassXC crypto.</source>
@@ -10132,7 +10186,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Failed to get Windows Hello credential.</source>
-        <translation type="unfinished"/>
+        <translation>لم يعد لدى Windows Hello مفتاح لهذه الخزنة.</translation>
     </message>
     <message>
         <source>Failed to decrypt key data.</source>
@@ -10140,19 +10194,19 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Origin is empty or not allowed</source>
-        <translation type="unfinished"/>
+        <translation>المصدر فارغ أو غير مسموح</translation>
     </message>
     <message>
         <source>Effective domain is not a valid domain</source>
-        <translation type="unfinished"/>
+        <translation>النطاق غير صالح</translation>
     </message>
     <message>
         <source>Origin and RP ID do not match</source>
-        <translation type="unfinished"/>
+        <translation>لا يتطابق المصدر مع معرّف الموقع</translation>
     </message>
     <message>
         <source>No supported algorithms were provided</source>
-        <translation type="unfinished"/>
+        <translation>لم تُقدَّم خوارزميات مدعومة</translation>
     </message>
     <message>
         <source>Wait for timer to expire</source>
@@ -10164,7 +10218,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>user.id does not match the required length</source>
-        <translation type="unfinished"/>
+        <translation>طول ⁦user.id⁩ غير مطابق للمطلوب</translation>
     </message>
     <message>
         <source>Favorite</source>
@@ -10181,7 +10235,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Cannot parse file: %1 at position %2</source>
-        <translation type="unfinished"/>
+        <translation>تعذّرت قراءة الملف: %1 عند الموضع %2</translation>
     </message>
     <message>
         <source>Failed to decrypt json file: %1</source>
@@ -10189,11 +10243,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Invalid encKeyValidation field</source>
-        <translation type="unfinished"/>
+        <translation>حقل encKeyValidation غير صالح</translation>
     </message>
     <message>
         <source>Invalid cipher list within encKeyValidation field</source>
-        <translation type="unfinished"/>
+        <translation>قائمة التشفير في حقل encKeyValidation غير صالحة</translation>
     </message>
     <message>
         <source>Wrong password</source>
@@ -10209,7 +10263,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Cannot initialize cipher</source>
-        <translation type="unfinished"/>
+        <translation>تعذّر تجهيز التشفير</translation>
     </message>
     <message>
         <source>Cannot decrypt data</source>
@@ -10226,7 +10280,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Invalid 1PUX file format: Not a valid ZIP file.</source>
-        <translation type="unfinished"/>
+        <translation>هذا ليس ملف تصدير من ⁦1Password (.1pux)⁩. الملف تالف أو من نوع آخر.</translation>
     </message>
     <message>
         <source>Invalid 1PUX file format: Missing export.data</source>
@@ -10238,11 +10292,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Enter Shortcut</source>
-        <translation type="unfinished"/>
+        <translation>اختر المفاتيح</translation>
     </message>
     <message>
         <source>Action</source>
-        <translation type="unfinished"/>
+        <translation>الأمر</translation>
     </message>
     <message>
         <source>Shortcuts</source>
@@ -10250,7 +10304,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Unknown passkeys error</source>
-        <translation type="unfinished"/>
+        <translation>خطأ غير معروف في مفتاح المرور</translation>
     </message>
     <message>
         <source>Invalid KDF iterations, cannot decrypt json file</source>
@@ -10266,7 +10320,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Hardware Keys</source>
-        <translation type="unfinished"/>
+        <translation>مفاتيح الأمان</translation>
     </message>
     <message>
         <source>Passkey</source>
@@ -10274,7 +10328,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Reset Shortcuts</source>
-        <translation type="unfinished"/>
+        <translation>العودة إلى المفاتيح الافتراضية</translation>
     </message>
     <message>
         <source>Double click an action to change its shortcut</source>
@@ -10282,15 +10336,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Filter...</source>
-        <translation type="unfinished"/>
+        <translation>بحث…</translation>
     </message>
     <message>
         <source>Shortcut Conflict</source>
-        <translation type="unfinished"/>
+        <translation>هذه المفاتيح مستخدمة بالفعل</translation>
     </message>
     <message>
         <source>Shortcut %1 conflicts with &apos;%2&apos;. Overwrite shortcut?</source>
-        <translation type="unfinished"/>
+        <translation>المفاتيح ⁦%1⁩ مخصصة لـ «%2». إذا استخدمتها هنا فقد ذلك الأمر مفاتيحه.</translation>
     </message>
     <message>
         <source>Format to use when exporting. Available choices are &apos;xml&apos;, &apos;csv&apos; or &apos;html&apos;. Defaults to &apos;xml&apos;.</source>
@@ -10298,15 +10352,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>malformed string, possible unescaped delimiter</source>
-        <translation type="unfinished"/>
+        <translation>نص غير سليم، ربما ينقصه رمز هروب</translation>
     </message>
     <message>
         <source>missing closing delimiter</source>
-        <translation type="unfinished"/>
+        <translation>علامة الإغلاق مفقودة</translation>
     </message>
     <message>
         <source>%1, row: %2, column: %3</source>
-        <translation type="unfinished"/>
+        <translation>‏%1، الصف: %2، العمود: %3</translation>
     </message>
     <message>
         <source>Encrypted files are not supported.</source>
@@ -10336,7 +10390,7 @@ This option is deprecated, use --set-key-file instead.</source>
     <message>
         <source>Invalid Digits</source>
         <comment>TOTP</comment>
-        <translation type="unfinished"/>
+        <translation>عدد أرقام غير صالح</translation>
     </message>
     <message numerus="yes">
         <source>%1 character(s)</source>
@@ -10344,31 +10398,59 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Do you really want to permanently delete the entry &quot;%1&quot;?</source>
-        <translation type="unfinished"/>
+        <translation>سيُحذف «%1». لا يمكن التراجع عن هذا.</translation>
     </message>
     <message numerus="yes">
         <source>Do you really want to permanently delete %n entry(s)?</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation>
+            <numerusform>لا يمكن التراجع عن هذا.</numerusform>
+            <numerusform>لا يمكن التراجع عن هذا.</numerusform>
+            <numerusform>لا يمكن التراجع عن هذا.</numerusform>
+            <numerusform>لا يمكن التراجع عن هذا.</numerusform>
+            <numerusform>لا يمكن التراجع عن هذا.</numerusform>
+            <numerusform>لا يمكن التراجع عن هذا.</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Confirm Delete Entry(s)</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation>
+            <numerusform>هل تحذف العناصر نهائيًا؟</numerusform>
+            <numerusform>هل تحذف هذا العنصر نهائيًا؟</numerusform>
+            <numerusform>هل تحذف عنصرين نهائيًا؟</numerusform>
+            <numerusform>هل تحذف %n عناصر نهائيًا؟</numerusform>
+            <numerusform>هل تحذف %n عنصرًا نهائيًا؟</numerusform>
+            <numerusform>هل تحذف %n عنصر نهائيًا؟</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Confirm Recycle Entry(s)</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation>
+            <numerusform>هل تحذف العناصر؟</numerusform>
+            <numerusform>هل تحذف هذا العنصر؟</numerusform>
+            <numerusform>هل تحذف عنصرين؟</numerusform>
+            <numerusform>هل تحذف %n عناصر؟</numerusform>
+            <numerusform>هل تحذف %n عنصرًا؟</numerusform>
+            <numerusform>هل تحذف %n عنصر؟</numerusform>
+        </translation>
     </message>
     <message>
         <source>Confirm Delete Plugin Data</source>
-        <translation type="unfinished"/>
+        <translation>هل تزيل بيانات الإضافات؟</translation>
     </message>
     <message numerus="yes">
         <source>Delete plugin data from the selected entry(s)?</source>
-        <translation type="unfinished"><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform><numerusform></numerusform></translation>
+        <translation>
+            <numerusform>وضعتها برامج أخرى في هذه العناصر، وقد تتوقف عن العمل بدونها.</numerusform>
+            <numerusform>وضعتها برامج أخرى في هذا العنصر، وقد تتوقف عن العمل بدونها.</numerusform>
+            <numerusform>وضعتها برامج أخرى في هذين العنصرين، وقد تتوقف عن العمل بدونها.</numerusform>
+            <numerusform>وضعتها برامج أخرى في هذه العناصر، وقد تتوقف عن العمل بدونها.</numerusform>
+            <numerusform>وضعتها برامج أخرى في هذه العناصر، وقد تتوقف عن العمل بدونها.</numerusform>
+            <numerusform>وضعتها برامج أخرى في هذه العناصر، وقد تتوقف عن العمل بدونها.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Confirm Replace Entry References</source>
-        <translation type="unfinished"/>
+        <translation>عناصر أخرى تعتمد على هذا العنصر</translation>
     </message>
     <message>
         <source>Source vault file does not exist.</source>
@@ -10448,7 +10530,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Windows Hello is busy. Try again in a moment.</source>
-        <translation>Windows Hello مشغول حاليًا. حاول مجددًا بعد لحظة.</translation>
+        <translation>‏Windows Hello مشغول حاليًا. حاول مجددًا بعد لحظة.</translation>
     </message>
     <message>
         <source>Too many Windows Hello attempts. Enter your master password instead.</source>
@@ -10472,7 +10554,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Windows Hello is not available.</source>
-        <translation>Windows Hello غير متاح.</translation>
+        <translation>‏Windows Hello غير متاح.</translation>
     </message>
     <message>
         <source>Could not start Windows Hello verification.</source>
@@ -10588,46 +10670,46 @@ This option is deprecated, use --set-key-file instead.</source>
     <name>RemoteHandler</name>
     <message>
         <source>Command `%1` did not finish in time. Process was killed.</source>
-        <translation type="unfinished"/>
+        <translation>استغرق «%1» وقتًا طويلًا فتم إيقافه.</translation>
     </message>
     <message>
         <source>Failed to upload merged database. Command `%1` did not finish in time. Process was killed.</source>
-        <translation type="unfinished"/>
+        <translation>لم تُرفع الخزنة المدموجة. استغرق «%1» وقتًا طويلًا فتم إيقافه.</translation>
     </message>
     <message>
         <source>Invalid download parameters provided.</source>
-        <translation type="unfinished"/>
+        <translation>بيانات التنزيل غير صالحة.</translation>
     </message>
     <message>
         <source>Command `%1` failed to download database.</source>
-        <translation type="unfinished"/>
+        <translation>لم يُحضر «%1» الخزنة.</translation>
     </message>
     <message>
         <source>Invalid database pointer or upload parameters provided.</source>
-        <translation type="unfinished"/>
+        <translation>بيانات الرفع غير صالحة.</translation>
     </message>
     <message>
         <source>Command `%1` exited with status code: %2</source>
-        <translation type="unfinished"/>
+        <translation>توقف «%1» بالرمز %2</translation>
     </message>
     <message>
         <source>Failed to upload merged database. Command `%1` exited with status code: %2</source>
-        <translation type="unfinished"/>
+        <translation>لم تُرفع الخزنة المدموجة. توقف «%1» بالرمز %2</translation>
     </message>
 </context>
 <context>
     <name>ReportsWidgetBrowserStatistics</name>
     <message>
         <source>Double-click entries to edit.</source>
-        <translation>انقر الإدخالات نقرا مزدوجا لتحريرها.</translation>
+        <translation>انقر العناصر نقرا مزدوجا لتحريرها.</translation>
     </message>
     <message>
         <source>List of entry URLs</source>
-        <translation>قائمة عناوين URL الإدخالات</translation>
+        <translation>قائمة عناوين URL العناصر</translation>
     </message>
     <message>
         <source>Entry has no URLs set</source>
-        <translation>لم يتم تعيين عناوين URL للإدخال</translation>
+        <translation>لم يتم تعيين عناوين URL للعنصر</translation>
     </message>
     <message>
         <source>Allowed URLs</source>
@@ -10635,7 +10717,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Entry has no Browser Integration settings</source>
-        <translation type="unfinished"/>
+        <translation>لا توجد للعنصر إعدادات خاصة بالمتصفح</translation>
     </message>
     <message>
         <source>Denied URLs</source>
@@ -10647,15 +10729,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>This entry is being excluded from reports</source>
-        <translation>تم استبعاد هذا الإدخال من التقارير</translation>
+        <translation>تم استبعاد هذا العنصر من التقارير</translation>
     </message>
     <message>
         <source>Please wait, browser statistics is being calculated…</source>
-        <translation type="unfinished"/>
+        <translation>يجري جمع بيانات المتصفح…</translation>
     </message>
     <message>
         <source>No entries with a URL, or none has browser extension settings saved.</source>
-        <translation>لا توجد إدخالات تحتوي على عنوان URL، أو لم يُحفظ إعدادات امتداد المتصفح.</translation>
+        <translation>لا توجد عناصر تحتوي على عنوان URL، أو لم يُحفظ إعدادات امتداد المتصفح.</translation>
     </message>
     <message>
         <source>Title</source>
@@ -10671,11 +10753,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation>تعديل الإدخال…</translation>
+        <translation>تعديل العنصر…</translation>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
-        <translation><numerusform>حذف الإدخال…</numerusform><numerusform>حذف الإدخال…</numerusform><numerusform>حذف الإدخالان…</numerusform><numerusform>حذف الإدخالات…</numerusform><numerusform>حذف الإدخالات…</numerusform><numerusform>حذف الإدخالات…</numerusform></translation>
+        <translation><numerusform>حذف العنصر…</numerusform><numerusform>حذف العنصر…</numerusform><numerusform>حذف العنصران…</numerusform><numerusform>حذف العناصر…</numerusform><numerusform>حذف العناصر…</numerusform><numerusform>حذف العناصر…</numerusform></translation>
     </message>
     <message>
         <source>Exclude from reports</source>
@@ -10683,19 +10765,19 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Expire Entry(s)…</source>
-        <translation><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform></translation>
+        <translation><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform></translation>
     </message>
     <message>
         <source>Only show entries that have a URL</source>
-        <translation>أظهر الإدخالات التي لها عنوان URL فقط</translation>
+        <translation>أظهر العناصر التي لها عنوان URL فقط</translation>
     </message>
     <message>
         <source>Only show entries that have been explicitly allowed or denied</source>
-        <translation>أظهِر فقط الإدخالات التي تم السماح بها أو رفضها بشكل صريح</translation>
+        <translation>أظهِر فقط العناصر التي تم السماح بها أو رفضها بشكل صريح</translation>
     </message>
     <message>
         <source>Show expired entries</source>
-        <translation>أظهِر الإدخالات منتهية الصلاحية</translation>
+        <translation>أظهِر العناصر منتهية الصلاحية</translation>
     </message>
     <message>
         <source> (Expired)</source>
@@ -10703,14 +10785,14 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Delete plugin data from Entry(s)…</source>
-        <translation><numerusform>احذف بيانات الامتداد من الإدخال(ت)…</numerusform><numerusform>احذف بيانات الامتداد من الإدخال(ت)…</numerusform><numerusform>احذف بيانات الامتداد من الإدخال(ت)…</numerusform><numerusform>احذف بيانات الامتداد من الإدخال(ت)…</numerusform><numerusform>احذف بيانات الامتداد من الإدخال(ت)…</numerusform><numerusform>احذف بيانات الامتداد من الإدخال(ت)…</numerusform></translation>
+        <translation><numerusform>احذف بيانات الامتداد من العناصر…</numerusform><numerusform>احذف بيانات الامتداد من العناصر…</numerusform><numerusform>احذف بيانات الامتداد من العناصر…</numerusform><numerusform>احذف بيانات الامتداد من العناصر…</numerusform><numerusform>احذف بيانات الامتداد من العناصر…</numerusform><numerusform>احذف بيانات الامتداد من العناصر…</numerusform></translation>
     </message>
 </context>
 <context>
     <name>ReportsWidgetHealthcheck</name>
     <message>
         <source>Show expired entries</source>
-        <translation>أظهِر الإدخالات منتهية الصلاحية</translation>
+        <translation>أظهِر العناصر منتهية الصلاحية</translation>
     </message>
     <message>
         <source> (Expired)</source>
@@ -10718,7 +10800,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Hover over reason to show additional details. Double-click entries to edit.</source>
-        <translation>تحوم فوق السبب لعرض تفاصيل إضافية. قم بالنقر المزدوج على الإدخالات للتعديل.</translation>
+        <translation>تحوم فوق السبب لعرض تفاصيل إضافية. قم بالنقر المزدوج على العناصر للتعديل.</translation>
     </message>
     <message>
         <source>Bad — password must be changed</source>
@@ -10738,7 +10820,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>This entry is being excluded from reports</source>
-        <translation>تم استبعاد هذا الإدخال من التقارير</translation>
+        <translation>تم استبعاد هذا العنصر من التقارير</translation>
     </message>
     <message>
         <source>Please wait, health data is being calculated…</source>
@@ -10766,11 +10848,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation>تعديل الإدخال…</translation>
+        <translation>تعديل العنصر…</translation>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
-        <translation><numerusform>حذف الإدخال…</numerusform><numerusform>حذف الإدخال…</numerusform><numerusform>حذف الإدخالان…</numerusform><numerusform>حذف الإدخالات…</numerusform><numerusform>حذف الإدخالات…</numerusform><numerusform>حذف الإدخالات…</numerusform></translation>
+        <translation><numerusform>حذف العنصر…</numerusform><numerusform>حذف العنصر…</numerusform><numerusform>حذف العنصران…</numerusform><numerusform>حذف العناصر…</numerusform><numerusform>حذف العناصر…</numerusform><numerusform>حذف العناصر…</numerusform></translation>
     </message>
     <message>
         <source>Exclude from reports</source>
@@ -10778,18 +10860,18 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Expire Entry(s)…</source>
-        <translation><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform></translation>
+        <translation><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform></translation>
     </message>
     <message>
         <source>Show entries that have been excluded from reports</source>
-        <translation>أظهِر الإدخالات التي تم استبعادها من التقارير</translation>
+        <translation>أظهِر العناصر التي تم استبعادها من التقارير</translation>
     </message>
 </context>
 <context>
     <name>ReportsWidgetHibp</name>
     <message>
         <source>CAUTION: This report requires sending information to the Have I Been Pwned online service (https://haveibeenpwned.com). If you proceed, your database passwords will be cryptographically hashed and the first five characters of those hashes will be sent securely to this service. Your database remains secure and cannot be reconstituted from this information. However, the number of passwords you send and your IP address will be exposed to this service.</source>
-        <translation>تنبيه: يتطلب هذا التقرير إرسال معلومات إلى خدمة Have I Been Pwned عبر الإنترنت (https://haveibeenpwned.com). إذا تابعت، فسيتم تجزئة كلمات مرور قاعدة بياناتك بطريقة مُعمَّاة وسيتم إرسال الأحرف الخمسة الأولى من هذه التجزئة بشكل آمن إلى هذه الخدمة. تظل قاعدة بياناتك آمنة ولا يمكن إعادة تشكيلها من هذه المعلومات. ومع ذلك، سيتم عرض عدد كلمات المرور التي ترسلها وعنوان IP الخاص بك لهذه الخدمة.</translation>
+        <translation>تنبيه: يتطلب هذا التقرير إرسال معلومات إلى خدمة Have I Been Pwned عبر الإنترنت (https://haveibeenpwned.com). إذا تابعت، فسيتم تجزئة كلمات مرور خزنتك بطريقة مُعمَّاة وسيتم إرسال الأحرف الخمسة الأولى من هذه التجزئة بشكل آمن إلى هذه الخدمة. تظل خزنتك آمنة ولا يمكن إعادة تشكيلها من هذه المعلومات. ومع ذلك، سيتم عرض عدد كلمات المرور التي ترسلها وعنوان IP الخاص بك لهذه الخدمة.</translation>
     </message>
     <message>
         <source>Perform Online Analysis</source>
@@ -10797,7 +10879,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Also show entries that have been excluded from reports</source>
-        <translation>أظهِر أيضًا الإدخالات التي تم استبعادها من التقارير</translation>
+        <translation>أظهِر أيضًا العناصر التي تم استبعادها من التقارير</translation>
     </message>
     <message>
         <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
@@ -10825,7 +10907,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>This entry is being excluded from reports</source>
-        <translation>تم استبعاد هذا الإدخال من التقارير</translation>
+        <translation>تم استبعاد هذا العنصر من التقارير</translation>
     </message>
     <message>
         <source>once</source>
@@ -10869,11 +10951,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation>تعديل الإدخال…</translation>
+        <translation>تعديل العنصر…</translation>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
-        <translation><numerusform>حذف الإدخال…</numerusform><numerusform>حذف الإدخال…</numerusform><numerusform>حذف الإدخالان…</numerusform><numerusform>حذف الإدخالات…</numerusform><numerusform>حذف الإدخالات…</numerusform><numerusform>حذف الإدخالات…</numerusform></translation>
+        <translation><numerusform>حذف العنصر…</numerusform><numerusform>حذف العنصر…</numerusform><numerusform>حذف العنصران…</numerusform><numerusform>حذف العناصر…</numerusform><numerusform>حذف العناصر…</numerusform><numerusform>حذف العناصر…</numerusform></translation>
     </message>
     <message>
         <source>Exclude from reports</source>
@@ -10881,7 +10963,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Expire Entry(s)…</source>
-        <translation><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform><numerusform>أنهِ صلاحية الإدخال(ات)…</numerusform></translation>
+        <translation><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform><numerusform>أنهِ صلاحية العناصر…</numerusform></translation>
+    </message>
+    <message>
+        <source>Hide expired entries</source>
+        <translation>أخفِ العناصر المنتهية</translation>
     </message>
 </context>
 <context>
@@ -10896,7 +10982,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>List of entry URLs</source>
-        <translation>قائمة روابط URL الإدخالات</translation>
+        <translation>قائمة روابط URL العناصر</translation>
     </message>
     <message>
         <source>Title</source>
@@ -10916,19 +11002,19 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation>تعديل الإدخال…</translation>
+        <translation>تعديل العنصر…</translation>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
-        <translation><numerusform>حذف الإدخال…</numerusform><numerusform>حذف الإدخال…</numerusform><numerusform>حذف الإدخالان…</numerusform><numerusform>حذف الإدخالات…</numerusform><numerusform>حذف الإدخالات…</numerusform><numerusform>حذف الإدخالات…</numerusform></translation>
+        <translation><numerusform>حذف العنصر…</numerusform><numerusform>حذف العنصر…</numerusform><numerusform>حذف العنصران…</numerusform><numerusform>حذف العناصر…</numerusform><numerusform>حذف العناصر…</numerusform><numerusform>حذف العناصر…</numerusform></translation>
     </message>
     <message>
         <source>Relying Party</source>
-        <translation type="unfinished"/>
+        <translation>الموقع</translation>
     </message>
     <message>
         <source>Show expired entries</source>
-        <translation>أظهِر الإدخالات منتهية الصلاحية</translation>
+        <translation>أظهِر العناصر منتهية الصلاحية</translation>
     </message>
     <message>
         <source> (Expired)</source>
@@ -10936,15 +11022,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Export Confirmation</source>
-        <translation>تأكيد التصدير</translation>
+        <translation>هل تحفظ مفاتيح المرور كملفات؟</translation>
     </message>
     <message>
         <source>The passkey file will be vulnerable to theft and unauthorized use, if left unsecured. Are you sure you want to continue?</source>
-        <translation type="unfinished"/>
+        <translation>من لديه الملف يستطيع الدخول باسمك. احتفظ به للمدة التي تحتاجها فقط.</translation>
     </message>
     <message>
         <source>Please wait, list of entries with passkeys is being updated…</source>
-        <translation>الرجاء الانتظار، جارٍ تحديث قائمة الإدخالات التي تحتوي على passkey...</translation>
+        <translation>الرجاء الانتظار، جارٍ تحديث قائمة العناصر التي تحتوي على passkey...</translation>
     </message>
     <message>
         <source>No entries with passkeys.</source>
@@ -10967,11 +11053,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Please wait, database statistics are being calculated…</source>
-        <translation type="unfinished"/>
+        <translation>يجري جمع بيانات الخزنة…</translation>
     </message>
     <message>
         <source>Database name</source>
-        <translation>اسم قاعدة البيانات</translation>
+        <translation>اسم الخزنة</translation>
     </message>
     <message>
         <source>Description</source>
@@ -10983,7 +11069,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Database created</source>
-        <translation>أُنشئت قاعدة البيانات</translation>
+        <translation>أُنشئت الخزنة</translation>
     </message>
     <message>
         <source>Last saved</source>
@@ -11003,15 +11089,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>The database was modified, but the changes have not yet been saved to disk.</source>
-        <translation>عدلّت قاعدة البيانات، ولكن لم تُحفظ التغييرات على القرص بعد.</translation>
+        <translation>عدلّت الخزنة، ولكن لم تُحفظ التغييرات على القرص بعد.</translation>
     </message>
     <message>
         <source>Number of groups</source>
-        <translation>عدد المجموعات</translation>
+        <translation>عدد المجلدات</translation>
     </message>
     <message>
         <source>Number of entries</source>
-        <translation>عدد الإدخالات</translation>
+        <translation>عدد العناصر</translation>
     </message>
     <message>
         <source>Number of expired entries</source>
@@ -11019,7 +11105,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>The database contains entries that have expired.</source>
-        <translation>تحتوي قاعدة البيانات على إدخالات منتهية الصلاحية.</translation>
+        <translation>تحتوي الخزنة على عناصر منتهية الصلاحية.</translation>
     </message>
     <message>
         <source>Unique passwords</source>
@@ -11059,11 +11145,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Entries excluded from reports</source>
-        <translation>الإدخالات المستبعدة من التقارير</translation>
+        <translation>العناصر المستبعدة من التقارير</translation>
     </message>
     <message>
         <source>Excluding entries from reports, e. g. because they are known to have a poor password, isn&apos;t necessarily a problem but you should keep an eye on them.</source>
-        <translation>باستثناء الإدخالات من التقارير، مثال: نظرًا لأنه من المعروف أن كلمات المرور الخاصة بهم سيئة، فهذا لا يمثل مشكلة بالضرورة ولكن يجب عليك مراقبتهم.</translation>
+        <translation>باستثناء العناصر من التقارير، مثال: نظرًا لأنه من المعروف أن كلمات المرور الخاصة بهم سيئة، فهذا لا يمثل مشكلة بالضرورة ولكن يجب عليك مراقبتهم.</translation>
     </message>
     <message>
         <source>Average password length</source>
@@ -11079,7 +11165,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Entries with TOTP setup</source>
-        <translation type="unfinished"/>
+        <translation>العناصر التي لها رمز لمرة واحدة</translation>
     </message>
     <message numerus="yes">
         <source>%1 character(s)</source>
@@ -11134,11 +11220,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Failed to remove all SSH identities from agent.</source>
-        <translation type="unfinished"/>
+        <translation>تعذّرت إزالة كل مفاتيح SSH من الوكيل.</translation>
     </message>
     <message>
         <source>All SSH identities removed from agent.</source>
-        <translation type="unfinished"/>
+        <translation>أُزيلت كل مفاتيح SSH من الوكيل.</translation>
     </message>
 </context>
 <context>
@@ -11221,7 +11307,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Limit search to selected group</source>
-        <translation>حدد البحث في المجموعة المحددة</translation>
+        <translation>ابحث في المجلد المختار فقط</translation>
     </message>
     <message>
         <source>Press Enter to search</source>
@@ -11255,7 +11341,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Group</source>
-        <translation>المجموعة</translation>
+        <translation>المجلد</translation>
     </message>
     <message>
         <source>Manage</source>
@@ -11282,7 +11368,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;If enabled, any attempt to read a password must be confirmed. Otherwise, clients can read passwords without confirmation when the database is unlocked.&lt;/p&gt;&lt;p&gt;This option only covers the access to the password of an entry. Clients can always enumerate the items of exposed databases and query their attributes.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt; في حالة التفعيل، يجب تأكيد أي محاولة لقراءة كلمة المرور. وبخلاف ذلك، يمكن للعملاء قراءة كلمات المرور دون تأكيد عند إلغاء قفل قاعدة البيانات.&lt;/p&gt;&lt;p&gt; يُغطي هذا الخيار فقط الوصول إلى كلمة المرور الخاصة بالإدخال. يمكن للعملاء دائمًا تعداد عناصر قواعد البيانات المكشوفة والاستعلام عن صفاتها. enable&quot; dir=&quot;ltr&quot; contenteditable=&quot;false&quot; data-copy-tag=&quot;&quot; data-index=&quot;5&quot; data-position=&quot;2&quot; data-type=&quot;end&quot; title=&quot;&lt;/p&gt;&quot; data-tag=&quot;p&quot; data-translatable=&quot;{TX-PL-TRANSLATABLE}&quot; spellcheck=&quot;false&quot;&gt;5enable&quot; dir=&quot;ltr&quot; contenteditable=&quot;false&quot; data-copy-tag=&quot;&quot; data-index=&quot;3&quot; data-position=&quot;2&quot; data-type=&quot;end&quot; title=&quot;&lt;/body&gt;&quot; data-tag=&quot;body&quot; data-translatable=&quot;{TX-PL-TRANSLATABLE}&quot; spellcheck=&quot;false&quot;&gt;3enable&quot; dir=&quot;ltr&quot; contenteditable=&quot;false&quot; data-copy-tag=&quot;&quot; data-index=&quot;1&quot; data-position=&quot;2&quot; data-type=&quot;end&quot; title=&quot;&lt;/html&gt;&quot; data-tag=&quot;html&quot; data-translatable=&quot;{TX-PL-TRANSLATABLE}&quot; spellcheck=&quot;false&quot;&gt;1</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt; في حالة التفعيل، يجب تأكيد أي محاولة لقراءة كلمة المرور. وبخلاف ذلك، يمكن للعملاء قراءة كلمات المرور دون تأكيد عند إلغاء قفل الخزنة.&lt;/p&gt;&lt;p&gt; يُغطي هذا الخيار فقط الوصول إلى كلمة المرور الخاصة بالعنصر. يمكن للعملاء دائمًا تعداد عناصر الخزن المكشوفة والاستعلام عن صفاتها. enable&quot; dir=&quot;ltr&quot; contenteditable=&quot;false&quot; data-copy-tag=&quot;&quot; data-index=&quot;5&quot; data-position=&quot;2&quot; data-type=&quot;end&quot; title=&quot;&lt;/p&gt;&quot; data-tag=&quot;p&quot; data-translatable=&quot;{TX-PL-TRANSLATABLE}&quot; spellcheck=&quot;false&quot;&gt;5enable&quot; dir=&quot;ltr&quot; contenteditable=&quot;false&quot; data-copy-tag=&quot;&quot; data-index=&quot;3&quot; data-position=&quot;2&quot; data-type=&quot;end&quot; title=&quot;&lt;/body&gt;&quot; data-tag=&quot;body&quot; data-translatable=&quot;{TX-PL-TRANSLATABLE}&quot; spellcheck=&quot;false&quot;&gt;3enable&quot; dir=&quot;ltr&quot; contenteditable=&quot;false&quot; data-copy-tag=&quot;&quot; data-index=&quot;1&quot; data-position=&quot;2&quot; data-type=&quot;end&quot; title=&quot;&lt;/html&gt;&quot; data-tag=&quot;html&quot; data-translatable=&quot;{TX-PL-TRANSLATABLE}&quot; spellcheck=&quot;false&quot;&gt;1</translation>
     </message>
     <message>
         <source>Confirm when passwords are retrieved by clients</source>
@@ -11290,15 +11376,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Confirm when clients request entry deletion</source>
-        <translation>تأكيد عند طلب العملاء حذف إدخال</translation>
+        <translation>تأكيد عند طلب العملاء حذف عنصر</translation>
     </message>
     <message>
         <source>Prompt to unlock database before searching</source>
-        <translation>المطالبة بإلغاء قفل قاعدة البيانات قبل البحث</translation>
+        <translation>المطالبة بإلغاء قفل الخزنة قبل البحث</translation>
     </message>
     <message>
         <source>Exposed database groups:</source>
-        <translation>مجموعات قواعد البيانات المكشوفة:</translation>
+        <translation>المجلدات المكشوفة:</translation>
     </message>
     <message>
         <source>Authorization</source>
@@ -11322,7 +11408,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;This improves compatibility with certain applications which search for password without unlocking the database first.&lt;/p&gt;&lt;p&gt;But enabling this may also crash the client if the database can not be unlocked within a certain timeout. (Usually 25s, but may be a different value set in applications.) &lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;يؤدي ذلك إلى تحسين التوافق مع بعض التطبيقات التي تبحث عن كلمة المرور دون فتح قاعدة البيانات أولاً. &lt;/p&gt;&lt;p&gt; لكن تمكين هذا قد يؤدي أيضًا إلى تعطل العميل إذا تعذر إلغاء قفل قاعدة البيانات خلال مهلة معينة. (عادةً 25 ثانية، ولكن قد يتم تعيين قيمة مختلفة في التطبيقات.) &lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;يؤدي ذلك إلى تحسين التوافق مع بعض التطبيقات التي تبحث عن كلمة المرور دون فتح الخزنة أولاً. &lt;/p&gt;&lt;p&gt; لكن تمكين هذا قد يؤدي أيضًا إلى تعطل العميل إذا تعذر إلغاء قفل الخزنة خلال مهلة معينة. (عادةً 25 ثانية، ولكن قد يتم تعيين قيمة مختلفة في التطبيقات.) &lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
 </context>
 <context>
@@ -11386,6 +11472,10 @@ This option is deprecated, use --set-key-file instead.</source>
         <source>Could not write export container.</source>
         <translation>لم يتمكن من كتابة حاوية التصدير.</translation>
     </message>
+    <message>
+        <source>Unable to calculate database key</source>
+        <translation>تعذّر حساب مفتاح الخزنة</translation>
+    </message>
 </context>
 <context>
     <name>ShareImport</name>
@@ -11398,11 +11488,11 @@ This option is deprecated, use --set-key-file instead.</source>
     <name>ShareObserver</name>
     <message>
         <source>Import from %1 failed (%2)</source>
-        <translation type="unfinished"/>
+        <translation>فشل الاستيراد من %1 ‏(%2)</translation>
     </message>
     <message>
         <source>Import from %1 successful (%2)</source>
-        <translation type="unfinished"/>
+        <translation>تم الاستيراد من %1 ‏(%2)</translation>
     </message>
     <message>
         <source>Imported from %1</source>
@@ -11410,7 +11500,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Multiple import source path to %1 in %2</source>
-        <translation type="unfinished"/>
+        <translation>هناك أكثر من مصدر استيراد إلى %1 في %2</translation>
     </message>
     <message>
         <source>Conflicting export target path %1 in %2</source>
@@ -11437,7 +11527,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>All Entries</source>
-        <translation>كل الإدخالات</translation>
+        <translation>كل العناصر</translation>
     </message>
     <message>
         <source>Expired</source>
@@ -11449,7 +11539,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>TOTP Entries</source>
-        <translation>إدخالات رمز التحقق</translation>
+        <translation>العناصر التي لها رمز لمرة واحدة</translation>
     </message>
 </context>
 <context>
@@ -11464,11 +11554,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Confirm Remove Tag</source>
-        <translation>أكّد إزالة الوسم</translation>
+        <translation>هل تزيل هذا الوسم؟</translation>
     </message>
     <message>
         <source>Remove tag &quot;%1&quot; from all entries in this database?</source>
-        <translation type="unfinished"/>
+        <translation>لن يحمل أي عنصر «%1» بعد الآن. وتبقى العناصر.</translation>
     </message>
     <message>
         <source>Rename saved search…</source>
@@ -11484,15 +11574,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Remove tag</source>
-        <translation>إزالة الوسم</translation>
+        <translation>هل تزيل هذا الوسم؟</translation>
     </message>
     <message>
         <source>Name</source>
-        <translation>الاسم</translation>
+        <translation>الاسم الجديد</translation>
     </message>
     <message>
-        <source>Remove '%1' from every item in this vault?</source>
-        <translation>هل تريد إزالة «%1» من كل العناصر في هذه الخزنة؟</translation>
+        <source>Remove &apos;%1&apos; from every item in this vault?</source>
+        <translation>لن يحمل أي عنصر «%1» بعد الآن. وتبقى العناصر.</translation>
     </message>
 </context>
 <context>
@@ -11525,7 +11615,14 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message numerus="yes">
         <source>Expires in &lt;b&gt;%n&lt;/b&gt; second(s)</source>
-        <translation><numerusform>تنتهي صلاحيته في &lt;b&gt;٪n&lt;/b&gt; ثانية (ثوان)</numerusform><numerusform>تنتهي صلاحيته في &lt;b&gt;٪n&lt;/b&gt; ثانية (ثوان)</numerusform><numerusform>تنتهي صلاحيته في &lt;b&gt;٪n&lt;/b&gt; ثانية (ثوان)</numerusform><numerusform>تنتهي صلاحيته في &lt;b&gt;٪n&lt;/b&gt; ثانية (ثوان)</numerusform><numerusform>تنتهي صلاحيته في &lt;b&gt;٪n&lt;/b&gt; ثانية (ثوان)</numerusform><numerusform>تنتهي صلاحيته في &lt;b&gt;%n&lt;/b&gt; ثانية/ثواني</numerusform></translation>
+        <translation>
+            <numerusform>رمز جديد الآن</numerusform>
+            <numerusform>رمز جديد بعد &lt;b&gt;ثانية&lt;/b&gt;</numerusform>
+            <numerusform>رمز جديد بعد &lt;b&gt;ثانيتين&lt;/b&gt;</numerusform>
+            <numerusform>رمز جديد بعد &lt;b&gt;%n&lt;/b&gt; ثوانٍ</numerusform>
+            <numerusform>رمز جديد بعد &lt;b&gt;%n&lt;/b&gt; ثانية</numerusform>
+            <numerusform>رمز جديد بعد &lt;b&gt;%n&lt;/b&gt; ثانية</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -11541,11 +11638,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>There was an error creating the QR code.</source>
-        <translation>حدث خطأ أثناء إنشاء رمز QR.</translation>
+        <translation>تعذّر رسم رمز QR.</translation>
     </message>
     <message>
         <source>Closing in %1 seconds.</source>
-        <translation>يغلق في %1 ثواني.</translation>
+        <translation>يُغلق بعد %1 ث حتى لا يراه غيرك.</translation>
     </message>
 </context>
 <context>
@@ -11564,7 +11661,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Secret key field</source>
-        <translation type="unfinished"/>
+        <translation>حقل مفتاح الإعداد</translation>
     </message>
     <message>
         <source>Default settings (RFC 6238)</source>
@@ -11592,7 +11689,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Time step field</source>
-        <translation type="unfinished"/>
+        <translation>حقل مدة الرمز</translation>
     </message>
     <message>
         <source> sec</source>
@@ -11605,28 +11702,28 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source> digits</source>
-        <translation type="unfinished"/>
+        <translation> أرقام</translation>
     </message>
     <message>
         <source>Invalid TOTP Secret</source>
-        <translation>سر TOTP غير صالح</translation>
+        <translation>هذا ليس مفتاح إعداد</translation>
     </message>
     <message>
         <source>You have entered an invalid secret key. The key must be in Base32 format.
 Example: JBSWY3DPEHPK3PXP</source>
-        <translation type="unfinished"/>
+        <translation>يتكون من الحروف A إلى Z والأرقام 2 إلى 7 فقط، مثل ⁦JBSW Y3DP EHPK 3PXP⁩.</translation>
     </message>
     <message>
         <source>Confirm Remove TOTP Settings</source>
-        <translation>أكّد إزالة إعدادات TOTP</translation>
+        <translation>هل تزيل الرمز لمرة واحدة؟</translation>
     </message>
     <message>
         <source>Are you sure you want to delete TOTP settings for this entry?</source>
-        <translation>هل أنت متأكد أنك تريد حذف إعدادات TOTP لهذا الإدخال؟</translation>
+        <translation>إذا كان الموقع لا يزال يطلب رموزًا فلن تستطيع الدخول بدونه.</translation>
     </message>
     <message>
         <source>Error: secret key is invalid</source>
-        <translation type="unfinished"/>
+        <translation>خطأ: مفتاح الإعداد غير صالح</translation>
     </message>
 </context>
 <context>
@@ -11648,11 +11745,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Close</source>
-        <translation>أغلِق</translation>
+        <translation>إغلاق</translation>
     </message>
     <message>
         <source>Software Update</source>
-        <translation>تحديث البرنامج</translation>
+        <translation>التحديثات</translation>
     </message>
     <message>
         <source>An error occurred when trying to retrieve update information, please try again later.</source>
@@ -11671,15 +11768,15 @@ Example: JBSWY3DPEHPK3PXP</source>
     <name>WelcomeWidget</name>
     <message>
         <source>Start storing your passwords securely in a Qafl database</source>
-        <translation>إبدأ بتخزين كلمات مرورك بأمان في قاعدة بيانات قفل</translation>
+        <translation>إبدأ بتخزين كلمات مرورك بأمان في خزنة قفل</translation>
     </message>
     <message>
         <source>Recent databases</source>
-        <translation>قواعد البيانات المفتوحة مؤخرًا</translation>
+        <translation>الخزن المفتوحة مؤخرًا</translation>
     </message>
     <message>
         <source>Open a recent database</source>
-        <translation>افتح قاعدة بيانات حديثة</translation>
+        <translation>افتح خزنة حديثة</translation>
     </message>
     <message>
         <source>Welcome to Qafl %1</source>
@@ -11687,11 +11784,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Create Database</source>
-        <translation>أنشئ قاعدة البيانات</translation>
+        <translation>أنشئ الخزنة</translation>
     </message>
     <message>
         <source>Open Database</source>
-        <translation>افتح قاعدة بيانات</translation>
+        <translation>افتح خزنة</translation>
     </message>
     <message>
         <source>Import File</source>
@@ -11706,18 +11803,18 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Global shortcut already registered to %1</source>
-        <translation type="unfinished"/>
+        <translation>هذه المفاتيح مخصصة لـ «%1» بالفعل</translation>
     </message>
     <message>
         <source>Could not register global shortcut</source>
-        <translation type="unfinished"/>
+        <translation>يستخدم برنامج آخر هذه المفاتيح بالفعل</translation>
     </message>
 </context>
 <context>
     <name>YubiKey</name>
     <message>
         <source>Could not find hardware key with serial number %1. Please connect it to continue.</source>
-        <translation type="unfinished"/>
+        <translation>مفتاح الأمان رقم %1 غير متصل. وصّله للمتابعة.</translation>
     </message>
 </context>
 <context>
@@ -11736,11 +11833,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Challenge-Response</source>
-        <translation type="unfinished"/>
+        <translation>مفتاح الأمان</translation>
     </message>
     <message>
         <source>Add Challenge-Response</source>
-        <translation type="unfinished"/>
+        <translation>أضف مفتاح أمان</translation>
     </message>
     <message>
         <source>Change Challenge-Response</source>
@@ -11748,11 +11845,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Remove Challenge-Response</source>
-        <translation type="unfinished"/>
+        <translation>أزل مفتاح الأمان</translation>
     </message>
     <message>
         <source>Challenge-Response set, click to change or remove</source>
-        <translation type="unfinished"/>
+        <translation>مفتاح الأمان معيّن، اضغط لتغييره أو إزالته</translation>
     </message>
     <message>
         <source>Detecting hardware keys…</source>
@@ -11772,7 +11869,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Hardware keys found, but no slots are configured</source>
-        <translation type="unfinished"/>
+        <translation>يوجد مفتاح أمان، لكن لا توجد عليه خانة مُعدّة</translation>
     </message>
 </context>
 <context>
@@ -11788,7 +11885,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>(NFC) %1 [%2] - Slot %3, %4</source>
         <comment>YubiKey display fields</comment>
-        <translation type="unfinished"/>
+        <translation>⁦(NFC) %1 [%2]⁩، الخانة %3، %4</translation>
     </message>
     <message>
         <source>Press</source>
@@ -11802,11 +11899,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>The YubiKey PC/SC interface has not been initialized.</source>
-        <translation type="unfinished"/>
+        <translation>لم تُجهّز واجهة PC/SC لمفتاح الأمان.</translation>
     </message>
     <message>
         <source>Failed to complete a challenge-response, the PC/SC error code was: %1</source>
-        <translation type="unfinished"/>
+        <translation>لم يستجب مفتاح الأمان، ورمز الخطأ: %1</translation>
     </message>
 </context>
 <context>
@@ -11823,7 +11920,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>The YubiKey USB interface has not been initialized.</source>
-        <translation type="unfinished"/>
+        <translation>لم تُجهّز واجهة USB لمفتاح الأمان.</translation>
     </message>
     <message>
         <source>Could not find hardware key with serial number %1. Please plug it in to continue.</source>
@@ -11839,22 +11936,22 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Failed to complete a challenge-response, the specific error was: %1</source>
-        <translation type="unfinished"/>
+        <translation>لم يستجب مفتاح الأمان، والسبب: %1</translation>
     </message>
     <message>
         <source>%1 [%2] - Slot %3</source>
         <comment>YubiKey NEO display fields</comment>
-        <translation type="unfinished"/>
+        <translation>⁦%1 [%2]⁩، الخانة %3</translation>
     </message>
     <message>
         <source>%1 [%2] - Slot %3, %4</source>
         <comment>YubiKey display fields</comment>
-        <translation type="unfinished"/>
+        <translation>⁦%1 [%2]⁩، الخانة %3، %4</translation>
     </message>
     <message>
         <source>Unknown</source>
         <comment>Unknown hardware key name</comment>
-        <translation type="unfinished"/>
+        <translation>غير معروف</translation>
     </message>
 </context>
 <context>
@@ -11897,7 +11994,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Lock database</source>
-        <translation>قفل قاعدة البيانات</translation>
+        <translation>قفل الخزنة</translation>
     </message>
     <message>
         <source>Password generator</source>
@@ -11909,11 +12006,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Open database</source>
-        <translation>فتح قاعدة بيانات</translation>
+        <translation>فتح خزنة</translation>
     </message>
     <message>
         <source>Unlock database</source>
-        <translation>إلغاء قفل قاعدة البيانات</translation>
+        <translation>إلغاء قفل الخزنة</translation>
     </message>
     <message>
         <source>Emergency sheet…</source>
@@ -12136,7 +12233,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Lock all vaults</source>
-        <translation>قفل كل الخزنات</translation>
+        <translation>قفل كل الخزن</translation>
     </message>
     <message>
         <source>Keep window on top</source>
@@ -12391,7 +12488,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Recent vaults</source>
-        <translation>الخزنات الأخيرة</translation>
+        <translation>الخزن الأخيرة</translation>
     </message>
     <message>
         <source>More import options…</source>
@@ -12856,7 +12953,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Google Desktop OAuth requires both Client ID and Client Secret.</source>
-        <translation>يتطلب Google Desktop OAuth إدخال معرّف العميل وسر العميل معًا.</translation>
+        <translation>يتطلب Google Desktop OAuth عنصر معرّف العميل وسر العميل معًا.</translation>
     </message>
     <message>
         <source>Signed in to %1 — ready to create and sync.</source>
@@ -12886,10 +12983,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ورقة الطوارئ…</translation>
     </message>
     <message>
-        <source>A one-page summary of where your vault and its backups are, and what to do if your computer is lost. It contains no passwords.</source>
-        <translation>ملخص من صفحة واحدة يوضح مكان خزنتك ونسخها الاحتياطية، وما يجب فعله إذا فُقد حاسوبك. لا تحتوي على أي كلمات مرور.</translation>
-    </message>
-    <message>
         <source>Save as PDF…</source>
         <translation>حفظ بصيغة PDF…</translation>
     </message>
@@ -12912,14 +13005,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Vault</source>
         <translation>خزنة</translation>
-    </message>
-    <message>
-        <source>Saved to %1</source>
-        <translation>تم الحفظ في %1</translation>
-    </message>
-    <message>
-        <source>The sheet could not be saved. Check that the folder can be written to and try again.</source>
-        <translation>تعذّر حفظ الورقة. تأكد من إمكانية الكتابة في المجلد ثم حاول مرة أخرى.</translation>
     </message>
     <message>
         <source>The file could not be written.</source>
@@ -12964,10 +13049,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Backup copies are saved next to your vault, named with the pattern %1.</source>
         <translation>تُحفظ النسخ الاحتياطية بجوار خزنتك، وتُسمّى وفق النمط %1.</translation>
-    </message>
-    <message>
-        <source>Automatic backups are off. Turn them on in Settings → General.</source>
-        <translation>النسخ الاحتياطي التلقائي متوقف. فعّله من الإعدادات ← العام.</translation>
     </message>
     <message>
         <source>Other copies I keep (USB stick, cloud folder…):</source>
@@ -13026,12 +13107,24 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>احتفظ بهذه الورقة في مكان آمن. لا تحتوي على أي كلمات مرور.</translation>
     </message>
     <message>
-        <source>Automatic backups are off. Turn them on in Settings, under Backups &amp; sync.</source>
-        <translation>النسخ الاحتياطي التلقائي متوقف. شغّله من الإعدادات، في قسم النسخ الاحتياطي والمزامنة.</translation>
-    </message>
-    <message>
         <source>Automatic backups are off. Turn them on in Settings, under Backup.</source>
         <translation>النسخ الاحتياطي التلقائي متوقف. شغّله من الإعدادات، في قسم النسخ الاحتياطي.</translation>
+    </message>
+    <message>
+        <source>Where your vault and its backups are, and what to do if this computer is lost. No password is on it.</source>
+        <translation>مكان خزنتك ونسخها الاحتياطية، وما تفعله إذا فقدت هذا الكمبيوتر. لا توجد عليها أي كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>Saved. Print it, or keep it away from this computer.</source>
+        <translation>حُفظت. اطبعها، أو احتفظ بها بعيدًا عن هذا الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>The sheet could not be saved</source>
+        <translation>لم تُحفظ الورقة</translation>
+    </message>
+    <message>
+        <source>Check that the folder can be written to and try again.</source>
+        <translation>تأكد من إمكانية الكتابة في المجلد ثم حاول من جديد.</translation>
     </message>
 </context>
 <context>
@@ -13095,10 +13188,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Good</source>
         <translation>جيد</translation>
-    </message>
-    <message>
-        <source>Show items</source>
-        <translation>اعرض العناصر</translation>
     </message>
     <message>
         <source>Expired</source>
@@ -13663,6 +13752,10 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Strong</source>
         <translation>قوية</translation>
     </message>
+    <message>
+        <source>Change password</source>
+        <translation>غيّر كلمة المرور</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Shell</name>
@@ -13712,7 +13805,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Recycle bin</source>
-        <translation>سلة المحذوفات</translation>
+        <translation>المحذوفات</translation>
     </message>
     <message>
         <source>Folders</source>
@@ -13720,7 +13813,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Vaults</source>
-        <translation>الخزنات</translation>
+        <translation>الخزن</translation>
     </message>
     <message>
         <source>Switch vault (%1)</source>
@@ -13851,10 +13944,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>كلمة مرور ضعيفة</translation>
     </message>
     <message>
-        <source>Power tools</source>
-        <translation>أدوات متقدمة</translation>
-    </message>
-    <message>
         <source>Focus mode</source>
         <translation>وضع التركيز</translation>
     </message>
@@ -13883,10 +13972,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>iCloud Drive</translation>
     </message>
     <message>
-        <source>Browser &amp; passkeys</source>
-        <translation>المتصفح ومفاتيح المرور</translation>
-    </message>
-    <message>
         <source>Pinned searches</source>
         <translation>عمليات البحث المثبّتة</translation>
     </message>
@@ -13905,14 +13990,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Unpin search</source>
         <translation>إلغاء تثبيت البحث</translation>
-    </message>
-    <message>
-        <source>Connect your browser extension to autofill logins, verification codes, and passkeys from this vault.</source>
-        <translation>اربط إضافة المتصفح للتعبئة التلقائية لبيانات الدخول ورموز التحقق ومفاتيح المرور من هذه الخزنة.</translation>
-    </message>
-    <message>
-        <source>Open browser settings…</source>
-        <translation>فتح إعدادات المتصفح…</translation>
     </message>
     <message>
         <source>Sync now</source>
@@ -13940,7 +14017,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>KeePassXC Databases (*.kdbx *.old.kdbx);;All Files (*)</source>
-        <translation>قواعد بيانات KeePassXC (*.kdbx *.old.kdbx);;جميع الملفات (*)</translation>
+        <translation>خزن KeePassXC (*.kdbx *.old.kdbx);;جميع الملفات (*)</translation>
     </message>
     <message>
         <source>Help</source>
@@ -14123,7 +14200,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Save</source>
-        <translation>الحفظ</translation>
+        <translation>حفظ</translation>
     </message>
     <message>
         <source>Lock</source>
@@ -14316,7 +14393,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Recent vaults</source>
-        <translation>الخزنات الأخيرة</translation>
+        <translation>الخزن الأخيرة</translation>
     </message>
     <message>
         <source>&amp;Item</source>
@@ -14380,7 +14457,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Lock &amp;all vaults</source>
-        <translation>إقفال &amp;كل الخزنات</translation>
+        <translation>إقفال &amp;كل الخزن</translation>
     </message>
     <message>
         <source>&amp;New item…</source>
@@ -14557,17 +14634,21 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
+    <message>
+        <source>Copy</source>
+        <translation>انسخ</translation>
+    </message>
+    <message>
+        <source>Characters</source>
+        <translation>حروف</translation>
+    </message>
+    <message>
+        <source>Words</source>
+        <translation>كلمات</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::NewItem</name>
-    <message>
-        <source>What would you like to add?</source>
-        <translation>ماذا تريد أن تضيف؟</translation>
-    </message>
-    <message>
-        <source>Search for a website or a type</source>
-        <translation>ابحث عن موقع ويب أو نوع عنصر</translation>
-    </message>
     <message>
         <source>Login</source>
         <translation>تسجيل دخول</translation>
@@ -14613,10 +14694,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ترخيص برنامج</translation>
     </message>
     <message>
-        <source>Import from 1Password, Bitwarden, Chrome or a CSV file</source>
-        <translation>استيراد من 1Password أو Bitwarden أو Chrome أو ملف CSV</translation>
-    </message>
-    <message>
         <source>Login for %1</source>
         <translation>تسجيل دخول إلى %1</translation>
     </message>
@@ -14631,6 +14708,98 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>New</source>
         <translation>جديد</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>الاسم</translation>
+    </message>
+    <message>
+        <source>Website</source>
+        <translation>الموقع</translation>
+    </message>
+    <message>
+        <source>Network name</source>
+        <translation>اسم الشبكة</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>Cardholder name</source>
+        <translation>اسم حامل البطاقة</translation>
+    </message>
+    <message>
+        <source>Card number</source>
+        <translation>رقم البطاقة</translation>
+    </message>
+    <message>
+        <source>Expiry date</source>
+        <translation>تاريخ الانتهاء</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>رمز الأمان</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>كلمة المرور</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>الرمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>The key that makes the codes</source>
+        <translation>المفتاح الذي يولّد الرموز</translation>
+    </message>
+    <message>
+        <source>Your text</source>
+        <translation>النص الذي لصقته</translation>
+    </message>
+    <message>
+        <source>The rest, kept as a note</source>
+        <translation>الباقي، ويُحفظ كملاحظة</translation>
+    </message>
+    <message>
+        <source>There is no login in it, so it can be kept as a secure note.</source>
+        <translation>لا توجد فيه بيانات دخول، ويمكن حفظه كملاحظة آمنة.</translation>
+    </message>
+    <message>
+        <source>You can change all of it on the next page, before it is saved.</source>
+        <translation>يمكنك تغيير أي شيء في الصفحة التالية قبل الحفظ.</translation>
+    </message>
+    <message>
+        <source>Keep it as a note</source>
+        <translation>احفظه كملاحظة</translation>
+    </message>
+    <message>
+        <source>Make the item</source>
+        <translation>أنشئ العنصر</translation>
+    </message>
+    <message>
+        <source>Start over</source>
+        <translation>ابدأ من جديد</translation>
+    </message>
+    <message>
+        <source>Name a website, or paste a message with a login</source>
+        <translation>اكتب موقعًا، أو الصق رسالة فيها بيانات دخول</translation>
+    </message>
+    <message>
+        <source>Bring in passwords from another app</source>
+        <translation>انقل كلمات المرور من تطبيق آخر</translation>
+    </message>
+    <message>
+        <source>What are you adding?</source>
+        <translation>ماذا تضيف؟</translation>
+    </message>
+    <message>
+        <source>Keep this text?</source>
+        <translation>هل تحتفظ بهذا النص؟</translation>
+    </message>
+    <message>
+        <source>Qafl found this in your message</source>
+        <translation>هذا ما وجده قفل في رسالتك</translation>
     </message>
 </context>
 <context>
@@ -14816,10 +14985,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>شعارات المواقع</translation>
     </message>
     <message>
-        <source>Browser &amp; passkeys</source>
-        <translation>المتصفح ومفاتيح المرور</translation>
-    </message>
-    <message>
         <source>Automatic backups</source>
         <translation>النسخ الاحتياطي التلقائي</translation>
     </message>
@@ -14968,10 +15133,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>لا توجد إعدادات مطابقة</translation>
     </message>
     <message>
-        <source>Storage mode</source>
-        <translation>وضع التخزين</translation>
-    </message>
-    <message>
         <source>Cloud + Local</source>
         <translation>السحابة + الجهاز</translation>
     </message>
@@ -14993,7 +15154,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>KeePass 2 Database (*.kdbx)</source>
-        <translation>قاعدة بيانات KeePass 2 (*.kdbx)</translation>
+        <translation>خزنة KeePass 2 (*.kdbx)</translation>
     </message>
     <message>
         <source>Waiting for browser sign-in… complete authorization in your browser.</source>
@@ -15265,7 +15426,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Recent vaults</source>
-        <translation>الخزنات الأخيرة</translation>
+        <translation>الخزن الأخيرة</translation>
     </message>
     <message>
         <source>Run only one copy of Qafl</source>
@@ -15430,10 +15591,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Keys for servers, from items in your vault.</source>
         <translation>مفاتيح للخوادم من عناصر خزنتك.</translation>
-    </message>
-    <message>
-        <source>Share a folder with someone through a file.</source>
-        <translation>شارك مجلدًا مع شخص عن طريق ملف.</translation>
     </message>
     <message>
         <source>Lets other Linux apps ask Qafl for passwords.</source>
@@ -16005,7 +16162,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Remember the last vaults</source>
-        <translation>تذكّر آخر الخزائن</translation>
+        <translation>تذكّر آخر الخزن</translation>
     </message>
     <message>
         <source>They wait on the first screen, ready to open.</source>
@@ -16021,7 +16178,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>vaults</source>
-        <translation>خزائن</translation>
+        <translation>خزن</translation>
     </message>
     <message>
         <source>Reopen them at start</source>
@@ -16029,7 +16186,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>The vaults that were open last time, locked until you open them.</source>
-        <translation>الخزائن التي كانت مفتوحة آخر مرة، وتبقى مقفلة حتى تفتحها.</translation>
+        <translation>الخزن التي كانت مفتوحة آخر مرة، وتبقى مقفلة حتى تفتحها.</translation>
     </message>
     <message>
         <source>Only where the file is or which key it was, never what is in it.</source>
@@ -16385,7 +16542,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>How long the computer can wait unused before your vaults lock.</source>
-        <translation>المدة التي يبقى فيها الجهاز دون استخدام قبل قفل خزائنك.</translation>
+        <translation>المدة التي يبقى فيها الجهاز دون استخدام قبل قفل خزنك.</translation>
     </message>
     <message>
         <source>Clear the clipboard</source>
@@ -16714,10 +16871,10 @@ The file at %1 stays until you delete it yourself.</source>
     <message numerus="yes">
         <source>%n vault(s)</source>
         <translation>
-            <numerusform>لا خزائن</numerusform>
+            <numerusform>لا خزن</numerusform>
             <numerusform>خزنة واحدة</numerusform>
             <numerusform>خزنتان</numerusform>
-            <numerusform>%n خزائن</numerusform>
+            <numerusform>%n خزن</numerusform>
             <numerusform>%n خزنة</numerusform>
             <numerusform>%n خزنة</numerusform>
         </translation>
@@ -16905,6 +17062,37 @@ The file at %1 stays until you delete it yourself.</source>
         <source>Press the keys</source>
         <translation>اضغط المفاتيح</translation>
     </message>
+    <message>
+        <source>Get the extension</source>
+        <translation>تنزيل إضافة المتصفح</translation>
+    </message>
+    <message>
+        <source>For Chrome, Edge and Brave. Download it from the page of the latest release.</source>
+        <translation>لمتصفحات Chrome وEdge وBrave. نزّلها من صفحة أحدث إصدار.</translation>
+    </message>
+    <message>
+        <source>Passkeys</source>
+        <translation>مفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>Open a vault to see its passkeys.</source>
+        <translation>افتح خزنة لترى مفاتيح المرور فيها.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n saved. Copy one to a file, or bring one in.</source>
+        <translation>
+            <numerusform>لا يوجد أي مفتاح بعد.</numerusform>
+            <numerusform>مفتاح واحد محفوظ. انسخه إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+            <numerusform>مفتاحان محفوظان. انسخ أحدهما إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+            <numerusform>%n مفاتيح محفوظة. انسخ أحدها إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+            <numerusform>%n مفتاحًا محفوظًا. انسخ أحدها إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+            <numerusform>%n مفتاح محفوظ. انسخ أحدها إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>None yet. When a website offers one, Qafl can keep it for you.</source>
+        <translation>لا توجد بعد. عندما يعرض عليك موقع مفتاح مرور، يستطيع قفل حفظه لك.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Import</name>
@@ -16982,7 +17170,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>KeePass 1 database (.kdb)</source>
-        <translation>قاعدة بيانات ⁦KeePass 1 (.kdb)⁩</translation>
+        <translation>خزنة ⁦KeePass 1 (.kdb)⁩</translation>
     </message>
     <message>
         <source>Remote vault</source>
@@ -16990,7 +17178,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>Remote database (.kdbx)</source>
-        <translation>قاعدة بيانات بعيدة ⁦(.kdbx)⁩</translation>
+        <translation>خزنة بعيدة ⁦(.kdbx)⁩</translation>
     </message>
     <message>
         <source>Other app</source>
@@ -17114,7 +17302,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>Remote database help</source>
-        <translation>مساعدة قاعدة البيانات البعيدة</translation>
+        <translation>مساعدة الخزنة البعيدة</translation>
     </message>
     <message>
         <source>Command input</source>
@@ -17166,7 +17354,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>Move plaintext export file to Recycle Bin after import</source>
-        <translation>نقل ملف التصدير النصي غير المشفر إلى سلة المحذوفات بعد الاستيراد</translation>
+        <translation>نقل ملف التصدير النصي غير المشفر إلى المحذوفات بعد الاستيراد</translation>
     </message>
 </context>
 <context>
@@ -18080,7 +18268,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>%1 and %2 share a password</source>
-        <translation>%1 و%2 لهما كلمة المرور نفسها</translation>
+        <translation>‏%1 و%2 لهما كلمة المرور نفسها</translation>
     </message>
     <message>
         <source>Give each its own. One takes about a minute.</source>
@@ -18160,12 +18348,12 @@ The file at %1 stays until you delete it yourself.</source>
     <message numerus="yes">
         <source>%1 and %n more share a password</source>
         <translation>
-            <numerusform>%1 لها كلمة مرور خاصة</numerusform>
-            <numerusform>%1 وعنصر آخر لهما كلمة المرور نفسها</numerusform>
-            <numerusform>%1 وعنصران آخران لها كلمة المرور نفسها</numerusform>
-            <numerusform>%1 و%n عناصر أخرى لها كلمة المرور نفسها</numerusform>
-            <numerusform>%1 و%n عنصرًا آخر لها كلمة المرور نفسها</numerusform>
-            <numerusform>%1 و%n عنصر آخر لها كلمة المرور نفسها</numerusform>
+            <numerusform>‏%1 لها كلمة مرور خاصة</numerusform>
+            <numerusform>‏%1 وعنصر آخر لهما كلمة المرور نفسها</numerusform>
+            <numerusform>‏%1 وعنصران آخران لها كلمة المرور نفسها</numerusform>
+            <numerusform>‏%1 و%n عناصر أخرى لها كلمة المرور نفسها</numerusform>
+            <numerusform>‏%1 و%n عنصرًا آخر لها كلمة المرور نفسها</numerusform>
+            <numerusform>‏%1 و%n عنصر آخر لها كلمة المرور نفسها</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -18344,7 +18532,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>%1 · Vault settings</source>
-        <translation>%1 · إعدادات الخزنة</translation>
+        <translation>‏%1 · إعدادات الخزنة</translation>
     </message>
     <message>
         <source>Choose…</source>
@@ -18464,7 +18652,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>A small sign over the name, to tell your vaults apart.</source>
-        <translation>علامة صغيرة فوق الاسم لتميّز بين خزائنك.</translation>
+        <translation>علامة صغيرة فوق الاسم لتميّز بين خزنك.</translation>
     </message>
     <message>
         <source>Icon</source>
@@ -18484,7 +18672,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>In the recycle bin, until you empty it. Off, deleting is for good.</source>
-        <translation>في سلة المحذوفات حتى تفرغها. وعند إيقافه يكون الحذف نهائيًا.</translation>
+        <translation>في المحذوفات حتى تفرغها. وعند إيقافه يكون الحذف نهائيًا.</translation>
     </message>
     <message>
         <source>Old versions of an item</source>
@@ -19053,27 +19241,27 @@ The file at %1 stays until you delete it yourself.</source>
     <name>QaflEnrollTotp</name>
     <message>
         <source>No authenticator setup link was provided.</source>
-        <translation>لم يتم توفير رابط إعداد المصادقة الثنائية.</translation>
+        <translation>لا يوجد هنا ما يُعدّ.</translation>
     </message>
     <message>
         <source>The authenticator link exceeds the 64 KiB maximum length.</source>
-        <translation>يتجاوز رابط المصادقة الحد الأقصى المسموح به (64 كيلوبايت).</translation>
+        <translation>الرابط أطول بكثير من أن يكون رمز إعداد.</translation>
     </message>
     <message>
         <source>This link is not a valid TOTP setup code (otpauth://totp/).</source>
-        <translation>هذا الرابط ليس رمز إعداد TOTP صالحًا (otpauth://totp/).</translation>
+        <translation>هذا ليس رمز QR أو رابطًا لرمز لمرة واحدة. ستجد الصحيح في الموقع حيث تفعّل الدخول بخطوتين.</translation>
     </message>
     <message>
         <source>Only time-based codes (otpauth://totp/) are supported.</source>
-        <translation>يتم دعم الرموز المستندة إلى الوقت فقط (otpauth://totp/).</translation>
+        <translation>يستخدم هذا الموقع رموزًا تتغير مع كل استخدام. ولا يعرف قفل إلا النوع الذي يتغير مع الوقت.</translation>
     </message>
     <message>
         <source>Could not read the TOTP secret or parameters.</source>
-        <translation>تعذّر قراءة سر TOTP أو إعداداته.</translation>
+        <translation>مفتاح الإعداد بداخله تالف. اطلب واحدًا جديدًا من الموقع.</translation>
     </message>
     <message>
         <source>The authenticator secret could not generate a code.</source>
-        <translation>تعذّر توليد رمز تحقق من هذا السر.</translation>
+        <translation>مفتاح الإعداد بداخله لا ينتج رموزًا. اطلب واحدًا جديدًا من الموقع.</translation>
     </message>
     <message>
         <source>New 2FA login</source>
@@ -19087,14 +19275,6 @@ The file at %1 stays until you delete it yourself.</source>
 <context>
     <name>Qafl::EnrollTotp::Dialog</name>
     <message>
-        <source>Save one-time code</source>
-        <translation>حفظ الرمز لمرة واحدة</translation>
-    </message>
-    <message>
-        <source>Save one-time code to your vault</source>
-        <translation>حفظ الرمز لمرة واحدة في الخزنة</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>إلغاء</translation>
     </message>
@@ -19103,92 +19283,100 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>متابعة</translation>
     </message>
     <message>
-        <source>Live verification code preview</source>
-        <translation>معاينة مباشرة لرمز التحقق</translation>
-    </message>
-    <message>
         <source>Unlock a vault before saving a one-time code.</source>
         <translation>افتح خزنة أولًا قبل حفظ رمز لمرة واحدة.</translation>
-    </message>
-    <message>
-        <source>Create a new login item for this account</source>
-        <translation>إنشاء عنصر تسجيل دخول جديد لهذا الحساب</translation>
-    </message>
-    <message>
-        <source>This login already has a one-time code saved. Continuing will replace the existing secret.</source>
-        <translation>يحتوي تسجيل الدخول هذا بالفعل على رمز لمرة واحدة محفوظ. ستؤدي المتابعة إلى استبدال السر الحالي.</translation>
-    </message>
-    <message>
-        <source>(has 2FA)</source>
-        <translation>(لديه مصادقة ثنائية)</translation>
-    </message>
-    <message>
-        <source>Account: %1 (%2)</source>
-        <translation>الحساب: %1 (%2)</translation>
-    </message>
-    <message>
-        <source>Account: %1</source>
-        <translation>الحساب: %1</translation>
-    </message>
-    <message>
-        <source>Site: %1</source>
-        <translation>الموقع: %1</translation>
-    </message>
-    <message>
-        <source>Cannot save this 2FA setup code.</source>
-        <translation>يتعذّر حفظ رمز إعداد المصادقة الثنائية هذا.</translation>
-    </message>
-    <message>
-        <source>Matched login item: %1</source>
-        <translation>عنصر تسجيل الدخول المطابق: %1</translation>
-    </message>
-    <message>
-        <source>Choose which login item should store this one-time code, or create a new item.</source>
-        <translation>اختر عنصر تسجيل الدخول الذي سيُحفظ فيه الرمز لمرة واحدة، أو أنشئ عنصرًا جديدًا.</translation>
     </message>
     <message>
         <source>selected item</source>
         <translation>العنصر المحدد</translation>
     </message>
     <message>
-        <source>Replace existing one-time code on &quot;%1&quot;?</source>
-        <translation>هل تريد استبدال الرمز لمرة واحدة الحالي في &quot;%1&quot;؟</translation>
+        <source>Items</source>
+        <translation>العناصر</translation>
     </message>
     <message>
-        <source>Continue anyway</source>
-        <translation>المتابعة على أي حال</translation>
+        <source>Make a new item for it</source>
+        <translation>أنشئ له عنصرًا جديدًا</translation>
     </message>
     <message>
-        <source>Confirm the live code below to save it into a new login item &quot;%1&quot;.</source>
-        <translation>أكّد الرمز المباشر أدناه لحفظه في عنصر تسجيل دخول جديد باسم &quot;%1&quot;.</translation>
+        <source>has a one-time code</source>
+        <translation>فيه رمز لمرة واحدة</translation>
     </message>
     <message>
-        <source>Confirm the live code below to save it to &quot;%1&quot;.</source>
-        <translation>أكّد الرمز المباشر أدناه لحفظه في &quot;%1&quot;.</translation>
+        <source>The code is for %1.</source>
+        <translation>الرمز خاص بـ %1.</translation>
     </message>
     <message>
-        <source>One-time code saved.</source>
-        <translation>تم حفظ الرمز لمرة واحدة.</translation>
+        <source>The code is for %1 at %2.</source>
+        <translation>الرمز خاص بـ %1 في %2.</translation>
     </message>
     <message>
-        <source>Refreshes in %1 s</source>
-        <translation>يتجدد خلال %1 ث</translation>
+        <source>This one-time code cannot be saved</source>
+        <translation>لا يمكن حفظ هذا الرمز</translation>
     </message>
     <message>
-        <source>Site address does not match this QR code.</source>
-        <translation>عنوان الموقع لا يطابق رمز QR هذا.</translation>
+        <source>Close</source>
+        <translation>إغلاق</translation>
     </message>
     <message>
-        <source>Warning: This page (%1) does not match the issuer inside the QR code (%2). This can happen on lookalike or phishing sites. Verify the address carefully before continuing.</source>
-        <translation>تحذير: هذه الصفحة (%1) لا تطابق الجهة المُصدرة داخل رمز QR (%2). قد يحدث ذلك في المواقع المقلّدة أو التصيّد الاحتيالي. تحقق من العنوان بعناية قبل المتابعة.</translation>
+        <source>Is this the site you wanted?</source>
+        <translation>هل هذا هو الموقع الذي أردته؟</translation>
     </message>
     <message>
-        <source>(has a one-time code)</source>
-        <translation>(له رمز لمرة واحدة)</translation>
+        <source>The page is %1, the code is from %2</source>
+        <translation>الصفحة هي %1 والرمز من %2</translation>
     </message>
     <message>
-        <source>Can&apos;t save this one-time code setup.</source>
-        <translation>تعذّر حفظ إعداد الرمز لمرة واحدة هذا.</translation>
+        <source>Fake pages do this. Read the address once more before you go on.</source>
+        <translation>هذا ما تفعله الصفحات المزيفة. اقرأ العنوان مرة أخرى قبل أن تتابع.</translation>
+    </message>
+    <message>
+        <source>Stop here</source>
+        <translation>توقف هنا</translation>
+    </message>
+    <message>
+        <source>Go on</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Save this one-time code in %1?</source>
+        <translation>هل تحفظ هذا الرمز في %1؟</translation>
+    </message>
+    <message>
+        <source>Which item gets this one-time code?</source>
+        <translation>في أي عنصر تحفظ هذا الرمز؟</translation>
+    </message>
+    <message>
+        <source>It has a one-time code already</source>
+        <translation>فيه رمز لمرة واحدة بالفعل</translation>
+    </message>
+    <message>
+        <source>The new one takes its place. The old one stays in the item&apos;s old versions.</source>
+        <translation>سيحل الجديد محله، ويبقى القديم في نسخ العنصر السابقة.</translation>
+    </message>
+    <message>
+        <source>Replace it</source>
+        <translation>استبدله</translation>
+    </message>
+    <message>
+        <source>Save it in a new item, %1?</source>
+        <translation>هل تحفظه في عنصر جديد باسم %1؟</translation>
+    </message>
+    <message>
+        <source>Save it in %1?</source>
+        <translation>هل تحفظه في %1؟</translation>
+    </message>
+    <message>
+        <source>Sites often ask for the first code right away. This is it.</source>
+        <translation>كثيرًا ما تطلب المواقع أول رمز فورًا. ها هو.</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>A new one in %1 s</source>
+        <translation>رمز جديد بعد %1 ث</translation>
     </message>
 </context>
 <context>
@@ -19208,249 +19396,6 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Chinese (Traditional)</source>
         <translation>الصينية (التقليدية)</translation>
-    </message>
-</context>
-<context>
-    <name>Qafl::BrowserHub::Widget</name>
-    <message>
-        <source>Browser and passkeys</source>
-        <translation>المتصفح ومفاتيح المرور</translation>
-    </message>
-    <message>
-        <source>Connect your browser extension over an encrypted local channel to fill logins, one-time codes, and passkeys.</source>
-        <translation>اربط إضافة المتصفح عبر قناة محلية مشفّرة لتعبئة بيانات الدخول والرموز لمرة واحدة ومفاتيح المرور.</translation>
-    </message>
-    <message>
-        <source>Browser integration</source>
-        <translation>تكامل المتصفح</translation>
-    </message>
-    <message>
-        <source>Enable</source>
-        <translation>تفعيل</translation>
-    </message>
-    <message>
-        <source>Enable browser integration</source>
-        <translation>تفعيل تكامل المتصفح</translation>
-    </message>
-    <message>
-        <source>Chrome / Brave / Vivaldi</source>
-        <translation>Chrome / Brave / Vivaldi</translation>
-    </message>
-    <message>
-        <source>Microsoft Edge</source>
-        <translation>Microsoft Edge</translation>
-    </message>
-    <message>
-        <source>Firefox / Tor</source>
-        <translation>Firefox / Tor</translation>
-    </message>
-    <message>
-        <source>Chromium</source>
-        <translation>Chromium</translation>
-    </message>
-    <message>
-        <source>Chrome</source>
-        <translation>Chrome</translation>
-    </message>
-    <message>
-        <source>Edge</source>
-        <translation>Edge</translation>
-    </message>
-    <message>
-        <source>Firefox</source>
-        <translation>Firefox</translation>
-    </message>
-    <message>
-        <source>Brave</source>
-        <translation>Brave</translation>
-    </message>
-    <message>
-        <source>Vivaldi</source>
-        <translation>Vivaldi</translation>
-    </message>
-    <message>
-        <source>Browser settings…</source>
-        <translation>إعدادات المتصفح…</translation>
-    </message>
-    <message>
-        <source>2FA QR code setup</source>
-        <translation>إعداد رمز QR للمصادقة الثنائية</translation>
-    </message>
-    <message>
-        <source>Enroll a time-based 2FA authenticator code directly from any QR code on your screen, clipboard, or image file — completely offline.</source>
-        <translation>أضف رمز مصادقة ثنائية مؤقتًا مباشرةً من أي رمز QR على شاشتك أو في الحافظة أو من ملف صورة — بالكامل دون اتصال بالإنترنت.</translation>
-    </message>
-    <message>
-        <source>Scan QR from screen</source>
-        <translation>مسح رمز QR من الشاشة</translation>
-    </message>
-    <message>
-        <source>Read QR from clipboard</source>
-        <translation>قراءة رمز QR من الحافظة</translation>
-    </message>
-    <message>
-        <source>Import QR image…</source>
-        <translation>استيراد صورة رمز QR…</translation>
-    </message>
-    <message>
-        <source>Paste otpauth:// link or Base32 setup key…</source>
-        <translation>الصق رابط otpauth:// أو مفتاح إعداد Base32…</translation>
-    </message>
-    <message>
-        <source>Set up code</source>
-        <translation>إعداد الرمز</translation>
-    </message>
-    <message>
-        <source>Fill logins and usernames on matching websites</source>
-        <translation>تعبئة بيانات الدخول وأسماء المستخدمين في المواقع المطابقة</translation>
-    </message>
-    <message>
-        <source>Fill one-time codes</source>
-        <translation>تعبئة الرموز لمرة واحدة</translation>
-    </message>
-    <message>
-        <source>Create and sign in with WebAuthn passkeys</source>
-        <translation>إنشاء مفاتيح مرور WebAuthn وتسجيل الدخول بها</translation>
-    </message>
-    <message>
-        <source>Save new or updated logins from your browser</source>
-        <translation>حفظ بيانات الدخول الجديدة أو المحدّثة من المتصفح</translation>
-    </message>
-    <message>
-        <source>Passkeys in this vault</source>
-        <translation>مفاتيح المرور في هذه الخزنة</translation>
-    </message>
-    <message>
-        <source>Import passkey…</source>
-        <translation>استيراد مفتاح مرور…</translation>
-    </message>
-    <message>
-        <source>No passkeys saved in this vault yet. When a website offers to create a passkey, Qafl can store and sync it inside your .kdbx vault.</source>
-        <translation>لا توجد مفاتيح مرور محفوظة في هذه الخزنة بعد. عندما يعرض عليك موقع إنشاء مفتاح مرور، يمكن لقفل حفظه ومزامنته داخل خزنة .kdbx.</translation>
-    </message>
-    <message>
-        <source>Privacy and security boundaries</source>
-        <translation>حدود الخصوصية والأمان</translation>
-    </message>
-    <message>
-        <source>Browser traffic stays strictly local over an encrypted native messaging channel (X25519 + XSalsa20-Poly1305).</source>
-        <translation>تبقى اتصالات المتصفح محلية بالكامل عبر قناة مراسلة أصلية مشفّرة (X25519 + XSalsa20-Poly1305).</translation>
-    </message>
-    <message>
-        <source>QR screen snips and clipboard images are decoded locally in memory and wiped immediately without touching disk.</source>
-        <translation>تُفك شيفرة لقطات رموز QR وصور الحافظة محليًا في الذاكرة وتُمحى فورًا دون كتابتها على القرص.</translation>
-    </message>
-    <message>
-        <source>Passkeys and passwords are only offered to the exact website domain or Relying Party they belong to.</source>
-        <translation>لا تُعرض مفاتيح المرور وكلمات المرور إلا لنطاق الموقع أو الجهة المعتمدة المطابقة تمامًا.</translation>
-    </message>
-    <message>
-        <source>When your vault is locked, browser extensions cannot read entries, codes, or passkeys.</source>
-        <translation>عندما تكون خزنتك مقفلة، لا تستطيع إضافات المتصفح قراءة أي عناصر أو رموز أو مفاتيح مرور.</translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation>متوقف</translation>
-    </message>
-    <message>
-        <source>Turn on browser integration to connect the KeePassXC-Browser extension.</source>
-        <translation>فعّل تكامل المتصفح لربط إضافة KeePassXC-Browser.</translation>
-    </message>
-    <message>
-        <source>Proxy missing</source>
-        <translation>الوسيط مفقود</translation>
-    </message>
-    <message>
-        <source>Native messaging helper (%1) was not found. Check Browser settings.</source>
-        <translation>لم يُعثر على مساعد المراسلة الأصلي (%1). راجع إعدادات المتصفح.</translation>
-    </message>
-    <message>
-        <source>Connected (%1)</source>
-        <translation>متصل (%1)</translation>
-    </message>
-    <message>
-        <source>An active browser extension is connected.</source>
-        <translation>توجد إضافة متصفح نشطة متصلة حاليًا.</translation>
-    </message>
-    <message>
-        <source>Active connection · Enabled for %1.</source>
-        <translation>اتصال نشط · مفعّل لـ %1.</translation>
-    </message>
-    <message>
-        <source>Ready</source>
-        <translation>جاهز</translation>
-    </message>
-    <message>
-        <source>Select one or more browsers below, then install the KeePassXC-Browser extension.</source>
-        <translation>اختر متصفحًا واحدًا أو أكثر أدناه، ثم ثبّت إضافة KeePassXC-Browser.</translation>
-    </message>
-    <message>
-        <source>Listening for connections · Enabled for %1.</source>
-        <translation>بانتظار الاتصالات · مفعّل لـ %1.</translation>
-    </message>
-    <message>
-        <source>No browser extensions paired with this vault yet.</source>
-        <translation>لا توجد إضافات متصفح مقترنة بهذه الخزنة بعد.</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n browser connection(s) paired with this vault.</source>
-        <translation><numerusform>لا توجد اتصالات متصفح مقترنة بهذه الخزنة.</numerusform><numerusform>اتصال متصفح واحد مقترن بهذه الخزنة.</numerusform><numerusform>اتصالا متصفح مقترنان بهذه الخزنة.</numerusform><numerusform>%n اتصالات متصفح مقترنة بهذه الخزنة.</numerusform><numerusform>%n اتصال متصفح مقترن بهذه الخزنة.</numerusform><numerusform>%n اتصال متصفح مقترن بهذه الخزنة.</numerusform></translation>
-    </message>
-    <message>
-        <source>Untitled passkey</source>
-        <translation>مفتاح مرور بلا عنوان</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>فتح</translation>
-    </message>
-    <message>
-        <source>Offline QR decoding is not available in this build.</source>
-        <translation>فك ترميز رموز QR دون اتصال غير متاح في هذا الإصدار.</translation>
-    </message>
-    <message>
-        <source>Paste an otpauth:// link or Base32 setup key first.</source>
-        <translation>الصق رابط otpauth:// أو مفتاح إعداد Base32 أولًا.</translation>
-    </message>
-    <message>
-        <source>That text is not a valid otpauth:// link or Base32 secret key.</source>
-        <translation>هذا النص ليس رابط otpauth:// أو مفتاحًا سريًا بصيغة Base32 صالحًا.</translation>
-    </message>
-    <message>
-        <source>One-time code saved to your vault.</source>
-        <translation>تم حفظ الرمز لمرة واحدة في خزنتك.</translation>
-    </message>
-    <message>
-        <source>Chrome / Brave / Vivaldi / Opera</source>
-        <translation>Chrome / Brave / Vivaldi / Opera</translation>
-    </message>
-    <message>
-        <source>Qafl Browser extension</source>
-        <translation>إضافة متصفح قفل (Qafl Browser)</translation>
-    </message>
-    <message>
-        <source>Install Qafl Browser for Chrome, Edge, Brave, Opera, Vivaldi, or Arc (load unpacked from the release package in chrome://extensions). KeePassXC-Browser also remains supported.</source>
-        <translation>ثبّت إضافة Qafl Browser لمتصفحات Chrome وEdge وBrave وOpera وVivaldi وArc (اختر «تحميل إضافة غير محزّمة» من حزمة الإصدار في chrome://extensions). تبقى إضافة KeePassXC-Browser مدعومة أيضًا.</translation>
-    </message>
-    <message>
-        <source>Get Qafl Browser…</source>
-        <translation>الحصول على Qafl Browser…</translation>
-    </message>
-    <message>
-        <source>Get Qafl Browser</source>
-        <translation>الحصول على Qafl Browser</translation>
-    </message>
-    <message>
-        <source>Open the latest Qafl release page to download the Qafl Browser extension.</source>
-        <translation>فتح صفحة أحدث إصدار لقفل لتنزيل إضافة Qafl Browser.</translation>
-    </message>
-    <message>
-        <source>One-time code from a QR code</source>
-        <translation>رمز لمرة واحدة من رمز QR</translation>
-    </message>
-    <message>
-        <source>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</source>
-        <translation>أضف رمزًا لمرة واحدة من أي رمز QR على شاشتك أو في الحافظة أو في ملف صورة. لا يغادر أي شيء جهازك.</translation>
     </message>
 </context>
 <context>
@@ -19624,7 +19569,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>%1 · Cloud only</source>
-        <translation>%1 · السحابة فقط</translation>
+        <translation>‏%1 · السحابة فقط</translation>
     </message>
 </context>
 <context>
@@ -19980,7 +19925,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>%1 · Cloud only</source>
-        <translation>%1 · السحابة فقط</translation>
+        <translation>‏%1 · السحابة فقط</translation>
     </message>
     <message>
         <source>%1 · %2</source>
@@ -19995,7 +19940,7 @@ The file at %1 stays until you delete it yourself.</source>
     <name>Qafl::Cloud::ICloudProvider</name>
     <message>
         <source>Listing remote vaults is not supported by this provider.</source>
-        <translation>عرض قائمة الخزنات البعيدة غير مدعوم لدى هذا المزوّد.</translation>
+        <translation>عرض قائمة الخزن البعيدة غير مدعوم لدى هذا المزوّد.</translation>
     </message>
 </context>
 <context>
@@ -20025,16 +19970,8 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>فتح خزنة من السحابة</translation>
     </message>
     <message>
-        <source>Browse encrypted .kdbx vaults stored in your cloud provider and open one directly in Qafl.</source>
-        <translation>تصفّح خزنات .kdbx المشفّرة المحفوظة لدى مزوّد السحابة وافتح إحداها مباشرة في قفل.</translation>
-    </message>
-    <message>
         <source>Cloud provider</source>
         <translation>مزوّد السحابة</translation>
-    </message>
-    <message>
-        <source>Choose which cloud provider holds your encrypted .kdbx vault.</source>
-        <translation>اختر مزوّد السحابة الذي يحتوي على خزنة .kdbx المشفّرة.</translation>
     </message>
     <message>
         <source>Google Drive</source>
@@ -20065,10 +20002,6 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>تسجيل الدخول عبر المتصفح</translation>
     </message>
     <message>
-        <source>Sign in through your default browser using OAuth 2.0 + PKCE.</source>
-        <translation>سجّل الدخول عبر متصفحك الافتراضي باستخدام OAuth 2.0 + PKCE.</translation>
-    </message>
-    <message>
         <source>Cancel sign-in</source>
         <translation>إلغاء تسجيل الدخول</translation>
     </message>
@@ -20079,10 +20012,6 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Use custom OAuth app</source>
         <translation>استخدام تطبيق OAuth مخصّص</translation>
-    </message>
-    <message>
-        <source>Enter a custom OAuth Desktop Client ID and Client Secret.</source>
-        <translation>أدخل معرّف العميل والسر المخصّصين لتطبيق OAuth لسطح المكتب.</translation>
     </message>
     <message>
         <source>Custom OAuth Desktop Client ID (optional if built in)</source>
@@ -20105,10 +20034,6 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>رابط مجلد WebDAV</translation>
     </message>
     <message>
-        <source>Enter the HTTPS URL of the WebDAV or Nextcloud folder containing your .kdbx vaults.</source>
-        <translation>أدخل رابط HTTPS لمجلد WebDAV أو Nextcloud الذي يحتوي على خزنات .kdbx.</translation>
-    </message>
-    <message>
         <source>Username</source>
         <translation>اسم المستخدم</translation>
     </message>
@@ -20125,60 +20050,12 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>كلمة مرور تطبيق WebDAV، تُحفظ مشفّرة عبر Windows DPAPI.</translation>
     </message>
     <message>
-        <source>List vaults</source>
-        <translation>عرض الخزنات</translation>
-    </message>
-    <message>
-        <source>Connect to the WebDAV server and list available .kdbx vaults.</source>
-        <translation>الاتصال بخادم WebDAV وعرض خزنات .kdbx المتاحة.</translation>
-    </message>
-    <message>
-        <source>Choose a detected cloud-synced folder to scan for .kdbx vaults.</source>
-        <translation>اختر مجلدًا متزامنًا مكتشفًا للبحث فيه عن خزنات .kdbx.</translation>
-    </message>
-    <message>
-        <source>Browse folder…</source>
-        <translation>استعراض مجلد…</translation>
-    </message>
-    <message>
-        <source>Browse folder</source>
-        <translation>استعراض مجلد</translation>
-    </message>
-    <message>
-        <source>Pick any local synced folder to scan for .kdbx vaults.</source>
-        <translation>اختر أي مجلد محلي متزامن للبحث فيه عن خزنات .kdbx.</translation>
-    </message>
-    <message>
-        <source>Encrypted vaults</source>
-        <translation>الخزنات المشفّرة</translation>
-    </message>
-    <message>
         <source>Refresh</source>
         <translation>تحديث</translation>
     </message>
     <message>
-        <source>Refresh vault list</source>
-        <translation>تحديث قائمة الخزنات</translation>
-    </message>
-    <message>
-        <source>Reload the list of .kdbx vaults from the selected cloud provider.</source>
-        <translation>إعادة تحميل قائمة خزنات .kdbx من مزوّد السحابة المحدّد.</translation>
-    </message>
-    <message>
-        <source>Select the encrypted .kdbx vault you want to open.</source>
-        <translation>اختر خزنة .kdbx المشفّرة التي تريد فتحها.</translation>
-    </message>
-    <message>
-        <source>Storage mode on this PC</source>
-        <translation>وضع التخزين على هذا الجهاز</translation>
-    </message>
-    <message>
         <source>Cloud + Local (Recommended)</source>
         <translation>السحابة + الجهاز (موصى به)</translation>
-    </message>
-    <message>
-        <source>Keep an offline local copy and sync changes automatically to your cloud.</source>
-        <translation>احتفظ بنسخة محلية تعمل دون اتصال وزامن التغييرات تلقائيًا مع السحابة.</translation>
     </message>
     <message>
         <source>Local folder</source>
@@ -20193,48 +20070,12 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>استعراض…</translation>
     </message>
     <message>
-        <source>Browse local folder</source>
-        <translation>استعراض المجلد المحلي</translation>
-    </message>
-    <message>
-        <source>Choose a local folder for your synced vault copy.</source>
-        <translation>اختر مجلدًا محليًا للنسخة المتزامنة من خزنتك.</translation>
-    </message>
-    <message>
         <source>Cloud only</source>
         <translation>السحابة فقط</translation>
     </message>
     <message>
-        <source>Use a temporary encrypted cache while open and securely wipe it on lock or close.</source>
-        <translation>استخدم نسخة مؤقتة مشفّرة أثناء فتح الخزنة وامحها بأمان عند القفل أو الإغلاق.</translation>
-    </message>
-    <message>
-        <source>Temporary local cache is securely wiped whenever you lock or close the vault. Requires internet access to reopen.</source>
-        <translation>تُمحى النسخة المحلية المؤقتة بأمان كلما أقفلت الخزنة أو أغلقتها. يتطلب إعادة فتحها اتصالًا بالإنترنت.</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>إلغاء</translation>
-    </message>
-    <message>
-        <source>Close without opening a cloud vault.</source>
-        <translation>إغلاق دون فتح خزنة سحابية.</translation>
-    </message>
-    <message>
-        <source>Download &amp; Open</source>
-        <translation>تنزيل وفتح</translation>
-    </message>
-    <message>
-        <source>Download the selected encrypted vault and open it in Qafl.</source>
-        <translation>تنزيل الخزنة المشفّرة المحدّدة وفتحها في قفل.</translation>
-    </message>
-    <message>
-        <source>All detected cloud folders</source>
-        <translation>جميع مجلدات السحابة المكتشفة</translation>
-    </message>
-    <message>
-        <source>No synced folder detected — choose Browse folder…</source>
-        <translation>لم يُكتشف مجلد متزامن — اختر استعراض مجلد…</translation>
     </message>
     <message>
         <source>Choose synced folder</source>
@@ -20249,28 +20090,12 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>فتح خزنة</translation>
     </message>
     <message>
-        <source>Enter your WebDAV folder URL and click List vaults.</source>
-        <translation>أدخل رابط مجلد WebDAV ثم اضغط عرض الخزنات.</translation>
-    </message>
-    <message>
-        <source>Using your saved %1 sign-in.</source>
-        <translation>استخدام تسجيل الدخول المحفوظ لحساب %1.</translation>
-    </message>
-    <message>
         <source>Switch %1 account…</source>
         <translation>تبديل حساب %1…</translation>
     </message>
     <message>
-        <source>Sign in through your default browser using OAuth 2.0 + PKCE. Tokens are stored encrypted with Windows DPAPI.</source>
-        <translation>سجّل الدخول عبر متصفحك الافتراضي باستخدام OAuth 2.0 + PKCE. تُحفظ الرموز مشفّرة عبر Windows DPAPI.</translation>
-    </message>
-    <message>
         <source>Sign in to %1…</source>
         <translation>تسجيل الدخول إلى %1…</translation>
-    </message>
-    <message>
-        <source>Sign in to %1 to browse your encrypted vaults.</source>
-        <translation>سجّل الدخول إلى %1 لتصفّح خزناتك المشفّرة.</translation>
     </message>
     <message>
         <source>Enter an OAuth Desktop Client ID above to sign in with %1.</source>
@@ -20278,59 +20103,11 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>Google Desktop OAuth requires both Client ID and Client Secret.</source>
-        <translation>يتطلب Google Desktop OAuth إدخال معرّف العميل وسر العميل معًا.</translation>
-    </message>
-    <message>
-        <source>Signed in to %1.</source>
-        <translation>تم تسجيل الدخول إلى %1.</translation>
+        <translation>يتطلب Google Desktop OAuth عنصر معرّف العميل وسر العميل معًا.</translation>
     </message>
     <message>
         <source>Waiting for browser sign-in… complete authorization in your browser.</source>
         <translation>بانتظار تسجيل الدخول في المتصفح… أكمل التفويض في متصفحك.</translation>
-    </message>
-    <message>
-        <source>Enter a valid WebDAV folder URL.</source>
-        <translation>أدخل رابط مجلد WebDAV صالحًا.</translation>
-    </message>
-    <message>
-        <source>WebDAV requires HTTPS for public servers.</source>
-        <translation>يتطلب WebDAV استخدام HTTPS للخوادم العامة.</translation>
-    </message>
-    <message>
-        <source>Selected cloud provider is unavailable.</source>
-        <translation>مزوّد السحابة المحدّد غير متاح.</translation>
-    </message>
-    <message>
-        <source>Loading vaults…</source>
-        <translation>جارٍ تحميل الخزنات…</translation>
-    </message>
-    <message>
-        <source>Session expired. Sign in to %1 again.</source>
-        <translation>انتهت صلاحية الجلسة. سجّل الدخول إلى %1 مجددًا.</translation>
-    </message>
-    <message>
-        <source>Could not load vaults.</source>
-        <translation>تعذّر تحميل الخزنات.</translation>
-    </message>
-    <message>
-        <source>No .kdbx vaults found in Qafl/ yet.</source>
-        <translation>لم يُعثر على خزنات .kdbx في مجلد Qafl/ بعد.</translation>
-    </message>
-    <message>
-        <source>Selected vault file no longer exists.</source>
-        <translation>ملف الخزنة المحدّد لم يعد موجودًا.</translation>
-    </message>
-    <message>
-        <source>Replace existing local vault?</source>
-        <translation>استبدال الخزنة المحلية الموجودة؟</translation>
-    </message>
-    <message>
-        <source>A file named %1 already exists in %2.
-
-Replace it with the encrypted copy from %3?</source>
-        <translation>يوجد ملف باسم %1 بالفعل في %2.
-
-هل تريد استبداله بالنسخة المشفّرة من %3؟</translation>
     </message>
     <message>
         <source>Downloading encrypted vault from %1…</source>
@@ -20341,8 +20118,192 @@ Replace it with the encrypted copy from %3?</source>
         <translation>تعذّر تنزيل الخزنة المشفّرة من %1.</translation>
     </message>
     <message>
-        <source>Could not create destination folder for the vault.</source>
-        <translation>تعذّر إنشاء مجلد الوجهة للخزنة.</translation>
+        <source>Open a vault from the cloud</source>
+        <translation>افتح خزنة من السحابة</translation>
+    </message>
+    <message>
+        <source>The cloud holds an encrypted file. Nobody there can read what is inside.</source>
+        <translation>تحتفظ السحابة بملف مشفّر، ولا يستطيع أحد هناك قراءة ما بداخله.</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>افتح</translation>
+    </message>
+    <message>
+        <source>Where the vault is</source>
+        <translation>مكان الخزنة</translation>
+    </message>
+    <message>
+        <source>Nextcloud or WebDAV</source>
+        <translation>Nextcloud أو WebDAV</translation>
+    </message>
+    <message>
+        <source>A synced folder here</source>
+        <translation>مجلد متزامن هنا</translation>
+    </message>
+    <message>
+        <source>My own Google or Dropbox app</source>
+        <translation>تطبيقي الخاص على Google أو Dropbox</translation>
+    </message>
+    <message>
+        <source>For people who registered one themselves.</source>
+        <translation>لمن سجّل تطبيقًا بنفسه.</translation>
+    </message>
+    <message>
+        <source>Client ID</source>
+        <translation>معرّف العميل</translation>
+    </message>
+    <message>
+        <source>Client secret</source>
+        <translation>سر العميل</translation>
+    </message>
+    <message>
+        <source>Address of the folder</source>
+        <translation>عنوان المجلد</translation>
+    </message>
+    <message>
+        <source>Show its vaults</source>
+        <translation>اعرض خزنه</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>المجلد</translation>
+    </message>
+    <message>
+        <source>Another folder…</source>
+        <translation>مجلد آخر…</translation>
+    </message>
+    <message>
+        <source>Vaults</source>
+        <translation>الخزن</translation>
+    </message>
+    <message>
+        <source>Look again</source>
+        <translation>ابحث من جديد</translation>
+    </message>
+    <message>
+        <source>Keep a copy on this computer</source>
+        <translation>احتفظ بنسخة على هذا الكمبيوتر</translation>
+    </message>
+    <message>
+        <source>Opens without internet too. Off, nothing stays here once the vault is locked.</source>
+        <translation>تُفتح دون إنترنت أيضًا. وعند إيقافه لا يبقى شيء هنا بعد قفل الخزنة.</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>تغيير</translation>
+    </message>
+    <message>
+        <source>Choose where to keep the vault</source>
+        <translation>اختر مكان حفظ الخزنة</translation>
+    </message>
+    <message>
+        <source>Kept in</source>
+        <translation>محفوظة في</translation>
+    </message>
+    <message>
+        <source>Go on in your browser.</source>
+        <translation>تابع في متصفحك.</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>You are signed in.</source>
+        <translation>أنت مسجّل الدخول.</translation>
+    </message>
+    <message>
+        <source>Another account</source>
+        <translation>حساب آخر</translation>
+    </message>
+    <message>
+        <source>Your browser opens for it. Qafl never sees that password.</source>
+        <translation>يُفتح متصفحك لذلك. ولا يرى قفل كلمة المرور تلك أبدًا.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>سجّل الدخول</translation>
+    </message>
+    <message>
+        <source>None found</source>
+        <translation>لم يُعثر على أي خزنة</translation>
+    </message>
+    <message>
+        <source>Every one that was found</source>
+        <translation>كل ما عُثر عليه</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Google needs both the client ID and the client secret of your app.</source>
+        <translation>تحتاج Google إلى معرّف العميل وسر العميل لتطبيقك.</translation>
+    </message>
+    <message>
+        <source>%1 needs the client ID of your app.</source>
+        <translation>يحتاج %1 إلى معرّف العميل لتطبيقك.</translation>
+    </message>
+    <message>
+        <source>This is not the address of a folder. It starts with https://.</source>
+        <translation>هذا ليس عنوان مجلد. يبدأ العنوان بـ ⁦https://⁩.</translation>
+    </message>
+    <message>
+        <source>A server on the internet needs an address that starts with https://.</source>
+        <translation>يحتاج الخادم على الإنترنت إلى عنوان يبدأ بـ ⁦https://⁩.</translation>
+    </message>
+    <message>
+        <source>This place cannot be used right now.</source>
+        <translation>لا يمكن استخدام هذا المكان الآن.</translation>
+    </message>
+    <message>
+        <source>Looking for vaults…</source>
+        <translation>يجري البحث عن الخزن…</translation>
+    </message>
+    <message>
+        <source>%1 asks you to sign in again.</source>
+        <translation>يطلب %1 تسجيل الدخول من جديد.</translation>
+    </message>
+    <message>
+        <source>The list of vaults did not come.</source>
+        <translation>لم تصل قائمة الخزن.</translation>
+    </message>
+    <message>
+        <source>No vault was found there.</source>
+        <translation>لم يُعثر على خزنة هناك.</translation>
+    </message>
+    <message>
+        <source>There is no vault in its Qafl folder.</source>
+        <translation>لا توجد خزنة في مجلد Qafl هناك.</translation>
+    </message>
+    <message>
+        <source>That vault is not there any more.</source>
+        <translation>لم تعد تلك الخزنة موجودة هناك.</translation>
+    </message>
+    <message>
+        <source>Bringing it from %1…</source>
+        <translation>يجري إحضارها من %1…</translation>
+    </message>
+    <message>
+        <source>The vault did not come from %1.</source>
+        <translation>لم تصل الخزنة من %1.</translation>
+    </message>
+    <message>
+        <source>The folder for the vault could not be made.</source>
+        <translation>تعذّر إنشاء مجلد للخزنة.</translation>
+    </message>
+    <message>
+        <source>Replace the vault that is there?</source>
+        <translation>هل تستبدل الخزنة الموجودة؟</translation>
+    </message>
+    <message>
+        <source>%1 has a vault with this name. The one from %2 takes its place, and the old one goes to its backups.</source>
+        <translation>توجد في %1 خزنة بهذا الاسم. ستحل القادمة من %2 محلها، وتنتقل القديمة إلى نسخها الاحتياطية.</translation>
+    </message>
+    <message>
+        <source>Replace it</source>
+        <translation>استبدلها</translation>
     </message>
 </context>
 <context>
@@ -20460,40 +20421,16 @@ Replace it with the encrypted copy from %3?</source>
         <translation>فشل التنزيل. يُرجى التحقق من اتصالك والمحاولة مجددًا.</translation>
     </message>
     <message>
-        <source>Software update</source>
-        <translation>تحديث البرنامج</translation>
-    </message>
-    <message>
         <source>Skip this version</source>
         <translation>تخطّي هذا الإصدار</translation>
-    </message>
-    <message>
-        <source>Open releases page</source>
-        <translation>فتح صفحة الإصدارات</translation>
     </message>
     <message>
         <source>Later</source>
         <translation>لاحقًا</translation>
     </message>
     <message>
-        <source>Download canceled.</source>
-        <translation>تم إلغاء التنزيل.</translation>
-    </message>
-    <message>
-        <source>Update now</source>
-        <translation>التحديث الآن</translation>
-    </message>
-    <message>
         <source>Checking for updates…</source>
         <translation>جارٍ التحقق من التحديثات…</translation>
-    </message>
-    <message>
-        <source>Current version: %1</source>
-        <translation>الإصدار الحالي: %1</translation>
-    </message>
-    <message>
-        <source>Connecting securely to GitHub Releases…</source>
-        <translation>جارٍ الاتصال الآمن بإصدارات GitHub…</translation>
     </message>
     <message>
         <source>Close</source>
@@ -20504,56 +20441,8 @@ Replace it with the encrypted copy from %3?</source>
         <translation>الإصدار %1 من قفل متاح الآن</translation>
     </message>
     <message>
-        <source>Installed: %1 · Latest: %2</source>
-        <translation>المُثبَّت: %1 · الأحدث: %2</translation>
-    </message>
-    <message>
-        <source>Includes the latest improvements, security updates, and fixes.</source>
-        <translation>يتضمن أحدث التحسينات والتحديثات الأمنية والإصلاحات.</translation>
-    </message>
-    <message>
-        <source>Verified via SHA-256 checksum from GitHub Releases before installation.</source>
-        <translation>مُوثَّق عبر بصمة SHA-256 من إصدارات GitHub قبل التثبيت.</translation>
-    </message>
-    <message>
-        <source>Qafl is up to date</source>
-        <translation>قفل محدّث إلى آخر إصدار</translation>
-    </message>
-    <message>
-        <source>You are already running the latest version of Qafl.</source>
-        <translation>أنت تستخدم بالفعل أحدث إصدار من قفل.</translation>
-    </message>
-    <message>
         <source>Could not check for updates</source>
         <translation>تعذّر التحقق من التحديثات</translation>
-    </message>
-    <message>
-        <source>Downloading SHA-256 checksums…</source>
-        <translation>جارٍ تنزيل بصمات SHA-256…</translation>
-    </message>
-    <message>
-        <source>Downloading installer… %1 of %2</source>
-        <translation>جارٍ تنزيل المُثبِّت… %1 من %2</translation>
-    </message>
-    <message>
-        <source>Downloading installer… %1 of %2 · %3</source>
-        <translation>جارٍ تنزيل المُثبِّت… %1 من %2 · %3</translation>
-    </message>
-    <message>
-        <source>Downloading installer… %1</source>
-        <translation>جارٍ تنزيل المُثبِّت… %1</translation>
-    </message>
-    <message>
-        <source>Downloading installer… %1 · %2</source>
-        <translation>جارٍ تنزيل المُثبِّت… %1 · %2</translation>
-    </message>
-    <message>
-        <source>Verifying SHA-256 checksum…</source>
-        <translation>جارٍ التحقق من بصمة SHA-256…</translation>
-    </message>
-    <message>
-        <source>Checksum verified. Starting installer…</source>
-        <translation>تم التحقق من البصمة بنجاح. جارٍ بدء المُثبِّت…</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -20564,8 +20453,76 @@ Replace it with the encrypted copy from %3?</source>
         <translation>تعذّر التحقق من هذا التحديث، لذا لن يُثبِّته قفل تلقائيًا.</translation>
     </message>
     <message>
-        <source>Open release page</source>
-        <translation>فتح صفحة الإصدار</translation>
+        <source>What is new</source>
+        <translation>الجديد</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>حدّث</translation>
+    </message>
+    <message>
+        <source>Open its page</source>
+        <translation>افتح صفحته</translation>
+    </message>
+    <message>
+        <source>Stopped. Nothing was changed.</source>
+        <translation>توقف التحديث. لم يتغيّر شيء.</translation>
+    </message>
+    <message>
+        <source>You have %1.</source>
+        <translation>لديك %1.</translation>
+    </message>
+    <message>
+        <source>Qafl %1 is ready</source>
+        <translation>قفل %1 جاهز</translation>
+    </message>
+    <message>
+        <source>Your vault locks, Qafl restarts, and you are back in a moment. Before that it checks that the update really comes from Qafl.</source>
+        <translation>تُقفل خزنتك ويُعاد تشغيل قفل، ثم تعود خلال لحظات. وقبل ذلك يتأكد من أن التحديث صادر فعلًا عن قفل.</translation>
+    </message>
+    <message>
+        <source>Qafl could not check that this update really comes from Qafl, so it does not install it by itself.</source>
+        <translation>لم يستطع قفل التأكد من أن هذا التحديث صادر فعلًا عنه، لذلك لن يثبّته بنفسه.</translation>
+    </message>
+    <message>
+        <source>You have the newest Qafl</source>
+        <translation>لديك أحدث إصدار من قفل</translation>
+    </message>
+    <message>
+        <source>Small improvements and fixes.</source>
+        <translation>تحسينات وإصلاحات صغيرة.</translation>
+    </message>
+    <message>
+        <source>Getting ready…</source>
+        <translation>يجري التجهيز…</translation>
+    </message>
+    <message>
+        <source>%1 of %2 is here, %3</source>
+        <translation>وصل %1 من %2، %3</translation>
+    </message>
+    <message>
+        <source>%1 of %2 is here</source>
+        <translation>وصل %1 من %2</translation>
+    </message>
+    <message>
+        <source>%1 is here, %2</source>
+        <translation>وصل %1، %2</translation>
+    </message>
+    <message>
+        <source>%1 is here</source>
+        <translation>وصل %1</translation>
+    </message>
+    <message>
+        <source>Checking that it really comes from Qafl…</source>
+        <translation>يجري التأكد من أنه صادر فعلًا عن قفل…</translation>
+    </message>
+    <message>
+        <source>It does. Starting…</source>
+        <translation>تم التأكد. يبدأ الآن…</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>إيقاف</translation>
     </message>
 </context>
 <context>
@@ -20716,14 +20673,6 @@ Replace it with the encrypted copy from %3?</source>
 </context>
 <context>
     <name>Qafl::Layout</name>
-    <message>
-        <source>Select an item</source>
-        <translation>اختر عنصرًا</translation>
-    </message>
-    <message>
-        <source>Select an item or press %1</source>
-        <translation>اختر عنصرًا أو اضغط %1</translation>
-    </message>
 </context>
 <context>
     <name>Qafl::Motion</name>
@@ -20745,7 +20694,7 @@ Replace it with the encrypted copy from %3?</source>
     </message>
     <message>
         <source>%1 · clears in %2 s</source>
-        <translation>%1 · يُمسح خلال %2 ث</translation>
+        <translation>‏%1 · يُمسح خلال %2 ث</translation>
     </message>
     <message>
         <source>Code copied</source>
@@ -20964,6 +20913,1023 @@ Replace it with the encrypted copy from %3?</source>
             <numerusform>%n ثانية</numerusform>
             <numerusform>%n ثانية</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Windows</name>
+    <message>
+        <source>Make it</source>
+        <translation>أنشئه</translation>
+    </message>
+    <message>
+        <source>Don&apos;t</source>
+        <translation>رفض</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>حذف</translation>
+    </message>
+    <message>
+        <source>Keep it</source>
+        <translation>إبقاء</translation>
+    </message>
+    <message>
+        <source>Update it</source>
+        <translation>حدّثها</translation>
+    </message>
+    <message>
+        <source>Go back to defaults</source>
+        <translation>العودة إلى الافتراضي</translation>
+    </message>
+    <message>
+        <source>Use it anyway</source>
+        <translation>متابعة على أي حال</translation>
+    </message>
+    <message>
+        <source>Choose another</source>
+        <translation>اختر غيره</translation>
+    </message>
+    <message>
+        <source>Make it stronger</source>
+        <translation>اجعلها أقوى</translation>
+    </message>
+    <message>
+        <source>Write the file</source>
+        <translation>اكتب الملف</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Go on</source>
+        <translation>متابعة</translation>
+    </message>
+    <message>
+        <source>Replace it</source>
+        <translation>استبدال</translation>
+    </message>
+    <message>
+        <source>Type it</source>
+        <translation>اكتبه</translation>
+    </message>
+    <message>
+        <source>Delete for good</source>
+        <translation>حذف نهائي</translation>
+    </message>
+    <message>
+        <source>Lock anyway</source>
+        <translation>اقفل على أي حال</translation>
+    </message>
+    <message>
+        <source>Keep editing</source>
+        <translation>تابع التعديل</translation>
+    </message>
+    <message>
+        <source>Show it</source>
+        <translation>اعرضها</translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation>ليس الآن</translation>
+    </message>
+    <message>
+        <source>Keep only mine</source>
+        <translation>أبقِ نسختي فقط</translation>
+    </message>
+    <message>
+        <source>Keep mine for now</source>
+        <translation>أبقِ نسختي الآن</translation>
+    </message>
+    <message>
+        <source>Take the other</source>
+        <translation>خذ الأخرى</translation>
+    </message>
+    <message>
+        <source>Look for them</source>
+        <translation>ابحث عنها</translation>
+    </message>
+    <message>
+        <source>No thanks</source>
+        <translation>لا، شكرًا</translation>
+    </message>
+    <message>
+        <source>Start again</source>
+        <translation>أعد التشغيل</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>لاحقًا</translation>
+    </message>
+    <message>
+        <source>Copy, then delete</source>
+        <translation>انسخ ثم احذف</translation>
+    </message>
+    <message>
+        <source>Keep this one</source>
+        <translation>أبقِ هذا العنصر</translation>
+    </message>
+    <message>
+        <source>Delete anyway</source>
+        <translation>احذف على أي حال</translation>
+    </message>
+    <message>
+        <source>Use them here</source>
+        <translation>استخدمها هنا</translation>
+    </message>
+    <message>
+        <source>Leave them</source>
+        <translation>اتركها</translation>
+    </message>
+    <message>
+        <source>Import anyway</source>
+        <translation>استورد على أي حال</translation>
+    </message>
+    <message>
+        <source>Disconnect it</source>
+        <translation>افصله</translation>
+    </message>
+    <message>
+        <source>Disconnect them</source>
+        <translation>افصلها</translation>
+    </message>
+    <message>
+        <source>Forget them</source>
+        <translation>انسَ المواقع</translation>
+    </message>
+    <message>
+        <source>Give it a new one</source>
+        <translation>امنحها معرّفًا جديدًا</translation>
+    </message>
+    <message>
+        <source>Leave them there</source>
+        <translation>اتركها هناك</translation>
+    </message>
+    <message>
+        <source>Only the unused</source>
+        <translation>غير المستخدمة فقط</translation>
+    </message>
+    <message>
+        <source>Correct it</source>
+        <translation>صحّحه</translation>
+    </message>
+    <message>
+        <source>Save it anyway</source>
+        <translation>احفظه على أي حال</translation>
+    </message>
+    <message>
+        <source>Remove it</source>
+        <translation>إزالة</translation>
+    </message>
+    <message>
+        <source>Drop them</source>
+        <translation>تجاهلها</translation>
+    </message>
+    <message>
+        <source>Keep the old one</source>
+        <translation>أبقِ القديم</translation>
+    </message>
+    <message>
+        <source>Add it</source>
+        <translation>أضفه</translation>
+    </message>
+    <message>
+        <source>Leave it out</source>
+        <translation>لا تضفه</translation>
+    </message>
+    <message>
+        <source>Drop it</source>
+        <translation>تجاهله</translation>
+    </message>
+    <message>
+        <source>Don&apos;t save</source>
+        <translation>لا تحفظ</translation>
+    </message>
+    <message>
+        <source>Let %1 use these?</source>
+        <translation>هل تسمح لـ %1 باستخدام هذه؟</translation>
+    </message>
+    <message>
+        <source>The browser fills in what you choose here. A press on a row takes it out.</source>
+        <translation>يملأ المتصفح ما تختاره هنا. اضغط على صف لاستبعاده.</translation>
+    </message>
+    <message>
+        <source>Don&apos;t ask again</source>
+        <translation>لا تسأل مرة أخرى</translation>
+    </message>
+    <message>
+        <source>For this website and these items.</source>
+        <translation>لهذا الموقع وهذه العناصر.</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>اسمح</translation>
+    </message>
+    <message>
+        <source>Don&apos;t allow</source>
+        <translation>لا تسمح</translation>
+    </message>
+    <message>
+        <source>Which vault should keep it?</source>
+        <translation>في أي خزنة تحفظها؟</translation>
+    </message>
+    <message>
+        <source>The browser wants to save a login, and more than one vault is open.</source>
+        <translation>يريد المتصفح حفظ بيانات دخول، وهناك أكثر من خزنة مفتوحة.</translation>
+    </message>
+    <message>
+        <source>Save it there</source>
+        <translation>احفظها هناك</translation>
+    </message>
+    <message>
+        <source>Sign in to %1 with a passkey?</source>
+        <translation>هل تدخل إلى %1 بمفتاح مرور؟</translation>
+    </message>
+    <message>
+        <source>%1 already has a passkey here</source>
+        <translation>لديك هنا مفتاح مرور لـ %1 بالفعل</translation>
+    </message>
+    <message>
+        <source>Make a passkey for %1?</source>
+        <translation>هل تنشئ مفتاح مرور لـ %1؟</translation>
+    </message>
+    <message>
+        <source>Qafl answers for you. No password is typed or sent.</source>
+        <translation>يجيب قفل نيابة عنك. لا تُكتب كلمة مرور ولا تُرسل.</translation>
+    </message>
+    <message>
+        <source>Make another one for %1, or replace the one you choose.</source>
+        <translation>أنشئ مفتاحًا آخر لـ %1، أو استبدل المفتاح الذي تختاره.</translation>
+    </message>
+    <message>
+        <source>%1 signs in there with it from now on, without a password. It is kept in your vault.</source>
+        <translation>يدخل %1 به من الآن دون كلمة مرور. ويُحفظ المفتاح في خزنتك.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>سجّل الدخول</translation>
+    </message>
+    <message>
+        <source>Make another one</source>
+        <translation>أنشئ مفتاحًا آخر</translation>
+    </message>
+    <message>
+        <source>Add it to an item</source>
+        <translation>أضفه إلى عنصر</translation>
+    </message>
+    <message>
+        <source>Save passkeys as files?</source>
+        <translation>هل تحفظ مفاتيح المرور كملفات؟</translation>
+    </message>
+    <message>
+        <source>Whoever has the file can sign in as you</source>
+        <translation>من لديه الملف يستطيع الدخول باسمك</translation>
+    </message>
+    <message>
+        <source>Keep it only as long as you need it.</source>
+        <translation>احتفظ به للمدة التي تحتاجها فقط.</translation>
+    </message>
+    <message>
+        <source>Each one becomes a file with the name of its item.</source>
+        <translation>يصبح كل مفتاح ملفًا يحمل اسم عنصره.</translation>
+    </message>
+    <message>
+        <source>Choose a folder…</source>
+        <translation>اختر مجلدًا…</translation>
+    </message>
+    <message>
+        <source>Where does this passkey belong?</source>
+        <translation>إلى أين ينتمي مفتاح المرور هذا؟</translation>
+    </message>
+    <message>
+        <source>Bring in this passkey?</source>
+        <translation>هل تستورد مفتاح المرور هذا؟</translation>
+    </message>
+    <message>
+        <source>It signs %1 in to %2.</source>
+        <translation>يدخل به %1 إلى %2.</translation>
+    </message>
+    <message>
+        <source>Vault</source>
+        <translation>الخزنة</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>المجلد</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>العنصر</translation>
+    </message>
+    <message>
+        <source>Add it there</source>
+        <translation>أضفه هناك</translation>
+    </message>
+    <message>
+        <source>Bring it in</source>
+        <translation>استورده</translation>
+    </message>
+    <message>
+        <source>Make a copy</source>
+        <translation>أنشئ نسخة</translation>
+    </message>
+    <message>
+        <source>Say that it is a copy</source>
+        <translation>وضّح أنها نسخة</translation>
+    </message>
+    <message>
+        <source>With “Clone” after the title.</source>
+        <translation>بكلمة «نسخة» بعد العنوان.</translation>
+    </message>
+    <message>
+        <source>Keep them linked</source>
+        <translation>أبقهما مرتبطين</translation>
+    </message>
+    <message>
+        <source>The copy takes its username and password from the first one, also after a change.</source>
+        <translation>تأخذ النسخة اسم المستخدم وكلمة المرور من العنصر الأول، حتى بعد تغييرهما.</translation>
+    </message>
+    <message>
+        <source>Copy its old versions too</source>
+        <translation>انسخ نسخه السابقة أيضًا</translation>
+    </message>
+    <message>
+        <source>Everything the item was before.</source>
+        <translation>كل ما كان عليه العنصر من قبل.</translation>
+    </message>
+    <message>
+        <source>Make the copy</source>
+        <translation>أنشئ النسخة</translation>
+    </message>
+    <message>
+        <source>Set up a one-time code</source>
+        <translation>إعداد رمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>This key makes no codes</source>
+        <translation>هذا المفتاح لا ينتج رموزًا</translation>
+    </message>
+    <message>
+        <source>Copy it from the site once more.</source>
+        <translation>انسخه من الموقع مرة أخرى.</translation>
+    </message>
+    <message>
+        <source>Setup key</source>
+        <translation>مفتاح الإعداد</translation>
+    </message>
+    <message>
+        <source>The site shows it beside the QR code, often under “can&apos;t scan it?”.</source>
+        <translation>يعرضه الموقع بجانب رمز QR، وغالبًا تحت «لا تستطيع مسحه؟».</translation>
+    </message>
+    <message>
+        <source>Kind of code</source>
+        <translation>نوع الرمز</translation>
+    </message>
+    <message>
+        <source>Nearly every site uses the first one.</source>
+        <translation>تستخدم كل المواقع تقريبًا النوع الأول.</translation>
+    </message>
+    <message>
+        <source>6 digits, every 30 seconds</source>
+        <translation>6 أرقام كل 30 ثانية</translation>
+    </message>
+    <message>
+        <source>For Steam</source>
+        <translation>لمنصة Steam</translation>
+    </message>
+    <message>
+        <source>Set the numbers myself</source>
+        <translation>أحدّد الأرقام بنفسي</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>الطول</translation>
+    </message>
+    <message>
+        <source>A new code every</source>
+        <translation>رمز جديد كل</translation>
+    </message>
+    <message>
+        <source>Algorithm</source>
+        <translation>الخوارزمية</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>رمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Point a phone camera here</source>
+        <translation>وجّه كاميرا هاتف إلى هنا</translation>
+    </message>
+    <message>
+        <source>The phone then makes the same codes. The picture holds the secret behind them, so show it to nobody.</source>
+        <translation>سينتج الهاتف الرموز نفسها. تحمل الصورة سر هذه الرموز، فلا تُرها لأحد.</translation>
+    </message>
+    <message>
+        <source>Asking websites for their icons</source>
+        <translation>يجري طلب الأيقونات من المواقع</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>Save as a plain page?</source>
+        <translation>هل تحفظها كصفحة عادية؟</translation>
+    </message>
+    <message>
+        <source>No lock at all</source>
+        <translation>بلا أي حماية</translation>
+    </message>
+    <message>
+        <source>Whoever opens the file reads every password in it. Delete it when you are done.</source>
+        <translation>من يفتح الملف يقرأ كل كلمة مرور فيه. احذفه عندما تنتهي.</translation>
+    </message>
+    <message>
+        <source>Items in order of</source>
+        <translation>ترتيب العناصر حسب</translation>
+    </message>
+    <message>
+        <source>Save the page…</source>
+        <translation>احفظ الصفحة…</translation>
+    </message>
+    <message>
+        <source>Bring these changes in?</source>
+        <translation>هل تضيف هذه التغييرات؟</translation>
+    </message>
+    <message>
+        <source>What the merge changed</source>
+        <translation>ما غيّره الدمج</translation>
+    </message>
+    <message>
+        <source>Nothing. Both vaults hold the same.</source>
+        <translation>لا شيء. محتوى الخزنتين واحد.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n added</source>
+        <translation>
+            <numerusform>لا إضافة</numerusform>
+            <numerusform>إضافة واحدة</numerusform>
+            <numerusform>إضافتان</numerusform>
+            <numerusform>%n إضافات</numerusform>
+            <numerusform>%n إضافة</numerusform>
+            <numerusform>%n إضافة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n changed</source>
+        <translation>
+            <numerusform>لا تعديل</numerusform>
+            <numerusform>تعديل واحد</numerusform>
+            <numerusform>تعديلان</numerusform>
+            <numerusform>%n تعديلات</numerusform>
+            <numerusform>%n تعديلًا</numerusform>
+            <numerusform>%n تعديل</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n deleted</source>
+        <translation>
+            <numerusform>لا حذف</numerusform>
+            <numerusform>حذف واحد</numerusform>
+            <numerusform>عمليتا حذف</numerusform>
+            <numerusform>%n عمليات حذف</numerusform>
+            <numerusform>%n عملية حذف</numerusform>
+            <numerusform>%n عملية حذف</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1. The newer one wins, and what it replaces stays in the item&apos;s old versions.</source>
+        <translation>‏%1. يفوز الأحدث، ويبقى ما يحل محله في نسخ العنصر السابقة.</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>، </translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Make an SSH key</source>
+        <translation>إنشاء مفتاح SSH</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>النوع</translation>
+    </message>
+    <message>
+        <source>Ed25519 is right for nearly every server.</source>
+        <translation>‏Ed25519 مناسب لكل الخوادم تقريبًا.</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>الحجم</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>تعليق</translation>
+    </message>
+    <message>
+        <source>Servers show it beside the key.</source>
+        <translation>تعرضه الخوادم بجانب المفتاح.</translation>
+    </message>
+    <message>
+        <source>Make the key</source>
+        <translation>أنشئ المفتاح</translation>
+    </message>
+    <message>
+        <source>Pick the characters it asks for</source>
+        <translation>اختر الحروف المطلوبة</translation>
+    </message>
+    <message>
+        <source>Press them in the order they are asked for. The arrow keys and Enter work too.</source>
+        <translation>اضغط عليها بالترتيب المطلوب. تعمل مفاتيح الأسهم وEnter أيضًا.</translation>
+    </message>
+    <message>
+        <source>Character %1</source>
+        <translation>الحرف %1</translation>
+    </message>
+    <message>
+        <source>Picked so far</source>
+        <translation>المختار حتى الآن</translation>
+    </message>
+    <message>
+        <source>Press Tab between them</source>
+        <translation>اضغط Tab بينها</translation>
+    </message>
+    <message>
+        <source>For sites with one box for each character.</source>
+        <translation>للمواقع التي تخصص خانة لكل حرف.</translation>
+    </message>
+    <message>
+        <source>Type them</source>
+        <translation>اكتبها</translation>
+    </message>
+    <message>
+        <source>Which one should Qafl type?</source>
+        <translation>أي عنصر يكتبه قفل؟</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>بحث</translation>
+    </message>
+    <message>
+        <source>Search every item</source>
+        <translation>ابحث في كل العناصر</translation>
+    </message>
+    <message>
+        <source>Not only the ones that fit this window.</source>
+        <translation>وليس فقط ما يناسب هذه النافذة.</translation>
+    </message>
+    <message>
+        <source>Only a part…</source>
+        <translation>جزء فقط…</translation>
+    </message>
+    <message>
+        <source>As plain text</source>
+        <translation>كنص عادي</translation>
+    </message>
+    <message>
+        <source>As a page</source>
+        <translation>كصفحة</translation>
+    </message>
+    <message>
+        <source>With its formatting</source>
+        <translation>بتنسيقه</translation>
+    </message>
+    <message>
+        <source>How to show it</source>
+        <translation>طريقة العرض</translation>
+    </message>
+    <message>
+        <source>Shown from memory. Nothing was written to the disk.</source>
+        <translation>معروض من الذاكرة. لم يُكتب شيء على القرص.</translation>
+    </message>
+    <message>
+        <source>Save a copy…</source>
+        <translation>احفظ نسخة…</translation>
+    </message>
+    <message>
+        <source>Open with another app</source>
+        <translation>افتح ببرنامج آخر</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>تم</translation>
+    </message>
+    <message>
+        <source>old versions</source>
+        <translation>النسخ السابقة</translation>
+    </message>
+    <message>
+        <source>Press the new keys together.</source>
+        <translation>اضغط المفاتيح الجديدة معًا.</translation>
+    </message>
+    <message>
+        <source>Back to the usual keys</source>
+        <translation>عُد إلى المفاتيح المعتادة</translation>
+    </message>
+    <message>
+        <source>Choose an icon for this vault</source>
+        <translation>اختر أيقونة لهذه الخزنة</translation>
+    </message>
+    <message>
+        <source>Use it</source>
+        <translation>استخدمها</translation>
+    </message>
+</context>
+<context>
+    <name>QPlatformTheme</name>
+    <message>
+        <source>OK</source>
+        <translation>حسنًا</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Save All</source>
+        <translation>حفظ الكل</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>فتح</translation>
+    </message>
+    <message>
+        <source>&amp;Yes</source>
+        <translation>نعم</translation>
+    </message>
+    <message>
+        <source>Yes to &amp;All</source>
+        <translation>نعم للكل</translation>
+    </message>
+    <message>
+        <source>&amp;No</source>
+        <translation>لا</translation>
+    </message>
+    <message>
+        <source>N&amp;o to All</source>
+        <translation>لا للكل</translation>
+    </message>
+    <message>
+        <source>Abort</source>
+        <translation>إيقاف</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>حاول من جديد</translation>
+    </message>
+    <message>
+        <source>Ignore</source>
+        <translation>تجاهل</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Discard</source>
+        <translation>لا تحفظ</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>مساعدة</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>تطبيق</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>إعادة الضبط</translation>
+    </message>
+    <message>
+        <source>Restore Defaults</source>
+        <translation>العودة إلى الافتراضي</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Folder</name>
+    <message>
+        <source>Receives from %1</source>
+        <translation>يستقبل من %1</translation>
+    </message>
+    <message>
+        <source>Sends to %1</source>
+        <translation>يرسل إلى %1</translation>
+    </message>
+    <message>
+        <source>Sends to and receives from %1</source>
+        <translation>يرسل إلى %1 ويستقبل منه</translation>
+    </message>
+    <message>
+        <source>For family, with its own password (KeeShare).</source>
+        <translation>للعائلة، بكلمة مرور خاصة به (KeeShare).</translation>
+    </message>
+    <message>
+        <source>Share “%1” as a file</source>
+        <translation>مشاركة «%1» كملف</translation>
+    </message>
+    <message>
+        <source>Not shared</source>
+        <translation>غير مشترك</translation>
+    </message>
+    <message>
+        <source>Only receive from it</source>
+        <translation>الاستقبال منه فقط</translation>
+    </message>
+    <message>
+        <source>Only send to it</source>
+        <translation>الإرسال إليه فقط</translation>
+    </message>
+    <message>
+        <source>Send and receive</source>
+        <translation>الإرسال والاستقبال</translation>
+    </message>
+    <message>
+        <source>What the file is for</source>
+        <translation>فائدة الملف</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>الملف</translation>
+    </message>
+    <message>
+        <source>Its own password</source>
+        <translation>كلمة مرور خاصة به</translation>
+    </message>
+    <message>
+        <source>Give it to the other person yourself. Their Qafl or KeePassXC opens the file with it.</source>
+        <translation>أعطها للشخص الآخر بنفسك. ويفتح بها قفل أو KeePassXC الملف لديه.</translation>
+    </message>
+    <message>
+        <source>Keep the folders inside it</source>
+        <translation>احتفظ بالمجلدات التي بداخله</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Start sharing</source>
+        <translation>ابدأ المشاركة</translation>
+    </message>
+    <message>
+        <source>Stop sharing</source>
+        <translation>أوقف المشاركة</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation>مجلد جديد</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>المجلد</translation>
+    </message>
+    <message>
+        <source>Change its picture</source>
+        <translation>غيّر صورته</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>الاسم</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>داخل</translation>
+    </message>
+    <message>
+        <source>Nothing, it stands alone</source>
+        <translation>لا شيء، مجلد رئيسي</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>نعم</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>لا</translation>
+    </message>
+    <message>
+        <source>Same as above: yes</source>
+        <translation>مثل ما فوقه: نعم</translation>
+    </message>
+    <message>
+        <source>Same as above: no</source>
+        <translation>مثل ما فوقه: لا</translation>
+    </message>
+    <message>
+        <source>Same as above</source>
+        <translation>مثل ما فوقه</translation>
+    </message>
+    <message>
+        <source>Offer its items in the browser</source>
+        <translation>اعرض عناصره في المتصفح</translation>
+    </message>
+    <message>
+        <source>Sign in after filling</source>
+        <translation>سجّل الدخول بعد الملء</translation>
+    </message>
+    <message>
+        <source>Count www. as the same website</source>
+        <translation>اعتبر www. الموقع نفسه</translation>
+    </message>
+    <message>
+        <source>In the browser&apos;s own sign-in window</source>
+        <translation>في نافذة الدخول الخاصة بالمتصفح</translation>
+    </message>
+    <message>
+        <source>Fill there too</source>
+        <translation>املأها أيضًا</translation>
+    </message>
+    <message>
+        <source>Fill only there</source>
+        <translation>املأها وحدها</translation>
+    </message>
+    <message>
+        <source>Never fill there</source>
+        <translation>لا تملأها أبدًا</translation>
+    </message>
+    <message>
+        <source>Only for this browser</source>
+        <translation>لهذا المتصفح فقط</translation>
+    </message>
+    <message>
+        <source>Any browser</source>
+        <translation>أي متصفح</translation>
+    </message>
+    <message>
+        <source>Share as an encrypted file</source>
+        <translation>مشاركة كملف مشفّر</translation>
+    </message>
+    <message>
+        <source>Notes, expiry, typing and search</source>
+        <translation>الملاحظات والانتهاء والكتابة والبحث</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>ملاحظات</translation>
+    </message>
+    <message>
+        <source>Find its items in search</source>
+        <translation>أظهر عناصره في البحث</translation>
+    </message>
+    <message>
+        <source>Type its items into other apps</source>
+        <translation>اكتب عناصره في البرامج الأخرى</translation>
+    </message>
+    <message>
+        <source>What it types</source>
+        <translation>ما يكتبه</translation>
+    </message>
+    <message>
+        <source>An order of its own</source>
+        <translation>ترتيب خاص به</translation>
+    </message>
+    <message>
+        <source>Made on %1, changed on %2.</source>
+        <translation>أُنشئ في %1، وتغيّر في %2.</translation>
+    </message>
+    <message>
+        <source>Expires</source>
+        <translation>ينتهي</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>أبدًا</translation>
+    </message>
+    <message>
+        <source>In a month</source>
+        <translation>بعد شهر</translation>
+    </message>
+    <message>
+        <source>In 6 months</source>
+        <translation>بعد 6 أشهر</translation>
+    </message>
+    <message>
+        <source>In a year</source>
+        <translation>بعد سنة</translation>
+    </message>
+    <message>
+        <source>On a date</source>
+        <translation>في تاريخ</translation>
+    </message>
+    <message>
+        <source>Expiry date</source>
+        <translation>تاريخ الانتهاء</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>اختيار…</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Passkeys</name>
+    <message>
+        <source>Passkeys</source>
+        <translation>مفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>A copy of a passkey can sign in as you</source>
+        <translation>نسخة مفتاح المرور تستطيع الدخول باسمك</translation>
+    </message>
+    <message>
+        <source>Keep the file only as long as you need it.</source>
+        <translation>احتفظ بالملف للمدة التي تحتاجها فقط.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>No passkeys yet. When a website offers one, Qafl can keep it for you.</source>
+        <translation>لا توجد مفاتيح مرور بعد. عندما يعرض عليك موقع مفتاح مرور، يستطيع قفل حفظه لك.</translation>
+    </message>
+    <message numerus="yes">
+        <source>They sign you in without a password. %n saved here.</source>
+        <translation>
+            <numerusform>تدخل بها دون كلمة مرور. لا يوجد أي منها هنا.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا مفتاح واحد.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا مفتاحان.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا %n مفاتيح.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا %n مفتاحًا.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا %n مفتاح.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Bring a passkey from a file</source>
+        <translation>إحضار مفتاح مرور من ملف</translation>
+    </message>
+    <message>
+        <source>Save a copy as a file</source>
+        <translation>حفظ نسخة كملف</translation>
+    </message>
+    <message>
+        <source>Save a copy of %1 as a file</source>
+        <translation>حفظ نسخة من %1 كملف</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Tray</name>
+    <message>
+        <source>Open Qafl</source>
+        <translation>فتح قفل</translation>
+    </message>
+    <message>
+        <source>Quick Access</source>
+        <translation>الوصول السريع</translation>
+    </message>
+    <message>
+        <source>Make a password</source>
+        <translation>إنشاء كلمة مرور</translation>
+    </message>
+    <message>
+        <source>Lock now</source>
+        <translation>اقفل الآن</translation>
+    </message>
+    <message>
+        <source>Lock all vaults</source>
+        <translation>اقفل كل الخزن</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Undo</name>
+    <message>
+        <source>Undo</source>
+        <translation>تراجع</translation>
+    </message>
+    <message>
+        <source>Moved to Deleted</source>
+        <translation>نُقل إلى المحذوفات</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n moved to Deleted</source>
+        <translation>
+            <numerusform>المحذوفات كما هي</numerusform>
+            <numerusform>عنصر في المحذوفات</numerusform>
+            <numerusform>عنصران في المحذوفات</numerusform>
+            <numerusform>‏%n عناصر في المحذوفات</numerusform>
+            <numerusform>‏%n عنصرًا في المحذوفات</numerusform>
+            <numerusform>‏%n عنصر في المحذوفات</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Put back</source>
+        <translation>عاد كما كان</translation>
     </message>
 </context>
 </TS>

@@ -22,7 +22,6 @@
 #include "config-keepassx-tests.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
-#include "core/CustomData.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
@@ -33,8 +32,9 @@
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
-#include "gui/qafl/settings/QaflBrowserHub.h"
+#include "gui/qafl/entry/QaflPasskeys.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
+#include "gui/styles/qafl/QaflNote.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
 #include "keys/CompositeKey.h"
@@ -43,17 +43,16 @@
 
 #include <QAbstractButton>
 #include <QBuffer>
-#include <QCheckBox>
+#include <QDialog>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPainter>
-#include <QPushButton>
+#include <QPointer>
 #include <QScopeGuard>
 #include <QSettings>
-#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QSvgRenderer>
 #include <QTemporaryDir>
@@ -206,64 +205,82 @@ private slots:
             QStringLiteral("otpauth://totp/GitHub:alice@example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub");
         Qafl::EnrollTotp::Dialog dlg(nullptr, db, {}, ghUri, QStringLiteral("https://github-login.example"));
         QCOMPARE(dlg.state(), Qafl::EnrollTotp::Dialog::State::OriginMismatch);
-        auto* banner = dlg.findChild<QWidget*>(QStringLiteral("qaflEnrollTotpMismatchBanner"));
-        QVERIFY(banner);
+        auto* warning = dlg.findChild<Qafl::Note*>();
+        QVERIFY(warning && warning->isVisibleTo(&dlg));
         dlg.reject();
         QVERIFY(dlg.hasWipedSecrets());
     }
 
-    void browserHubTelemetryAndPasskeys()
+    void passkeysOfTheOpenVault()
     {
         MainWindow window;
         auto db = makeTestVault();
-        Entry* ghPasskey = addPasskeyEntry(db.data(), QStringLiteral("GitHub"), QStringLiteral("github.com"),
-                                           QStringLiteral("alice"));
+        auto* github = addPasskeyEntry(db.data(), QStringLiteral("GitHub"), QStringLiteral("github.com"),
+                                       QStringLiteral("alice"));
         addPasskeyEntry(db.data(), QStringLiteral("Cloudflare"), QStringLiteral("dash.cloudflare.com"),
                         QStringLiteral("ops@example.test"));
+        auto* thrownAway = addPasskeyEntry(db.data(), QStringLiteral("Old"), QStringLiteral("old.example"),
+                                           QStringLiteral("alice"));
+        db->recycleEntry(thrownAway);
+        auto* plain = new Entry();
+        plain->setUuid(QUuid::createUuid());
+        plain->setTitle(QStringLiteral("RegularLogin"));
+        plain->setGroup(db->rootGroup());
 
-        // Add one regular non-passkey login
-        auto* regular = new Entry();
-        regular->setUuid(QUuid::createUuid());
-        regular->setTitle(QStringLiteral("RegularLogin"));
-        regular->setGroup(db->rootGroup());
-
-        // Add one paired browser key to vault metadata
-        db->metadata()->customData()->set(CustomData::BrowserKeyPrefix + QStringLiteral("Edge-Desktop"),
-                                          QStringLiteral("dummy-public-key"));
-
-        auto* tabWidget = window.findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"));
-        QVERIFY(tabWidget);
-        auto* dbWidget = new DatabaseWidget(db, tabWidget);
-        tabWidget->addDatabaseTab(dbWidget);
+        auto* tabs = window.findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget"));
+        QVERIFY(tabs);
+        auto* vault = new DatabaseWidget(db, tabs);
+        tabs->addDatabaseTab(vault);
+        window.show();
         QCoreApplication::processEvents();
 
-        Qafl::BrowserHub::Widget hub(dbWidget);
-        hub.show();
-        QCoreApplication::processEvents();
+        // By name, and nothing that is in Deleted.
+        const auto found = Qafl::Passkeys::all(db.data());
+        QCOMPARE(found.size(), 2);
+        QCOMPARE(found.first()->title(), QStringLiteral("Cloudflare"));
 
-        QCOMPARE(hub.passkeyCount(), 2);
-        QCOMPARE(hub.pairedVaultKeyCount(), 1);
-        QCOMPARE(browserService()->activeProxyCount(), 0);
+        const auto openSheet = [&] {
+            Qafl::Passkeys::open(vault);
+            QCoreApplication::processEvents();
+            return window.findChild<QDialog*>(QStringLiteral("qaflPasskeys"));
+        };
+        const auto rows = [](QDialog* sheet) {
+            QList<QAbstractButton*> shown;
+            for (auto* row : sheet->findChildren<QAbstractButton*>(QStringLiteral("qaflPasskeyRow"))) {
+                if (row->isVisible()) {
+                    shown.append(row);
+                }
+            }
+            return shown;
+        };
+        QPointer<QDialog> sheet = openSheet();
+        QVERIFY(sheet && sheet->isVisible());
+        QCOMPARE(rows(sheet).size(), 2);
+        QCOMPARE(sheet->findChildren<QAbstractButton*>(QStringLiteral("qaflPasskeyCopy")).size(), 2);
+        QVERIFY(sheet->findChild<QAbstractButton*>(QStringLiteral("qaflPasskeysImport")));
 
-        // Clicking the GitHub passkey row emits entryOpenRequested(ghPasskey).
-        // Entries are sorted alphabetically: Cloudflare = row 0, GitHub = row 1.
-        QSignalSpy openSpy(&hub, &Qafl::BrowserHub::Widget::entryOpenRequested);
-        auto* ghRow = hub.findChild<QAbstractButton*>(QStringLiteral("qaflPasskeyRow_1"));
-        QVERIFY(ghRow);
-        ghRow->click();
-        QCOMPARE(openSpy.count(), 1);
-        QCOMPARE(openSpy.first().first().value<Entry*>(), ghPasskey);
+        // It follows the vault while it is open.
+        plain->attributes()->set(EntryAttributes::KPEX_PASSKEY_PRIVATE_KEY_PEM, QStringLiteral("key"), true);
+        QTRY_COMPARE(rows(sheet).size(), 3);
 
-        // Master toggle controls BrowserSettings & BrowserService state.
-        auto* extBtn = hub.findChild<QPushButton*>(QStringLiteral("qaflBrowserExtensionLinkBtn"));
-        QVERIFY(extBtn);
+        // A row goes to its item.
+        for (auto* row : rows(sheet)) {
+            if (row->text() == QStringLiteral("GitHub")) {
+                row->click();
+                break;
+            }
+        }
+        QTRY_VERIFY(!sheet);
+        QTRY_COMPARE(vault->currentSelectedEntry(), github);
 
-        auto* masterToggle = hub.findChild<QCheckBox*>(QStringLiteral("qaflBrowserMasterToggle"));
-        QVERIFY(masterToggle);
-        masterToggle->setChecked(false);
-        QVERIFY(!browserSettings()->isEnabled());
-        QVERIFY(!browserService()->isEnabled());
-        QCOMPARE(hub.statusPillText(), QStringLiteral("Off"));
+        // Locking closes it.
+        db->markAsClean();
+        sheet = openSheet();
+        QVERIFY(sheet);
+        QVERIFY(vault->lock());
+        QTRY_VERIFY(!sheet);
+        Qafl::Passkeys::open(vault);
+        QVERIFY(!window.findChild<QDialog*>(QStringLiteral("qaflPasskeys")));
     }
 
     void nativeMessagingAllowsQaflBrowserAndUpstreamIds()

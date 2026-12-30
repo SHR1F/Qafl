@@ -20,6 +20,7 @@
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLinks.h"
+#include "gui/qafl/windows/QaflWindowForm.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/qafl/settings/QaflSettingsPages.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -47,6 +48,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
 #include <QTabBar>
@@ -74,18 +76,6 @@ namespace Qafl::Dialogs
                 setPixmap(icons()->applicationIcon().pixmap(Metrics::size(56, 56), devicePixelRatioF()));
             }
 
-        protected:
-            void paintEvent(QPaintEvent* event) override
-            {
-                {
-                    QPainter painter(this);
-                    painter.setRenderHint(QPainter::Antialiasing);
-                    painter.setPen(QPen(QColor(current().brass), 1.5));
-                    painter.drawRoundedRect(
-                        QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0), Metrics::sf(19.25), Metrics::sf(19.25));
-                }
-                QLabel::paintEvent(event);
-            }
         };
 
         void setAboutFont(QLabel* label, Qafl::Type::Style style, QRgb color)
@@ -278,8 +268,7 @@ namespace Qafl::Dialogs
             {
                 const bool primary = m_apply->isHidden();
                 const auto t = current();
-                styleProperty(m_copy, "qaflDialogAction", primary ? "primary" : "ghost");
-                m_copy->setIcon(icons()->icon("clipboard-text", true, QColor(primary ? t.accentOn : t.textSecondary)));
+                Windows::setLook(m_copy, primary ? Windows::Look::Main : Windows::Look::Other);
                 for (auto match : {std::pair{"buttonGenerate", "refresh"},
                                    std::pair{"buttonAddWordList", "document-new"},
                                    std::pair{"buttonDeleteWordList", "trash"}}) {
@@ -363,6 +352,7 @@ namespace Qafl::Dialogs
         scroll->setObjectName("qaflAboutScroll");
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->setWidgetResizable(true);
+        Painter::seeThrough(scroll->verticalScrollBar());
         pageLayout->addWidget(scroll);
 
         const auto t = current();
@@ -371,9 +361,8 @@ namespace Qafl::Dialogs
         scroll->setWidget(background);
 
         auto* outer = new QVBoxLayout(background);
-        outer->setContentsMargins(Metrics::margins(24, 22));
+        outer->setContentsMargins(0, Metrics::s(Metrics::Space3), Metrics::s(Metrics::Space2), 0);
         auto* column = new QWidget(background);
-        column->setMaximumWidth(Metrics::s(470));
         outer->addWidget(column);
         outer->addStretch();
 
@@ -496,7 +485,7 @@ namespace Qafl::Dialogs
             const auto colors = current();
             const QString accentHex = QColor(colors.accent).name();
             auto bgPal = background->palette();
-            bgPal.setColor(QPalette::Window, QColor(colors.bgWindow));
+            bgPal.setColor(QPalette::Window, QColor(colors.bgSurface)); // the sheet it lies on
             background->setPalette(bgPal);
 
             auto divPal = divider->palette();
@@ -571,7 +560,31 @@ namespace Qafl::Dialogs
         Type::apply(line, Type::mono);
         new StrengthPaint(meter);
 
-        for (auto name : {"buttonGenerate", "buttonCopy", "buttonAddWordList", "buttonDeleteWordList"}) {
+        // What it is for comes first, like in every small window.
+        auto* apply = generator->findChild<QPushButton*>("buttonApply");
+        auto* copy = generator->findChild<QPushButton*>("buttonCopy");
+        auto* leave = generator->findChild<QPushButton*>("buttonClose");
+        auto* buttonLine = generator->findChild<QHBoxLayout*>("horizontalLayout_4");
+        while (auto* item = buttonLine->takeAt(0)) {
+            delete item;
+        }
+        buttonLine->setSpacing(Metrics::s(Metrics::Space2));
+        for (auto* button : {apply, copy, leave}) {
+            buttonLine->addWidget(button);
+        }
+        buttonLine->addStretch(1);
+        apply->setText(AboutText::tr("Use password"));
+        copy->setText(AboutText::tr("Copy"));
+        Windows::setLook(apply, Windows::Look::Main);
+        Windows::setLook(leave, Windows::Look::Words);
+        QWidget::setTabOrder(apply, copy);
+        QWidget::setTabOrder(copy, leave);
+        // A password that nobody has yet is there to be looked at.
+        generator->setPasswordVisible(true);
+        generator->setProperty("qaflFits", true);
+        generator->setProperty("qaflSheetRoom", 500);
+
+        for (auto name : {"buttonGenerate", "buttonAddWordList", "buttonDeleteWordList"}) {
             auto button = generator->findChild<QPushButton*>(name);
             button->setAccessibleName(button->accessibleDescription());
             styleProperty(button, "qaflDialogAction", "ghost");
@@ -582,12 +595,6 @@ namespace Qafl::Dialogs
         }
         if (auto* length = generator->findChild<QLabel*>("passwordLengthLabel")) {
             length->hide();
-        }
-        if (auto* apply = generator->findChild<QPushButton*>("buttonApply")) {
-            const QString useLabel = AboutText::tr("Use password");
-            apply->setText(useLabel);
-            apply->setAccessibleName(useLabel);
-            styleProperty(apply, "qaflDialogAction", "primary");
         }
         if (auto* advanced = generator->findChild<QPushButton*>("buttonAdvancedMode")) {
             styleProperty(advanced, "qaflGeneratorPill", true);
@@ -601,6 +608,8 @@ namespace Qafl::Dialogs
 
         auto tabs = generator->findChild<QTabWidget*>("tabWidget");
         styleProperty(tabs, "qaflGeneratorTabs", true);
+        tabs->setTabText(PasswordGeneratorWidget::Password, AboutText::tr("Characters"));
+        tabs->setTabText(PasswordGeneratorWidget::Diceware, AboutText::tr("Words"));
         tabs->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         for (int i = 0; i < tabs->count(); ++i) {
             tabs->widget(i)->layout()->setContentsMargins(Metrics::margins(16, 16));

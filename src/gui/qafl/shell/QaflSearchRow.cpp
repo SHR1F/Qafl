@@ -19,6 +19,7 @@
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
 
@@ -352,9 +353,10 @@ namespace Qafl::detail
         painter->setFont(Type::captionStrong());
         painter->setPen(QColor(colors.accentSubtleText));
         const int pad = Metrics::s(12);
-        painter->drawText(strip.adjusted(pad, 0, -pad, 0),
-                          Qt::AlignAbsolute | Qt::AlignVCenter | Qt::TextWordWrap
-                              | (direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft),
-                          text);
+        Painter::drawWrapped(painter,
+                             strip.adjusted(pad, 0, -pad, 0),
+                             Qt::AlignAbsolute | Qt::AlignVCenter | Qt::TextWordWrap
+                                 | (direction == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft),
+                             text);
     }
 } // namespace Qafl::detail
