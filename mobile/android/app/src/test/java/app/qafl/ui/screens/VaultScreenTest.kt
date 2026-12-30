@@ -80,6 +80,20 @@ class VaultScreenTest {
         assertEquals(0, compose.runOnIdle { list.firstVisibleItemIndex })
     }
 
+    /** Rows with the same key would stop the app, so a vault that repeats an id could never be opened. */
+    @Test
+    fun aVaultThatRepeatsAnIdStillOpens() {
+        val twice = listOf(item(1), item(1).copy(title = "Its twin"), item(2))
+        val state = VaultTabState(
+            vaultName = "Personal", itemCount = 3, recent = emptyList(), favorites = emptyList(), all = twice,
+            sections = listOf(ListSection("all", null, twice)),
+        )
+        compose.setContent { QaflTheme { VaultTab(state, nothing, 0.dp) } }
+        compose.onNodeWithText("Item 1").assertIsDisplayed()
+        compose.onNodeWithText("Its twin").assertIsDisplayed()
+        assertEquals(listOf("a", "a#1", "b", "a#2"), rowKeys(listOf("a", "a", "b", "a")))
+    }
+
     @Test
     fun aShortMessageComesOutOfTheLogoAndAnErrorDoesNot() {
         val toasts = ToastState(CoroutineScope(Job()))

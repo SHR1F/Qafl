@@ -263,7 +263,7 @@
     <string name="autofill_search_all">Search all items</string>
     <string name="autofill_fill">Fill</string>
     <string name="autofill_locked">%1$s is locked. Unlock it to fill.</string>
-    <string name="autofill_link_question">Use %1$s for %2$s from now on?</string>
+    <string name="autofill_link_question">Use this login in %1$s from now on?</string>
     <string name="autofill_link_explain">Qafl adds this app to the item, so next time it is suggested in one tap. Other apps never get it by name alone.</string>
     <string name="autofill_link_once">Just this time</string>
     <string name="autofill_link_yes">Use from now on</string>

@@ -24,8 +24,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -142,6 +144,7 @@ fun CodesTab(
     val haptic = rememberQaflHaptics()
     val rows = state.rows
     val shared = remember(rows) { sharedPeriod(rows) }
+    val keys = remember(rows) { rowKeys(rows.map { it.id }) }
     val empty = rows.isEmpty() && state.query.isEmpty()
     Column(Modifier.fillMaxSize().background(c.screen).statusBarsPadding()) {
         CodesHeader(state, if (rows.isEmpty()) null else shared, onScan)
@@ -167,7 +170,7 @@ fun CodesTab(
                     }
                 }
             }
-            itemsIndexed(rows, key = { _, row -> row.id }, contentType = { _, _ -> "code" }) { i, row ->
+            itemsIndexed(rows, key = { i, _ -> keys[i] }, contentType = { _, _ -> "code" }) { i, row ->
                 CodeRow(
                     row = row,
                     nowMillis = state.nowMillis,
@@ -214,6 +217,9 @@ private fun CodesHeader(state: CodesTabState, period: Int?, onScan: () -> Unit) 
                 if (ending) c.attentionText else c.accent,
                 Modifier.padding(horizontal = m.space20, vertical = m.space4),
             )
+        } else if (state.loading || state.query.isNotEmpty()) {
+            // Its place is kept, so the search field doesn't jump when nothing matches.
+            Spacer(Modifier.height(m.timeBarHeight + m.space4 * 2))
         }
     }
 }

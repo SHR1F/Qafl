@@ -1637,7 +1637,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
     /** A message on the camera screen ("not a one-time code"), cleared on the next try. */
     var scanMessage by mutableStateOf<String?>(null)
         private set
-    /** Bumped to restart the camera after a QR code that was not a code. */
+    /** Goes up after a QR code that was not a one-time code, so that the camera looks again. */
     var scanAttempt by mutableStateOf(0)
         private set
     var scanCodes by mutableStateOf<List<app.qafl.ui.screens.ScanCodeUi>>(emptyList())

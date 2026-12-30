@@ -83,6 +83,7 @@ object QaflIcons {
     )
     val Plus = icon("plus", "M12 5v14M5 12h14", stroke = 2.2f)
     val Arrow = icon("arrow", "M5 12h14M13 6l6 6-6 6", stroke = 2f)
+    val Refresh = icon("refresh", "M20 7v5h-5m5 0a8 8 0 1 0-2 6")
     val Sync = icon("sync", "M20 12a8 8 0 0 1-14.3 4.9M4 12A8 8 0 0 1 18.3 7.1", "M18 3v4.5h-4.5M6 21v-4.5h4.5")
     val Fingerprint = icon(
         "fingerprint",

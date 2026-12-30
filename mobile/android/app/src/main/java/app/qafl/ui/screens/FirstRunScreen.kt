@@ -264,8 +264,11 @@ fun CreateVaultScreen(
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var show by rememberSaveable { mutableStateOf(false) }
-    val mismatch = confirm.isNotEmpty() && confirm != password
-    val ready = name.isNotBlank() && password.isNotEmpty() && confirm == password && !state.working
+    // Half of the right password is no mistake yet: it is only said to differ once it does, or when
+    // the button is pressed.
+    var asked by remember { mutableStateOf(false) }
+    val mismatch = confirm.isNotEmpty() && confirm != password && (asked || !password.startsWith(confirm))
+    val filled = name.isNotBlank() && password.isNotEmpty() && confirm.isNotEmpty() && !state.working
 
     val lock = rememberDoor()
     val still = Qafl.reducedMotion
@@ -308,6 +311,7 @@ fun CreateVaultScreen(
                 password,
                 {
                     password = it
+                    asked = false
                     onPasswordChanged(it)
                 },
                 QaflIcons.Lock,
@@ -327,7 +331,10 @@ fun CreateVaultScreen(
             InputField(
                 stringResource(R.string.create_confirm),
                 confirm,
-                { confirm = it },
+                {
+                    confirm = it
+                    asked = false
+                },
                 QaflIcons.Lock,
                 secret = !show,
                 ltr = true,
@@ -354,14 +361,17 @@ fun CreateVaultScreen(
             QaflButton(
                 text = stringResource(R.string.create_choose_place),
                 onClick = {
-                    if (ready) {
-                        val bytes = password.encodeToByteArray()
-                        onCreate(name.trim(), bytes)
+                    if (filled) {
+                        if (confirm == password) {
+                            onCreate(name.trim(), password.encodeToByteArray())
+                        } else {
+                            asked = true
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 icon = QaflIcons.File,
-                enabled = ready,
+                enabled = filled && !mismatch,
                 loading = state.working,
             )
         }

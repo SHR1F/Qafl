@@ -149,7 +149,7 @@ fun SafetyTab(state: SafetyTabState, actions: SafetyActions, bottomPadding: Dp) 
         LazyColumn(Modifier.fillMaxSize().testTag(SAFETY_LIST_TAG)) {
             item(key = "lock", contentType = "lock") { LockHead(state, actions.onCheck) }
             if (state.changing.isNotEmpty()) {
-                itemsIndexed(state.changing, key = { _, item -> "changing:${item.id}" }, contentType = { _, _ -> "changing" }) { _, item ->
+                itemsIndexed(state.changing, key = { i, item -> "changing:$i:${item.id}" }, contentType = { _, _ -> "changing" }) { _, item ->
                     ChangingNote(item, Modifier.padding(start = m.space16, end = m.space16, top = m.space16)) { actions.onChange(item) }
                 }
             }

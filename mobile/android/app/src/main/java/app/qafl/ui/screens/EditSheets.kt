@@ -152,7 +152,7 @@ fun GeneratorContent(state: GeneratorState, actions: GeneratorActions) {
                 color = c.text,
                 modifier = Modifier.weight(1f),
             )
-            GhostIconButton(QaflIcons.Sync, stringResource(R.string.generate_again), c.tintText, actions.onRegenerate, size = m.iconNav)
+            GhostIconButton(QaflIcons.Refresh, stringResource(R.string.generate_again), c.tintText, actions.onRegenerate, size = m.iconNav)
         }
         if (state.entropyBits > 0) {
             val quality = qualityOf(state.entropyBits)
@@ -163,9 +163,9 @@ fun GeneratorContent(state: GeneratorState, actions: GeneratorActions) {
             )
         }
         Segments(
-            listOf(stringResource(R.string.generator_chars_tab), stringResource(R.string.generator_words_tab)),
-            if (state.passphrase) 1 else 0,
-            { actions.onChange(state.copy(passphrase = it == 1)) },
+            listOf(stringResource(R.string.generator_words_tab), stringResource(R.string.generator_chars_tab)),
+            if (state.passphrase) 0 else 1,
+            { actions.onChange(state.copy(passphrase = it == 0)) },
         )
         if (!state.passphrase) {
             CountSlider(stringResource(R.string.generator_length), state.length, 8..64) { actions.onChange(state.copy(length = it)) }
@@ -173,7 +173,7 @@ fun GeneratorContent(state: GeneratorState, actions: GeneratorActions) {
                 QaflChip("A-Z", state.upper, role = Role.Checkbox) { actions.onChange(state.copy(upper = !state.upper)) }
                 QaflChip("a-z", state.lower, role = Role.Checkbox) { actions.onChange(state.copy(lower = !state.lower)) }
                 QaflChip("0-9", state.digits, role = Role.Checkbox) { actions.onChange(state.copy(digits = !state.digits)) }
-                QaflChip("#$%", state.symbols, role = Role.Checkbox) { actions.onChange(state.copy(symbols = !state.symbols)) }
+                QaflChip("\u2066#$%\u2069", state.symbols, role = Role.Checkbox) { actions.onChange(state.copy(symbols = !state.symbols)) }
             }
         } else {
             CountSlider(stringResource(R.string.generator_words), state.words, 4..12) { actions.onChange(state.copy(words = it)) }

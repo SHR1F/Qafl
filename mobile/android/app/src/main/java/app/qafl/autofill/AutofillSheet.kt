@@ -46,6 +46,7 @@ import app.qafl.ui.screens.PromptRow
 import app.qafl.ui.screens.PromptSheet
 import app.qafl.ui.screens.SheetUnlock
 import app.qafl.ui.screens.isolated
+import app.qafl.ui.screens.rowKeys
 import app.qafl.ui.theme.Qafl
 
 data class SheetUiState(
@@ -109,7 +110,8 @@ fun AutofillSheet(
                         SearchField(state.query, onQuery, stringResource(R.string.autofill_search_all), height = m.minTouchTarget)
                     }
                 }
-                itemsIndexed(state.results, key = { _, item -> item.id }) { i, item ->
+                val keys = rowKeys(state.results.map { it.id })
+                itemsIndexed(state.results, key = { i, _ -> keys[i] }) { i, item ->
                     OptionRow(item, Modifier.groupedRow(i == 0, i == state.results.lastIndex, Qafl.colors.card), best = false, onFill = onFill)
                 }
                 if (state.results.isEmpty() && state.query.isNotBlank()) {
@@ -117,7 +119,8 @@ fun AutofillSheet(
                 }
             }
             else -> {
-                itemsIndexed(state.matches, key = { _, item -> item.id }) { i, item ->
+                val keys = rowKeys(state.matches.map { it.id })
+                itemsIndexed(state.matches, key = { i, _ -> keys[i] }) { i, item ->
                     OptionRow(item, Modifier.groupedRow(i == 0, false, Qafl.colors.card), best = i == 0, onFill = onFill)
                 }
                 item(key = "footer") {
@@ -177,7 +180,7 @@ private fun LinkQuestion(state: SheetUiState, item: ItemSummary, onConfirm: (Ite
         PromptRow(item.tileLetter, item.tileHue.toInt(), title, item.subtitle, Modifier.groupedRow(true, true, Qafl.colors.card))
         QaflNote(
             if (state.web) QaflIcons.ShieldWarn else QaflIcons.Info,
-            stringResource(if (state.web) R.string.autofill_fill_unmatched else R.string.autofill_link_question, title, state.title),
+            if (state.web) stringResource(R.string.autofill_fill_unmatched, title, state.title) else stringResource(R.string.autofill_link_question, state.title),
             stringResource(if (state.web) R.string.autofill_link_explain_web else R.string.autofill_link_explain),
             Modifier.padding(top = m.space10),
             // A site the item was not saved for may only look like the right one.
