@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,9 +79,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.R
 import app.qafl.core.PasswordQuality
 import app.qafl.ui.components.BarRow
-import app.qafl.ui.components.Bolt
 import app.qafl.ui.components.DirectionalIcon
-import app.qafl.ui.components.DoorMark
+import app.qafl.ui.components.Door
+import app.qafl.ui.components.DoorMarkPlace
+import app.qafl.ui.components.DoorShows
 import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.GroupCard
 import app.qafl.ui.components.QIcon
@@ -88,43 +90,61 @@ import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.SoftIcon
 import app.qafl.ui.components.focusRing
-import app.qafl.ui.components.lattice
+import app.qafl.ui.components.rememberDoor
 import app.qafl.ui.theme.Qafl
 
-/** First run (MOBILE.md §5.8): the closed door, then three ways in. */
+/**
+ * First run (MOBILE.md §5.8): the closed door, then three ways in. With [write] the letter is written
+ * on the door the way a hand writes it, once per phone; [onWritten] is called as it begins.
+ */
 @Composable
-fun FirstRunScreen(onOpen: () -> Unit, onCreate: () -> Unit, onHowTo: () -> Unit) {
+fun FirstRunScreen(
+    onOpen: () -> Unit,
+    onCreate: () -> Unit,
+    onHowTo: () -> Unit,
+    write: Boolean = false,
+    onWritten: () -> Unit = {},
+) {
     val c = Qafl.colors
     val t = Qafl.type
     val m = Qafl.metrics
     val door = Qafl.door
+    val lock = rememberDoor()
+    val still = Qafl.reducedMotion
+    val writes = remember { write && !still }
+    remember(lock) { if (writes) lock.blank() else lock.rest() }
+    LaunchedEffect(lock) {
+        if (write) onWritten()
+        if (writes) lock.write()
+    }
+    DoorShows(lock)
     DoorSystemBars(navigation = false)
     Column(Modifier.fillMaxSize().background(c.screen).verticalScroll(rememberScrollState())) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(door.surface)
-                .lattice(door.text.copy(alpha = 0.05f))
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(horizontal = m.space24)
-                .padding(top = m.space40, bottom = m.space28),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            DoorMark(Bolt.Closed, m.doorMarkFirstRun)
-            Text(
-                stringResource(R.string.first_run_title),
-                style = t.hero,
-                color = door.text,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = m.space28).semantics { heading() }.testTag(FIRST_RUN_TITLE_TAG),
-            )
-            Text(
-                stringResource(R.string.first_run_sub),
-                style = t.subtitle,
-                color = door.soft,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = m.space6),
-            )
+        Door(lock, Modifier.fillMaxWidth()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = m.space24)
+                    .padding(top = m.space40, bottom = m.space28),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                DoorMarkPlace(lock, m.doorMarkFirstRun)
+                Text(
+                    stringResource(R.string.first_run_title),
+                    style = t.hero,
+                    color = door.text,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = m.space28).semantics { heading() }.testTag(FIRST_RUN_TITLE_TAG),
+                )
+                Text(
+                    stringResource(R.string.first_run_sub),
+                    style = t.subtitle,
+                    color = door.soft,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = m.space6),
+                )
+            }
         }
         Column(
             Modifier
@@ -211,7 +231,11 @@ data class CreateVaultState(
     val error: String? = null,
 )
 
-/** Create a new vault (MOBILE.md §5.8): a name, a master password with a strength meter. */
+/**
+ * Create a new vault (MOBILE.md §5.8): a name, a master password with a strength meter. The person
+ * builds the lock on the door above (DESIGN.md §14.2): the first pin drops when the password is
+ * strong, the second when it was typed again. Creating the vault opens that same door.
+ */
 @Composable
 fun CreateVaultScreen(
     state: CreateVaultState,
@@ -229,81 +253,106 @@ fun CreateVaultScreen(
     var show by rememberSaveable { mutableStateOf(false) }
     val mismatch = confirm.isNotEmpty() && confirm != password
     val ready = name.isNotBlank() && password.isNotEmpty() && confirm == password && !state.working
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(c.screen)
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
-        verticalArrangement = Arrangement.spacedBy(m.space14),
-    ) {
-        BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true) }
-        Text(stringResource(R.string.create_title), style = t.hero, color = c.text, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.create_sub), style = t.subtitle, color = c.textSecondary)
-        InputField(stringResource(R.string.create_name), name, { name = it }, QaflIcons.Vault)
-        InputField(
-            stringResource(R.string.unlock_master_password),
-            password,
-            {
-                password = it
-                onPasswordChanged(it)
-            },
-            QaflIcons.Lock,
-            secret = !show,
-            ltr = true,
-            mono = true,
-            trailing = {
-                GhostIconButton(
-                    if (show) QaflIcons.EyeOff else QaflIcons.Eye,
-                    stringResource(if (show) R.string.hide else R.string.show),
-                    c.textSecondary,
-                    { show = !show },
+
+    val lock = rememberDoor()
+    val still = Qafl.reducedMotion
+    val strong = password.isNotEmpty() && (state.quality == PasswordQuality.GOOD || state.quality == PasswordQuality.EXCELLENT)
+    val repeated = strong && confirm == password
+    remember(lock) { lock.hang() }
+    LaunchedEffect(strong, state.working) { if (!state.working) lock.movePin(right = true, home = strong, still = still) }
+    LaunchedEffect(repeated, state.working) { if (!state.working) lock.movePin(right = false, home = repeated, still = still) }
+    LaunchedEffect(state.working) { if (state.working && !still) lock.waitForKey() }
+    DoorShows(lock)
+    DoorSystemBars(navigation = false)
+
+    Column(Modifier.fillMaxSize().background(c.screen)) {
+        // It stays in place while the form scrolls under the keyboard, so the pins can be seen to drop.
+        Door(lock, Modifier.fillMaxWidth()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(horizontal = m.screenHorizontal, vertical = m.space12),
+            ) {
+                GhostIconButton(QaflIcons.Back, stringResource(R.string.back), Qafl.door.text, onBack, size = m.iconBar, directional = true)
+                // The back arrow stands on the bolt.
+                DoorMarkPlace(lock, m.doorMarkCreate, Modifier.align(Alignment.TopCenter).padding(top = m.space4))
+            }
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
+            verticalArrangement = Arrangement.spacedBy(m.space14),
+        ) {
+            Text(stringResource(R.string.create_title), style = t.hero, color = c.text, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.create_sub), style = t.subtitle, color = c.textSecondary)
+            InputField(stringResource(R.string.create_name), name, { name = it }, QaflIcons.Vault)
+            InputField(
+                stringResource(R.string.unlock_master_password),
+                password,
+                {
+                    password = it
+                    onPasswordChanged(it)
+                },
+                QaflIcons.Lock,
+                secret = !show,
+                ltr = true,
+                mono = true,
+                trailing = {
+                    GhostIconButton(
+                        if (show) QaflIcons.EyeOff else QaflIcons.Eye,
+                        stringResource(if (show) R.string.hide else R.string.show),
+                        c.textSecondary,
+                        { show = !show },
+                    )
+                },
+            )
+            StrengthMeter(state.quality, password.isNotEmpty())
+            InputField(
+                stringResource(R.string.create_confirm),
+                confirm,
+                { confirm = it },
+                QaflIcons.Lock,
+                secret = !show,
+                ltr = true,
+                mono = true,
+                error = mismatch,
+            )
+            if (mismatch) {
+                Text(
+                    stringResource(R.string.create_mismatch),
+                    style = t.caption,
+                    color = c.danger,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-            },
-        )
-        StrengthMeter(state.quality, password.isNotEmpty())
-        InputField(
-            stringResource(R.string.create_confirm),
-            confirm,
-            { confirm = it },
-            QaflIcons.Lock,
-            secret = !show,
-            ltr = true,
-            mono = true,
-            error = mismatch,
-        )
-        if (mismatch) {
-            Text(
-                stringResource(R.string.create_mismatch),
-                style = t.caption,
-                color = c.danger,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            }
+            if (state.error != null) {
+                Text(
+                    state.error,
+                    style = t.caption,
+                    color = c.danger,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                )
+            }
+            Text(stringResource(R.string.create_note), style = t.bodySmall, color = c.textSecondary)
+            QaflButton(
+                text = stringResource(R.string.create_choose_place),
+                onClick = {
+                    if (ready) {
+                        val bytes = password.encodeToByteArray()
+                        onCreate(name.trim(), bytes)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                icon = QaflIcons.File,
+                enabled = ready,
+                loading = state.working,
             )
         }
-        if (state.error != null) {
-            Text(
-                state.error,
-                style = t.caption,
-                color = c.danger,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-            )
-        }
-        Text(stringResource(R.string.create_note), style = t.bodySmall, color = c.textSecondary)
-        QaflButton(
-            text = stringResource(R.string.create_choose_place),
-            onClick = {
-                if (ready) {
-                    val bytes = password.encodeToByteArray()
-                    onCreate(name.trim(), bytes)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            icon = QaflIcons.File,
-            enabled = ready,
-            loading = state.working,
-        )
     }
 }
 

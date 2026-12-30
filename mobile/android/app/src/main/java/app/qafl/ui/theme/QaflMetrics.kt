@@ -112,6 +112,7 @@ data class QaflMetrics(
     val doorMarkMax: Dp = 200.dp,
     val tileSizeLarge: Dp = 76.dp,
     val doorMarkFirstRun: Dp = 150.dp,
+    val doorMarkCreate: Dp = 96.dp,
     val qrSize: Dp = 232.dp,
 
     // Touch targets & component heights.
@@ -146,13 +147,10 @@ data class QaflMetrics(
     val latticeSpindleLong: Dp = 3.4.dp,
     val latticeSpindleShort: Dp = 1.7.dp,
 
-    // Motion durations in ms (redesign-spec-2026-12.md §1.9).
+    // Motion durations in ms (redesign-spec-2026-12.md §1.9). The lock's own are in LockMotion.
     val motionToastMs: Int = 120,
     val motionCardMs: Int = 200,
     val motionScreenMs: Int = 250,
-    val motionBoltMs: Int = 420,
-    val motionBreathMs: Int = 900,
-    val motionShakeStepMs: Int = 40,
 )
 
 val DefaultQaflMetrics = QaflMetrics()

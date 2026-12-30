@@ -25,13 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 
 /** The few haptics Qafl uses (polish guide, section B): a light tick and a reject pattern. */
-enum class QaflHaptic { Tick, Reject }
+enum class QaflHaptic { Tick, Reject, Bolt }
 
 /** Plays [kind] on [view]; silent where the device has no matching effect. */
 fun View.qaflHaptic(kind: QaflHaptic) {
     val constant = when (kind) {
         QaflHaptic.Tick ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CLOCK_TICK
+        QaflHaptic.Bolt -> HapticFeedbackConstants.CLOCK_TICK
         QaflHaptic.Reject ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
     }

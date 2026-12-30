@@ -19,8 +19,6 @@ package app.qafl.ui.screens
 
 import android.app.Activity
 import android.content.ContextWrapper
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -47,12 +44,13 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,13 +62,15 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -84,20 +84,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import app.qafl.R
-import app.qafl.ui.components.Bolt
 import app.qafl.ui.components.DirectionalIcon
-import app.qafl.ui.components.DoorMark
+import app.qafl.ui.components.Door
+import app.qafl.ui.components.DoorMarkPlace
+import app.qafl.ui.components.DoorShows
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflHaptic
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.boltShape
 import app.qafl.ui.components.focusRing
-import app.qafl.ui.components.lattice
+import app.qafl.ui.components.rememberDoor
 import app.qafl.ui.components.rememberQaflHaptics
 import app.qafl.ui.theme.Qafl
 import app.qafl.ui.theme.trackedFor
@@ -112,7 +111,7 @@ data class UnlockUiState(
     val keyFileName: String? = null,
     val working: Boolean = false,
     val error: String? = null,
-    /** Changes on every failed attempt, so the field shakes each time. */
+    /** Changes on every failed attempt, so the lock refuses each time. */
     val errorCount: Int = 0,
     /** True when Android no longer holds a persisted read permission for this file. */
     val permissionLost: Boolean = false,
@@ -121,10 +120,12 @@ data class UnlockUiState(
 )
 
 /**
- * Unlock (DESIGN.md §18): the closed door. The vault's name, the big ق with its bolt over the two
- * dots, and one password field with the arrow inside it. The keyboard opens at once and the mark
- * gives way to it; a wrong password shakes the field once and keeps what was typed; while the key
- * is worked out the bolt is half drawn, so nothing else on the screen moves.
+ * Unlock (DESIGN.md §14 and §23): the closed door. The vault's name, the big ق whose two dots are the
+ * pins of its lock, and one password field with the arrow inside it. The keyboard opens at once and
+ * the lock gives way to it. Typing moves nothing. While the key is worked out the pins take turns; a
+ * wrong password lifts them a little and lets them fall, and keeps what was typed.
+ *
+ * With [leaving] the vault is already open on top: the words fade and the door folds into its logo.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -135,35 +136,46 @@ fun UnlockScreen(
     onChooseKeyFile: () -> Unit,
     onSwitchVault: () -> Unit,
     onFindAgain: () -> Unit = {},
+    leaving: Boolean = false,
 ) {
+    val lock = rememberDoor()
     val door = Qafl.door
     val t = Qafl.type
     val m = Qafl.metrics
     val reducedMotion = Qafl.reducedMotion
     val haptic = rememberQaflHaptics()
+    val keyboard = LocalFocusManager.current
     // Keep the master password in memory only; never persist it into savedInstanceState.
     var password by remember { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    val shake = remember { Animatable(0f) }
-    DoorSystemBars(navigation = true)
+    val refused = remember { mutableIntStateOf(state.errorCount) }
+    val opened by remember(lock) { derivedStateOf { lock.pose.fold > 0.5f } }
+    DoorShows(lock, unlock = true)
+    remember(lock) { if (!lock.closes) lock.rest() }
+    DoorSystemBars(navigation = true, covered = !opened)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    LaunchedEffect(state.errorCount) {
-        if (state.errorCount > 0 && state.error != null) {
-            haptic(QaflHaptic.Reject)
-            if (!reducedMotion) {
-                for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, tween(m.motionShakeStepMs))
+    LaunchedEffect(leaving) { if (leaving) keyboard.clearFocus() }
+    LaunchedEffect(leaving, state.working, state.errorCount) {
+        when {
+            // The opening plays over the vault as well, so the app plays it.
+            leaving -> Unit
+            state.working -> if (!reducedMotion) lock.waitForKey()
+            state.errorCount > refused.intValue && state.error != null -> {
+                refused.intValue = state.errorCount
+                haptic(QaflHaptic.Reject)
+                if (reducedMotion) lock.rest() else lock.refuse()
             }
+            lock.takeClosing() -> lock.close(onBolt = { haptic(QaflHaptic.Bolt) })
+            else -> lock.rest()
         }
     }
-    val canSubmit = !state.working && (password.isNotEmpty() || state.usesKeyFile)
+    val canSubmit = !leaving && !state.working && (password.isNotEmpty() || state.usesKeyFile)
     val submit = { if (canSubmit) onPassword(password.encodeToByteArray()) }
     val screenTitle = stringResource(R.string.unlock_title)
 
-    Box(Modifier.fillMaxSize().background(door.surface).semantics { paneTitle = screenTitle }) {
-        // Its own layer, so the breathing bolt never redraws it.
-        Box(Modifier.matchParentSize().lattice(door.text.copy(alpha = 0.05f)))
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+    Door(lock, Modifier.fillMaxSize().then(if (leaving) Modifier.clearAndSetSemantics { } else Modifier.semantics { paneTitle = screenTitle })) {
+        BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = lock.words }.safeDrawingPadding().imePadding()) {
             // The mark takes what the keyboard leaves; below its smallest size the page scrolls.
             val mark: Dp = (maxHeight * 0.28f).coerceIn(m.doorMarkMin, m.doorMarkMax)
             Column(
@@ -205,12 +217,7 @@ fun UnlockScreen(
                     }
                 }
 
-                DoorMark(
-                    bolt = if (state.working) Bolt.Half else Bolt.Closed,
-                    height = mark,
-                    busy = state.working,
-                    modifier = Modifier.padding(vertical = m.space12),
-                )
+                DoorMarkPlace(lock, mark, Modifier.padding(vertical = m.space12))
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     PasswordField(
@@ -220,7 +227,6 @@ fun UnlockScreen(
                         focused = focused,
                         onFocused = { focused = it },
                         focus = focus,
-                        shake = shake.value,
                         canSubmit = canSubmit,
                         submit = submit,
                     )
@@ -289,14 +295,12 @@ private fun PasswordField(
     focused: Boolean,
     onFocused: (Boolean) -> Unit,
     focus: FocusRequester,
-    shake: Float,
     canSubmit: Boolean,
     submit: () -> Unit,
 ) {
     val door = Qafl.door
     val t = Qafl.type
     val m = Qafl.metrics
-    val shakePx = with(LocalDensity.current) { shake.dp.roundToPx() }
     val fieldLabel = stringResource(R.string.unlock_master_password)
     val shape = boltShape(m.radiusBoltField)
     val ring = when {
@@ -306,7 +310,6 @@ private fun PasswordField(
     }
     Row(
         Modifier
-            .offset { IntOffset(shakePx, 0) }
             .fillMaxWidth()
             .heightIn(min = m.editBoxHeight)
             .clip(shape)
@@ -322,8 +325,8 @@ private fun PasswordField(
             }
             BasicTextField(
                 value = password,
-                onValueChange = onChange,
-                enabled = !state.working,
+                // It keeps the focus and the keyboard while the key is worked out, so nothing jumps.
+                onValueChange = { if (!state.working) onChange(it) },
                 singleLine = true,
                 textStyle = t.secretDots.copy(color = door.fieldText, textDirection = TextDirection.Ltr),
                 cursorBrush = SolidColor(door.go),
@@ -346,21 +349,19 @@ private fun PasswordField(
             )
         }
         val goLabel = stringResource(R.string.unlock_go)
+        // The arrow keeps its colour while the pins are at work; they are what shows the wait.
+        val go = canSubmit || state.working
         Box(
             Modifier
                 .size(m.minTouchTarget)
                 .focusRing(CircleShape)
                 .clip(CircleShape)
-                .background(door.go.copy(alpha = if (canSubmit || state.working) 1f else 0.18f))
+                .background(door.go.copy(alpha = if (go) 1f else 0.18f))
                 .clickable(enabled = canSubmit, role = Role.Button, onClickLabel = goLabel) { submit() }
                 .semantics { contentDescription = goLabel },
             contentAlignment = Alignment.Center,
         ) {
-            if (state.working) {
-                CircularProgressIndicator(color = door.onGo, strokeWidth = m.progressStroke, modifier = Modifier.size(m.icon))
-            } else {
-                DirectionalIcon(QaflIcons.Arrow, if (canSubmit) door.onGo else door.fieldHint)
-            }
+            DirectionalIcon(QaflIcons.Arrow, if (go) door.onGo else door.fieldHint)
         }
     }
 }
@@ -388,10 +389,11 @@ private fun DoorAction(icon: ImageVector, text: String, onClick: () -> Unit) {
 
 /**
  * Light clock and battery over the door, and the theme's own again when it is gone. [navigation]
- * covers the bottom bar too, for a door that fills the screen.
+ * covers the bottom bar too, for a door that fills the screen; [covered] is false once the door has
+ * left them.
  */
 @Composable
-internal fun DoorSystemBars(navigation: Boolean) {
+internal fun DoorSystemBars(navigation: Boolean, covered: Boolean = true) {
     val view = LocalView.current
     val dark = Qafl.colors.isDark
     fun paint(light: Boolean) {
@@ -403,7 +405,7 @@ internal fun DoorSystemBars(navigation: Boolean) {
         }
     }
     // After the activity has set the theme's bars, which it does in an effect of its own.
-    LaunchedEffect(view, dark, navigation) { paint(light = false) }
+    LaunchedEffect(view, dark, navigation, covered) { paint(light = !covered && !dark) }
     DisposableEffect(view, dark, navigation) { onDispose { paint(light = !dark) } }
 }
 

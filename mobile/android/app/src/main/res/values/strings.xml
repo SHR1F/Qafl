@@ -71,7 +71,7 @@
     <string name="create_name">Vault name</string>
     <string name="create_confirm">Master password again</string>
     <string name="create_mismatch">The two passwords are different.</string>
-    <string name="create_note">Qafl uses Argon2id with 64 MiB of memory, tuned to take about a second on this phone, and ChaCha20. KeePassXC opens it without changes.</string>
+    <string name="create_note">Opening it takes about a second on this phone. That is on purpose: it makes guessing your password too slow to try. KeePassXC opens it too.</string>
     <string name="create_choose_place">Choose where to save it</string>
     <string name="create_vault">Create a vault</string>
     <string name="open_another_vault">Open another vault</string>

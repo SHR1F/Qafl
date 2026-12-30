@@ -53,6 +53,8 @@ data class AppSettings(
     val vaultCollapsed: String = "",
     /** The Vault tab's list order: a VaultSort name. */
     val vaultSort: String = "Name",
+    /** The letter has been written on the door of the first screen; it is written once per phone. */
+    val doorWritten: Boolean = false,
 ) {
     companion object {
         val PASSWORD_EVERY_DAYS = listOf(7, 14, 30)
@@ -82,6 +84,7 @@ class SettingsStore(private val context: Context) {
         val vaultSections = stringPreferencesKey("vault_sections")
         val vaultCollapsed = stringPreferencesKey("vault_collapsed")
         val vaultSort = stringPreferencesKey("vault_sort")
+        val doorWritten = booleanPreferencesKey("door_written")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map(::read)
@@ -105,6 +108,7 @@ class SettingsStore(private val context: Context) {
             vaultSections = p[Keys.vaultSections] ?: d.vaultSections,
             vaultCollapsed = p[Keys.vaultCollapsed] ?: d.vaultCollapsed,
             vaultSort = p[Keys.vaultSort] ?: d.vaultSort,
+            doorWritten = p[Keys.doorWritten] ?: d.doorWritten,
         )
     }
 
@@ -128,6 +132,7 @@ class SettingsStore(private val context: Context) {
             p[Keys.vaultSections] = next.vaultSections
             p[Keys.vaultCollapsed] = next.vaultCollapsed
             p[Keys.vaultSort] = next.vaultSort
+            p[Keys.doorWritten] = next.doorWritten
         }
     }
 }

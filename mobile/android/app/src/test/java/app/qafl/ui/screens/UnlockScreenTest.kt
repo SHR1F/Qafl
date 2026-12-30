@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performImeAction
@@ -63,5 +64,24 @@ class UnlockScreenTest {
         val message = compose.onNodeWithTag(UNLOCK_MESSAGE_TAG).fetchSemanticsNode()
             .config[SemanticsProperties.Text].joinToString { it.text }
         assertEquals("Wrong password. Check Caps Lock and try again.", message)
+    }
+
+    @Test
+    fun theFieldKeepsTheKeyboardWhileTheKeyIsWorkedOut() {
+        var state by mutableStateOf(UnlockUiState(vaultName = "Personal", meta = null, biometricReady = false, usesKeyFile = false))
+        val submitted = mutableListOf<String>()
+        compose.setContent {
+            QaflTheme { UnlockScreen(state, { submitted += it.decodeToString() }, {}, {}, {}) }
+        }
+        val field = compose.onNodeWithTag(UNLOCK_FIELD_TAG)
+        field.performTextInput("hunter2")
+        state = state.copy(working = true)
+        compose.mainClock.advanceTimeBy(100)
+        field.assertIsFocused()
+        // What is typed meanwhile is dropped, and a second Go does nothing.
+        field.performTextInput("x")
+        field.performImeAction()
+        assertEquals(7, typedLength())
+        assertEquals(emptyList<String>(), submitted)
     }
 }

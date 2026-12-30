@@ -83,6 +83,7 @@ import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflButton
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.SearchField
+import app.qafl.ui.components.doorLogo
 import app.qafl.ui.components.focusRing
 import app.qafl.ui.components.groupedRow
 import app.qafl.ui.components.typeChip
@@ -281,7 +282,7 @@ private fun VaultTitle(state: VaultTabState, actions: VaultTabActions) {
                 .clickable(role = Role.Button, onClickLabel = switchLabel, onClick = actions.onSwitchVault)
                 .semantics { contentDescription = switchLabel },
             contentAlignment = Alignment.Center,
-        ) { Crest(m.softIcon) }
+        ) { Crest(m.softIcon, Modifier.doorLogo()) }
     }
 }
 

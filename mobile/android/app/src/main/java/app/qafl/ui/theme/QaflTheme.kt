@@ -106,12 +106,14 @@ data class QaflColors(
 @Immutable
 data class DoorColors(
     val surface: Color,
-    /** Buttons and chips on the door. */
+    /** The bolt across the door, and buttons and chips on it. */
     val raised: Color,
+    /** The logo's own tile, which the door becomes when it opens. */
+    val tile: Color,
     val text: Color,
     /** Quieter words on the door. */
     val soft: Color,
-    /** The bolt over the two dots; also the one bright button on the door. */
+    /** The bolt of the closed logo; also the one bright button on the door. */
     val bolt: Color,
     val onBolt: Color,
     /** The two dots of the ق, and the ring around the field you type in. */
@@ -130,6 +132,7 @@ data class DoorColors(
 private val lightDoor = DoorColors(
     surface = Color(0xFF0A4A40),
     raised = Color(0xFF12604F),
+    tile = Color(0xFF0B7F63),
     text = Color.White,
     soft = Color(0xFFD5F2E7),
     bolt = Color(0xFF5FE0BD),

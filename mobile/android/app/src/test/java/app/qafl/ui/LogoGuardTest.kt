@@ -113,7 +113,8 @@ class LogoGuardTest {
     fun theLiveMarkIsTheArtworkPartForPart() {
         val m = QaflMarkShape
         val stroke = m.STROKE.toDouble()
-        val door = "#%06X".format(0xFFFFFF and doorColors(dark = false).surface.toArgb())
+        val tile = "#%06X".format(0xFFFFFF and doorColors(dark = false).tile.toArgb())
+        assertEquals("the door becomes the logo's own tile", svgParts(File(repo, "docs/design/qafl-logo/qafl-app.svg")).first().color, tile)
         fun disc(x: Float, y: Float, r: Float, color: String, width: Double = 0.0) =
             Part("disc", listOf(x, y, r).map { it.toDouble() }, color, width)
         val right = m.RING_X + m.RING_RADIUS
@@ -128,12 +129,8 @@ class LogoGuardTest {
             ),
         )
         val artwork = File(repo, "docs/design/qafl-logo")
-        val open = letter + disc(m.PIN_FAR_X, m.PIN_Y, m.PIN_RADIUS, "#7CF0D0") + disc(m.PIN_NEAR_X, m.PIN_Y, m.PIN_RADIUS, "#7CF0D0")
+        val open = letter + disc(m.PIN_LEFT_X, m.PIN_Y, m.PIN_RADIUS, "#7CF0D0") + disc(m.PIN_RIGHT_X, m.PIN_Y, m.PIN_RADIUS, "#7CF0D0")
         assertEquals(svgParts(File(artwork, "qafl-app.svg")).drop(1), open)
-        val bolt = listOf(m.BOLT_X, m.BOLT_Y, m.BOLT_WIDTH, m.BOLT_HEIGHT, m.BOLT_HEIGHT / 2).map { it.toDouble() }
-        val locked = letter + Part("pill", bolt, "#5FE0BD", 0.0) +
-            disc(m.PIN_FAR_X, m.PIN_Y, m.HOLE_RADIUS, door) + disc(m.PIN_NEAR_X, m.PIN_Y, m.HOLE_RADIUS, door)
-        assertEquals(svgParts(File(artwork, "qafl-app-locked.svg")).drop(1), locked)
     }
 
     @Test

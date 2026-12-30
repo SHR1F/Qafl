@@ -17,30 +17,19 @@
 
 package app.qafl.ui.components
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Dp
-import app.qafl.ui.theme.Qafl
+import androidx.compose.ui.graphics.drawscope.translate
+import app.qafl.ui.theme.DoorColors
 
 /** The master ق of docs/design/qafl-logo/qafl-app.svg, in its 256-unit box (LogoGuardTest compares them). */
 object QaflMarkShape {
@@ -51,85 +40,97 @@ object QaflMarkShape {
     const val BOWL_RADIUS = 64f
     const val BOWL_BOTTOM = 146f
     const val BOWL_TIP = 127f
-    const val PIN_NEAR_X = 189f
-    const val PIN_FAR_X = 141f
+    const val PIN_RIGHT_X = 189f
+    const val PIN_LEFT_X = 141f
     const val PIN_Y = 51f
     const val PIN_RADIUS = 17f
-    const val BOLT_X = 106f
-    const val BOLT_Y = 32f
-    const val BOLT_WIDTH = 118f
-    const val BOLT_HEIGHT = 38f
-    const val HOLE_RADIUS = 8.5f
+
+    /** The tile's corner, as a share of its side. */
+    const val CORNER = 58f / 256f
+
+    /** The bolt on the door is a band as wide as the door, with two sockets for the pins (DESIGN.md §14.1). */
+    const val BAND_TOP = 25f
+    const val BAND_BOTTOM = 77f
+    const val SOCKET_RADIUS = 19f
 }
 
-/** Where the bolt is: pulled back, over one pin, or closed over both. */
-enum class Bolt(val position: Float) { Open(0f), Half(0.5f), Closed(1f) }
+/**
+ * How the lock stands. [right] and [left] are how high each pin is above its place, in the 256-unit
+ * box; [bolt] is 0 over the pins and 1 out of the door; [fold] is 0 for the whole door and 1 when it
+ * has become the logo. [ring] and [bowl] are how much of the letter has been written.
+ */
+data class LockPose(
+    val right: Float = 0f,
+    val left: Float = 0f,
+    val bolt: Float = 0f,
+    val fold: Float = 0f,
+    val ring: Float = 1f,
+    val bowl: Float = 1f,
+    val rightDot: Boolean = true,
+    val leftDot: Boolean = true,
+)
 
 /**
- * The big ق on the door, without its tile: a white letter whose two mint dots are lock pins with a
- * bolt over them. The bolt slides when [bolt] changes, and breathes while [busy]; both hold still
- * when animations are off. Decorative: the words beside it say the state.
+ * Draws the ق of the door as a lock in [box]: a white letter whose two mint dots are pins, and the
+ * bolt they drop into, which crosses the whole [door]. [behind] shows through the empty sockets.
+ * The logo is never mirrored, so the bolt leaves to the right in Arabic too.
  */
-@Composable
-fun DoorMark(bolt: Bolt, height: Dp, modifier: Modifier = Modifier, busy: Boolean = false) {
-    val door = Qafl.door
-    val m = Qafl.metrics
-    val still = Qafl.reducedMotion
-    val position by animateFloatAsState(
-        bolt.position,
-        animationSpec = if (still) snap() else tween(m.motionBoltMs, easing = Settle),
-        label = "bolt",
-    )
-    val breath = if (busy && !still) {
-        val beat by rememberInfiniteTransition(label = "busy").animateFloat(
-            1f,
-            0.55f,
-            infiniteRepeatable(tween(m.motionBreathMs), RepeatMode.Reverse),
-            label = "breath",
-        )
-        beat
-    } else {
-        1f
-    }
-    Canvas(modifier.size(height).clearAndSetSemantics { }) {
-        with(QaflMarkShape) {
-            scale(size.minDimension / 256f, pivot = Offset.Zero) {
-                val line = Stroke(STROKE, cap = StrokeCap.Round)
-                drawCircle(door.text, RING_RADIUS, Offset(RING_X, RING_Y), style = line)
-                val right = RING_X + RING_RADIUS
-                val left = right - 2 * BOWL_RADIUS
-                val bowl = Path().apply {
-                    moveTo(right, RING_Y)
-                    lineTo(right, BOWL_BOTTOM)
-                    arcTo(Rect(left, BOWL_BOTTOM - BOWL_RADIUS, right, BOWL_BOTTOM + BOWL_RADIUS), 0f, 180f, false)
-                    lineTo(left, BOWL_TIP)
-                }
-                drawPath(bowl, door.text, style = line)
-
-                drawCircle(door.pin, PIN_RADIUS, Offset(PIN_FAR_X, PIN_Y))
-                drawCircle(door.pin, PIN_RADIUS, Offset(PIN_NEAR_X, PIN_Y))
-                if (position > 0f) {
-                    // First half: a short bolt comes in over the near pin. Second half: it reaches the far one.
-                    val end = BOLT_X + BOLT_WIDTH
-                    val short = 2 * (end - PIN_NEAR_X)
-                    val first = (position * 2f).coerceAtMost(1f)
-                    val second = (position * 2f - 1f).coerceAtLeast(0f)
-                    val x = end - short + second * (BOLT_X - (end - short)) + (1f - first) * (256f - (end - short))
-                    val width = if (second > 0f) end - x else short
-                    drawRoundRect(
-                        door.bolt.copy(alpha = first * breath),
-                        Offset(x, BOLT_Y),
-                        Size(width, BOLT_HEIGHT),
-                        CornerRadius(BOLT_HEIGHT / 2),
-                    )
-                    for (pin in floatArrayOf(PIN_NEAR_X, PIN_FAR_X)) {
-                        if (pin - PIN_RADIUS >= x && first >= 1f) drawCircle(door.surface, HOLE_RADIUS, Offset(pin, PIN_Y))
-                    }
+internal fun DrawScope.drawLock(box: Rect, door: Rect, pose: LockPose, colors: DoorColors, behind: Color) = with(QaflMarkShape) {
+    val unit = box.width / 256f
+    translate(box.left, box.top) {
+        scale(unit, unit, pivot = Offset.Zero) {
+            if (pose.bolt < 1f) {
+                // Round where it ends; the other end is always outside the door.
+                val start = (door.left - box.left) / unit - BAND_OUTSIDE
+                val width = door.width / unit + 2 * BAND_OUTSIDE
+                translate(left = pose.bolt * width) {
+                    val height = BAND_BOTTOM - BAND_TOP
+                    drawRoundRect(colors.raised, Offset(start, BAND_TOP), Size(width, height), CornerRadius(height / 2))
+                    drawCircle(behind, SOCKET_RADIUS, Offset(PIN_RIGHT_X, PIN_Y))
+                    drawCircle(behind, SOCKET_RADIUS, Offset(PIN_LEFT_X, PIN_Y))
                 }
             }
+            drawLetter(pose.ring, pose.bowl, colors.text)
+            if (pose.rightDot) drawCircle(colors.pin, PIN_RADIUS, Offset(PIN_RIGHT_X, PIN_Y - pose.right))
+            if (pose.leftDot) drawCircle(colors.pin, PIN_RADIUS, Offset(PIN_LEFT_X, PIN_Y - pose.left))
         }
     }
 }
 
-/** Starts quickly and settles without bouncing, like a bolt reaching its end. */
-private val Settle = CubicBezierEasing(0.2f, 0.9f, 0.25f, 1f)
+/** The ring and the bowl, or the part of them that has been written so far. */
+private fun DrawScope.drawLetter(ring: Float, bowl: Float, color: Color) = with(QaflMarkShape) {
+    val line = Stroke(STROKE, cap = StrokeCap.Round)
+    val right = RING_X + RING_RADIUS
+    val left = right - 2 * BOWL_RADIUS
+    if (ring >= 1f) {
+        drawCircle(color, RING_RADIUS, Offset(RING_X, RING_Y), style = line)
+    } else if (ring > 0f) {
+        // From the letter's right side, over the top and round, the way it is written.
+        drawArc(
+            color,
+            startAngle = 0f,
+            sweepAngle = -360f * ring,
+            useCenter = false,
+            topLeft = Offset(RING_X - RING_RADIUS, RING_Y - RING_RADIUS),
+            size = Size(2 * RING_RADIUS, 2 * RING_RADIUS),
+            style = line,
+        )
+    }
+    if (bowl > 0f) {
+        val path = Path().apply {
+            moveTo(right, RING_Y)
+            lineTo(right, BOWL_BOTTOM)
+            arcTo(Rect(left, BOWL_BOTTOM - BOWL_RADIUS, right, BOWL_BOTTOM + BOWL_RADIUS), 0f, 180f, false)
+            lineTo(left, BOWL_TIP)
+        }
+        drawPath(if (bowl >= 1f) path else path.upTo(bowl), color, style = line)
+    }
+}
+
+private fun Path.upTo(share: Float): Path {
+    val measure = PathMeasure().apply { setPath(this@upTo, false) }
+    return Path().also { measure.getSegment(0f, measure.length * share, it, true) }
+}
+
+/** How far the band reaches past each side of the door, in the 256-unit box. */
+private const val BAND_OUTSIDE = 60f

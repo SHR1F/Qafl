@@ -512,7 +512,7 @@ belongs to the few moments that open, close or finish something.
 ### 14.5 Where it lives
 
 Windows: `src/gui/styles/qafl/QaflMotion.*` (times and curves), `QaflDoor.*` (the lock and the fold). Phone:
-`ui/components/Door.kt`, `QaflMetrics.kt`. Browser: `src/shared/`, with the same names and numbers.
+`ui/components/Door.kt` (times, curves, the door and its fold), `QaflMark.kt` (the drawing). Browser: `src/shared/`, with the same names and numbers.
 `testqaflmotion` checks the times, both motion settings and that a key ends a motion; `testqaflperf` measures interaction
 latency in a synthetic 500-entry vault under Qafl Light and Classic. The clipboard timeout and lock timers keep their
 existing behavior.

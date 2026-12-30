@@ -33,11 +33,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,10 +59,16 @@ import app.qafl.BuildConfig
 import app.qafl.R
 import app.qafl.data.OpenVault
 import app.qafl.data.VaultRef
+import app.qafl.ui.components.Door
+import app.qafl.ui.components.DoorState
+import app.qafl.ui.components.LocalDoor
+import app.qafl.ui.components.QaflHaptic
 import app.qafl.ui.components.QaflNavBar
 import app.qafl.ui.components.QaflToast
 import app.qafl.ui.components.Tab
 import app.qafl.ui.components.fieldLabel
+import app.qafl.ui.components.outsideDoor
+import app.qafl.ui.components.rememberQaflHaptics
 import app.qafl.ui.screens.CodeRowUi
 import app.qafl.ui.screens.CodeUi
 import app.qafl.ui.screens.CodesTab
@@ -102,7 +110,15 @@ fun QaflAppUi(controller: AppController) {
     val known by graph.session.known.collectAsState()
     val knownLoaded by graph.session.knownLoaded.collectAsState()
     val settings by graph.settings.collectAsState()
+    val settingsLoaded by graph.settingsLoaded.collectAsState()
     val c = Qafl.colors
+    val still = Qafl.reducedMotion
+    val haptic = rememberQaflHaptics()
+    val door = remember { DoorState() }
+    val lock = {
+        door.shut(still)
+        controller.lock()
+    }
 
     BackHandler(enabled = controller.routes.isNotEmpty() || controller.sheet != null) {
         if (controller.sheet == null && controller.routes.lastOrNull() is Route.Edit) controller.editBack() else controller.back()
@@ -111,116 +127,150 @@ fun QaflAppUi(controller: AppController) {
         controller.tab = Tab.Vault
     }
 
-    Box(Modifier.fillMaxSize().background(c.screen)) {
-        val top = controller.routes.lastOrNull()
-        val current = open
-        when {
-            top is Route.HowTo -> HowToScreen(onBack = { controller.back() }, onOpen = { controller.host?.pickVaultFile() })
-            top is Route.Create -> CreateVaultScreen(
-                state = controller.createState,
-                onPasswordChanged = controller::onCreatePasswordChanged,
-                onCreate = controller::startCreate,
-                onBack = { controller.back() },
-            )
-            top is Route.Licences -> {
-                val context = LocalContext.current
-                val text = remember {
-                    val gpl = context.getString(R.string.licence_intro)
-                    val ofl = runCatching { context.assets.open("fonts/LICENSE.OFL.txt").bufferedReader().readText() }.getOrDefault("")
-                    gpl + "\n\n" + ofl
-                }
-                LicencesScreen(text) { controller.back() }
-            }
-            current != null && top is Route.Edit -> {
-                val edit = controller.edit
-                if (edit == null) {
-                    LaunchedEffect(Unit) { controller.discardEdit() }
+    CompositionLocalProvider(LocalDoor provides door) {
+        Box(Modifier.fillMaxSize().background(c.screen)) {
+            val top = controller.routes.lastOrNull()
+            val current = open
+            val vault = current?.vault
+
+            // The vault opens on top of the door, ready for its first touch, and the door folds away under it.
+            val wasShut = remember(vault) {
+                if (vault != null) {
+                    door.beginOpening(still)
                 } else {
-                    app.qafl.ui.screens.EditItemScreen(
-                        edit,
-                        app.qafl.ui.screens.EditActions(
-                            onBack = controller::editBack,
-                            onSave = controller::saveEdit,
-                            onTitle = { v -> controller.updateEdit { it.copy(title = v) } },
-                            onField = controller::setEditField,
-                            onToggleReveal = controller::toggleEditReveal,
-                            onGenerate = controller::openGenerator,
-                            onUrl = { v -> controller.updateEdit { it.copy(url = v) } },
-                            onNotes = { v -> controller.updateEdit { it.copy(notes = v) } },
-                            onOtp = { v -> controller.updateEdit { it.copy(otp = v) } },
-                            onScanOtp = { controller.startScan(forEdit = true) },
-                            onFavorite = { v -> controller.updateEdit { it.copy(favorite = v) } },
-                            onFolder = { controller.openFolderPicker(null) },
-                            onDiscard = controller::discardEdit,
-                            onKeepEditing = { controller.updateEdit { it.copy(confirmDiscard = false) } },
-                        ),
-                    )
+                    door.finish()
+                    false
                 }
             }
-            current != null && top is Route.Scan -> androidx.compose.runtime.key(controller.scanAttempt) {
-                app.qafl.ui.screens.ScanScreen(
-                    onText = { controller.onScanned(it, top.forEdit) },
-                    onClose = { controller.back() },
-                    message = controller.scanMessage,
-                )
-            }
-            current != null && top is Route.Item -> ItemPage(controller, current, top.id)
-            current != null && top is Route.LargeType -> {
-                val value = controller.revealed[top.key]
-                LaunchedEffect(top) { if (value == null) controller.toggleReveal(top.id, top.key) }
-                LargeTypeScreen(fieldLabel(top.key), controller.revealed[top.key].orEmpty()) { controller.back() }
-            }
-            current != null && top is Route.SafetyList -> {
-                val context = LocalContext.current
-                val (title, body) = when (top.check) {
-                    SafetyCheck.Reused -> R.string.check_reused to R.string.check_reused_explain
-                    SafetyCheck.Weak -> R.string.check_weak to R.string.check_weak_explain
-                    SafetyCheck.Old -> R.string.check_old to R.string.check_old_explain
-                    SafetyCheck.NoCode -> R.string.check_no_code to R.string.check_no_code_explain
-                    SafetyCheck.Expiring -> R.string.check_expiring to R.string.check_expiring_explain
+            LaunchedEffect(vault) { if (wasShut) haptic(QaflHaptic.Tick) }
+            if (door.opening) {
+                LaunchedEffect(vault, top) {
+                    when (top) {
+                        null -> door.open()
+                        is Route.Create -> Unit // its page is about to leave
+                        else -> door.finish()
+                    }
                 }
-                val groups = remember(current.items, current.safety, top.check) {
-                    controller.safetyGroups(current, top.check)
-                }
-                SafetyListScreen(
-                    androidx.compose.ui.res.stringResource(title),
-                    androidx.compose.ui.res.stringResource(body),
-                    groups,
-                    onBack = { controller.back() },
-                    onOpen = { controller.push(Route.Item(it.id)) },
-                    onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
-                    onLongPress = { controller.sheet = Sheet.Quick(it) },
-                )
             }
-            current != null -> MainTabs(controller, current, known)
-            selected != null -> {
-                val ref = selected!!
-                LaunchedEffect(ref.uri, settings.biometric, settings.passwordEveryDays) {
-                    controller.loadUnlockInfo(ref)
+            val covered = top is Route.HowTo || top is Route.Create || top is Route.Licences
+            val locked = selected.takeIf { !covered && (current == null || (door.opening && door.leaving)) }
+            if (locked != null) {
+                LaunchedEffect(locked.uri, settings.biometric, settings.passwordEveryDays) {
+                    if (current == null) controller.loadUnlockInfo(locked)
                 }
-                androidx.compose.runtime.key(ref.uri) {
+                key(locked.uri) {
+                    val state = controller.unlockState(locked)
+                    // What it showed while the key was worked out stays until its words have faded.
+                    val last = remember { mutableStateOf(state) }
+                    if (current == null) last.value = state
                     UnlockScreen(
-                        state = controller.unlockState(ref),
-                        onPassword = { controller.unlockWithPassword(ref, it) },
-                        onBiometric = { controller.unlockWithBiometric(ref) },
+                        state = if (current == null) state else last.value,
+                        onPassword = { controller.unlockWithPassword(locked, it) },
+                        onBiometric = { controller.unlockWithBiometric(locked) },
                         onChooseKeyFile = { controller.host?.pickKeyFile() },
-                        onSwitchVault = { controller.sheet = app.qafl.ui.Sheet.Switcher },
-                        onFindAgain = { controller.findVaultAgain(ref) },
+                        onSwitchVault = { controller.sheet = Sheet.Switcher },
+                        onFindAgain = { controller.findVaultAgain(locked) },
+                        leaving = current != null,
                     )
                 }
+            } else if (door.opening && top == null) {
+                Door(door, Modifier.fillMaxSize()) { }
             }
-            !knownLoaded -> Box(Modifier.fillMaxSize().background(c.screen))
-            else -> FirstRunScreen(
-                onOpen = { controller.host?.pickVaultFile() },
-                onCreate = { controller.push(Route.Create) },
-                onHowTo = { controller.push(Route.HowTo) },
+            when {
+                top is Route.HowTo -> HowToScreen(onBack = { controller.back() }, onOpen = { controller.host?.pickVaultFile() })
+                top is Route.Create -> CreateVaultScreen(
+                    state = controller.createState,
+                    onPasswordChanged = controller::onCreatePasswordChanged,
+                    onCreate = controller::startCreate,
+                    onBack = { controller.back() },
+                )
+                top is Route.Licences -> {
+                    val context = LocalContext.current
+                    val text = remember {
+                        val gpl = context.getString(R.string.licence_intro)
+                        val ofl = runCatching { context.assets.open("fonts/LICENSE.OFL.txt").bufferedReader().readText() }.getOrDefault("")
+                        gpl + "\n\n" + ofl
+                    }
+                    LicencesScreen(text) { controller.back() }
+                }
+                current != null && top is Route.Edit -> {
+                    val edit = controller.edit
+                    if (edit == null) {
+                        LaunchedEffect(Unit) { controller.discardEdit() }
+                    } else {
+                        app.qafl.ui.screens.EditItemScreen(
+                            edit,
+                            app.qafl.ui.screens.EditActions(
+                                onBack = controller::editBack,
+                                onSave = controller::saveEdit,
+                                onTitle = { v -> controller.updateEdit { it.copy(title = v) } },
+                                onField = controller::setEditField,
+                                onToggleReveal = controller::toggleEditReveal,
+                                onGenerate = controller::openGenerator,
+                                onUrl = { v -> controller.updateEdit { it.copy(url = v) } },
+                                onNotes = { v -> controller.updateEdit { it.copy(notes = v) } },
+                                onOtp = { v -> controller.updateEdit { it.copy(otp = v) } },
+                                onScanOtp = { controller.startScan(forEdit = true) },
+                                onFavorite = { v -> controller.updateEdit { it.copy(favorite = v) } },
+                                onFolder = { controller.openFolderPicker(null) },
+                                onDiscard = controller::discardEdit,
+                                onKeepEditing = { controller.updateEdit { it.copy(confirmDiscard = false) } },
+                            ),
+                        )
+                    }
+                }
+                current != null && top is Route.Scan -> key(controller.scanAttempt) {
+                    app.qafl.ui.screens.ScanScreen(
+                        onText = { controller.onScanned(it, top.forEdit) },
+                        onClose = { controller.back() },
+                        message = controller.scanMessage,
+                    )
+                }
+                current != null && top is Route.Item -> ItemPage(controller, current, top.id)
+                current != null && top is Route.LargeType -> {
+                    val value = controller.revealed[top.key]
+                    LaunchedEffect(top) { if (value == null) controller.toggleReveal(top.id, top.key) }
+                    LargeTypeScreen(fieldLabel(top.key), controller.revealed[top.key].orEmpty()) { controller.back() }
+                }
+                current != null && top is Route.SafetyList -> {
+                    val context = LocalContext.current
+                    val (title, body) = when (top.check) {
+                        SafetyCheck.Reused -> R.string.check_reused to R.string.check_reused_explain
+                        SafetyCheck.Weak -> R.string.check_weak to R.string.check_weak_explain
+                        SafetyCheck.Old -> R.string.check_old to R.string.check_old_explain
+                        SafetyCheck.NoCode -> R.string.check_no_code to R.string.check_no_code_explain
+                        SafetyCheck.Expiring -> R.string.check_expiring to R.string.check_expiring_explain
+                    }
+                    val groups = remember(current.items, current.safety, top.check) {
+                        controller.safetyGroups(current, top.check)
+                    }
+                    SafetyListScreen(
+                        androidx.compose.ui.res.stringResource(title),
+                        androidx.compose.ui.res.stringResource(body),
+                        groups,
+                        onBack = { controller.back() },
+                        onOpen = { controller.push(Route.Item(it.id)) },
+                        onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
+                        onLongPress = { controller.sheet = Sheet.Quick(it) },
+                    )
+                }
+                current != null -> Box(Modifier.fillMaxSize().outsideDoor(door)) { MainTabs(controller, current, known, lock) }
+                selected != null -> Unit // the unlock screen above
+                !knownLoaded || !settingsLoaded -> Box(Modifier.fillMaxSize().background(c.screen))
+                else -> FirstRunScreen(
+                    onOpen = { controller.host?.pickVaultFile() },
+                    onCreate = { controller.push(Route.Create) },
+                    onHowTo = { controller.push(Route.HowTo) },
+                    write = !settings.doorWritten,
+                    onWritten = { controller.changeSettings { it.copy(doorWritten = true) } },
+                )
+            }
+
+            QaflToast(
+                controller.toast.current,
+                Modifier.align(Alignment.BottomCenter).padding(bottom = if (current != null && controller.routes.isEmpty()) 112.dp else 40.dp),
             )
         }
-
-        QaflToast(
-            controller.toast.current,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = if (current != null && controller.routes.isEmpty()) 112.dp else 40.dp),
-        )
     }
 
     when (val sheet = controller.sheet) {
@@ -342,7 +392,7 @@ fun QaflAppUi(controller: AppController) {
 }
 
 @Composable
-private fun MainTabs(controller: AppController, open: OpenVault, known: List<VaultRef>) {
+private fun MainTabs(controller: AppController, open: OpenVault, known: List<VaultRef>, lock: () -> Unit) {
     val graph = controller.graph
     val settings by graph.settings.collectAsState()
     val updateState by graph.updater.state.collectAsState()
@@ -401,7 +451,7 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                             onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
                             onAttention = { controller.tab = Tab.Safety },
                             onSwitchVault = { controller.sheet = Sheet.Switcher },
-                            onLock = controller::lock,
+                            onLock = lock,
                             onNewItem = { controller.sheet = Sheet.TypePicker() },
                             onChooseCategory = { controller.sheet = Sheet.Category },
                             onChooseSort = { controller.sheet = Sheet.Sort },
@@ -456,7 +506,7 @@ private fun MainTabs(controller: AppController, open: OpenVault, known: List<Vau
                             actions = SettingsActions(
                                 onChange = controller::changeSettings,
                                 onAutofillSetup = { controller.host?.openAutofillSettings() },
-                                onLockAll = controller::lock,
+                                onLockAll = lock,
                                 onOpenVault = controller::switchTo,
                                 onOpenAnother = { controller.host?.pickVaultFile() },
                                 onCreateVault = { controller.push(Route.Create) },
