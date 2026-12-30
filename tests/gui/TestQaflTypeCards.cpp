@@ -27,6 +27,7 @@
 #include "gui/Clipboard.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
+#include "gui/entry/EntryView.h"
 #include "gui/MainWindow.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflFieldRow.h"
@@ -112,6 +113,9 @@ namespace
 
         void lock()
         {
+            // The list of a locked vault is empty, so the keyboard coming back to it shows nothing again.
+            widget.entryView()->setCurrentIndex({});
+            widget.entryView()->clearSelection();
             preview->clear();
             QCoreApplication::processEvents();
         }

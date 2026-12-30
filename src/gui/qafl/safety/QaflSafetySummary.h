@@ -123,6 +123,7 @@ namespace Qafl::SafetySummary
     private:
         void rebuild(bool allowDeferred = true);
         void refresh();
+        void colorStrength();
 
         QPointer<const Entry> m_entry;
         QHBoxLayout* m_strengthSlot = nullptr;
