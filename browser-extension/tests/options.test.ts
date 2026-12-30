@@ -209,6 +209,22 @@ describe('settings: the rest of the page', () => {
     expect(createTab).toHaveBeenCalledWith({ url: 'chrome://extensions/shortcuts' });
   });
 
+  it('a half-typed site and the keyboard stay when the vault locks meanwhile', async () => {
+    const input = document.querySelector<HTMLInputElement>('#add-site')!;
+    input.focus();
+    input.value = 'exam';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fake.dispatch({ connection: { kind: 'locked' }, protocol: 2, compatibility: 'ok' });
+    expect(document.querySelector('.page-state')?.textContent).toBe('Connected. The vault is locked');
+    expect(document.querySelector<HTMLInputElement>('#add-site')?.value).toBe('exam');
+    expect(document.activeElement?.id).toBe('add-site');
+    // Drawing the whole page again keeps it too.
+    choose('sign-in', 'no');
+    await saved({ autoSignIn: false });
+    await vi.waitFor(() => expect(document.querySelector<HTMLSelectElement>('#sign-in')?.value).toBe('no'));
+    expect(document.querySelector<HTMLInputElement>('#add-site')?.value).toBe('exam');
+  });
+
   it('About: both versions and whether they work together', () => {
     const about = () => document.querySelector('#about')!;
     expect(about().textContent).toBe('Add-on 1.2.0, app 2.8.0They work together');
