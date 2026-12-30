@@ -205,7 +205,10 @@ namespace Qafl::VaultSettings
     void Controller::buildNavigation()
     {
         auto* rail = m_categories->parentWidget();
-        auto* lines = qobject_cast<QVBoxLayout*>(rail->layout());
+        auto* lines = rail ? qobject_cast<QVBoxLayout*>(rail->layout()) : nullptr;
+        if (!lines) {
+            return;
+        }
         m_back = addBackLine(lines, rail);
         m_back->setObjectName(QStringLiteral("qaflVaultSettingsBack"));
         connect(m_back, &QPushButton::clicked, this, &Controller::leave);

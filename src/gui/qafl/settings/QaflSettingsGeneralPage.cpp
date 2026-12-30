@@ -235,6 +235,7 @@ namespace Qafl::SettingsPages::detail
     // The switch, the shortcut and what is wrong with it when Windows refuses it.
     void SettingsController::addQuickAccessRow(CalmPage& page, Section& section)
     {
+        // The setting keeps the keys as text. The field and Windows want the key and its modifiers apart.
         const auto splitSequence = [](const QKeySequence& sequence,
                                       Qt::Key& key,
                                       Qt::KeyboardModifiers& modifiers) {
@@ -247,12 +248,14 @@ namespace Qafl::SettingsPages::detail
             modifiers = static_cast<Qt::KeyboardModifiers>(code & Qt::KeyboardModifierMask);
             key = static_cast<Qt::Key>(code & ~static_cast<int>(Qt::KeyboardModifierMask));
         };
+        // Quick Access registers its own shortcut. Without a main window, as in a test, Windows is asked directly.
         const auto quickPanel = []() -> Qafl::QaflQuickAccess* {
             return getMainWindow()
                 ? getMainWindow()->findChild<Qafl::QaflQuickAccess*>(QStringLiteral("qaflQuickAccess"))
                 : nullptr;
         };
 
+        // The switch and the keys share the end of one row.
         auto* trailing = new QWidget(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         auto* trailingLayout = new QHBoxLayout(trailing);
         trailingLayout->setContentsMargins(0, 0, 0, 0);
@@ -296,6 +299,7 @@ namespace Qafl::SettingsPages::detail
         page.tabOrder.append(enabledCheck);
         page.tabOrder.append(shortcutWidget);
 
+        // What went wrong stands under the row, and only while it is wrong.
         auto* errorLabel = new QLabel(section.card ? static_cast<QWidget*>(section.card) : section.widget);
         errorLabel->setObjectName(QStringLiteral("qaflQuickAccessError"));
         errorLabel->setWordWrap(true);
@@ -353,7 +357,7 @@ namespace Qafl::SettingsPages::detail
                         ok = osUtils->registerGlobalShortcut(
                             QStringLiteral("quickaccess"), key, modifiers, &error);
                     }
-                    if (!ok) {
+                    if (!ok) { // taken by another program: say so, and show the keys that still work
                         showError(error.isEmpty() ? Text::tr("Could not register the shortcut") : error);
                         Qt::Key prevKey = Qt::Key_unknown;
                         Qt::KeyboardModifiers prevModifiers = Qt::NoModifier;
