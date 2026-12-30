@@ -34,6 +34,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextLayout>
+#include <QVBoxLayout>
 
 namespace Type = Qafl::Type;
 namespace Settings = Qafl::Settings;
@@ -43,6 +44,58 @@ class TestQaflType : public QObject
     Q_OBJECT
 
 private slots:
+    // The display face hangs ع, ج and ي below the line that it reports, and a label would cut them off.
+    void arabicHeadingsKeepTheirTails()
+    {
+        QTemporaryDir directory;
+        Config::createConfigFromFile(directory.filePath("settings.ini"), directory.filePath("local.ini"));
+        Qafl::setTheme(true, false);
+        Application::applyFontSize();
+        const auto restore = qScopeGuard([] {
+            Qafl::setTheme(false, false);
+            Application::applyFontSize();
+        });
+        QWidget host;
+        auto* layout = new QVBoxLayout(&host);
+        auto* below = new QLabel(QStringLiteral("below"));
+        QList<QLabel*> headings;
+        for (const auto style : {Type::title, Type::display, Type::detailTitle, Type::pageTitle, Type::sectionHeading}) {
+            auto* label = new QLabel(QStringLiteral("Bank"));
+            Type::apply(label, style);
+            layout->addWidget(label);
+            headings.append(label);
+        }
+        layout->addWidget(below);
+        host.show();
+        QCoreApplication::processEvents();
+        QList<int> latin;
+        for (const auto* label : std::as_const(headings)) {
+            latin.append(label->height());
+            QCOMPARE(label->contentsMargins().bottom(), 0);
+        }
+        for (auto* label : std::as_const(headings)) {
+            label->setText(QStringLiteral("مواضع تحتاج رئيسي ع ج ي"));
+        }
+        QCoreApplication::processEvents();
+        for (int i = 0; i < headings.size(); ++i) {
+            const auto* label = headings.at(i);
+            const int needed = QFontMetrics(label->font()).tightBoundingRect(label->text()).bottom()
+                               - QFontMetrics(label->font()).descent();
+            QVERIFY(needed > 0);
+            QVERIFY2(label->contentsMargins().bottom() >= needed, qPrintable(QString::number(needed)));
+            QTRY_COMPARE(label->height(), latin.at(i) + label->contentsMargins().bottom());
+        }
+        // Back to Latin letters: the room goes away, so nothing drifts.
+        headings.first()->setText(QStringLiteral("Bank"));
+        QCoreApplication::processEvents();
+        QCOMPARE(headings.first()->contentsMargins().bottom(), 0);
+        QTRY_COMPARE(headings.first()->height(), latin.first());
+
+        // The reading face reports enough room for the same letters.
+        const auto body = Type::body();
+        QVERIFY(QFontMetrics(body).tightBoundingRect(QStringLiteral("رئيسي ع ج")).bottom() <= QFontMetrics(body).descent() + 1);
+    }
+
     void systemScale()
     {
         const auto originalFont = QApplication::font();

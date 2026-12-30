@@ -24,6 +24,7 @@
 #include "crypto/Crypto.h"
 #include "crypto/kdf/Argon2Kdf.h"
 #include "QaflScreenshotFont.h"
+#include "QaflTextFields.h"
 #include "gui/Application.h"
 #include "gui/PasswordWidget.h"
 #include "gui/databasekey/PasswordEditWidget.h"
@@ -352,8 +353,7 @@ private slots:
             QVERIFY(!line->accessibleName().isEmpty());
             QCOMPARE(line->accessibleName(), field->accessibleName());
             QCOMPARE(line->layoutDirection(), Qt::RightToLeft);
-            QVERIFY(line->alignment() & Qt::AlignLeft);
-            QVERIFY(line->alignment() & Qt::AlignAbsolute);
+            QVERIFY(Qafl::Test::readsLtrFromItsLabel(line));
         }
     }
 

@@ -38,47 +38,6 @@ namespace Qafl::Cockpit
 
     // A secret one character at a time, numbered, for typing it somewhere else. Wiped when it closes or the vault locks.
     QDialog* showLargeType(QWidget* parent, const QString& title, const QString& secret, DatabaseWidget* db = nullptr);
-
-    // Inline 3-step Guided Password Rotation bar pinned inside the credential cockpit.
-    class GuidedRotationBar final : public QFrame
-    {
-        Q_OBJECT
-
-    public:
-        GuidedRotationBar(QWidget* parent, Entry* entry, DatabaseWidget* database);
-        ~GuidedRotationBar() override;
-
-        Entry* entry() const;
-        void wipeAndClose();
-
-    signals:
-        void finished(bool saved);
-
-    protected:
-        void paintEvent(QPaintEvent* event) override;
-        void hideEvent(QHideEvent* event) override;
-        void changeEvent(QEvent* event) override;
-
-    private:
-        void regenerate();
-        void wipeStaged();
-        void refreshAppearance();
-
-        QPointer<Entry> m_entry;
-        QPointer<DatabaseWidget> m_database;
-        QString m_staged;
-        QLabel* m_icon = nullptr;
-        QLabel* m_heading = nullptr;
-        QLabel* m_stagedLabel = nullptr;
-        QFrame* m_stagedBox = nullptr;
-        QPushButton* m_openSite = nullptr;
-        QPushButton* m_copyCurrent = nullptr;
-        QPushButton* m_regenerate = nullptr;
-        QPushButton* m_copyNew = nullptr;
-        QPushButton* m_save = nullptr;
-        QPushButton* m_cancel = nullptr;
-        bool m_closed = false;
-    };
 } // namespace Qafl::Cockpit
 
 #endif // QAFL_COCKPIT_H

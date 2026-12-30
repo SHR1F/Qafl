@@ -32,6 +32,7 @@
 #include "gui/qafl/quick/QaflQuickParts.h"
 #include "gui/qafl/shell/QaflCommandPalette.h"
 #include "gui/qafl/shell/QaflKeyboardLayout.h"
+#include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflSearchRow.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflMotion.h"
@@ -338,7 +339,7 @@ namespace Qafl
         m_search->setContextMenuPolicy(Qt::NoContextMenu); // a menu would take the focus and close the panel
         m_search->installEventFilter(this);
         Type::apply(m_search, Type::searchText);
-        detail::keepTextAtStart(m_search);
+        Qafl::keepTextAtStart(m_search);
 
         m_context = new QLabel(this);
         m_context->setObjectName(QStringLiteral("qaflQuickContext"));

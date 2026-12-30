@@ -22,66 +22,24 @@ namespace Qafl::Layout
 {
     namespace detail
     {
-        void PreviewCard::startGuidedRotation()
+        void PreviewCard::startGuidedChange()
         {
-            if (!m_active || !m_entry || m_entry->isRecycled()) {
-                return;
-            }
             auto* database = databaseWidget(m_preview);
-            if (database && !canEditEntries(database)) {
-                return;
-            }
-            if (m_rotationBar && m_rotationBar->entry() == m_entry) {
-                m_rotationBar->show();
-                m_rotationWrap->show();
-                if (auto* copyNew = m_rotationBar->findChild<QPushButton*>(QStringLiteral("qaflRotateCopyNew"))) {
-                    copyNew->setFocus(Qt::OtherFocusReason);
-                }
-                return;
-            }
-            closeGuidedRotation();
-            m_rotationBar = new Cockpit::GuidedRotationBar(m_rotationWrap, m_entry.data(), database);
-            m_rotationLayout->addWidget(m_rotationBar);
-            m_rotationBar->show();
-            m_rotationWrap->show();
-            connect(m_rotationBar, &Cockpit::GuidedRotationBar::finished, this, [this](bool saved) {
-                closeGuidedRotation();
-                if (saved && m_entry) {
-                    m_preview->refresh();
-                }
-            });
-            if (auto* copyNew = m_rotationBar->findChild<QPushButton*>(QStringLiteral("qaflRotateCopyNew"))) {
-                copyNew->setFocus(Qt::OtherFocusReason);
+            if (m_active && m_entry && !m_entry->isRecycled() && database && canEditEntries(database)) {
+                Change::open(database, m_entry);
             }
         }
 
-        void PreviewCard::closeGuidedRotation()
+        // A new password that waits for its answer is asked about above everything else.
+        void PreviewCard::askAboutChange()
         {
-            if (m_rotationBar) {
-                auto* bar = m_rotationBar.data();
-                if (auto* focused = QApplication::focusWidget();
-                    focused && (focused == bar || bar->isAncestorOf(focused))) {
-                    if (m_passwordRow && m_passwordRow->isVisible() && m_passwordRow->isEnabled()
-                        && (m_passwordRow->focusPolicy() & Qt::TabFocus) != 0) {
-                        m_passwordRow->setFocus(Qt::OtherFocusReason);
-                    } else if (m_copyPassword && m_copyPassword->isVisible() && m_copyPassword->isEnabled()
-                               && m_copyPassword->focusPolicy() != Qt::NoFocus) {
-                        m_copyPassword->setFocus(Qt::OtherFocusReason);
-                    } else if (m_edit && m_edit->isVisible() && m_edit->isEnabled()) {
-                        m_edit->setFocus(Qt::OtherFocusReason);
-                    } else {
-                        m_preview->setFocus(Qt::OtherFocusReason);
-                    }
-                }
-                m_rotationBar.clear();
-                bar->disconnect(this);
-                bar->wipeAndClose();
-                m_rotationLayout->removeWidget(bar);
-                bar->deleteLater();
+            auto* database = databaseWidget(m_preview);
+            const bool waits = m_active && m_entry && !m_entry->isRecycled() && database && canEditEntries(database)
+                               && !Change::isOpenFor(m_entry) && !Change::waitingPassword(m_entry).isEmpty();
+            if (waits) {
+                Change::askIn(m_changing, m_entry);
             }
-            if (m_rotationWrap) {
-                m_rotationWrap->hide();
-            }
+            m_changing->setVisible(waits);
         }
 
         QMenu* PreviewCard::findEntryContextMenu()

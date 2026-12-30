@@ -623,7 +623,7 @@ namespace Qafl::SiteLogos
         bool availableForLogo(const Database* db, const Entry* entry)
         {
             return entry && entry->database() == db && !entry->isRecycled() && entry->iconUuid().isNull()
-                   && entry->iconNumber() == 0;
+                   && IconTheme::isUnchosenIcon(entry->iconNumber());
         }
 
         class SiteLogoService final : public QObject

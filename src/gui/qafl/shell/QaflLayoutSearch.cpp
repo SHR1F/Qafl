@@ -253,6 +253,7 @@ namespace Qafl::Layout
     {
         auto keys = attributes->customKeys();
         keys.removeAll(NewItem::TypeAttribute);
+        keys.removeAll(QString::fromLatin1(Change::NewPasswordAttribute));
         return keys;
     }
 
@@ -261,7 +262,9 @@ namespace Qafl::Layout
         const auto* model = view->model();
         const auto updateRows = [view, model] {
             for (int row = 0; row < model->rowCount(); ++row) {
-                view->setRowHidden(row, isActive() && model->index(row, 0).data().toString() == NewItem::TypeAttribute);
+                const auto key = model->index(row, 0).data().toString();
+                view->setRowHidden(
+                    row, isActive() && (key == NewItem::TypeAttribute || key == QLatin1String(Change::NewPasswordAttribute)));
             }
         };
         QObject::connect(model, &QAbstractItemModel::modelReset, view, updateRows);

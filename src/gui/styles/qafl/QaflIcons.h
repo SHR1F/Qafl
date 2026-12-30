@@ -76,6 +76,13 @@ namespace Qafl::IconTheme
     constexpr int ListRowTileSize = 32;
     constexpr int DetailTileSize = 60;
     QString letters(QStringView title);
+    // A button that shows and hides something carries what a press does: an open eye while it is hidden and a
+    // crossed one while it shows. These two are for places that mean the eye itself.
+    inline constexpr auto OpenEye = "password-show-off";
+    inline constexpr auto CrossedEye = "password-show-on";
+
+    // Whether this picture number says nothing about the item, so a letter tile may stand for it.
+    bool isUnchosenIcon(int number);
     int letterTileHue(QStringView title);
     QPixmap letterTile(const QString& letters, int hue, int size, qreal scale);
     void clearLetterTiles();

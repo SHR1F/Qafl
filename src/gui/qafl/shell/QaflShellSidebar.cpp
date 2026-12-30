@@ -277,9 +277,6 @@ namespace Qafl::Shell
                     m_returnBar = createSafetyReturnBar(m_listPane, &m_returnContext);
                     layout->insertWidget(0, m_returnBar);
                 }
-                m_safetyPage->setProperty("qaflNoSheet", true); // its cards stand on the window
-                connect(m_safetyPage, &Watchtower::Widget::attentionChanged,
-                        this, &Sidebar::setSafetyAttention);
                 m_contentStack->addWidget(m_listPane);
                 m_contentStack->addWidget(m_safetyPage);
                 m_browserPageHost = new QWidget(m_contentStack);
@@ -301,16 +298,8 @@ namespace Qafl::Shell
                     if (!entry || !entry->group() || !m_database || m_database->isLocked()) {
                         return;
                     }
-                    showList();
-                    Cards::resetTypeFilter(m_database->entryView());
-                    m_database->endSearch();
-                    m_groups->setCurrentGroup(entry->group());
+                    reveal(entry);
                     auto* view = m_database->entryView();
-                    view->setCurrentEntry(entry);
-                    const auto idx = view->indexFromEntry(entry);
-                    if (idx.isValid()) {
-                        view->scrollTo(idx);
-                    }
                     if (auto* preview = m_database->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"))) {
                         if (!config()->get(Config::GUI_HidePreviewPanel).toBool()) {
                             preview->show();
@@ -333,6 +322,8 @@ namespace Qafl::Shell
 #endif
                 connect(m_safetyPage, &Watchtower::Widget::entryActivated, this, &Sidebar::openSafetyEntry);
                 connect(m_safetyPage, &Watchtower::Widget::showItemsRequested, this, &Sidebar::openSafetyList);
+                connect(m_safetyPage, &Watchtower::Widget::codeRequested, this, &Sidebar::addCode);
+                connect(m_safetyPage, &Watchtower::Widget::vaultRequested, this, &Sidebar::showVault);
                 connect(m_safetyPage, &Watchtower::Widget::advancedReportsRequested,
                         database, &DatabaseWidget::switchToDatabaseReports);
                 connect(m_safetyPage, &Watchtower::Widget::backupSettingsRequested,
@@ -495,12 +486,7 @@ namespace Qafl::Shell
 
             connect(m_all, &QToolButton::clicked, this, &Sidebar::showVault);
             connect(m_codes, &QToolButton::clicked, this, [this] {
-                if (!m_database->isEntryViewActive()) {
-                    m_database->switchToMainView();
-                }
-                showList();
-                Cards::resetTypeFilter(m_database->entryView());
-                activateSearch(codesQuery());
+                showCodes();
             });
             bindButton(m_safety, safetyCheck, m_safety->text());
             connect(m_recycle, &QToolButton::clicked, this, [this] {
@@ -554,7 +540,8 @@ namespace Qafl::Shell
             }
             if (searchEdit) {
                 connect(searchEdit, &QLineEdit::textEdited, this, [this, tabs](const QString& text) {
-                    if (!text.isEmpty() && tabs && tabs->currentDatabaseWidget() == m_database && isSafetyVisible()) {
+                    if (!text.isEmpty() && tabs && tabs->currentDatabaseWidget() == m_database
+                        && (isSafetyVisible() || isCodesVisible())) {
                         showList();
                     }
                 });
@@ -568,20 +555,8 @@ namespace Qafl::Shell
                     if (searchEdit && searchEdit->hasFocus()) {
                         m_database->entryView()->setFocus();
                     }
-                    if (config()->get(Config::SearchLimitGroup).toBool() && m_database->database()) {
-                        m_groups->setCurrentGroup(m_database->database()->rootGroup());
-                    }
-                    activateSearch(QStringLiteral("*"));
+                    reveal(entry);
                     auto* view = m_database->entryView();
-                    if (!view->indexFromEntry(entry).isValid()) {
-                        m_database->endSearch();
-                        m_groups->setCurrentGroup(entry->group());
-                    }
-                    view->setCurrentEntry(entry);
-                    const auto idx = view->indexFromEntry(entry);
-                    if (idx.isValid()) {
-                        view->scrollTo(idx);
-                    }
                     if (auto* preview = m_database->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"))) {
                         if (!config()->get(Config::GUI_HidePreviewPanel).toBool()) {
                             preview->show();

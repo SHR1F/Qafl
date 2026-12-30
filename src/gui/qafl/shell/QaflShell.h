@@ -9,8 +9,11 @@
 #include <QList>
 #include <QString>
 
+#include <memory>
+
 class DatabaseTabWidget;
 class DatabaseWidget;
+class Entry;
 class MainWindow;
 class QWidget;
 class QFontMetrics;
@@ -23,11 +26,11 @@ namespace Qafl::Shell
     bool isCodesQuery(const QString& query);
     bool isPasskeysQuery(const QString& query);
 
-    // D1 browser status row: dotKind 0 = muted, 1 = accent, 2 = success.
+    // The browser row in the sidebar. Its dot is green only while a browser is connected.
     struct BrowserStatusInfo
     {
         QString text;
-        int dotKind = 0;
+        bool connected = false;
     };
     BrowserStatusInfo browserStatusInfo(bool enabled, int activeProxies, const QString& browserName);
 
@@ -47,8 +50,12 @@ namespace Qafl::Shell
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView);
     bool isHomeVisible(const DatabaseWidget* database);
     void showList(DatabaseWidget* database);
+    // Selects the item in the list as it stands, and changes the list only when the item isn't in it.
+    bool reveal(DatabaseWidget* database, Entry* entry);
     // True while the vault is being listed with nothing chosen, so its first item must not open.
     bool isOpeningToday(const QWidget* view);
+    // Held while a list with nothing chosen fills itself again after a change, so that it stays that way.
+    std::shared_ptr<void> keepNothingChosen(const DatabaseWidget* database, bool hold);
     void showSafety(DatabaseWidget* database);
     bool restoreSidebarSearch(DatabaseWidget* database);
     QString sidebarSearchTitle(const QString& query);

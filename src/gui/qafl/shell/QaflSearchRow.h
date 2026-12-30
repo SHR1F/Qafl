@@ -76,10 +76,6 @@ namespace Qafl::detail
                       const QList<int>& highlights,
                       const QColor& primary,
                       const QColor& secondary);
-    // Typed text starts where the field starts, whichever language it is in, so the cursor of an empty field
-    // stands at its placeholder and results never lie across the room from what was typed.
-    void keepTextAtStart(QLineEdit* field);
-
     // A tinted strip that says why the results are not for the text as it stands.
     int noteHeight(const QString& text, int width);
     void drawNote(QPainter* painter, const QRect& space, const QString& text, Qt::LayoutDirection direction);

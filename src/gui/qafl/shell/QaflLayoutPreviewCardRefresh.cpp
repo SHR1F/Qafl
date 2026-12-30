@@ -59,7 +59,6 @@ namespace Qafl::Layout
             syncHeaderActions(m_entry);
             m_ui->entryTabWidget->setVisible(!editor);
             if (editor) {
-                closeGuidedRotation();
                 maskPassword();
                 clearDynamicRows();
                 editor->show();
@@ -68,7 +67,7 @@ namespace Qafl::Layout
 
         void PreviewCard::clearSecrets()
         {
-            closeGuidedRotation();
+            m_changing->hide();
             m_totp->setEntry(nullptr);
             m_passkeyRow->setWords({});
             m_passkeyRow->hide();
@@ -88,9 +87,6 @@ namespace Qafl::Layout
 
         void PreviewCard::setEntry(const Entry* entry)
         {
-            if (m_rotationBar && m_rotationBar->entry() != entry) {
-                closeGuidedRotation();
-            }
             if (m_editor) {
                 maskPassword();
             }
@@ -104,6 +100,7 @@ namespace Qafl::Layout
             refreshCopyButton(m_copyUrl, m_ui->entryUrlLabel, !entry->url().isEmpty());
             m_totp->setEntry(entry);
             m_safety->setEntry(entry);
+            askAboutChange();
             if (m_active) {
                 refreshSections(entry);
             }
@@ -223,7 +220,7 @@ namespace Qafl::Layout
                 m_safety->setAvailable(true);
                 m_ui->entryUsernameLabel->setTextMargins(-2, 0, -2, 0);
             } else {
-                closeGuidedRotation();
+                m_changing->hide();
                 m_safety->setAvailable(false);
                 m_totp->setActive(false);
                 clearDynamicRows();

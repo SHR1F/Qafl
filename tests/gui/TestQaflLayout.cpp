@@ -24,6 +24,7 @@
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "QaflScreenshotFont.h"
+#include "QaflTextFields.h"
 #include "gui/Application.h"
 #include "gui/Clipboard.h"
 #include "gui/DatabaseTabWidget.h"
@@ -3339,7 +3340,7 @@ private slots:
         user->setText("new@example.test");
         const QString newPassword = QStringLiteral("Qafl-test-edited-4M2");
         password->setText(newPassword);
-        QVERIFY(strengthLabel->text() == QString("Good") || strengthLabel->text() == QString("Excellent"));
+        QVERIFY(strengthLabel->text() == QString("Good") || strengthLabel->text() == QString("Strong"));
         QCOMPARE(strengthLabel->palette().color(QPalette::WindowText), QColor(Qafl::current().accent));
         line("qaflEditWebsite")->setText("https://example.test/new");
         fixture.card()->findChild<QTextEdit*>("qaflEditNotes")->setPlainText("Line one\nLine two");
@@ -3684,7 +3685,7 @@ private slots:
             for (const auto name : {"qaflEditUsername", "qaflEditPassword", "qaflEditWebsite"}) {
                 auto* field = card->findChild<QLineEdit*>(name);
                 QVERIFY(field);
-                QCOMPARE(field->layoutDirection(), Qt::LeftToRight);
+                QVERIFY(Qafl::Test::readsLtrFromItsLabel(field));
             }
             auto* username = card->findChild<QLineEdit*>("qaflEditUsername");
             auto* password = card->findChild<QLineEdit*>("qaflEditPassword");
@@ -4017,8 +4018,9 @@ private slots:
         QCOMPARE(action->text(), QStringLiteral("Change it"));
         action->click();
         QCOMPARE(rotateSpy.size(), 1);
-        QTRY_VERIFY(preview->findChild<QWidget*>(QStringLiteral("qaflGuidedRotation")) != nullptr);
-        preview->findChild<QPushButton*>(QStringLiteral("qaflRotateCancel"))->click();
+        auto* change = preview->window()->findChild<QDialog*>(QStringLiteral("qaflChange"));
+        QVERIFY(change && change->isVisible());
+        change->reject();
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 
         // Strong password with no code: no safety row, no blue callout, quiet add row.

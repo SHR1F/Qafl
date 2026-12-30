@@ -39,9 +39,11 @@
 #include "gui/styles/qafl/QaflFieldRow.h"
 #include "gui/styles/qafl/QaflRows.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
+#include "gui/qafl/safety/QaflChange.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflShell.h"
+#include "gui/styles/qafl/QaflNote.h"
 #include "gui/qafl/entry/QaflSiteLogos.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/entry/QaflTypeCards.h"
@@ -1576,8 +1578,8 @@ namespace Qafl::Layout
             void rebuildRecoveryRows();
             void clearRecoveryState();
 
-            void startGuidedRotation();
-            void closeGuidedRotation();
+            void startGuidedChange();
+            void askAboutChange();
 
             void applyTypography(bool cards);
             void applyColors();
@@ -1630,9 +1632,7 @@ namespace Qafl::Layout
             bool m_actionsBelow = false;
 
             SafetySummary::Section* m_safety = nullptr;
-            QWidget* m_rotationWrap = nullptr;
-            QVBoxLayout* m_rotationLayout = nullptr;
-            QPointer<Cockpit::GuidedRotationBar> m_rotationBar;
+            Note* m_changing = nullptr;
 
             RowList* m_fields = nullptr;
             FieldRow* m_usernameRow = nullptr;

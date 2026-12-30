@@ -27,7 +27,6 @@
 #include <QSet>
 #include <QSharedPointer>
 #include <QUuid>
-#include <QTimer>
 #include <QUrl>
 #include <QWidget>
 
@@ -37,15 +36,19 @@
 class Database;
 class DatabaseTabWidget;
 class Entry;
-class HibpDownloader;
 class MainWindow;
 class PasswordHealth;
 class QBoxLayout;
 class QLabel;
-class QListView;
 class QPushButton;
-class QScrollArea;
+class QVBoxLayout;
 class ReportsDialog;
+
+namespace Qafl
+{
+    class EmptyPlace;
+    class Note;
+} // namespace Qafl
 
 namespace Qafl::Watchtower
 {
@@ -75,6 +78,15 @@ namespace Qafl::Watchtower
         bool suggestTotp = false;
         bool suggestPasskey = false;
         int clusterSize = 0;
+        bool plainHttp = false;
+    };
+
+    // Which passwords the leak check found, as salted hashes. Only in memory, and gone when the vault locks.
+    struct Leaks
+    {
+        QByteArray salt;
+        QSet<QByteArray> hashes;
+        QDateTime checkedAt; // invalid while nobody has asked for the check
     };
 
     struct Report
@@ -84,9 +96,9 @@ namespace Qafl::Watchtower
         int uniqueAttention = 0;
         QSet<QUuid> affectedEntries;
         int eligible = 0;
-        int score = 100;
         QList<int> reuseHeaders;
         int priorityReuseIndex = 0;
+        quint64 serial = 0; // tells one result from the next
 
         const QList<Item>& of(Category category) const
         {
@@ -128,13 +140,20 @@ namespace Qafl::Watchtower
 
     public:
         static Analysis* forDatabase(Database* database);
-        static const Report* cachedReport(const Database* database);
+        // What the last check found, also while a change waits for the next one.
+        static const Report* shownReport(const Database* database);
         ~Analysis() override;
 
+        // Null as soon as something in the vault changed.
         const Report* latest() const;
+        const Report* shown() const;
         bool isRunning() const;
         // An explicit refresh keeps the current report available while the same revision is rescanned.
         void request(bool refresh = false);
+        // From now on every change is followed by a check of its own.
+        void keepFresh();
+        void setLeaks(const Leaks& leaks);
+        const Leaks& leaks() const;
         void clear();
 
     signals:
@@ -143,6 +162,7 @@ namespace Qafl::Watchtower
     private:
         explicit Analysis(Database* database);
         void watchGroups();
+        void outdate();
         void start();
         void collect();
 
@@ -180,8 +200,14 @@ namespace Qafl::Watchtower
     QString serializeRecoveryCodes(const QList<RecoveryCodeItem>& items);
     bool recoveryCodeStats(const Entry* entry, int& remainingOut, int& totalOut);
 
-    class DetailModel;
+    class IssueList;
+    class LeakCheck;
+    class Pins;
+    enum class RowAction;
 
+    // The Safety page (DESIGN.md sections 6 and 14): the checks stand on the door as pins, and under them is
+    // what the chosen one found. Everything here is worked out on this computer; only the leak check asks the
+    // internet, when someone presses its button.
     class Widget : public QWidget
     {
         Q_OBJECT
@@ -192,97 +218,89 @@ namespace Qafl::Watchtower
 
         void load(const QSharedPointer<Database>& database);
         void clear();
+        // Something is on screen: the last result stays while the next check runs.
         bool isLoaded() const;
 
         const Report& report() const;
+        // The chosen pin. Items that ended and items that end soon share one.
         Category currentCategory() const;
         void selectCategory(Category category);
-        QWidget* categoryFocus() const;
         QString issueContext() const;
         void restoreDetailFocus();
 
     signals:
-        void entryActivated(Entry* entry, bool rotate);
+        // With `change` the person wants the guided change of its password, not the item itself.
+        void entryActivated(Entry* entry, bool change);
+        void codeRequested(Entry* entry);
         void showItemsRequested(Category category);
+        void vaultRequested();
         void advancedReportsRequested();
         void backupSettingsRequested();
         void emergencySheetRequested();
         void breachCheckStarted();
-        void attentionChanged(int count);
 
     protected:
         void showEvent(QShowEvent* event) override;
         void hideEvent(QHideEvent* event) override;
-        bool eventFilter(QObject* watched, QEvent* event) override;
+        void resizeEvent(QResizeEvent* event) override;
         bool focusNextPrevChild(bool next) override;
 
     private:
-        void reload();
-        void refreshSurvival();
-        void populate();
-        void populateDetails();
+        class Head;
+        class Skeleton;
+
+        QWidget* buildBody();
+        QWidget* buildFooter();
         void applyReport();
-        void updateDetailAction();
-        void reorderCategories();
-        void clearResults();
-        void activateEntry(const QPointer<Entry>& entry, bool rotate);
-        void resetBreach();
-        void confirmBreachCheck();
-#ifdef KPXC_FEATURE_NETWORK
-        void checkNextPassword();
-#endif
+        void populate();
+        void populateHead(bool nothing, bool clean);
+        void populateBody(bool nothing, bool clean);
+        void populateLeaks();
+        void populateFooter();
+        void askAboutChange();
+        void chooseFirstOpen();
+        void act(Entry* entry, RowAction action);
+        void leaveOut(Entry* entry);
+        void showLeftOut();
+        void startLeakCheck();
+        void showMenu();
 
         QWeakPointer<Database> m_database;
         QPointer<Analysis> m_analysis;
-        QTimer m_refresh;
         Report m_report;
         Category m_category = Category::Reused;
         bool m_loaded = false;
         bool m_userSelected = false;
-        bool m_zeroExpanded = false;
-        bool m_changingIgnore = false;
-        QDateTime m_lastChecked;
+        int m_row = -1;
+        int m_scroll = 0;
+        LeakCheck* m_leakCheck;
 
-        QScrollArea* m_scroll;
-        QBoxLayout* m_split = nullptr;
-        QBoxLayout* m_survivalLayout;
-        QWidget* m_issues;
-        QWidget* m_cleanState;
-        QListView* m_list = nullptr;
-        DetailModel* m_model;
-        QLabel* m_detailHeading;
-        QLabel* m_detailDescription;
-        QPushButton* m_startUpdate;
+        Head* m_head;
+        QBoxLayout* m_headWords = nullptr;
+        QBoxLayout* m_bodyLine = nullptr;
+        QBoxLayout* m_footerLine = nullptr;
+        QLabel* m_heading;
+        QLabel* m_sentence;
+        Pins* m_pins;
+        QVBoxLayout* m_body = nullptr;
+        Note* m_changing = nullptr;
+        QPointer<Entry> m_changingEntry;
+        QWidget* m_words = nullptr;
+        QLabel* m_title = nullptr;
+        QLabel* m_explain = nullptr;
         QPushButton* m_showItems = nullptr;
-        QPointer<Entry> m_priorityEntry;
-        QBoxLayout* m_categoryLayout = nullptr;
-        QPushButton* m_passedRow = nullptr;
-        QLabel* m_lastCheckedLabel = nullptr;
-        QLabel* m_cleanTitle = nullptr;
-        QLabel* m_cleanIcon = nullptr;
-        int m_detailScroll = 0;
-        int m_detailRow = -1;
-        QLabel* m_summary;
-        QWidget* m_scoreRing = nullptr;
-        QPushButton* m_recheck;
-        QPushButton* m_cleanRecheck = nullptr;
-        QLabel* m_encryption;
-        QPushButton* m_backup;
-        QLabel* m_breachStatus;
-        QPushButton* m_breachButton;
-        QPointer<QWidget> m_breachConsent;
-        std::array<QPushButton*, CategoryCount> m_categories{};
-
-#ifdef KPXC_FEATURE_NETWORK
-        QList<QList<QPointer<Entry>>> m_breachQueue;
-        QList<QPointer<Entry>> m_breachHits;
-        HibpDownloader* m_downloader = nullptr;
-        bool m_breachAllowed = false;
-#endif
+        IssueList* m_list = nullptr;
+        Note* m_leakNote = nullptr;
+        QPushButton* m_next = nullptr;
+        EmptyPlace* m_empty = nullptr;
+        QPushButton* m_emptyLeaks = nullptr;
+        Skeleton* m_skeleton = nullptr;
+        QLabel* m_privacy = nullptr;
+        QPushButton* m_leftOut = nullptr;
+        QPushButton* m_more = nullptr;
     };
 
-    // "Show items" (desktop audit Task 6): an internal list query that filters the main item list
-    // to one Safety Check category, from the latest cached report.
+    // An internal list query that filters the main item list to the items of one check.
     QString listQuery(Category category);
     bool isListQuery(const QString& query);
     QString listTitle(const QString& query);

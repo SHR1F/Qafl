@@ -337,44 +337,6 @@ namespace Qafl::detail
         drawRowText(painter, QRect(rect.left(), top + upper, rect.width(), lower), detail, detailFont, secondary, direction);
     }
 
-    namespace
-    {
-        class StartAlignment final : public QObject
-        {
-        public:
-            explicit StartAlignment(QLineEdit* field)
-                : QObject(field)
-                , m_field(field)
-            {
-                apply();
-                field->installEventFilter(this);
-            }
-
-        protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (event->type() == QEvent::LayoutDirectionChange) {
-                    apply();
-                }
-                return QObject::eventFilter(watched, event);
-            }
-
-        private:
-            void apply()
-            {
-                m_field->setAlignment(Qt::AlignAbsolute | Qt::AlignVCenter
-                                      | (m_field->isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft));
-            }
-
-            QLineEdit* const m_field;
-        };
-    } // namespace
-
-    void keepTextAtStart(QLineEdit* field)
-    {
-        new StartAlignment(field);
-    }
-
     int noteHeight(const QString& text, int width)
     {
         return wrappedHeight(Type::captionStrong(), text, width - 2 * Metrics::s(6 + 12)) + Metrics::s(26);

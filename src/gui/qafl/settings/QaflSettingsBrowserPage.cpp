@@ -301,7 +301,7 @@ namespace Qafl::SettingsPages
                         auto* trailingLayout = new QHBoxLayout(trailing);
                         trailingLayout->setContentsMargins(0, 0, 0, 0);
                         trailingLayout->setSpacing(Metrics::s(8));
-                        location->setLayoutDirection(Qt::LeftToRight);
+                        Qafl::setLtrText(location);
                         location->setMinimumWidth(Metrics::s(220));
                         location->setAccessibleName(Text::tr("Proxy program location"));
                         trailingLayout->addWidget(location);
@@ -341,7 +341,7 @@ namespace Qafl::SettingsPages
                     }
                     if (auto* folder = browserWidget->findChild<QLineEdit*>(QStringLiteral("customBrowserLocation"))) {
                         auto* label = new QLabel(Text::tr("Profile folder"), custom.card);
-                        folder->setLayoutDirection(Qt::LeftToRight);
+                        Qafl::setLtrText(folder);
                         addLabeledOption(page,
                                          custom,
                                          label,

@@ -915,7 +915,9 @@ namespace Qafl::SettingsPages
         if (auto* combo = qobject_cast<QComboBox*>(control)) {
             combo->setMinimumWidth(qMax(combo->minimumWidth(), Metrics::s(ComboMinWidth)));
         }
-        if (forceLtr) {
+        if (auto* edit = qobject_cast<QLineEdit*>(control); edit && forceLtr) {
+            setLtrText(edit);
+        } else if (forceLtr) {
             control->setLayoutDirection(Qt::LeftToRight);
         }
         control->setAccessibleDescription(description.isEmpty() && label ? stripMnemonic(label->text()) : description);

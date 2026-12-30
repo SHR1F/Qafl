@@ -20,6 +20,9 @@
 
 #include "core/Config.h"
 
+#include <QPointer>
+#include <QWidget>
+
 class ElidedLabel;
 class DatabaseWidget;
 class Entry;
@@ -38,8 +41,6 @@ class QRect;
 class QSplitter;
 class QTreeView;
 class QVBoxLayout;
-class QWidget;
-template<typename T> class QPointer;
 
 namespace Ui
 {
@@ -55,6 +56,19 @@ namespace Qafl::NewItem
 
 namespace Qafl::Layout
 {
+    // Building a page around a list already in use hides the list for a moment, and Qt hands the keyboard to whatever
+    // comes next. This gives it back.
+    class KeepFocus final
+    {
+    public:
+        KeepFocus();
+        ~KeepFocus();
+        Q_DISABLE_COPY_MOVE(KeepFocus)
+
+    private:
+        QPointer<QWidget> m_focused;
+    };
+
     void polishDatabaseWidget(QSplitter* mainSplitter,
                               QSplitter* groupSplitter,
                               QSplitter* previewSplitter,

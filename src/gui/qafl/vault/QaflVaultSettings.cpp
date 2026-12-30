@@ -153,7 +153,7 @@ namespace Qafl::VaultSettings
                 rowLayout->addWidget(label);
             }
             if (forceLtr) {
-                edit->setLayoutDirection(Qt::LeftToRight);
+                setLtrText(edit);
             }
             edit->setAccessibleDescription(description);
             rowLayout->addWidget(edit);
@@ -267,7 +267,7 @@ namespace Qafl::VaultSettings
                 }
             } else if (qobject_cast<KeyFileEditWidget*>(comp)) {
                 if (auto* line = comp->findChild<QLineEdit*>("keyFileLineEdit")) {
-                    line->setLayoutDirection(Qt::LeftToRight);
+                    setLtrText(line);
                     if (line->accessibleName().isEmpty()) {
                         line->setAccessibleName(Text::tr("Key file path"));
                     }
@@ -1295,7 +1295,7 @@ namespace Qafl::VaultSettings
                     }
                     for (const auto* name : {"downloadCommand", "uploadCommand"}) {
                         if (auto* edit = remoteWidget->findChild<QLineEdit*>(QLatin1String(name))) {
-                            edit->setLayoutDirection(Qt::LeftToRight);
+                            setLtrText(edit);
                         }
                     }
                     for (const auto* name : {"inputForDownload", "inputForUpload"}) {

@@ -24,6 +24,7 @@
 #include "core/Translator.h"
 #include "crypto/Crypto.h"
 #include "QaflScreenshotFont.h"
+#include "QaflTextFields.h"
 #include "gui/Application.h"
 #include "gui/DatabaseOpenWidget.h"
 #include "gui/DatabaseTabWidget.h"
@@ -664,7 +665,7 @@ private slots:
         QVERIFY(!accessible->text(QAccessible::Name).isEmpty());
         QCOMPARE(accessible->text(QAccessible::Name), field->accessibleName());
         QCOMPARE(edit->layoutDirection(), Qt::RightToLeft);
-        QCOMPARE(edit->alignment(), Qt::AlignLeft | Qt::AlignAbsolute);
+        QVERIFY(Qafl::Test::readsLtrFromItsLabel(edit));
         QVERIFY(tabs->closeDatabaseTab(0));
     }
 

@@ -460,8 +460,8 @@ private slots:
         QCOMPARE(current(), QString("Pinned credential"));
         QTest::keyClick(search(), Qt::Key_Return);
         QVERIFY(!palette()->isVisible());
-        QVERIFY(!widget->isSearchActive());
-        QCOMPARE(widget->currentGroup(), group);
+        // The words of the list's own search are gone from the box, so the list goes back to the whole vault.
+        QCOMPARE(widget->getCurrentSearch(), QString("*"));
         QCOMPARE(widget->currentSelectedEntry(), favorite);
         QCOMPARE(QApplication::focusWidget(), widget->entryView());
     }
@@ -511,7 +511,7 @@ private slots:
         verifyCopy(Qt::Key_B, entry->username(), QStringLiteral("Username copied"));
         verifyCopy(Qt::Key_C, entry->password(), QStringLiteral("Password copied"));
         verifyCopy(Qt::Key_U, entry->url(), QStringLiteral("Website copied"));
-        verifyCopy(Qt::Key_T, entry->totp(), QStringLiteral("One-time code copied"));
+        verifyCopy(Qt::Key_T, entry->totp(), QStringLiteral("Code copied"));
 
         QDesktopServices::setUrlHandler("https", this, "captureUrl");
         const auto restore = qScopeGuard([] { QDesktopServices::unsetUrlHandler("https"); });

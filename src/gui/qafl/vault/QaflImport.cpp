@@ -785,7 +785,7 @@ namespace Qafl::Import
 
                 if (auto* edit = m_selectPage->findChild<QLineEdit*>(QStringLiteral("importFileEdit"))) {
                     edit->setMinimumHeight(Metrics::s(InputHeight));
-                    edit->setLayoutDirection(Qt::LeftToRight);
+                    setLtrText(edit);
                     edit->setAccessibleName(Text::tr("Import file"));
                 }
                 if (auto* btn = m_selectPage->findChild<QPushButton*>(QStringLiteral("importFileButton"))) {
@@ -802,7 +802,7 @@ namespace Qafl::Import
                 }
                 if (auto* edit = m_selectPage->findChild<QLineEdit*>(QStringLiteral("keyFileEdit"))) {
                     edit->setMinimumHeight(Metrics::s(InputHeight));
-                    edit->setLayoutDirection(Qt::LeftToRight);
+                    setLtrText(edit);
                     edit->setAccessibleName(Text::tr("Key file"));
                 }
                 if (auto* btn = m_selectPage->findChild<QPushButton*>(QStringLiteral("keyFileButton"))) {
@@ -811,7 +811,7 @@ namespace Qafl::Import
                 }
                 if (auto* edit = m_selectPage->findChild<QLineEdit*>(QStringLiteral("downloadCommand"))) {
                     edit->setMinimumHeight(Metrics::s(InputHeight));
-                    edit->setLayoutDirection(Qt::LeftToRight);
+                    setLtrText(edit);
                     edit->setAccessibleName(Text::tr("Download command"));
                 }
                 if (auto* btn = m_selectPage->findChild<QToolButton*>(QStringLiteral("downloadCommandHelpButton"))) {

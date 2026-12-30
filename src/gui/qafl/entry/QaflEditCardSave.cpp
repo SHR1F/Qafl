@@ -8,6 +8,7 @@
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/qafl/home/QaflNewItem.h"
+#include "gui/qafl/safety/QaflChange.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "core/Entry.h"
 #include "core/EntryAttachments.h"
@@ -87,7 +88,7 @@ namespace Qafl::Edit::detail
             if (row.name && (key.isEmpty() || attributes.contains(key)
                              || EntryAttributes::isDefaultAttribute(key)
                              || EntryAttributes::isPasskeyAttribute(key) || isTotpKey(key)
-                             || key == NewItem::TypeAttribute)) {
+                             || key == NewItem::TypeAttribute || key == QLatin1String(Change::NewPasswordAttribute))) {
                 openFoldOf(row.name);
                 row.name->setFocus(Qt::OtherFocusReason);
                 m_scroll->ensureWidgetVisible(row.name);
@@ -222,7 +223,7 @@ namespace Qafl::Edit::detail
             break;
         case Watchtower::Strength::Excellent:
             level = 4;
-            word = tr("Excellent");
+            word = tr("Strong");
             color = colors.accent;
             break;
         }

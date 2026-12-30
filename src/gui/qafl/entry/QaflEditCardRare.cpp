@@ -351,7 +351,7 @@ namespace Qafl::Edit::detail
         };
         const QList<FieldChoice> choices{
             {tr("Text"), IconTheme::outlineIcon(QStringLiteral("notepad-text")), false},
-            {tr("Hidden text"), icons()->icon(QStringLiteral("password-show-off")), true},
+            {tr("Hidden text"), icons()->icon(QLatin1String(IconTheme::CrossedEye)), true},
             {tr("URL"), icons()->icon(QStringLiteral("web")), false},
             {tr("Email"), IconTheme::outlineIcon(QStringLiteral("mail-open")), false},
             {tr("Phone"), IconTheme::outlineIcon(QStringLiteral("tablet-smartphone")), false},

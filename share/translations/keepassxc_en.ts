@@ -10976,97 +10976,15 @@ Example: JBSWY3DPEHPK3PXP</source>
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n item(s) need attention</source>
-        <translation>
-            <numerusform>%n item needs attention</numerusform>
-            <numerusform>%n items need attention</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Only %n recovery code(s) left</source>
         <translation>
             <numerusform>Only %n recovery code left</numerusform>
             <numerusform>Only %n recovery codes left</numerusform>
         </translation>
     </message>
-    <message numerus="yes">
-        <source>%n items worth fixing</source>
-        <translation>
-            <numerusform>%n item worth fixing</numerusform>
-            <numerusform>%n items worth fixing</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n accounts share one password</source>
-        <translation>
-            <numerusform>%n account shares one password</numerusform>
-            <numerusform>%n accounts share one password</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n minutes ago</source>
-        <translation>
-            <numerusform>%Ln minute ago</numerusform>
-            <numerusform>%Ln minutes ago</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n hours ago</source>
-        <translation>
-            <numerusform>%Ln hour ago</numerusform>
-            <numerusform>%Ln hours ago</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n days ago</source>
-        <translation>
-            <numerusform>%Ln day ago</numerusform>
-            <numerusform>%Ln days ago</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n items need attention</source>
-        <translation>
-            <numerusform>%Ln item needs attention</numerusform>
-            <numerusform>%Ln items need attention</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n more checks passed</source>
-        <translation>
-            <numerusform>%Ln more check passed</numerusform>
-            <numerusform>%Ln more checks passed</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n more to review</source>
-        <translation>
-            <numerusform>%n more to review</numerusform>
-            <numerusform>%n more to review</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n item(s) to review</source>
-        <translation>
-            <numerusform>%n item to review</numerusform>
-            <numerusform>%n items to review</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Checking</source>
         <translation>Checking</translation>
-    </message>
-    <message>
-        <source>Safety score %1 out of 100</source>
-        <translation>Safety score %1 out of 100</translation>
-    </message>
-    <message>
-        <source>Based on reused, weak and old passwords in this vault. Nothing leaves your device.</source>
-        <translation>Based on reused, weak and old passwords in this vault. Nothing leaves your device.</translation>
-    </message>
-    <message>
-        <source>Show these items in the item list.</source>
-        <translation>Show these items in the item list.</translation>
     </message>
     <message>
         <source>Show items</source>
@@ -11075,6 +10993,27 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Untitled</source>
         <translation>Untitled</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s)</source>
+        <translation>
+            <numerusform>%n item</numerusform>
+            <numerusform>%n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n place(s) to close</source>
+        <translation>
+            <numerusform>%n place to close</numerusform>
+            <numerusform>%n places to close</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) share one password</source>
+        <translation>
+            <numerusform>%n item shares one password</numerusform>
+            <numerusform>%n items share one password</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -11510,10 +11449,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Username copied</source>
         <translation>Username copied</translation>
-    </message>
-    <message>
-        <source>One-time code copied</source>
-        <translation>One-time code copied</translation>
     </message>
     <message>
         <source>Website copied</source>

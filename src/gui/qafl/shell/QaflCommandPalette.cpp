@@ -10,6 +10,7 @@
 #include "gui/qafl/shell/QaflCommandPalette.h"
 #include "gui/qafl/shell/QaflCommandPalette_p.h"
 #include "gui/qafl/shell/QaflKeyboardLayout.h"
+#include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflCards.h"
@@ -1032,20 +1033,11 @@ namespace Qafl
         if (!database->isEntryViewActive()) {
             database->switchToMainView();
         }
-        Shell::showList(database);
-        {
-            const QScopedValueRollback suppress(m_suppressInput, true);
-            database->endSearch();
-        }
-        database->groupView()->setCurrentGroup(entry->group());
-        auto* view = database->entryView();
-        Cards::resetTypeFilter(view);
-        view->setCurrentEntry(entry);
-        if (database->currentSelectedEntry() != entry) {
+        const QScopedValueRollback suppress(m_suppressInput, true);
+        if (!Shell::reveal(database, entry)) {
             return false;
         }
-        view->scrollTo(view->indexFromEntry(entry));
-        view->setFocus(Qt::ShortcutFocusReason);
+        database->entryView()->setFocus(Qt::ShortcutFocusReason);
         return true;
     }
 

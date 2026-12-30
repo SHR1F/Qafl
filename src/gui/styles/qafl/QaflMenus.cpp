@@ -274,7 +274,7 @@ namespace Qafl::Menus
                 case Watchtower::Strength::VeryWeak: strength = QT_TRANSLATE_NOOP("QaflMenus", "Very weak"); break;
                 case Watchtower::Strength::Weak: strength = QT_TRANSLATE_NOOP("QaflMenus", "Weak"); break;
                 case Watchtower::Strength::Good: strength = QT_TRANSLATE_NOOP("QaflMenus", "Good"); break;
-                case Watchtower::Strength::Excellent: strength = QT_TRANSLATE_NOOP("QaflMenus", "Excellent"); break;
+                case Watchtower::Strength::Excellent: strength = QT_TRANSLATE_NOOP("QaflMenus", "Strong"); break;
                 }
             }
 

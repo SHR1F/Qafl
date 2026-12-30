@@ -22,6 +22,7 @@
 #include "core/Clock.h"
 #include "core/Group.h"
 #include "core/Tools.h"
+#include "gui/qafl/safety/QaflChange.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -205,6 +206,12 @@ namespace Qafl::Home
         m_advice->setObjectName(QStringLiteral("qaflHomeAdvice"));
         m_advice->hide();
         page->addWidget(m_advice);
+        connect(m_advice->otherButton(), &QPushButton::clicked, this, [this] { Change::drop(m_changing); });
+        connect(Change::notifier(), &Change::Notifier::changed, this, [this] {
+            if (isVisible()) {
+                refreshAdvice();
+            }
+        });
         connect(m_advice->mainButton(), &QPushButton::clicked, this, [this] {
             if (m_adviceStep) {
                 m_adviceStep();
@@ -419,7 +426,7 @@ namespace Qafl::Home
 
     const Watchtower::Report* Widget::report() const
     {
-        return m_analysis ? m_analysis->latest() : nullptr;
+        return m_analysis ? m_analysis->shown() : nullptr;
     }
 
     void Widget::clearSafetyAnalysis()
@@ -460,7 +467,7 @@ namespace Qafl::Home
     void Widget::applySafetyResult()
     {
         refreshAdvice();
-        if (!report() && isVisible() && m_database && !m_database->isLocked()) {
+        if (m_analysis && !m_analysis->latest() && isVisible() && m_database && !m_database->isLocked()) {
             m_safetyTimer.start(SafetyDebounceMs);
         } else {
             m_safetyTimer.stop();
@@ -505,7 +512,8 @@ namespace Qafl::Home
         const auto* found = report();
         const bool open = m_database && !m_database->isLocked();
         const auto name = [this](const Watchtower::Item& item) {
-            return isolateBidi(readSafeDisplay(item.entry.data(), this, Metrics::s(TilePictureSide)).title);
+            return item.entry ? isolateBidi(readSafeDisplay(item.entry.data(), this, Metrics::s(TilePictureSide)).title)
+                              : QString();
         };
         const auto toSafety = [this] { emit safetyCheckRequested(); };
 
@@ -520,6 +528,16 @@ namespace Qafl::Home
         };
         Advice advice;
         int told = 0;
+        m_changing = open ? Change::waitingIn(m_database->database().data()) : nullptr;
+        m_advice->setOtherButton({});
+        if (m_changing) {
+            m_sentence->setText(Text::tr("Your vault is open. One thing is worth a minute today."));
+            m_adviceStep = [entry = m_changing] { Change::confirm(entry); };
+            Change::askIn(m_advice, m_changing);
+            m_advice->show();
+            refreshDates(found, open, told);
+            return;
+        }
         if (open && found && found->count(Category::Breached) > 0) {
             const auto& items = found->of(Category::Breached);
             told = items.size();

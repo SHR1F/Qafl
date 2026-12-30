@@ -1360,7 +1360,9 @@ private slots:
         };
         for (int i = 0; i < Repetitions; ++i) {
             switchView(codes, switchCodes);
-            QCOMPARE(entries->model()->rowCount(), EntryCount / 7);
+            auto* cards = vault->findChild<QListView*>("qaflCodesList");
+            QVERIFY(cards && cards->isVisible());
+            QCOMPARE(cards->model()->rowCount(), EntryCount / 7);
             switchView(all, switchAll);
             QCOMPARE(entries->model()->rowCount(), EntryCount);
             QVERIFY(homePage->isVisible());
@@ -1620,10 +1622,9 @@ private slots:
         auto safety = vault->findChild<QToolButton*>("qaflSafetyCheck");
         auto radar = vault->findChild<Qafl::Watchtower::Widget*>();
         QVERIFY(safety && safety->isVisible() && radar && !radar->isLoaded());
-        auto* expired = radar->findChild<QPushButton*>(
-            QStringLiteral("qaflRadarCategory%1").arg(static_cast<int>(Category::Expired)));
-        QVERIFY(expired);
-        auto* summary = radar->findChild<QLabel*>("qaflRadarSummary");
+        auto* ending = radar->findChild<QAbstractButton*>("qaflSafetyPinEnding");
+        QVERIFY(ending);
+        auto* summary = radar->findChild<QLabel*>("qaflSafetyHeading");
         QVERIFY(summary);
         FirstPaint paint;
         summary->installEventFilter(&paint);
@@ -1647,15 +1648,15 @@ private slots:
             QTRY_VERIFY(radar->isLoaded());
             QCOMPARE(radar->currentCategory(), Category::Reused);
             QVERIFY(radar->report().count(Category::Expired) > 0);
-            QVERIFY(expired->isVisible());
+            QVERIFY(ending->isVisible());
 
             categoryPaint.start();
             paintElapsed.restart();
-            QTest::mouseClick(expired, Qt::LeftButton, Qt::NoModifier, {}, 0);
+            QTest::mouseClick(ending, Qt::LeftButton, Qt::NoModifier, {}, 0);
             details->viewport()->repaint();
             safetyCategory.append(paintElapsed.nsecsElapsed() / 1000000.0);
             QVERIFY(categoryPaint.milliseconds >= 0);
-            QCOMPARE(radar->currentCategory(), Category::Expired);
+            QCOMPARE(radar->currentCategory(), Category::Expiring);
 
             QTest::mouseClick(all, Qt::LeftButton, Qt::NoModifier, {}, 0);
             drainEvents();

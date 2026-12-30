@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/safety/QaflSafetySummary.h"
+#include "gui/styles/qafl/QaflIcons.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflType.h"
@@ -362,7 +363,7 @@ namespace Qafl::SafetySummary
         QString strengthText(Watchtower::Strength strength)
         {
             switch (strength) {
-            case Watchtower::Strength::Excellent: return Text::tr("Excellent");
+            case Watchtower::Strength::Excellent: return Text::tr("Strong");
             case Watchtower::Strength::Good: return Text::tr("Good");
             case Watchtower::Strength::Weak: return Text::tr("Weak");
             case Watchtower::Strength::VeryWeak: return Text::tr("Very weak");
@@ -382,10 +383,6 @@ namespace Qafl::SafetySummary
         Row strengthRow(const PasswordHealth& health)
         {
             const auto strength = Watchtower::strengthOf(health);
-            // Upper-band Weak passwords (score 60..74) get a calm amber "Fair" tier when shown in UI.
-            if (strength == Watchtower::Strength::Weak && health.score() >= 60) {
-                return {Tone::Attention, Text::tr("Fair")};
-            }
             return {strengthTone(strength), strengthText(strength)};
         }
 
@@ -515,12 +512,10 @@ namespace Qafl::SafetySummary
             }
             // We only repeat the badge's weakness in a banner, where the explanation is useful.
             if (result.problems.isEmpty() && hasPassword && strength <= Watchtower::Strength::Weak) {
-                const bool isFair = result.strength.tone == Tone::Attention;
-                result.problems.append({isFair ? Tone::Attention : Tone::Bad,
+                result.problems.append({Tone::Bad,
                                         strength == Watchtower::Strength::VeryWeak
                                             ? Text::tr("This password is very easy to guess")
-                                            : (isFair ? Text::tr("This password could be stronger")
-                                                      : Text::tr("This password is easy to guess")),
+                                            : Text::tr("This password is easy to guess"),
                                         Text::tr("A longer one is safer."),
                                         QStringLiteral("shield-alert"),
                                         Action::RotatePassword});
@@ -537,7 +532,7 @@ namespace Qafl::SafetySummary
                 result.problems.append({Tone::Bad,
                                         Text::tr("There is a secret in the notes"),
                                         Text::tr("In a field of its own it stays hidden until you ask for it."),
-                                        QStringLiteral("password-show-off"),
+                                        QLatin1String(IconTheme::CrossedEye),
                                         Action::MoveNoteSecret});
             }
         }

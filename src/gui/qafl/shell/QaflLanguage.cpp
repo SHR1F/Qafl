@@ -68,6 +68,36 @@ namespace Qafl
         private:
             QList<QPointer<QTranslator>> m_sources;
         };
+
+        class StartAlignment final : public QObject
+        {
+        public:
+            explicit StartAlignment(QLineEdit* field)
+                : QObject(field)
+                , m_field(field)
+            {
+                apply();
+                field->installEventFilter(this);
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::LayoutDirectionChange) {
+                    apply();
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            void apply()
+            {
+                m_field->setAlignment(Qt::AlignAbsolute | Qt::AlignVCenter
+                                      | (m_field->isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft));
+            }
+
+            QLineEdit* const m_field;
+        };
     } // namespace
 
     void applyUiLayoutDirection()
@@ -97,10 +127,19 @@ namespace Qafl
         QCoreApplication::installTranslator(latinNumbers);
     }
 
+    void keepTextAtStart(QLineEdit* edit)
+    {
+        constexpr auto Kept = "qaflTextAtStart";
+        if (!edit->property(Kept).toBool()) {
+            edit->setProperty(Kept, true);
+            new StartAlignment(edit);
+        }
+    }
+
     void setLtrText(QLineEdit* edit)
     {
-        // Keep side buttons mirrored while giving password and path text its own direction.
-        edit->setAlignment(Qt::AlignLeft | Qt::AlignAbsolute);
+        keepTextAtStart(edit);
+        // The text reads its own way while the field, with the buttons in it, stays mirrored.
         QKeyEvent event(QEvent::KeyPress, Qt::Key_Direction_L, Qt::NoModifier);
         QCoreApplication::sendEvent(edit, &event);
     }

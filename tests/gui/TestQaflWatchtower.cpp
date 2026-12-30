@@ -34,14 +34,20 @@
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
 #include "gui/styles/qafl/QaflNote.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/entry/EntryView.h"
-#include "gui/qafl/shell/QaflShell.h"
+#include "gui/qafl/safety/QaflChange.h"
+#include "gui/qafl/safety/QaflSafetyList.h"
+#include "gui/qafl/safety/QaflSafetyPins.h"
 #include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/qafl/shell/QaflLayout.h"
+#include "gui/qafl/shell/QaflShell.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/reports/ReportsWidgetHibp.h"
 #include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflMotion.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
@@ -51,6 +57,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QCryptographicHash>
 #include <QDialog>
 #include <QDir>
@@ -62,17 +69,19 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QListWidget>
 #include <QLocale>
-#include <QMessageBox>
+#include <QMenu>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
-#include <QScrollArea>
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QVBoxLayout>
 #include <QTimer>
 
 #ifdef KPXC_FEATURE_NETWORK
@@ -176,6 +185,17 @@ namespace
             }
         }
         return differing;
+    }
+
+    QString headingOf(const QWidget& page)
+    {
+        return page.findChild<QLabel*>("qaflSafetyHeading")->text();
+    }
+
+    QString pinName(const QWidget& page, const char* key)
+    {
+        const auto* pin = page.findChild<QAbstractButton*>(QStringLiteral("qaflSafetyPin") + QLatin1String(key));
+        return pin ? pin->accessibleName() : QString();
     }
 
     QStringList collectTexts(const Radar::Widget& page)
@@ -348,25 +368,40 @@ private slots:
         page.load(database);
         page.show();
         QTRY_VERIFY(page.isLoaded());
-        auto* scroll = page.findChild<QScrollArea*>("qaflRadarScroll");
-        QVERIFY(scroll && scroll->widget()->width() <= scroll->viewport()->width());
         QCOMPARE(page.currentCategory(), Category::Reused);
         auto* view = page.findChild<QListView*>("qaflRadarItems");
         QVERIFY(view);
         QCOMPARE(view->model()->rowCount(), 7);
-        QCOMPARE(view->model()->index(0, 0).data().toString(), QStringLiteral("3 accounts share one password"));
-        QCOMPARE(view->model()->index(4, 0).data().toString(), QStringLiteral("2 accounts share one password"));
+        QCOMPARE(view->model()->index(0, 0).data().toString(), QStringLiteral("3 items share one password"));
+        QCOMPARE(view->model()->index(4, 0).data().toString(), QStringLiteral("2 items share one password"));
         for (auto row : {1, 2, 3, 5, 6}) {
             const auto index = view->model()->index(row, 0);
-            QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Update"));
+            QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Change it"));
             QVERIFY(!view->indexWidget(index));
         }
         QCOMPARE(report.uniqueAttention, 8);
         QCOMPARE(page.report().uniqueAttention, report.uniqueAttention);
+        QCOMPARE(headingOf(page), QStringLiteral("8 places to close"));
+        // Each check stands on its pin with its own number; an end that came and one that comes share a pin.
+        QCOMPARE(pinName(page, "Leaked"), QStringLiteral("Leaked, Not checked yet"));
+        QCOMPARE(pinName(page, "Reused"), QStringLiteral("Reused, 5 items"));
+        QCOMPARE(pinName(page, "Weak"), QStringLiteral("Weak, 1 item"));
+        QCOMPARE(pinName(page, "Ending"), QStringLiteral("Ending, 2 items"));
+        QCOMPARE(pinName(page, "SignIn"), QStringLiteral("Sign-in, Nothing open"));
+        QCOMPARE(pinName(page, "Old"), QStringLiteral("Old, 1 item"));
+        page.findChild<QAbstractButton*>("qaflSafetyPinEnding")->click();
+        QCOMPARE(page.currentCategory(), Category::Expiring);
+        QCOMPARE(view->model()->rowCount(), 2);
+        QCOMPARE(view->model()->index(0, 0).data().toString(), QStringLiteral("Expired"));
+        QCOMPARE(view->model()->index(1, 0).data().toString(), QStringLiteral("Soon"));
+        // One group needs no line of its own above its items.
+        page.findChild<QAbstractButton*>("qaflSafetyPinReused")->click();
         page.setLayoutDirection(Qt::RightToLeft);
         QCoreApplication::processEvents();
-        QVERIFY(scroll->widget()->width() <= scroll->viewport()->width());
-        QVERIFY(page.findChild<QLabel*>("qaflRadarBreachExplain")->wordWrap());
+        const auto rowIndex = view->model()->index(1, 0);
+        auto* list = page.findChild<Radar::IssueList*>("qaflRadarItems");
+        QVERIFY(list->buttonRect(rowIndex).center().x() < view->visualRect(rowIndex).center().x());
+        QVERIFY(list->moreRect(rowIndex).isEmpty() || !list->moreRect(rowIndex).intersects(list->buttonRect(rowIndex)));
     }
 
     void virtualizedFiveThousandReusedEntries()
@@ -390,28 +425,28 @@ private slots:
         page.load(database);
         page.show();
         QVERIFY(!page.isLoaded());
-        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(), QStringLiteral("Checking vault on this device…"));
+        QCOMPARE(headingOf(page), QStringLiteral("Checking…"));
         bool eventDelivered = false;
         QTimer::singleShot(0, &page, [&] { eventDelivered = true; });
 
         QTRY_VERIFY(page.isLoaded());
         QVERIFY(eventDelivered);
         QCOMPARE(page.report().uniqueAttention, entryCount);
-        QCOMPARE(view->model()->rowCount(), entryCount + 1);
-        QCOMPARE(view->model()->index(0, 0).data().toString(), QStringLiteral("5000 accounts share one password"));
+        QCOMPARE(view->model()->rowCount(), entryCount);
+        QCOMPARE(page.findChild<QLabel*>("qaflSafetyTitle")->text(), QStringLiteral("5000 items share one password"));
         view->scrollToBottom();
-        QVERIFY(!view->indexWidget(view->model()->index(entryCount, 0)));
+        QVERIFY(!view->indexWidget(view->model()->index(entryCount - 1, 0)));
         page.selectCategory(Category::Expired);
         QCOMPARE(view->model()->rowCount(), 1);
         page.selectCategory(Category::Reused);
-        QCOMPARE(view->model()->rowCount(), entryCount + 1);
+        QCOMPARE(view->model()->rowCount(), entryCount);
         QCOMPARE(page.findChildren<QWidget*>().size(), widgets);
 
         page.hide();
         QVERIFY(!page.isLoaded());
         page.show();
         QVERIFY(page.isLoaded()); // Same vault revision uses the completed report immediately.
-        QCOMPARE(view->model()->rowCount(), entryCount + 1);
+        QCOMPARE(view->model()->rowCount(), entryCount);
     }
 
     void offlineDirectoryMatchesOnlyWebsiteLogins()
@@ -456,7 +491,6 @@ private slots:
             QCOMPARE(item.suggestTotp, item.entry == missingBoth || item.entry == onlyTotp);
             QCOMPARE(item.suggestPasskey, item.entry == missingBoth || item.entry == onlyPasskey);
         }
-        QCOMPARE(report.score, 100);
     }
 
     void survivalAndIgnore()
@@ -481,39 +515,52 @@ private slots:
         QVERIFY(kdf->setMemory(64 * 1024));
         auto* weak = addEntry(database, "Ignore then restore", "password");
 
+        const auto restoreConfig = qScopeGuard([] { config()->set(Config::BackupBeforeSave, false); });
+        config()->set(Config::BackupBeforeSave, true);
+        QVERIFY(Radar::vaultSurvival(*database).backupsOn);
+
         Radar::Widget page;
         page.resize(780, 650);
         page.load(database);
         page.show();
         QTRY_VERIFY(page.isLoaded());
-        auto* settings = page.findChild<QPushButton*>("qaflRadarBackup");
-        QCOMPARE(settings->text(), QStringLiteral("Backups off · Turn on"));
-        const auto restoreConfig = qScopeGuard([] { config()->set(Config::BackupBeforeSave, false); });
-        config()->set(Config::BackupBeforeSave, true);
-        QCOMPARE(settings->text(), QStringLiteral("Backups on"));
-        QVERIFY(Radar::vaultSurvival(*database).backupsOn);
-        QVERIFY(page.findChild<QLabel*>("qaflRadarEncryption")->text().contains("Strong"));
+        auto* leftOut = page.findChild<QPushButton*>("qaflSafetyLeftOut");
+        QVERIFY(leftOut && leftOut->isHidden());
 
         auto* view = page.findChild<QListView*>("qaflRadarItems");
         QVERIFY(view);
         auto index = view->model()->index(0, 0);
-        QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Ignore"));
+        QVERIFY(index.data(Qt::AccessibleDescriptionRole).toString().contains("Leave it out"));
         view->setCurrentIndex(index);
-        QTest::keyClick(view, Qt::Key_Delete); // Delete ignores the focused row.
+        QTest::keyClick(view, Qt::Key_Delete); // Delete leaves the focused item out.
         QTRY_VERIFY(weak->excludeFromReports());
-        QTRY_VERIFY(page.isLoaded());
-        QCOMPARE(page.report().count(Category::Weak), 0);
+        QTRY_COMPARE(page.report().count(Category::Weak), 0);
         QCOMPARE(page.report().count(Category::Ignored), 1);
-        page.selectCategory(Category::Ignored);
-        QVERIFY(view->model()->index(0, 0).data(Qt::AccessibleDescriptionRole).toString().contains("Restore"));
-        page.selectCategory(Category::Weak);
-        QVERIFY(!view->model()->index(0, 0).data(Qt::AccessibleDescriptionRole).toString().contains("Restore"));
-        page.selectCategory(Category::Ignored);
-        view->setCurrentIndex(view->model()->index(0, 0));
-        QTest::keyClick(view, Qt::Key_Space);
+        QVERIFY(leftOut->isVisible());
+        QCOMPARE(leftOut->text(), QStringLiteral("Items left out (1)"));
+
+        // They wait in a small window of their own, and one press takes an item back in.
+        leftOut->click();
+        auto* sheet = page.findChild<QDialog*>("qaflSafetyLeftOutSheet");
+        QVERIFY(sheet && sheet->isVisible());
+        auto* left = sheet->findChild<QListView*>("qaflSafetyLeftOutItems");
+        QVERIFY(left);
+        QCOMPARE(left->model()->rowCount(), 1);
+        QVERIFY(left->model()->index(0, 0).data(Qt::AccessibleDescriptionRole).toString().contains("Check it again"));
+        left->setCurrentIndex(left->model()->index(0, 0));
+        QPointer<QDialog> open(sheet);
+        QTest::keyClick(left, Qt::Key_Space);
         QTRY_VERIFY(!weak->excludeFromReports());
-        QTRY_VERIFY(page.isLoaded());
-        QCOMPARE(page.report().count(Category::Weak), 1);
+        QTRY_COMPARE(page.report().count(Category::Weak), 1);
+        QTRY_VERIFY(!open || !open->isVisible()); // nothing is left in it
+        QVERIFY(leftOut->isHidden());
+
+        // The toast takes it back as well.
+        view->setCurrentIndex(view->model()->index(0, 0));
+        QTest::keyClick(view, Qt::Key_Delete);
+        QTRY_VERIFY(weak->excludeFromReports());
+        weak->setExcludeFromReports(false);
+        QTRY_COMPARE(page.report().count(Category::Weak), 1);
         page.hide();
         QVERIFY(!page.isLoaded());
         QCOMPARE(page.report().attention, 0);
@@ -580,29 +627,19 @@ private slots:
         QCOMPARE(started.size(), 0);
         QCOMPARE(page.report().count(Category::Breached), 0);
 
-        // The card speaks plainly; the technical detail lives in the consent dialog.
-        QVERIFY(!page.findChild<QLabel*>("qaflRadarBreachSplit"));
-        auto* explain = page.findChild<QLabel*>("qaflRadarBreachExplain");
-        QVERIFY(explain);
-        QVERIFY(!explain->text().contains(QStringLiteral("SHA-1")));
-        QVERIFY(explain->text().contains(QStringLiteral("leaves this device")));
-        auto* run = page.findChild<QPushButton*>("qaflWatchtowerBreachButton");
 #ifdef KPXC_FEATURE_NETWORK
+        // The pin sleeps until someone reads what the check sends and presses its button.
+        page.findChild<QAbstractButton*>("qaflSafetyPinLeaked")->click();
+        auto* note = page.findChild<Qafl::Note*>("qaflSafetyLeakNote");
+        auto* run = page.findChild<QPushButton*>("qaflSafetyLeakCheck");
+        QVERIFY(note && note->isVisible() && run && run->isVisible());
+        QVERIFY(note->detail().contains(QStringLiteral("first 5 characters")));
+        QVERIFY(note->detail().contains(QStringLiteral("Have I Been Pwned")));
         QCOMPARE(network.urls.size(), 0);
-        run->click();
-        auto* consent = page.findChild<QMessageBox*>("qaflRadarBreachConsent");
-        QVERIFY(consent && consent->isVisible());
-        QVERIFY(consent->text().contains(QStringLiteral("SHA-1")));
-        QVERIFY(consent->text().contains(QStringLiteral("Have I Been Pwned")));
-        QCOMPARE(network.urls.size(), 0);
-        consent->button(QMessageBox::Cancel)->click();
         QCOMPARE(started.size(), 0);
-        QCOMPARE(network.urls.size(), 0);
-        QTRY_VERIFY(!page.findChild<QMessageBox*>("qaflRadarBreachConsent"));
         run->click();
-        page.findChild<QMessageBox*>("qaflRadarBreachConsent")->button(QMessageBox::Yes)->click();
-        QTRY_COMPARE(page.report().count(Category::Breached), 2);
         QCOMPARE(started.size(), 1);
+        QTRY_COMPARE(page.report().count(Category::Breached), 2);
         QCOMPARE(network.urls.size(), 2); // Only one request for the shared password.
         for (const auto& url : network.urls) {
             QCOMPARE(url.host(), QStringLiteral("api.pwnedpasswords.com"));
@@ -610,12 +647,17 @@ private slots:
             QVERIFY(url.path() == "/range/" + QString::fromLatin1(sha1(shared).left(5))
                     || url.path() == "/range/5BAA6");
         }
+        QCOMPARE(pinName(page, "Leaked"), QStringLiteral("Leaked, 2 items"));
+        // Everywhere that counts sees the same, not only this page.
+        QCOMPARE(Radar::Analysis::forDatabase(database.data())->shown()->count(Category::Breached), 2);
 #else
-        QVERIFY(!run->isEnabled());
+        QVERIFY(!page.findChild<QAbstractButton*>("qaflSafetyPinLeaked"));
 #endif
         for (std::size_t i = 0; i < Radar::CategoryCount; ++i) {
             const auto category = static_cast<Category>(i);
-            page.selectCategory(category);
+            if (category != Category::Ignored) {
+                page.selectCategory(category);
+            }
             auto texts = collectTexts(page);
             for (const auto& item : page.report().of(category)) {
                 texts << item.reason;
@@ -629,28 +671,41 @@ private slots:
         }
 
 #ifdef KPXC_FEATURE_NETWORK
-        network.offline = true;
-        network.response = shared.toUtf8();
-        run->click();
-        const auto* status = page.findChild<QLabel*>("qaflRadarBreachStatus");
-        QTRY_VERIFY(status->text().startsWith("You're offline"));
-        QVERIFY(!status->text().contains(shared));
-        QCOMPARE(page.report().count(Category::Breached), 0);
-        network.offline = false;
-        run->click();
-        const auto requests = network.urls.size();
-        QVERIFY(!run->isEnabled()); // Hide with a reply in flight.
-#endif
+        // Leaving the page keeps the answer, a changed password drops out of it by itself.
         page.hide();
         for (std::size_t i = 0; i < Radar::CategoryCount; ++i) {
             QCOMPARE(page.report().count(static_cast<Category>(i)), 0);
         }
         page.show();
+        QTRY_COMPARE(page.report().count(Category::Breached), 2);
+        first->beginUpdate();
+        first->setPassword(strong("not-leaked"));
+        first->endUpdate();
+        QTRY_COMPARE(page.report().count(Category::Breached), 1);
+        QCOMPARE(network.urls.size(), 2);
+
+        // A lock forgets it. Without the internet nothing is kept, and the message of the network is not shown.
+        page.clear();
+        page.load(database);
         QTRY_VERIFY(page.isLoaded());
-#ifdef KPXC_FEATURE_NETWORK
-        QCOMPARE(network.urls.size(), requests);
-#endif
         QCOMPARE(page.report().count(Category::Breached), 0);
+        QCOMPARE(pinName(page, "Leaked"), QStringLiteral("Leaked, Not checked yet"));
+        page.selectCategory(Category::Breached);
+        network.offline = true;
+        network.response = shared.toUtf8();
+        run->click();
+        QTRY_COMPARE(note->title(), QStringLiteral("The leak check could not finish"));
+        QVERIFY(!note->detail().contains(shared));
+        QCOMPARE(page.report().count(Category::Breached), 0);
+        // Stopping one that runs leaves the pin asleep.
+        network.offline = false;
+        run->click();
+        QCOMPARE(note->otherButton()->text(), QStringLiteral("Stop"));
+        QCOMPARE(pinName(page, "Leaked"), QStringLiteral("Leaked, Checking…"));
+        note->otherButton()->click();
+        QTest::qWait(50);
+        QCOMPARE(pinName(page, "Leaked"), QStringLiteral("Leaked, Not checked yet"));
+#endif
         QStringList messages;
         {
             const QMutexLocker lock(&logMutex);
@@ -726,13 +781,19 @@ private slots:
         QVERIFY(settings);
         auto* backup = settings->findChild<QCheckBox*>("backupBeforeSaveCheckBox");
         QVERIFY(backup);
-        const auto checkBackupLink = [&](QAbstractButton* launcher) {
-            QVERIFY(launcher);
-            launcher->click();
-            QTRY_VERIFY(settings->isVisible() && backup->isVisible() && backup->hasFocus());
-            m_window->findChild<QAction*>("actionSettings")->setChecked(false);
+        const auto fromMenu = [page](const char* name) {
+            page->findChild<QPushButton*>("qaflSafetyMore")->click();
+            auto* menu = page->findChild<QMenu*>("qaflSafetyMenu");
+            auto* step = menu ? menu->findChild<QAction*>(QLatin1String(name)) : nullptr;
+            if (step) {
+                step->trigger();
+                menu->close();
+            }
+            return step != nullptr;
         };
-        checkBackupLink(page->findChild<QPushButton*>("qaflRadarBackup"));
+        QVERIFY(fromMenu("qaflSafetyBackups"));
+        QTRY_VERIFY(settings->isVisible() && backup->isVisible() && backup->hasFocus());
+        m_window->findChild<QAction*>("actionSettings")->setChecked(false);
         QTRY_VERIFY(inShell());
 
         home->click();
@@ -747,9 +808,7 @@ private slots:
         home->click();
         sidebar->click();
         QTRY_VERIFY(inShell());
-        auto* reports = page->findChild<QPushButton*>("qaflRadarAdvancedReports");
-        QVERIFY(reports);
-        reports->click();
+        QVERIFY(fromMenu("qaflSafetyReports"));
         QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ReportsMode);
         auto* reportsPage = vault->findChild<ReportsDialog*>("reportsDialog");
         QVERIFY(reportsPage && reportsPage->isVisible());
@@ -761,8 +820,7 @@ private slots:
         auto* safetyItems = page->findChild<QListView*>("qaflRadarItems");
         QVERIFY(safetyItems);
         safetyItems->setCurrentIndex(safetyItems->model()->index(0, 0));
-        QTest::keyClick(safetyItems, Qt::Key_Right);
-        QTest::keyClick(safetyItems, Qt::Key_Space);
+        QTest::keyClick(safetyItems, Qt::Key_Return);
         auto* back = vault->findChild<QPushButton*>("qaflSafetyReturn");
         QTRY_VERIFY(back && back->isVisible());
         QCOMPARE(vault->currentSelectedEntry(), weak);
@@ -790,25 +848,33 @@ private slots:
         QVERIFY(!vault->isEntryEditActive());
         back->click();
         QTRY_VERIFY(inShell());
+        // The button changes the password on top of the page. The new one waits in the vault from the moment the
+        // site opens, and the item keeps its old one until the person says that it worked.
         QTest::keyClick(safetyItems, Qt::Key_Space);
-        QTRY_VERIFY(vault->isEntryEditActive());
-        QCOMPARE(vault->currentSelectedEntry(), weak);
-        auto* rotate = vault->findChild<QWidget*>("qaflGuidedRotation");
-        QVERIFY(rotate && rotate->isVisible());
-        auto* save = rotate->findChild<QPushButton*>("qaflRotateSave");
-        QVERIFY(!save->isEnabled());
-        rotate->findChild<QPushButton*>("qaflRotateCopyNew")->click();
-        QVERIFY(weak->password() == originalPassword);
-        QVERIFY(save->isEnabled());
-        save->click();
-        QTRY_VERIFY(!vault->isEntryEditActive());
-        QVERIFY(weak->password() != originalPassword);
+        QTRY_VERIFY(vault->findChild<QDialog*>("qaflChange"));
+        QPointer<QDialog> change = vault->findChild<QDialog*>("qaflChange");
+        QVERIFY(change->isVisible() && inShell() && !vault->isEntryEditActive());
+        QVERIFY(Qafl::Change::waitingPassword(weak).isEmpty());
+        auto* main = change->findChild<QPushButton*>("qaflChangeMain");
+        main->click();
+        const auto waiting = Qafl::Change::waitingPassword(weak);
+        QCOMPARE(waiting.size(), 20);
+        QCOMPARE(weak->password(), originalPassword);
+        QCOMPARE(QApplication::clipboard()->text(), originalPassword);
+        change->findChild<QPushButton*>("qaflChangeCopy")->click();
+        QCOMPARE(QApplication::clipboard()->text(), waiting);
+        main->click();
+        QTRY_VERIFY(!change || !change->isVisible());
+        QCOMPARE(weak->password(), waiting);
+        QVERIFY(Qafl::Change::waitingPassword(weak).isEmpty());
         QVERIFY(!weak->historyItems().isEmpty());
-        QVERIFY(weak->historyItems().last()->password() == originalPassword);
+        QCOMPARE(weak->historyItems().last()->password(), originalPassword);
+        QTRY_COMPARE(page->report().count(Category::Weak), 0);
         clipboard()->clearCopiedText();
 
         // A cancelled inline draft keeps the editor and its changes when the Radar action is invoked.
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QVERIFY(Qafl::Shell::reveal(vault, weak));
         vault->switchToEntryEdit();
         auto* field = vault->findChild<QLineEdit*>("qaflEditPassword");
         QVERIFY(field && field->isVisible());
@@ -853,14 +919,13 @@ private slots:
         QTRY_VERIFY(inShell());
         QVERIFY(!palette->isVisible());
 
-        auto* scroll = page->findChild<QScrollArea*>("qaflRadarScroll");
-        QVERIFY(scroll);
+        auto* pins = page->findChild<QWidget*>("qaflSafetyPins");
         for (const auto& size : {QSize(1000, 700), QSize(1028, 749), QSize(790, 650)}) {
             m_window->resize(size);
             QCoreApplication::processEvents();
             QVERIFY(sidebar->isVisible());
-            QCOMPARE(scroll->horizontalScrollBarPolicy(), Qt::ScrollBarAsNeeded);
-            QVERIFY(scroll->widget()->width() <= scroll->viewport()->width());
+            QVERIFY(page->minimumSizeHint().width() <= page->width());
+            QCOMPARE(pins->width(), page->width());
         }
         const auto shotDirectory = qEnvironmentVariable("QAFL_SHOT_DIR");
         if (!shotDirectory.isEmpty()) {
@@ -921,7 +986,7 @@ private slots:
         QCOMPARE(mixedReport.of(Category::Reused).size(), 3);
     }
 
-    void firstNonZeroAutoSelectedAndZeroFold()
+    void firstOpenPinIsChosen()
     {
         auto database = makeDatabase();
         addEntry(database, "Weak one", "password");
@@ -935,48 +1000,36 @@ private slots:
         QTRY_VERIFY(page.isLoaded());
 
         QCOMPARE(page.currentCategory(), Category::Weak);
-        QVERIFY(!page.findChild<QWidget*>("qaflRadarFixNext"));
-        QVERIFY(!page.findChild<QPushButton*>("qaflRadarReview"));
-        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(), QStringLiteral("1 item worth fixing"));
+        QCOMPARE(headingOf(page), QStringLiteral("1 place to close"));
+        QVERIFY(page.findChild<QAbstractButton*>("qaflSafetyPinWeak")->isChecked());
+        QCOMPARE(page.findChild<QLabel*>("qaflSafetyTitle")->text(), QStringLiteral("Passwords that are easy to guess"));
 
-        auto* start = page.findChild<QPushButton*>("qaflRadarStartUpdate");
-        QVERIFY(start && start->isVisible());
-        QCOMPARE(start->text(), QStringLiteral("Start guided update"));
-        QCOMPARE(start->height(), 32);
+        // A pin that is home says so, and the page leads on to the one that is still up.
+        page.findChild<QAbstractButton*>("qaflSafetyPinReused")->click();
+        QCOMPARE(page.findChild<QLabel*>("qaflSafetyExplain")->text(),
+                 QStringLiteral("Every item has a password of its own."));
+        QVERIFY(!page.findChild<QListView*>("qaflRadarItems")->isVisible());
+        auto* next = page.findChild<QPushButton*>("qaflSafetyNext");
+        QVERIFY(next->isVisible());
+        next->click();
+        QCOMPARE(page.currentCategory(), Category::Weak);
+        QVERIFY(next->isHidden());
 
-        auto* reused = page.findChild<QPushButton*>("qaflRadarCategory0");
-        auto* passed = page.findChild<QPushButton*>("qaflRadarPassedChecks");
-        QVERIFY(reused && passed);
-        QVERIFY(reused->isHidden());
-        QVERIFY(passed->isVisible());
-        QVERIFY(passed->text().contains(QStringLiteral("more checks passed")));
-
-        // The detail panel shows one sentence; the rest stays in the tooltip.
-        auto* details = page.findChild<QWidget*>("qaflRadarDetails");
-        QVERIFY(details);
-        bool sawSentence = false;
-        bool sawRestInTooltip = false;
-        for (auto* label : details->findChildren<QLabel*>()) {
-            sawSentence = sawSentence || label->text() == QStringLiteral("These passwords are easy to guess.");
-        }
-        for (auto* widget : details->findChildren<QWidget*>()) {
-            sawRestInTooltip = sawRestInTooltip || widget->toolTip().contains(QStringLiteral("A guessable password"));
-        }
-        QVERIFY(sawSentence);
-        QVERIFY(sawRestInTooltip);
-
-        passed->click();
-        QCoreApplication::processEvents();
-        QVERIFY(reused->isVisible());
-        QVERIFY(reused->accessibleName().endsWith(QStringLiteral("· 0")));
-        QCOMPARE(page.findChild<QPushButton*>("qaflRadarCategory1")->height(), 48);
-
-        // The fold is collapsed again the next time the screen opens.
+        // The next time the page opens it starts with what is left, not with a pin that is home.
+        page.selectCategory(Category::Reused);
         page.hide();
         page.show();
         QTRY_VERIFY(page.isLoaded());
-        QVERIFY(reused->isHidden());
         QCOMPARE(page.currentCategory(), Category::Weak);
+
+        // The arrows go from pin to pin, and the Tab key stops at the chosen one only.
+        auto* weak = page.findChild<QAbstractButton*>("qaflSafetyPinWeak");
+        weak->setFocus();
+        QTest::keyClick(weak, Qt::Key_Left);
+        QCOMPARE(page.currentCategory(), Category::Reused);
+        auto* reused = page.findChild<QAbstractButton*>("qaflSafetyPinReused");
+        QCOMPARE(page.focusWidget(), reused);
+        QVERIFY((reused->focusPolicy() & Qt::TabFocus) && !(weak->focusPolicy() & Qt::TabFocus));
     }
 
     void rowActionsRevealOnFocusEnterDelete()
@@ -995,18 +1048,19 @@ private slots:
         QVERIFY(view && view->isVisible());
         view->setCurrentIndex(view->model()->index(0, 0));
         const QRect rowRect = view->visualRect(view->model()->index(0, 0));
-        QCOMPARE(rowRect.height(), 52);
+        QCOMPARE(rowRect.height(), 62); // the row and the gap under it
 
-        page.findChild<QPushButton*>("qaflRadarRecheck")->setFocus();
+        page.findChild<QPushButton*>("qaflSafetyMore")->setFocus();
         view->viewport()->repaint();
         QCoreApplication::processEvents();
         const QImage hidden = view->viewport()->grab().toImage().copy(rowRect);
 
-        view->setFocus();
+        view->setFocus(Qt::TabFocusReason);
+        QTest::keyClick(view, Qt::Key_Down);
         QCoreApplication::processEvents();
         const QImage focused = view->viewport()->grab().toImage().copy(rowRect);
         QVERIFY2(countDifferingPixels(hidden, focused) > 50,
-                 "Row actions stay hidden while the row has keyboard focus");
+                 "The focused row looks like the others");
 
         QSignalSpy activated(&page, &Radar::Widget::entryActivated);
         QTest::keyClick(view, Qt::Key_Return);
@@ -1016,6 +1070,67 @@ private slots:
 
         QTest::keyClick(view, Qt::Key_Delete);
         QTRY_VERIFY(weak->excludeFromReports());
+    }
+
+    // The ring follows the keys: not after a click, and not when the page only puts the focus into the list.
+    void ringFollowsTheKeys()
+    {
+        QListWidget view;
+        view.addItems({QStringLiteral("one"), QStringLiteral("two")});
+        Qafl::Painter::followKeys(&view);
+        view.show();
+        QStyleOptionViewItem option;
+        option.widget = &view;
+        option.state = QStyle::State_Enabled | QStyle::State_HasFocus;
+        const auto focus = [&view](Qt::FocusReason reason) {
+            QFocusEvent out(QEvent::FocusOut, reason);
+            QFocusEvent in(QEvent::FocusIn, reason);
+            QApplication::sendEvent(&view, &out);
+            QApplication::sendEvent(&view, &in);
+        };
+        focus(Qt::OtherFocusReason);
+        QVERIFY(!Qafl::Painter::shouldDrawRowRing(option));
+        focus(Qt::TabFocusReason);
+        QVERIFY(Qafl::Painter::shouldDrawRowRing(option));
+        focus(Qt::PopupFocusReason);
+        QVERIFY(Qafl::Painter::shouldDrawRowRing(option));
+        QTest::mouseClick(view.viewport(), Qt::LeftButton, {}, QPoint(5, 5));
+        QVERIFY(!Qafl::Painter::shouldDrawRowRing(option));
+        QTest::keyClick(&view, Qt::Key_Down);
+        QVERIFY(Qafl::Painter::shouldDrawRowRing(option));
+        option.state &= ~QStyle::State_HasFocus;
+        QVERIFY(!Qafl::Painter::shouldDrawRowRing(option));
+    }
+
+    // Beside long buttons the words of a note keep room of their own; in a wide window they share one line.
+    void noteStacksWhenItsWordsRunOut()
+    {
+        QWidget host;
+        auto* column = new QVBoxLayout(&host);
+        column->setContentsMargins(0, 0, 0, 0);
+        auto* note = new Qafl::Note(&host);
+        column->addWidget(note);
+        column->addStretch(1);
+        note->set(Qafl::Note::Kind::Warning,
+                  QStringLiteral("dialog-password"),
+                  QStringLiteral("Did the new password for The Long Name of a Bank work?"),
+                  QStringLiteral("Qafl kept it for you. Confirm it, or go back to the old one."));
+        note->setMainButton(QStringLiteral("It worked, save it"));
+        note->setOtherButton(QStringLiteral("It didn't, drop it"));
+        host.show();
+        const auto stacked = [&](int width) {
+            host.resize(width, 400);
+            QCoreApplication::processEvents();
+            const auto* words = note->findChild<QLabel*>("qaflNoteTitle");
+            return note->mainButton()->mapTo(note, QPoint()).y() >= words->mapTo(note, QPoint()).y() + words->height();
+        };
+        QVERIFY(!stacked(760));
+        QVERIFY(stacked(420));
+        QVERIFY(!stacked(760));
+        QVERIFY(stacked(420));
+        for (const auto* button : {note->mainButton(), note->otherButton()}) {
+            QVERIFY(note->rect().contains(QRect(button->mapTo(note, QPoint()), button->size())));
+        }
     }
 
     void rowActionsRevealOnHover()
@@ -1035,7 +1150,7 @@ private slots:
         view->setCurrentIndex(view->model()->index(0, 0));
         const QRect rowRect = view->visualRect(view->model()->index(0, 0));
 
-        page.findChild<QPushButton*>("qaflRadarRecheck")->setFocus();
+        page.findChild<QPushButton*>("qaflSafetyMore")->setFocus();
         view->viewport()->repaint();
         QCoreApplication::processEvents();
         const QImage hidden = view->viewport()->grab().toImage().copy(rowRect);
@@ -1044,7 +1159,23 @@ private slots:
         QCoreApplication::sendEvent(view->viewport(), &hover);
         QCoreApplication::processEvents();
         const QImage hovered = view->viewport()->grab().toImage().copy(rowRect);
-        QVERIFY2(countDifferingPixels(hidden, hovered) > 50, "Row actions stay hidden while the row is hovered");
+        QVERIFY2(countDifferingPixels(hidden, hovered) > 50, "The hovered row looks like the others");
+
+        // A press on the words opens the item, one on its button changes the password.
+        auto* list = page.findChild<Radar::IssueList*>("qaflRadarItems");
+        QSignalSpy activated(&page, &Radar::Widget::entryActivated);
+        const auto index = view->model()->index(0, 0);
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, rowRect.center());
+        QTRY_COMPARE(activated.size(), 1);
+        QCOMPARE(activated.at(0).at(1).toBool(), false);
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, list->buttonRect(index).center());
+        QTRY_COMPARE(activated.size(), 2);
+        QCOMPARE(activated.at(1).at(1).toBool(), true);
+        // A press that is let go somewhere else does nothing.
+        QTest::mousePress(view->viewport(), Qt::LeftButton, {}, list->buttonRect(index).center());
+        QTest::mouseRelease(view->viewport(), Qt::LeftButton, {}, rowRect.topLeft() + QPoint(60, 10));
+        QTest::qWait(20);
+        QCOMPARE(activated.size(), 2);
     }
 
     void everyRowPaintsItsOwnTile()
@@ -1063,7 +1194,7 @@ private slots:
         auto* view = page.findChild<QListView*>("qaflRadarItems");
         QVERIFY(view && view->isVisible());
         QVERIFY(view->model()->rowCount() >= 2);
-        page.findChild<QPushButton*>("qaflRadarRecheck")->setFocus();
+        page.findChild<QPushButton*>("qaflSafetyMore")->setFocus();
         view->viewport()->repaint();
         QCoreApplication::processEvents();
 
@@ -1072,8 +1203,8 @@ private slots:
         const qreal ratio = frame.devicePixelRatio();
         const QRect second = view->visualRect(view->model()->index(1, 0));
         QVERIFY(second.top() > 0);
-        const int tileSide = Qafl::Metrics::s(32);
-        const int tileLeft = second.left() + Qafl::Metrics::s(Qafl::Metrics::Space3);
+        const int tileSide = Qafl::Metrics::s(36);
+        const int tileLeft = second.left() + Qafl::Metrics::s(14);
         const QRect tile(tileLeft, second.top() + (second.height() - tileSide) / 2, tileSide, tileSide);
         const QColor background = frame.pixelColor(QPoint(second.left() + 2, second.center().y()) * ratio);
         int inked = 0;
@@ -1082,7 +1213,7 @@ private slots:
                 const QColor pixel = frame.pixelColor(QPoint(x, y) * ratio);
                 if (qAbs(pixel.red() - background.red()) + qAbs(pixel.green() - background.green())
                         + qAbs(pixel.blue() - background.blue())
-                    > 60) {
+                    > 30) {
                     ++inked;
                 }
             }
@@ -1090,7 +1221,7 @@ private slots:
         QVERIFY2(inked > tileSide * tileSide / 4, "The second row's tile is not painted in its own row");
     }
 
-    void allClearBlockAndRecheck()
+    void theBoltGoesOverEveryPin()
     {
         auto database = makeDatabase();
         addEntry(database, "Strong unique", strong("only"));
@@ -1102,35 +1233,44 @@ private slots:
         page.show();
         QTRY_VERIFY(page.isLoaded());
 
-        auto* summary = page.findChild<QLabel*>("qaflRadarSummary");
-        QCOMPARE(summary->text(), QStringLiteral("Everything looks good"));
-        auto* clean = page.findChild<QWidget*>("qaflRadarCleanState");
+        QCOMPARE(headingOf(page), QStringLiteral("Closed tight"));
+        auto* clean = page.findChild<QWidget*>("qaflSafetyClean");
         QVERIFY(clean && clean->isVisible());
-        QVERIFY(!page.findChild<QWidget*>("qaflRadarDetails")->isVisible());
+        QVERIFY(!page.findChild<QWidget*>("qaflRadarItems")->isVisible());
+        auto* pins = page.findChild<Radar::Pins*>("qaflSafetyPins");
+        QVERIFY(pins && pins->isClosed());
+        QCOMPARE(pins->bolt(), 1.0); // it was closed before the page opened, so nothing moves
+        QCOMPARE(pins->chosen(), -1);
 
-        auto* lastChecked = page.findChild<QLabel*>("qaflRadarLastChecked");
-        QVERIFY(lastChecked);
-        QVERIFY(lastChecked->text().startsWith(QStringLiteral("Last checked")));
-        QVERIFY(lastChecked->text().contains(QStringLiteral("just now")));
-
-        QPushButton* visibleRecheck = nullptr;
-        for (const auto* name : {"qaflRadarRecheck", "qaflRadarCleanRecheck"}) {
-            auto* candidate = page.findChild<QPushButton*>(QLatin1String(name));
-            if (candidate && candidate->isVisible()) {
-                visibleRecheck = candidate;
-            }
+        // Something new stands open: the bolt leaves and one pin rises. Once it is gone, all of it goes home.
+        Qafl::Motion::setEnabledOverride(true);
+        const auto restoreMotion = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
+        auto* weak = addEntry(database, "Weak again", "password");
+        QTRY_VERIFY(!pins->isClosed());
+        QTRY_VERIFY(pins->isMoving());
+        QTRY_VERIFY(!pins->isMoving());
+        QCOMPARE(pins->bolt(), 0.0);
+        QCOMPARE(headingOf(page), QStringLiteral("1 place to close"));
+        const int raised = 2; // Leaked, Reused, Weak
+        const qreal high = pins->raised(raised);
+        QVERIFY(high > 0.0);
+        weak->setPassword(strong("fixed"));
+        QTRY_VERIFY(pins->isClosed() && pins->isMoving());
+        qreal last = high;
+        while (pins->isMoving()) {
+            QTest::qWait(5);
+            QVERIFY(pins->raised(raised) <= high && pins->bolt() >= 0.0 && pins->bolt() <= 1.0);
+            // The bolt waits until the pin is down.
+            QVERIFY(pins->bolt() == 0.0 || pins->raised(raised) == 0.0);
+            last = pins->raised(raised);
         }
-        // Object names are unique, so tests and accessibility tools find the right button.
-        QCOMPARE(page.findChildren<QPushButton*>(QStringLiteral("qaflRadarRecheck")).size(), 1);
-        QVERIFY(visibleRecheck);
-        visibleRecheck->click();
-        QCOMPARE(summary->text(), QStringLiteral("Checking vault on this device…"));
-        QTRY_VERIFY(page.isLoaded());
-        QTRY_COMPARE(summary->text(), QStringLiteral("Everything looks good"));
+        QCOMPARE(last, 0.0);
+        QCOMPARE(pins->bolt(), 1.0);
+        QVERIFY(clean->isVisible());
     }
 
-    // The heading said "343 items need attention" while the sidebar badge and Home said 294 (round 2
-    // audit). It now leads with the badge's number and adds the other findings after it.
+    // The page once said "343 items need attention" while the sidebar and Home said 294 (round 2 audit). Its heading
+    // is the badge's number; advice has a number on its own pin and is not counted as something open.
     void summaryMatchesBadgeNumber()
     {
         auto database = makeDatabase();
@@ -1147,8 +1287,11 @@ private slots:
         page.show();
         QTRY_VERIFY(page.isLoaded());
         QCOMPARE(page.report().uniqueAttention, 1);
-        QCOMPARE(page.findChild<QLabel*>("qaflRadarSummary")->text(),
-                 QStringLiteral("1 item worth fixing \u00b7 1 more to review"));
+        QCOMPARE(headingOf(page), QStringLiteral("1 place to close"));
+        QCOMPARE(pinName(page, "Old"), QStringLiteral("Old, 1 item"));
+        page.report().of(Category::Weak).first().entry->setPassword(strong("no-longer-weak"));
+        QTRY_COMPARE(headingOf(page), QStringLiteral("Nothing urgent"));
+        QCOMPARE(page.currentCategory(), Category::Old);
     }
 
     // An empty vault showed a green tick and "Everything looks good" (round 2 audit).
@@ -1162,9 +1305,9 @@ private slots:
         page.load(database);
         page.show();
         QTRY_VERIFY(page.isLoaded());
-        QTRY_VERIFY(page.findChild<QWidget*>("qaflRadarCleanState")->isVisible());
-        QCOMPARE(page.findChild<QLabel*>("qaflRadarCleanTitle")->text(),
-                 QStringLiteral("Nothing to check yet. Add a login and Safety Check will look at it."));
+        QCOMPARE(headingOf(page), QStringLiteral("Nothing to check yet"));
+        QVERIFY(page.findChild<QWidget*>("qaflSafetyClean")->isVisible());
+        QVERIFY(!page.findChild<Radar::Pins*>("qaflSafetyPins")->isClosed());
     }
 
     // Logins saved with http:// on a public website are listed under the suggestions, with the
@@ -1197,50 +1340,101 @@ private slots:
             }
         }
         QCOMPARE(reasons, QStringList{QStringLiteral("Website uses http, not https")});
-    }
 
-    // The clean state says "Everything looks good" in the middle of the page; the line under the
-    // title said it a second time (desktop audit 2026-12, finding 12).
-    void allClearSaysItOnce()
-    {
-        auto database = makeDatabase();
-        addEntry(database, "Strong unique", strong("once"));
-        database->markAsClean();
-
+        // The row's button puts it right in one press.
         Radar::Widget page;
         page.resize(900, 700);
         page.load(database);
         page.show();
         QTRY_VERIFY(page.isLoaded());
-        QTRY_VERIFY(page.findChild<QWidget*>("qaflRadarCleanState")->isVisible());
-        QVERIFY(page.findChild<QLabel*>("qaflRadarSummary")->isHidden());
+        QCOMPARE(page.currentCategory(), Category::Upgrades);
+        auto* items = page.findChild<QListView*>("qaflRadarItems");
+        items->setCurrentIndex(items->model()->index(0, 0));
+        QTest::keyClick(items, Qt::Key_Space);
+        QTRY_COMPARE(plain->url(), QStringLiteral("https://shop.example.net"));
+        QTRY_COMPARE(page.report().count(Category::Upgrades), 0);
     }
 
-    // In a narrow window the three protection buttons stack. They then share one width; side by
-    // side they keep their natural widths (desktop audit 2026-12, finding 12).
-    void protectionButtonsShareWidthWhenStacked()
+    // The pins and the list stay usable down to the smallest window, also at 200% on a small screen.
+    void shortWindowKeepsRowsOnScreen()
     {
         auto database = makeDatabase();
-        addEntry(database, "Weak stacked", "password");
+        for (int i = 0; i < 8; ++i) {
+            addEntry(database, QStringLiteral("Weak %1").arg(i), "password");
+        }
         database->markAsClean();
 
         Radar::Widget page;
-        page.resize(560, 900);
+        page.resize(520, 420);
         page.load(database);
         page.show();
         QTRY_VERIFY(page.isLoaded());
         QCoreApplication::processEvents();
-        auto* backup = page.findChild<QPushButton*>("qaflRadarBackup");
-        auto* emergency = page.findChild<QPushButton*>("qaflRadarEmergency");
-        auto* reports = page.findChild<QPushButton*>("qaflRadarAdvancedReports");
-        QVERIFY(backup && emergency && reports);
-        QTRY_VERIFY(backup->y() < emergency->y() && emergency->y() < reports->y());
-        QTRY_COMPARE(backup->width(), emergency->width());
-        QCOMPARE(emergency->width(), reports->width());
-
+        auto* list = page.findChild<Radar::IssueList*>("qaflRadarItems");
+        QVERIFY(list->isVisible());
+        QVERIFY2(list->viewport()->height() >= 2 * 62, qPrintable(QString::number(list->viewport()->height())));
+        const auto index = list->model()->index(0, 0);
+        QVERIFY(list->viewport()->rect().contains(list->buttonRect(index)));
         page.resize(1100, 900);
-        QTRY_COMPARE(backup->y(), emergency->y());
-        QTRY_VERIFY(emergency->width() != reports->width() || emergency->width() < page.width() / 3);
+        QTRY_VERIFY(page.findChild<QWidget*>("qaflSafetyPins")->height() > 150);
+    }
+
+    // The new password outlives the window, the lock and a restart, because the site may already have it. An end
+    // date moves on by as long as it was set for, and nothing of it is left behind in the earlier versions.
+    void newPasswordWaitsInTheVault()
+    {
+        using namespace Qafl;
+        auto database = makeDatabase();
+        auto* entry = addEntry(database, "Lab", "password", "https://lab.example");
+        auto time = entry->timeInfo();
+        time.setCreationTime(QDateTime::currentDateTimeUtc().addDays(-85));
+        time.setLastModificationTime(QDateTime::currentDateTimeUtc().addDays(-85));
+        time.setExpires(true);
+        time.setExpiryTime(QDateTime::currentDateTimeUtc().addDays(5));
+        entry->setTimeInfo(time);
+        QVERIFY(Change::canChange(entry));
+        QVERIFY(!Change::waitingIn(database.data()));
+        const auto key = QString::fromLatin1(Change::NewPasswordAttribute);
+        entry->attributes()->set(key, strong("waiting"), true);
+        QCOMPARE(Change::waitingIn(database.data()), entry);
+        QVERIFY(!Layout::visibleCustomAttributes(entry->attributes()).contains(key));
+
+        // Safety asks about it before anything else.
+        Radar::Widget page;
+        page.resize(900, 700);
+        page.load(database);
+        page.show();
+        QTRY_VERIFY(page.isLoaded());
+        auto* note = page.findChild<Qafl::Note*>("qaflSafetyChanging");
+        QVERIFY(note && note->isVisible());
+        QVERIFY(note->title().contains(QStringLiteral("Lab")));
+
+        // Another edit in between keeps a version that holds the waiting password too.
+        entry->beginUpdate();
+        entry->setNotes("note");
+        entry->endUpdate();
+        QVERIFY(entry->historyItems().last()->attributes()->contains(key));
+        const auto next = Change::renewedExpiry(entry, QDateTime::currentDateTimeUtc());
+        QCOMPARE(QDateTime::currentDateTimeUtc().daysTo(next), 90);
+        note->mainButton()->click();
+        QCOMPARE(entry->password(), strong("waiting"));
+        QVERIFY(!entry->attributes()->contains(key));
+        for (const auto* old : entry->historyItems()) {
+            QVERIFY(!old->attributes()->contains(key));
+        }
+        QCOMPARE(entry->historyItems().last()->password(), QStringLiteral("password"));
+        QCOMPARE(QDateTime::currentDateTimeUtc().daysTo(entry->timeInfo().expiryTime()), 90);
+        QTRY_VERIFY(note->isHidden());
+
+        // Dropped, it leaves the old password alone.
+        entry->attributes()->set(key, strong("refused"), true);
+        QTRY_VERIFY(note->isVisible());
+        note->otherButton()->click();
+        QCOMPARE(entry->password(), strong("waiting"));
+        QVERIFY(!entry->attributes()->contains(key));
+        QTRY_VERIFY(note->isHidden());
+        // A date that is far away stays where it is, and an item without one gets none.
+        QVERIFY(!Change::renewedExpiry(entry, QDateTime::currentDateTimeUtc()).isValid());
     }
 
     void recheckRerunsAnalysis()
@@ -1255,14 +1449,17 @@ private slots:
         page.show();
         QTRY_VERIFY(page.isLoaded());
 
-        auto* summary = page.findChild<QLabel*>("qaflRadarSummary");
-        QCOMPARE(summary->text(), QStringLiteral("1 item worth fixing"));
-        auto* recheck = page.findChild<QPushButton*>("qaflRadarRecheck");
-        QVERIFY(recheck && recheck->isVisible() && recheck->isEnabled());
-        recheck->click();
-        QCOMPARE(summary->text(), QStringLiteral("Checking vault on this device…"));
-        QTRY_COMPARE(summary->text(), QStringLiteral("1 item worth fixing"));
-        QVERIFY(recheck->isEnabled());
+        // What was found stays on screen while the vault is checked again.
+        QSignalSpy checked(Radar::Analysis::forDatabase(database.data()), &Radar::Analysis::reportChanged);
+        const auto serial = page.report().serial;
+        page.findChild<QPushButton*>("qaflSafetyMore")->click();
+        auto* menu = page.findChild<QMenu*>("qaflSafetyMenu");
+        QVERIFY(menu);
+        menu->findChild<QAction*>("qaflSafetyRecheck")->trigger();
+        menu->close();
+        QCOMPARE(headingOf(page), QStringLiteral("1 place to close"));
+        QTRY_VERIFY(checked.size() > 0 && page.report().serial != serial);
+        QCOMPARE(headingOf(page), QStringLiteral("1 place to close"));
         QCOMPARE(page.report().count(Category::Weak), 1);
     }
 
