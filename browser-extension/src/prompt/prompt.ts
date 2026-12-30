@@ -15,6 +15,7 @@
 
 import { request } from '../shared/contract';
 import type { BackgroundEvent, Group, SaveDraft, SaveTarget } from '../shared/contract';
+import { usualFolder } from '../shared/folders';
 import { endMotion, openMoment, refusedMoment, savedMoment, waitingMoment } from '../shared/motion';
 import { avatar, icon, liveMark } from '../shared/ui';
 import type { IconName } from '../shared/ui';
@@ -53,7 +54,6 @@ interface Card {
   asked: 'new' | 'update';
   /** The saved login to update; empty until one is picked. */
   chosen: string;
-  title: string;
   username: string;
   password: string;
   group: string;
@@ -141,11 +141,11 @@ function fieldLine(label: string, control: HTMLInputElement | HTMLSelectElement,
   return node('div', 'field-line', caption, control, ...extras);
 }
 
-function textInput(name: 'title' | 'username' | 'password', state: Card): HTMLInputElement {
-  const input = node('input', name === 'title' ? '' : 'tech');
+function textInput(name: 'username' | 'password', state: Card): HTMLInputElement {
+  const input = node('input', 'tech');
   input.name = name;
   input.type = name === 'password' ? 'password' : 'text';
-  if (name !== 'title') input.dir = 'ltr';
+  input.dir = 'ltr';
   input.value = state[name];
   input.autocomplete = 'off';
   input.spellcheck = false;
@@ -244,14 +244,13 @@ function draw(focus?: string): void {
 
   if (state.view === 'new') {
     lines.append(
-      fieldLine(t(language, 'title'), textInput('title', state)),
       fieldLine(t(language, 'username'), textInput('username', state)),
       passwordLine(state, t(language, 'password')));
     if (state.groups.length) {
       const folder = node('select');
       folder.name = 'folder';
       for (const group of state.groups) {
-        const option = node('option', '', group.path || group.name);
+        const option = node('option', '', group.path || t(language, 'topLevel'));
         option.value = group.uuid;
         folder.append(option);
       }
@@ -314,7 +313,7 @@ function undoButton(state: Card, mark: SVGSVGElement, statusEl: HTMLElement): HT
     const slow = setTimeout(() => {
       waitingMoment(mark);
       statusEl.className = 'prompt-status quiet';
-      statusEl.textContent = t(language, 'undoAsks');
+      statusEl.textContent = t(language, 'appAsks');
       reportHeight();
     }, SLOW_MS);
     void request('undoSave', {}).catch(() => ({ undone: false })).then(({ undone }) => {
@@ -375,7 +374,12 @@ async function save(state: Card, mark: SVGSVGElement): Promise<void> {
   const statusEl = root.querySelector<HTMLElement>('#prompt-status');
   if (primary) primary.disabled = true;
   if (statusEl) statusEl.textContent = '';
-  const slow = setTimeout(() => waitingMoment(mark), SLOW_MS);
+  const slow = setTimeout(() => {
+    waitingMoment(mark);
+    if (!target || !statusEl) return;
+    statusEl.textContent = t(language, 'appAsks');
+    reportHeight();
+  }, SLOW_MS);
   const { updateUuid: _, ...fresh } = state.draft;
   let saved = false;
   let undo: boolean | undefined;
@@ -384,11 +388,9 @@ async function save(state: Card, mark: SVGSVGElement): Promise<void> {
       // A login picked by hand keeps its own name and username; only the password changes.
       ? {
         draft: { ...fresh, updateUuid: target.uuid, username: target.username || state.username, password: state.password },
-        title: target.title || state.draft.site,
       }
       : {
         draft: { ...fresh, username: state.username, password: state.password },
-        title: state.title,
         groupUuid: state.group || undefined,
       }));
   } catch {
@@ -466,8 +468,8 @@ async function open(draft: SaveDraft): Promise<void> {
     draft, targets, groups,
     view: matched || which ? 'update' : 'new',
     chosen: matched?.uuid ?? (which && targets.length === 1 ? targets[0]!.uuid : ''),
-    title: draft.site, username: draft.username, password: draft.password,
-    group: (groups.find(group => group.name === 'Browser') ?? groups.find(group => !group.path) ?? groups[0])?.uuid ?? '',
+    username: draft.username, password: draft.password,
+    group: usualFolder(groups)?.uuid ?? '',
     said: '',
     asked: 'new',
   };

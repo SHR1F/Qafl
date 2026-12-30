@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { EntrySummary } from '../shared/contract';
-import { displayHost, el, icon, nameOf, siteTile, type PopupEnv } from './kit';
+import { displayHost, el, icon, nameOf, siteTile, siteTyped, type PopupEnv } from './kit';
 
 /** A row and the 2 px cut under it (--row-h-menu in tokens.css). */
 export const ROW_HEIGHT = 56;
@@ -213,7 +213,8 @@ export function renderResults(
   container.className = 'results-list';
   const words = query.trim();
   if (!entries.length) {
-    const create = el('button', 'quiet create-query-btn', icon('plus', 16), env.t('createQuery', { query: words }));
+    const create = el('button', 'quiet create-query-btn', icon('plus', 16),
+      siteTyped(words) ? env.t('createQuery', { query: siteTyped(words) }) : env.t('newItem'));
     create.type = 'button';
     create.addEventListener('click', () => handlers.onCreateQuery?.(words));
     container.replaceChildren(el('div', 'empty-state no-results',

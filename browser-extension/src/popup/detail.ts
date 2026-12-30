@@ -47,12 +47,6 @@ export function renderDetail(container: HTMLElement, entry: EntrySummary, env: P
   fill.addEventListener('click', () => {
     void env.fillEntry(entry, 'login').catch(() => env.toast(env.t('fillError'), true));
   });
-  const edit = el('button', 'quiet icon-button', icon('edit', 17));
-  edit.type = 'button';
-  edit.id = 'detail-open-qafl';
-  edit.setAttribute('aria-label', env.t('openInQafl'));
-  edit.title = env.t('openInQafl');
-  edit.addEventListener('click', () => void env.openInQafl(entry.uuid));
 
   const names = el('div', 'detail-names', el('h2', 'detail-title', title));
   if (safeHref && host) {
@@ -63,7 +57,7 @@ export function renderDetail(container: HTMLElement, entry: EntrySummary, env: P
     link.setAttribute('aria-label', env.t('openWebsite', { host }));
     names.append(link);
   } else if (host) names.append(el('span', 'detail-host', el('bdi', 'tech', host)));
-  const head = el('div', 'detail-head', siteTile(entry, 'lg'), names, el('div', 'detail-actions', fill, edit));
+  const head = el('div', 'detail-head', siteTile(entry, 'lg'), names, el('div', 'detail-actions', fill));
 
   // --- Its values: a row copies what it shows
   const fields = el('div', 'group detail-fields');

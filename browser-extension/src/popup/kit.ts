@@ -36,17 +36,14 @@ export interface PopupEnv {
   copyText(value: string, kind?: 'password' | 'notes'): Promise<void>;
   /** Copy a non-secret string (such as a website URL) without secret auto-clear. */
   copyPlainText(value: string, toastMessage: string): Promise<void>;
-  /** Whether the connected desktop supports the qafl-show-entry action. */
-  supportsShowEntry?: boolean;
   fillEntry(entry: EntrySummary, kind: 'login' | 'otp'): Promise<void>;
   /** Open the item's site in a new tab and sign in there. */
   openAndFill(entry: Pick<EntrySummary, 'uuid'>): Promise<void>;
   /** Whether the item belongs to the page in the current tab. */
   forThisSite(entry: EntrySummary): boolean;
   fillGenerated(password: string): Promise<void>;
-  openInQafl(uuid?: string): Promise<void>;
   openOptions(): void;
-  openSaveForm(prefill?: { title?: string; site?: string; url?: string }): void;
+  openSaveForm(prefill?: { site?: string; url?: string }): void;
   /** Back to the small popup: the site's login, or the results of what is typed. */
   goHome(): void;
   refreshSession(): Promise<void>;
@@ -281,4 +278,10 @@ export function paneTitle(title: (Node | string)[], back: string, onBack: () => 
   button.title = back;
   button.addEventListener('click', onBack);
   return el('div', 'pane-head', button, el('h2', 'pane-title', ...title));
+}
+
+/** The site that was searched for, when the words read as an address. */
+export function siteTyped(words: string): string {
+  if (!words.includes('.') || /[\s@]/.test(words)) return '';
+  return displayHost(words.includes('://') ? words : `https://${words}`);
 }

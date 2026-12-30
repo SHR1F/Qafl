@@ -33,7 +33,7 @@ import { renderDetail } from './detail';
 import { renderGenerator } from './generator';
 import { browseBuckets, homeBuckets, mountGroups, note, renderHome } from './home';
 import { wireIsland } from './island';
-import { applySystemTheme, clampIndex, displayHost, el, icon, moveIndex, nameOf, type CopyField, type PopupEnv } from './kit';
+import { applySystemTheme, clampIndex, displayHost, el, icon, moveIndex, nameOf, siteTyped, type CopyField, type PopupEnv } from './kit';
 import { renderSaveForm, type SaveFormData } from './newLogin';
 import { renderResults, type MountedRows, type RowHandlers } from './results';
 import { renderSitePane, SITE_OPTIONS, type SiteOption, type SiteOptions } from './sitePane';
@@ -61,7 +61,7 @@ const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>('#' +
 const shellEl = $('popup-shell');
 const islandEl = $('island');
 const markBtn = $<HTMLButtonElement>('popup-mark');
-const nameBtn = $<HTMLButtonElement>('open-qafl');
+const nameBtn = $<HTMLButtonElement>('vault-name');
 const generatorBtn = $<HTMLButtonElement>('open-generator');
 const newItemBtn = $<HTMLButtonElement>('new-item');
 const settingsBtn = $<HTMLButtonElement>('open-settings');
@@ -124,7 +124,7 @@ let paneCleanup: (() => void) | undefined;
 let stateCleanup: (() => void) | undefined;
 let renderedPaneKey: string | undefined;
 let renderedStateKey: string | undefined;
-let saveData: SaveFormData = { site: '', url: '', title: '', username: '', password: '' };
+let saveData: SaveFormData = { site: '', url: '', username: '', password: '' };
 let firstRowsMarked = false;
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -194,9 +194,6 @@ const env: PopupEnv = {
       throw error;
     }
   },
-  get supportsShowEntry() {
-    return !!session?.features?.some(feature => feature === 'showEntry' || feature === 'show-entry');
-  },
   forThisSite(entry) {
     return !!home && [...home.forSite, ...(home.otherAccounts ?? [])].some(item => item.uuid === entry.uuid);
   },
@@ -231,30 +228,6 @@ const env: PopupEnv = {
       say(t('fillError'), 'error');
     }
   },
-  async openInQafl(uuid) {
-    if (uuid) {
-      try {
-        await request('openInQafl', { uuid });
-      } catch {
-        say(t('openInQaflError'), 'error');
-      }
-      return;
-    }
-    const active = selectedEntry();
-    if (active) {
-      try {
-        await request('openInQafl', { uuid: active.uuid });
-        return;
-      } catch {
-        // Bring the desktop window forward instead, where it cannot show one item.
-      }
-    }
-    try {
-      await request('unlock', {});
-    } catch {
-      say(t('openInQaflError'), 'error');
-    }
-  },
   openOptions() {
     if (typeof chrome.runtime?.openOptionsPage === 'function') void chrome.runtime.openOptionsPage();
     else void chrome.tabs?.create({ url: chrome.runtime.getURL('options.html') });
@@ -262,7 +235,7 @@ const env: PopupEnv = {
   openSaveForm(prefill) {
     if (!isUnlocked()) return;
     const site = prefill?.site ?? home?.site ?? displayHost(tabUrl);
-    saveData = { site, url: prefill?.url ?? pageUrl(), title: prefill?.title ?? site, username: '', password: '' };
+    saveData = { site, url: prefill?.url ?? pageUrl(), username: '', password: '' };
     show('save');
   },
   goHome() {
@@ -467,7 +440,10 @@ const rowHandlers: RowHandlers = {
     else openItem(flatRows()[index]);
   },
   onActivate: entry => void env.fillEntry(entry, 'login'),
-  onCreateQuery: needle => env.openSaveForm({ title: needle }),
+  onCreateQuery: needle => {
+    const site = siteTyped(needle);
+    env.openSaveForm(site ? { site, url: `https://${site}` } : undefined);
+  },
 };
 
 /** The part of the popup that is not the list: an item, the generator, a new login, a site's options. */
@@ -476,7 +452,7 @@ function renderPane(): void {
   if (!loadingComplete) return;
   const entry = view === 'item' ? selectedEntry() : undefined;
   const key = `${view}:${language}:` + (view === 'item' ? `${entry?.uuid}:${entry ? env.forThisSite(entry) : ''}`
-    : view === 'save' ? `${saveData.site}:${saveData.url}:${saveData.title}` : view === 'site' ? home?.site ?? '' : '');
+    : view === 'save' ? `${saveData.site}:${saveData.url}` : view === 'site' ? home?.site ?? '' : '');
   if (renderedPaneKey === key) return;
   clearPane();
   renderedPaneKey = key;
@@ -516,7 +492,6 @@ async function saveLogin(data: SaveFormData): Promise<void> {
   try {
     const { saved } = await request('saveLogin', {
       draft: { site: data.site, url: data.url, username: data.username, password: data.password },
-      title: data.title,
     });
     // Refused, or the desktop could not write it: keep what was typed.
     if (!saved) throw new Error('Save refused');
@@ -1004,7 +979,6 @@ function paintChrome(): void {
   dress(backBtn, 'back', t('back'));
   markBtn.setAttribute('aria-label', t('lockNow'));
   markBtn.title = t('lockNow');
-  nameBtn.title = t('openQafl');
 }
 
 async function consumePopupView(): Promise<'generator' | undefined> {
@@ -1088,7 +1062,7 @@ searchInput.addEventListener('input', onSearchInput);
 searchClear.addEventListener('click', clearSearchQuery);
 backBtn.addEventListener('click', () => env.goHome());
 markBtn.addEventListener('click', () => void env.lock());
-nameBtn.addEventListener('click', () => void env.openInQafl());
+nameBtn.addEventListener('click', () => env.goHome());
 settingsBtn.addEventListener('click', () => env.openOptions());
 generatorBtn.addEventListener('click', () => {
   if (view === 'generator') env.goHome();

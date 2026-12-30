@@ -39,7 +39,6 @@ function fakeSession() {
     groups: vi.fn(async () => [{ name: 'Browser', uuid: 'g1', path: 'Browser' }]),
     saveLogin: vi.fn(async () => {}),
     deleteLogin: vi.fn(async () => true),
-    showEntry: vi.fn(async () => {}),
     summaryFor: vi.fn(() => summary),
     offeredUrls: vi.fn((): string[] => []),
     findForSave: vi.fn(async () => []),
@@ -154,7 +153,7 @@ describe('router validation and trust boundaries', () => {
       { type: 'siteLogins', url: 'file:///etc/passwd' },
       { type: 'generate', options: { mode: 'password' } },
       { type: 'setSettings', patch: { fieldIcon: 'yes' } },
-      { type: 'saveLogin', draft: { site: 'app.example' }, title: 'T' },
+      { type: 'saveLogin', draft: { site: 'app.example' } },
       { type: 'neverSave', site: 7 },
     ];
     for (const message of bad) {
@@ -262,7 +261,6 @@ describe('router requests', () => {
     const reply = await handleMessage({
       type: 'saveLogin',
       draft: { site: 'app.example', url: tabUrl, username: 'alice', password: 'fixture-secret' },
-      title: 'Example',
     }, { ...menuSender, url: extensionOrigin + '/prompt.html' }, deps);
     expect(reply).toEqual({ ok: true, value: { saved: false } });
   });
@@ -360,7 +358,7 @@ describe('router: a suggested password is kept at once', () => {
     const { deps, session, sendToFrame } = setup();
     expect(await useGenerated(deps, 'tok-gen-1', { filled: true, account: 'alice@app.example' }, sendToFrame)).toEqual({ ok: true });
     expect(session.saveLogin).toHaveBeenCalledExactlyOnceWith({
-      url: tabUrl, username: 'alice@app.example', password: 'Gen-erated-1!', title: 'app.example',
+      url: tabUrl, username: 'alice@app.example', password: 'Gen-erated-1!',
     });
   });
 
@@ -428,10 +426,10 @@ describe('router: the save card\'s choices', () => {
     session.findForSave.mockResolvedValue([
       { uuid: 'u-old', username: 'old@app.example', password: 'old-secret', title: 'Work' },
     ] as never);
-    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-elsewhere' }, title: 'T' },
+    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-elsewhere' } },
       promptSender, deps)).toEqual({ ok: true, value: { saved: false } });
     expect(session.saveLogin).not.toHaveBeenCalled();
-    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-old' }, title: 'Work' },
+    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-old' } },
       promptSender, deps)).toEqual({ ok: true, value: { saved: true, undo: true } });
     expect(session.saveLogin).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'u-old', password: 'new-secret' }));
   });
@@ -441,7 +439,7 @@ describe('router: the save card\'s choices', () => {
     session.findForSave.mockResolvedValue([
       { uuid: 'u-old', username: 'old@app.example', password: 'old-secret', title: 'Work' },
     ] as never);
-    await handleMessage({ type: 'saveLogin', draft: { ...draft, username: 'old@app.example', updateUuid: 'u-old' }, title: 'Work' },
+    await handleMessage({ type: 'saveLogin', draft: { ...draft, username: 'old@app.example', updateUuid: 'u-old' } },
       promptSender, deps);
     // Only the card itself can ask, and only in its own tab.
     for (const sender of [extensionSender, { ...extensionSender, tab: { id: 42, url: tabUrl } }, { ...promptSender, tab: { id: 7, url: tabUrl } }]) {
@@ -458,7 +456,7 @@ describe('router: the save card\'s choices', () => {
     const { deps, session } = setup();
     const other = { uuid: 'u-other', username: 'alice', password: 'new-secret', title: 'Same, but older' };
     session.findForSave.mockResolvedValue([other] as never);
-    await handleMessage({ type: 'saveLogin', draft, title: 'App' }, promptSender, deps);
+    await handleMessage({ type: 'saveLogin', draft }, promptSender, deps);
     session.findForSave.mockResolvedValue([other, { uuid: 'u-new', username: 'alice', password: 'new-secret', title: 'App' }] as never);
     expect(await handleMessage({ type: 'undoSave' }, promptSender, deps)).toEqual({ ok: true, value: { undone: true } });
     expect(session.deleteLogin).toHaveBeenCalledExactlyOnceWith('u-new');
@@ -466,11 +464,11 @@ describe('router: the save card\'s choices', () => {
 
   it('undo changes nothing when it cannot tell which login it was, or the app says no', async () => {
     const { deps, session } = setup();
-    await handleMessage({ type: 'saveLogin', draft, title: 'App' }, promptSender, deps);
+    await handleMessage({ type: 'saveLogin', draft }, promptSender, deps);
     expect(await handleMessage({ type: 'undoSave' }, promptSender, deps)).toEqual({ ok: true, value: { undone: false } });
     expect(session.deleteLogin).not.toHaveBeenCalled();
     session.findForSave.mockResolvedValue([] as never);
-    await handleMessage({ type: 'saveLogin', draft, title: 'App' }, promptSender, deps);
+    await handleMessage({ type: 'saveLogin', draft }, promptSender, deps);
     session.findForSave.mockResolvedValue([{ uuid: 'u-new', username: 'alice', password: 'new-secret' }] as never);
     session.deleteLogin.mockResolvedValueOnce(false);
     expect(await handleMessage({ type: 'undoSave' }, promptSender, deps)).toEqual({ ok: true, value: { undone: false } });
@@ -480,7 +478,7 @@ describe('router: the save card\'s choices', () => {
     // Qafl for desktop refuses to update a login with an empty username, so asking for that would lose the account.
     const { deps, session } = setup();
     session.findForSave.mockResolvedValue([{ uuid: 'u-bare', username: '', password: 'new-secret', title: 'App' }] as never);
-    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-bare' }, title: 'App' }, promptSender, deps))
+    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-bare' } }, promptSender, deps))
       .toEqual({ ok: true, value: { saved: true, undo: true } });
     expect(session.saveLogin).toHaveBeenCalledWith(expect.objectContaining({ uuid: undefined, username: 'alice' }));
   });

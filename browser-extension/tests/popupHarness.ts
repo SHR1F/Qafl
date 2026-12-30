@@ -111,7 +111,6 @@ export function fakeBackground(handlers: {
       case 'fillTab':
       case 'fillGenerated':
         return reply({ filled: true });
-      case 'openInQafl':
         return reply({});
       case 'openAndFill':
         return reply({ opened: true });

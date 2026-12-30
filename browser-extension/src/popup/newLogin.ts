@@ -19,7 +19,6 @@ import { el, icon, paneTitle, type PopupEnv } from './kit';
 export interface SaveFormData {
   site: string;
   url: string;
-  title: string;
   username: string;
   password: string;
 }
@@ -46,7 +45,6 @@ export function renderSaveForm(
     input.autocomplete = 'off';
     return input;
   };
-  const title = field('save-title', initial.title);
   const url = field('save-url', initial.url, true);
   url.type = 'url';
   url.placeholder = 'https://example.com';
@@ -96,12 +94,12 @@ export function renderSaveForm(
       // Still being typed: the site it started with stands.
     }
     return {
-      site: site || title.value.trim(), url: fullUrl, title: title.value,
+      site, url: fullUrl,
       username: username.value, password: password.value,
     };
   };
   const report = () => handlers.onInput?.(currentData());
-  for (const input of [title, url, username, password]) input.addEventListener('input', report);
+  for (const input of [url, username, password]) input.addEventListener('input', report);
 
   const row = (label: string, input: HTMLInputElement, ...extras: HTMLElement[]) => {
     const caption = el('label', 'field-label', label);
@@ -119,7 +117,6 @@ export function renderSaveForm(
 
   const form = el('form', 'save-form',
     el('div', 'group',
-      row(env.t('saveFormTitle'), title),
       row(env.t('saveFormWebsite'), url),
       row(env.t('username'), username),
       row(env.t('password'), password, another, reveal)),

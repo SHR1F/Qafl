@@ -109,7 +109,7 @@ const heading = () => doc().querySelector('.prompt-heading')?.textContent ?? '';
 const button = (text: string) => Array.from(doc().querySelectorAll<HTMLButtonElement>('button'))
   .find(item => item.textContent === text)!;
 const field = (name: string) => doc().querySelector<HTMLInputElement>(`#field-${name}`)!;
-const saved = () => sent.find(m => m.type === 'saveLogin') as { draft: SaveDraft; title: string; groupUuid?: string } | undefined;
+const saved = () => sent.find(m => m.type === 'saveLogin') as { draft: SaveDraft; groupUuid?: string } | undefined;
 const closed = () => posted.some(m => m.type === 'qafl:prompt-close');
 
 async function show(draft: SaveDraft) {
@@ -125,11 +125,11 @@ describe('save card: a new login', () => {
     expect(doc().querySelector('.prompt-site')?.textContent).toBe('example.com');
     expect(doc().querySelectorAll('button.primary')).toHaveLength(1);
     expect(doc().querySelector('.prompt-header svg.live-mark')?.getAttribute('data-state')).toBe('open');
-    expect(field('title').value).toBe('example.com');
     expect(field('username').value).toBe('alice');
     expect(field('password').value).toBe('secret-1');
     expect(field('password').type).toBe('password');
-    expect(doc().querySelector<HTMLSelectElement>('#field-folder')!.value).toBe('browser-uuid');
+    expect(doc().querySelector<HTMLSelectElement>('#field-folder')!.value).toBe('root-uuid');
+    expect(doc().querySelector('#field-folder option')!.textContent).toBe('Top level');
     expect(doc().querySelector('#to-update')).toBeNull();
     // Nothing about the vault's other passwords is asked for.
     expect(sent.some(m => m.type === 'secrets')).toBe(false);
@@ -142,7 +142,7 @@ describe('save card: a new login', () => {
     field('username').dispatchEvent(new win.Event('input'));
     button('Save').click();
     await vi.advanceTimersByTimeAsync(10);
-    expect(saved()).toMatchObject({ title: 'example.com', groupUuid: 'browser-uuid', draft: { username: 'alice2', password: 'secret-1' } });
+    expect(saved()).toMatchObject({ groupUuid: 'root-uuid', draft: { username: 'alice2', password: 'secret-1' } });
     expect(heading()).toBe('Saved in Personal');
     expect(posted.some(m => m.type === 'qafl:prompt-done')).toBe(true);
     expect(doc().querySelector('button, input')).toBeNull();
@@ -154,7 +154,7 @@ describe('save card: a new login', () => {
 
   it('Enter in a field saves', async () => {
     await show(saveDraft);
-    field('title').form!.requestSubmit();
+    field('username').form!.requestSubmit();
     await vi.waitFor(() => expect(saved()).toBeTruthy());
   });
 
@@ -219,7 +219,7 @@ describe('save card: a new password for a saved login', () => {
     expect(sent.some(m => m.type === 'secrets')).toBe(false);
     button('Update').click();
     await vi.waitFor(() => expect(saved()).toBeTruthy());
-    expect(saved()).toMatchObject({ title: 'Example', draft: { updateUuid: 'u-existing', username: 'alice', password: 'secret-2' } });
+    expect(saved()).toMatchObject({ draft: { updateUuid: 'u-existing', username: 'alice', password: 'secret-2' } });
   });
 
   it('still updates the matched login when the site\'s list does not come', async () => {
@@ -251,7 +251,7 @@ describe('save card: a new password for a saved login', () => {
     expect(heading()).toBe('New password for Work?');
     button('Update').click();
     await vi.waitFor(() => expect(saved()).toBeTruthy());
-    expect(saved()).toMatchObject({ title: 'Work', draft: { updateUuid: 'u-work', username: 'old@example.com', password: 'secret-1' } });
+    expect(saved()).toMatchObject({ draft: { updateUuid: 'u-work', username: 'old@example.com', password: 'secret-1' } });
   });
 
   it('asks which account when the page never said and several are saved', async () => {
