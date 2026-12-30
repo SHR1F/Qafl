@@ -195,6 +195,19 @@ export function node<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/**
+ * A name or an account from the vault. It reads and is cut in its own
+ * direction (a long one loses its end, never its beginning), and still
+ * starts from the page's side (.saved-text in ui.css).
+ */
+export function savedText<K extends keyof HTMLElementTagNameMap>(
+  tag: K, className: string, dir: 'auto' | 'ltr', ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const element = node(tag, (className + ' saved-text').trim(), ...children);
+  element.dir = dir;
+  return element;
+}
+
 export function hashTint(title: string): number {
   let hash = 0x811c9dc5;
   for (const byte of new TextEncoder().encode(title)) hash = Math.imul(hash ^ byte, 0x01000193);

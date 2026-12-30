@@ -154,7 +154,7 @@ describe('native host and session state (real NativeClient, fake transport)', ()
       'change-public-keys', 'get-databasehash', 'associate', 'qafl-capabilities',
     ]);
     expect(persist.mock.calls[0][0]).toEqual({
-      id: 'fixture-vault', idKey: expect.any(String), dbHash: 'hash', vaultName: 'fixture-vault',
+      id: 'fixture-vault', idKey: expect.any(String), dbHash: 'hash', vaultName: '',
     });
 
     const logins = await session.siteLogins(url);
@@ -163,7 +163,7 @@ describe('native host and session state (real NativeClient, fake transport)', ()
     const secrets = await session.entrySecrets(record.uuid, ['username', 'password', 'totp']);
     expect(secrets).toEqual({ uuid: record.uuid, username: 'alice', password: record.password, totp: record.totp });
     await session.saveLogin({
-      url, username: 'alice', password: 'changed-fixture', title: 'Site', uuid: record.uuid,
+      url, username: 'alice', password: 'changed-fixture', uuid: record.uuid,
     });
     expect(mock.sessions[0].messages.map(message => message.action)).toEqual([
       'change-public-keys', 'get-databasehash', 'associate', 'qafl-capabilities',

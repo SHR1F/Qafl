@@ -232,7 +232,7 @@ fn credential_family(url: &str) -> Option<&'static str> {
 
 /// When the current password was first set: the oldest version in an
 /// unbroken run of history items with the same password.
-fn password_changed_at(entry: &Entry) -> KdbxTime {
+pub fn password_changed_at(entry: &Entry) -> KdbxTime {
     let current = entry.password();
     let mut since = entry.times.last_modification_time;
     for item in entry.history.iter().rev() {

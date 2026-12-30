@@ -97,7 +97,7 @@ export interface MenuSession {
 
 const REQUEST_TYPES = new Set<string>([
   'getSession', 'connect', 'unlock', 'lock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
-  'fillTab', 'fillGenerated', 'openInQafl', 'openAndFill', 'generate', 'groups', 'saveLogin', 'neverSave',
+  'fillTab', 'fillGenerated', 'openAndFill', 'generate', 'groups', 'saveLogin', 'neverSave',
   'getSettings', 'setSettings', 'menuLogins', 'siteReport', 'saveTargets', 'undoSave', 'lookAlike', 'siteIsRight',
   'menuPasskeys',
 ]);
@@ -162,7 +162,7 @@ async function keepGenerated(
   const names = [site, hostOf(url), new URL(url).origin];
   if (settings.neverSaveSites.some(entry => names.includes(entry))) return;
   try {
-    await deps.session.saveLogin({ url, username: fill.account ?? '', password, title: site || hostOf(url) });
+    await deps.session.saveLogin({ url, username: fill.account ?? '', password });
   } catch {
     // Nothing kept; the save card after the sign-up still offers it.
   }
@@ -474,12 +474,6 @@ async function handleRequest(
       if (result.filled && result.frameUrl) await keepGenerated(deps, result.frameUrl, password, result);
       return { filled: result.filled };
     }
-    case 'openInQafl': {
-      const uuid = boundedString(message.uuid, 128);
-      if (!uuid) throw new Error('Invalid uuid');
-      await deps.session.showEntry(uuid);
-      return {};
-    }
     case 'openAndFill': {
       const uuid = boundedString(message.uuid, 128);
       if (!uuid) throw new Error('Invalid uuid');
@@ -524,9 +518,8 @@ async function handleRequest(
       return deps.session.groups();
     case 'saveLogin': {
       const draft = validSaveDraft(message.draft);
-      const title = boundedString(message.title, 2048);
       const groupUuid = message.groupUuid === undefined ? undefined : boundedString(message.groupUuid, 128);
-      if (!draft || title === undefined || (message.groupUuid !== undefined && !groupUuid)) {
+      if (!draft || (message.groupUuid !== undefined && !groupUuid)) {
         throw new Error('Invalid saveLogin request');
       }
       const fromCard = sender.tab?.id !== undefined
@@ -544,7 +537,7 @@ async function handleRequest(
       try {
         await deps.session.saveLogin({
           url: draft.url, username: draft.username, password: draft.password,
-          title, uuid, groupUuid,
+          uuid, groupUuid,
         });
       } catch {
         if (sender.tab?.id !== undefined) await deps.pipeline.holdDraft(sender.tab.id).catch(() => {});
@@ -554,7 +547,7 @@ async function handleRequest(
       if (tabId !== undefined) await deps.pipeline.clearDraft(tabId).catch(() => {});
       if (tabId === undefined || !fromCard || !own || !deps.saveUndo) return { saved: true };
       deps.saveUndo.keep(tabId, {
-        url: draft.url, username: draft.username, password: draft.password, title,
+        url: draft.url, username: draft.username, password: draft.password,
         ...(uuid ? { old } : {}), before: new Set(own.map(login => login.uuid)),
       });
       return { saved: true, undo: true };

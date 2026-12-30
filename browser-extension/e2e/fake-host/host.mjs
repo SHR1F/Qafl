@@ -257,6 +257,12 @@ function handle(packet) {
       response.totp = totpCode(entry.totpSecret);
       break;
     }
+    case 'get-database-groups':
+      // The app wraps its one tree twice.
+      response.groups = { groups: [{
+        name: 'Root', uuid: 'e2e-root', children: [{ name: 'Browser', uuid: 'e2e-browser', children: [] }],
+      }] };
+      break;
     case 'set-login': {
       if (fields.id !== vault.id || typeof fields.url !== 'string' || typeof fields.login !== 'string'
         || typeof fields.password !== 'string' || !fields.password) {
@@ -291,7 +297,7 @@ function handle(packet) {
       send({ action: 'database-locked' });
       break;
     case 'qafl-capabilities':
-      response = { ...response, protocol: 2, appVersion: '2.0.0', features: ['search', 'entry', 'favorites'] };
+      response = { ...response, protocol: 2, appVersion: '3.0.0', features: ['search', 'entry', 'favorites'] };
       break;
     case 'qafl-search': {
       const query = String(fields.query ?? '').toLowerCase();

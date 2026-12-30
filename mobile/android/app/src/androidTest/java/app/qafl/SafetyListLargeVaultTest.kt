@@ -29,14 +29,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import app.qafl.core.QaflVault
-import app.qafl.ui.theme.ThemeMode
 import app.qafl.ui.safetyGroups
+import app.qafl.ui.screens.SafetyActions
 import app.qafl.ui.screens.SafetyCheck
-import app.qafl.ui.screens.SafetyListScreen
+import app.qafl.ui.screens.SafetyTab
+import app.qafl.ui.screens.SafetyTabState
 import app.qafl.ui.screens.safetyRowTag
 import app.qafl.ui.theme.QaflTheme
+import app.qafl.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,7 +81,11 @@ class SafetyListLargeVaultTest(
                 LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 QaflTheme(mode = if (dark) ThemeMode.Dark else ThemeMode.Light) {
-                    SafetyListScreen("Check", "What this check means.", groups, onBack = {}, onOpen = { opened = it.id })
+                    SafetyTab(
+                        SafetyTabState(counts = mapOf(check to groups.sumOf { it.size }), check = check, groups = groups),
+                        SafetyActions({}, { opened = it.id }, {}, {}, {}),
+                        0.dp,
+                    )
                 }
             }
         }

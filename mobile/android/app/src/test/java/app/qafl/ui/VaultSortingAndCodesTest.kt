@@ -20,9 +20,15 @@ package app.qafl.ui
 import app.qafl.core.ItemSummary
 import app.qafl.ui.screens.CodeRowUi
 import app.qafl.ui.screens.CodeUi
+import app.qafl.core.SafetyView
 import app.qafl.ui.screens.FILTER_ALL
+import app.qafl.ui.screens.FILTER_FAVORITES
 import app.qafl.ui.screens.FILTER_PASSKEYS
+import app.qafl.ui.screens.SafetyCheck
+import app.qafl.ui.screens.SafetyNote
 import app.qafl.ui.screens.codeProgress
+import app.qafl.ui.screens.filterFolder
+import app.qafl.ui.screens.folderFilter
 import app.qafl.ui.screens.nextCodeBoundarySec
 import app.qafl.ui.screens.remainingSeconds
 import java.text.Collator
@@ -113,13 +119,49 @@ class VaultSortingAndCodesTest {
 
         assertEquals(listOf("apple", "Beta", "Delta", "Echo", "Gamma", "Note", "Wifi", "Zebra"), index.all.map { it.title })
         assertEquals(listOf("apple", "Zebra"), index.favorites.map { it.title })
-        assertEquals(listOf("Gamma", "apple", "Delta", "Beta", "Note"), index.recent.map { it.title })
+        assertEquals(listOf("Gamma", "apple", "Delta", "Beta"), index.recent.map { it.title })
+        // Nothing stands twice above the list: the favorites have their own block.
+        assertEquals(listOf("Gamma", "Delta", "Beta", "Note"), index.recentOthers.map { it.title })
         assertEquals(listOf("login", "card", FILTER_PASSKEYS, "secure-note", "wifi"), index.chips)
         assertEquals(items.size, index.byId.size)
 
         assertSame(index.all, filterItems(index.all, FILTER_ALL))
         assertEquals(listOf("Beta"), filterItems(index.all, FILTER_PASSKEYS).map { it.title })
         assertEquals(listOf("apple"), filterItems(index.all, "card").map { it.title })
+        assertEquals(listOf("apple", "Zebra"), filterItems(index.all, FILTER_FAVORITES).map { it.title })
+        assertEquals("a vault without folders offers none", emptyList<Pair<String, Int>>(), index.folders)
+    }
+
+    @Test
+    fun aFolderShowsOnlyWhatIsInIt() {
+        val items = listOf(
+            item("Bank").copy(folder = "Money"),
+            item("Mail"),
+            item("Card").copy(folder = "Money"),
+            item("Visa").copy(folder = "Travel"),
+        )
+        val index = buildVaultIndex(items, Locale.US)
+        assertEquals(listOf("" to 1, "Money" to 2, "Travel" to 1), index.folders)
+        assertEquals(listOf("Bank", "Card"), filterItems(index.all, folderFilter("Money")).map { it.title })
+        assertEquals(listOf("Mail"), filterItems(index.all, folderFilter("")).map { it.title })
+        // A folder may be called like a kind of item, or like a filter.
+        assertEquals("card", filterFolder(folderFilter("card")))
+        assertEquals(null, filterFolder(FILTER_PASSKEYS))
+    }
+
+    @Test
+    fun oneSafetyFindingStandsAboveTheListTheMostUrgentFirst() {
+        val nothing = SafetyView(
+            score = 100.toUByte(), eligible = 5u, attention = 0u, reused = emptyList(), weak = emptyList(), expired = emptyList(),
+            expiring = emptyList(), old = emptyList(), noCode = emptyList(), noPasskey = emptyList(),
+        )
+        assertEquals(null, safetyNote(nothing))
+        assertEquals("these wait in Safety", null, safetyNote(nothing.copy(old = listOf("a"), noCode = listOf("b"), expiring = listOf("c"))))
+        val weak = nothing.copy(weak = listOf("a"))
+        assertEquals(SafetyNote(SafetyCheck.Weak, 1), safetyNote(weak))
+        val reused = weak.copy(reused = listOf(listOf("a", "b"), listOf("c", "d", "e")))
+        assertEquals(SafetyNote(SafetyCheck.Reused, 5), safetyNote(reused))
+        assertEquals(SafetyNote(SafetyCheck.Expiring, 1, expired = true), safetyNote(reused.copy(expired = listOf("f"))))
     }
 
     @Test

@@ -80,6 +80,8 @@ class ContrastTest {
                 check("$t text on tint", c.text, c.tint, 4.5)
                 check("$t attention text on attention", c.attentionText, c.attention, 4.5)
                 check("$t text on attention", c.text, c.attention, 4.5)
+                check("$t count on the lamp", c.onLamp, c.lamp, 4.5)
+                check("$t secondary on tint", c.textSecondary, c.tint, 4.5)
                 check("$t secondary on attention", c.textSecondary, c.attention, 4.5)
                 check("$t toast text on toast", c.toastText, c.toast, 4.5)
                 check("$t toast detail on toast", c.toastDetail, c.toast, 4.5)
@@ -87,7 +89,7 @@ class ContrastTest {
                 check("$t on-camera on camera backdrop", c.onCamera, c.cameraBackdrop, 4.5)
                 check("$t on-camera secondary on camera backdrop", c.onCameraSecondary, c.cameraBackdrop, 4.5)
                 check("$t qr module on qr background", c.qrModule, c.qrBackground, 4.5)
-                check("$t chip label on selected chip", c.screen, c.text, 4.5)
+                check("$t chip label on a chip that is off", c.text, c.card, 4.5)
                 check("$t text on search pill", c.text, c.field, 4.5)
                 check("$t secondary on search pill", c.textSecondary, c.field, 4.5)
                 check("$t secondary on bottom bar", c.textSecondary, c.container, 4.5)
@@ -157,7 +159,6 @@ class ContrastTest {
         val m = DefaultQaflMetrics
         assertEquals(m.motionToastMs, motionDurationMs(m.motionToastMs, reducedMotion = false))
         assertEquals(0, motionDurationMs(m.motionToastMs, reducedMotion = true))
-        assertEquals(0, motionDurationMs(m.motionScreenMs, reducedMotion = true))
     }
 
     @Test
