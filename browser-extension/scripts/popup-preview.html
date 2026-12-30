@@ -91,7 +91,6 @@
           }
           case 'copy': return reply({ clearsInSeconds: 30 });
           case 'fillTab': case 'fillGenerated': return reply({ filled: true });
-          case 'openInQafl': return reply({});
           case 'generate': {
             const o = message.options;
             if (o.mode === 'passphrase') return reply({ password: 'Rivera-Cobalt-Harbor-Tundra', strengthBits: 64 });
@@ -139,7 +138,7 @@
     <header id="popup-header">
       <div id="island" class="island">
         <button id="popup-mark" type="button" class="island-mark"></button>
-        <button id="open-qafl" type="button" class="island-name"></button>
+        <button id="vault-name" type="button" class="island-name"></button>
         <span id="popup-toast" class="island-text" role="status" aria-live="polite" hidden></span>
         <span id="island-count" class="island-count" aria-hidden="true" hidden></span>
       </div>

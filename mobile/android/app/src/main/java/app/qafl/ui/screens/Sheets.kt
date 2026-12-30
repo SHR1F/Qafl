@@ -19,29 +19,23 @@ package app.qafl.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import app.qafl.ui.components.groupedRow
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,7 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -68,18 +62,22 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.data.VaultRef
 import app.qafl.ui.components.BarRow
-import app.qafl.ui.components.Crest
-import app.qafl.ui.components.GhostIconButton
+import app.qafl.ui.components.GroupCard
+import app.qafl.ui.components.HeaderButton
 import app.qafl.ui.components.LetterTile
+import app.qafl.ui.components.LineRow
+import app.qafl.ui.components.LiveLogo
+import app.qafl.ui.components.LockPose
 import app.qafl.ui.components.LtrText
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflIcons
-import app.qafl.ui.components.SoftIcon
+import app.qafl.ui.components.SheetTitle
 import app.qafl.ui.components.focusRing
 import app.qafl.ui.theme.Qafl
 import com.google.zxing.BarcodeFormat
@@ -173,49 +171,13 @@ fun SheetFrame(content: @Composable ColumnScope.() -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SheetHandle()
-            Column(Modifier.fillMaxWidth(), content = content)
+            // Scrolls like the sheet itself: with big text the last rows wait below, they are never squeezed.
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
         }
     }
 }
 
-@Composable
-private fun SheetTitle(title: String, subtitle: String? = null) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = m.space4, vertical = m.space2),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space12),
-    ) {
-        Crest(m.crestSheet)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
-            if (subtitle != null) Text(subtitle, style = Qafl.type.caption, color = c.textSecondary)
-        }
-    }
-}
-
-@Composable
-private fun SheetAction(icon: ImageVector, text: String, onClick: () -> Unit, danger: Boolean = false) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .focusRing(m.radiusInput)
-            .clip(RoundedCornerShape(m.radiusInput))
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = m.sheetActionHeight)
-            .padding(horizontal = m.space8),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space14),
-    ) {
-        SoftIcon(icon, if (danger) c.attention else c.tint, if (danger) c.danger else c.tintText)
-        Text(text, style = Qafl.type.bodyStrong, color = if (danger) c.danger else c.text)
-    }
-}
-
-/** Long-press on a Vault row (MOBILE.md §5.2). */
+/** A long press on a row: what people do most, without opening the item (MOBILE.md §5.2). */
 @Composable
 fun QuickActionsContent(
     item: ItemSummary,
@@ -226,34 +188,41 @@ fun QuickActionsContent(
     val c = Qafl.colors
     val m = Qafl.metrics
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = m.space4, vertical = m.space4),
+        Modifier.fillMaxWidth().padding(start = m.space6, end = m.space6, bottom = m.space14),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space12),
+        horizontalArrangement = Arrangement.spacedBy(m.space14),
     ) {
         LetterTile(item.tileLetter, item.tileHue.toInt())
         Column(Modifier.weight(1f)) {
-            Text(item.title, style = Qafl.type.sheetTitle, color = c.text, maxLines = 1)
+            Text(
+                item.title.ifBlank { stringResource(R.string.untitled) },
+                style = Qafl.type.sheetTitle,
+                color = c.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
             if (item.subtitle.isNotEmpty()) {
-                if (item.subtitleIsLtr) LtrText(item.subtitle, Qafl.type.caption, c.textSecondary) else Text(item.subtitle, style = Qafl.type.caption, color = c.textSecondary)
+                if (item.subtitleIsLtr) LtrText(item.subtitle, Qafl.type.caption, c.textSecondary) else Text(item.subtitle, style = Qafl.type.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
-    Column(Modifier.padding(top = m.space10)) {
-        if (hasUsername) SheetAction(QaflIcons.Login, stringResource(R.string.copy_username), { onAction(QuickAction.CopyUsername) })
-        if (hasPassword) SheetAction(QaflIcons.Copy, stringResource(R.string.copy_password), { onAction(QuickAction.CopyPassword) })
-        if (item.hasCode) SheetAction(QaflIcons.Timer, stringResource(R.string.copy_code), { onAction(QuickAction.CopyCode) })
-        if (item.host != null) SheetAction(QaflIcons.Open, stringResource(R.string.open_site), { onAction(QuickAction.OpenSite) })
-        SheetAction(
-            if (item.favorite) QaflIcons.StarFilled else QaflIcons.Star,
+    GroupCard {
+        if (hasPassword) LineRow(stringResource(R.string.copy_password), icon = QaflIcons.PasswordBox, onClick = { onAction(QuickAction.CopyPassword) })
+        if (hasUsername) LineRow(stringResource(R.string.copy_username), icon = QaflIcons.Login, onClick = { onAction(QuickAction.CopyUsername) })
+        if (item.hasCode) LineRow(stringResource(R.string.copy_code), icon = QaflIcons.Timer, onClick = { onAction(QuickAction.CopyCode) })
+        if (item.host != null) LineRow(stringResource(R.string.open_site), icon = QaflIcons.Open, onClick = { onAction(QuickAction.OpenSite) })
+        LineRow(
             stringResource(if (item.favorite) R.string.unfavorite else R.string.favorite),
-            { onAction(QuickAction.Favorite) },
+            icon = if (item.favorite) QaflIcons.StarFilled else QaflIcons.Star,
+            onClick = { onAction(QuickAction.Favorite) },
         )
     }
 }
 
 enum class QuickAction { CopyUsername, CopyPassword, CopyCode, OpenSite, Favorite }
 
-/** The vault switcher (tap the vault name). */
+/** The vaults this phone knows (a tap on the vault's name): each with its lock open or shut. */
 @Composable
 fun VaultSwitcherContent(
     vaults: List<VaultRef>,
@@ -262,39 +231,34 @@ fun VaultSwitcherContent(
     onPick: (VaultRef) -> Unit,
     onOpenAnother: () -> Unit,
     onCreate: () -> Unit,
+    /** The current vault is open. */
+    open: Boolean = false,
+    onLock: () -> Unit = {},
 ) {
-    val c = Qafl.colors
     val m = Qafl.metrics
-    val rowShape = RoundedCornerShape(m.radiusField)
     SheetTitle(stringResource(R.string.switcher_title))
-    Column(Modifier.padding(top = m.space12), verticalArrangement = Arrangement.spacedBy(m.space8)) {
+    GroupCard {
         for (v in vaults) {
             val current = v.uri == currentUri
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .focusRing(m.radiusField)
-                    .clip(rowShape)
-                    .background(if (current) c.tint else c.card)
-                    .border(if (current) m.borderStrong else m.borderThin, if (current) c.accent else c.hairline, rowShape)
-                    .selectable(selected = current, role = Role.RadioButton) { onPick(v) }
-                    .heightIn(min = m.switcherRowHeight)
-                    .padding(horizontal = m.space14),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(m.space12),
-            ) {
-                SoftIcon(QaflIcons.Vault, if (current) c.accent else c.tint, if (current) c.onAccent else c.tintText)
-                Column(Modifier.weight(1f)) {
-                    Text(v.name, style = if (current) Qafl.type.actionStrong else Qafl.type.bodyStrong, color = c.text, maxLines = 1)
-                    Text(places[v.uri].orEmpty(), style = Qafl.type.caption, color = c.textSecondary, maxLines = 1)
-                }
-                if (current) QIcon(QaflIcons.Check, c.tintText)
-            }
+            val unlocked = current && open
+            val state = stringResource(if (unlocked) R.string.vault_state_open else R.string.vault_state_locked)
+            LineRow(
+                v.name,
+                Modifier.focusRing(m.radiusRow).selectable(selected = current, role = Role.RadioButton) { onPick(v) },
+                detail = listOf(places[v.uri].orEmpty(), state).filter { it.isNotEmpty() }.joinToString(" · "),
+                lead = { if (unlocked) LiveLogo(m.softIcon) else LiveLogo(m.softIcon, pose = { LockPose() }) },
+                end = if (current) ({ QIcon(QaflIcons.Check, Qafl.colors.tintText) }) else null,
+            )
         }
     }
-    Column(Modifier.padding(top = m.space8)) {
-        SheetAction(QaflIcons.File, stringResource(R.string.open_another_vault), onOpenAnother)
-        SheetAction(QaflIcons.Plus, stringResource(R.string.create_vault), onCreate)
+    GroupCard(Modifier.padding(top = m.space12)) {
+        LineRow(stringResource(R.string.open_another_vault), icon = QaflIcons.Folder, onClick = onOpenAnother)
+        LineRow(stringResource(R.string.create_vault), icon = QaflIcons.Plus, onClick = onCreate)
+    }
+    if (open) {
+        GroupCard(Modifier.padding(top = m.space12)) {
+            LineRow(stringResource(R.string.lock_now), icon = QaflIcons.Lock, onClick = onLock)
+        }
     }
 }
 
@@ -314,8 +278,13 @@ fun WifiQrContent(network: String, payload: String) {
     }
     val description = stringResource(R.string.wifi_qr_description, network)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.wifi_qr_title), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
-        LtrText(network, Qafl.type.subtitle, c.textSecondary, modifier = Modifier.padding(top = m.space2))
+        Text(
+            stringResource(R.string.wifi_qr_title),
+            style = Qafl.type.screenTitle,
+            color = c.text,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
         // Dark modules on white with a quiet zone, in both themes, so any camera reads it.
         Box(
             Modifier
@@ -337,8 +306,8 @@ fun WifiQrContent(network: String, payload: String) {
             }
         }
         Text(
-            stringResource(R.string.wifi_qr_hint),
-            style = Qafl.type.bodySmall,
+            stringResource(R.string.wifi_qr_hint, network),
+            style = Qafl.type.subtitle,
             textAlign = TextAlign.Center,
             color = c.textSecondary,
             modifier = Modifier.padding(top = m.space14, start = m.space12, end = m.space12),
@@ -356,6 +325,8 @@ fun WifiQrContent(network: String, payload: String) {
 fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
     val c = Qafl.colors
     val m = Qafl.metrics
+    // A character's place grows with its size, so that large text never runs together.
+    val place = with(LocalDensity.current) { maxOf(m.largeTypeCharWidth, Qafl.type.secretLarge.fontSize.toDp() * 0.66f) }
     val chars = value.codePoints().toArray().map { String(Character.toChars(it)) }
     Column(
         Modifier
@@ -366,8 +337,8 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
             .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
     ) {
         BarRow {
-            GhostIconButton(QaflIcons.Close, stringResource(R.string.close), c.text, onClose, size = m.iconBar)
-            Text(label, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(start = m.space4))
+            HeaderButton(QaflIcons.Close, stringResource(R.string.close), onClose)
+            Text(label, style = Qafl.type.screenTitle, color = c.text, modifier = Modifier.padding(start = m.space4).semantics { heading() })
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             FlowRow(
@@ -388,7 +359,7 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
                                     ch,
                                     style = Qafl.type.secretLarge,
                                     color = color,
-                                    modifier = Modifier.width(m.largeTypeCharWidth),
+                                    modifier = Modifier.width(place),
                                     textAlign = TextAlign.Center,
                                 )
                             }
@@ -400,66 +371,6 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
         }
     }
 }
-
-/** The test tag of row [index] in group [group] of a Safety list. */
-fun safetyRowTag(group: Int, index: Int) = "safety-row-$group-$index"
-
-/** The items behind one Safety check. */
-@Composable
-fun SafetyListScreen(
-    title: String,
-    explanation: String,
-    groups: List<List<ItemSummary>>,
-    onBack: () -> Unit,
-    onOpen: (ItemSummary) -> Unit,
-    onCopy: (ItemSummary) -> Unit = {},
-    onLongPress: (ItemSummary) -> Unit = {},
-) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    // Lazy: only the rows on screen exist, so a check with hundreds of items opens at
-    // once. An item can sit in more than one group, so a key is its group and its id.
-    LazyColumn(
-        Modifier
-            .fillMaxSize()
-            .background(c.screen)
-            .safeDrawingPadding()
-            .testTag(SAFETY_LIST_TAG),
-        contentPadding = PaddingValues(horizontal = m.screenHorizontal, vertical = m.screenVertical),
-    ) {
-        item(key = "bar") {
-            BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true) }
-        }
-        item(key = "title") {
-            Column(Modifier.padding(top = m.space14), verticalArrangement = Arrangement.spacedBy(m.space14)) {
-                Text(title, style = Qafl.type.hero, color = c.text, modifier = Modifier.semantics { heading() })
-                Text(explanation, style = Qafl.type.subtitle, color = c.textSecondary)
-            }
-        }
-        groups.forEachIndexed { g, group ->
-            item(key = "gap$g") { Spacer(Modifier.height(m.space14)) }
-            itemsIndexed(group, key = { i, item -> safetyRowKey(g, i, item.id) }) { i, item ->
-                app.qafl.ui.components.ItemRow(
-                    item = item,
-                    onOpen = { onOpen(item) },
-                    onLongPress = { onLongPress(item) },
-                    onCopy = { onCopy(item) },
-                    modifier = Modifier
-                        .groupedRow(i == 0, i == group.lastIndex, c.card)
-                        .testTag(safetyRowTag(g, i)),
-                )
-            }
-        }
-    }
-}
-
-/**
- * The lazy key of a Safety row: unique even when the same item is listed in two groups,
- * or twice in one (a vault with a repeated item id).
- */
-fun safetyRowKey(group: Int, index: Int, id: String) = "g$group:$index:$id"
-
-const val SAFETY_LIST_TAG = "safety-list"
 
 /** Licences: Qafl's GPL and the fonts' OFL, read from the bundled files. */
 @Composable
@@ -474,8 +385,8 @@ fun LicencesScreen(text: String, onBack: () -> Unit) {
             .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
     ) {
         BarRow {
-            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true)
-            Text(stringResource(R.string.settings_licences), style = Qafl.type.sheetTitle, color = c.text)
+            HeaderButton(QaflIcons.Back, stringResource(R.string.back), onBack, directional = true)
+            Text(stringResource(R.string.settings_licences), style = Qafl.type.screenTitle, color = c.text, modifier = Modifier.padding(start = m.space4).semantics { heading() })
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(top = m.space8)) {
             Text(

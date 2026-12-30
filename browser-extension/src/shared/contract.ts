@@ -170,14 +170,13 @@ export interface Requests {
   copy: { req: { uuid: string; field: 'username' | 'password' | 'totp' }; res: { clearsInSeconds: number } };
   fillTab: { req: { tabId: number; uuid: string; kind: 'login' | 'otp' }; res: { filled: boolean } };
   fillGenerated: { req: { tabId: number; password: string }; res: { filled: boolean } };
-  openInQafl: { req: { uuid: string }; res: {} };
   /** Open the item's site in a new tab and fill its sign-in there when it appears. */
   openAndFill: { req: { uuid: string }; res: { opened: boolean } };
   generate: { req: { options: GeneratorOptions }; res: { password: string; strengthBits: number } };
   groups: { req: {}; res: Group[] };
   /** The save card's choices: the logins already saved for the tab's pending sign-in. */
   saveTargets: { req: {}; res: SaveTarget[] };
-  saveLogin: { req: { draft: SaveDraft; title: string; groupUuid?: string }; res: { saved: boolean; undo?: boolean } };
+  saveLogin: { req: { draft: SaveDraft; groupUuid?: string }; res: { saved: boolean; undo?: boolean } };
   /** Take back what this tab's save card saved a moment ago. */
   undoSave: { req: {}; res: { undone: boolean } };
   neverSave: { req: { site: string }; res: {} };

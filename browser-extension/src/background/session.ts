@@ -18,6 +18,7 @@ import type {
   LookAlike,
   Connection, EntrySecrets, EntrySummary, Group, PopupHome, SecretField, SessionState,
 } from '../shared/contract';
+import { APP_PASSKEY_FOLDER, usualFolder } from '../shared/folders';
 import { lookAlikeSearches, looksLike } from '../shared/lookAlike';
 import { registrableDomain } from '../shared/psl';
 import { base64, isObject, newKeyPair } from '../protocol/crypto';
@@ -195,6 +196,15 @@ function flattenGroups(nodes: unknown, ancestors: string[], out: Group[]): Group
   return out;
 }
 
+/** The vault itself first (its path is empty), then its folders by path. The app answers one tree inside another object. */
+function parseGroups(value: unknown): Group[] {
+  const trees = isObject(value) ? value.groups : value;
+  const root = Array.isArray(trees) && trees.length === 1 && isObject(trees[0]) ? trees[0] : undefined;
+  if (!root) return flattenGroups(trees, [], []);
+  const uuid = asString(root.uuid);
+  return [...(uuid ? [{ name: asString(root.name), uuid, path: '' }] : []), ...flattenGroups(root.children, [], [])];
+}
+
 /**
  * Connection and vault session over the native client: single-flight connect,
  * pairing, protocol negotiation (qafl-capabilities with protocol-1 fallback),
@@ -341,7 +351,7 @@ export class Session {
           id: reply.id,
           idKey,
           dbHash: reply.hash,
-          vaultName: asString(reply.name) || reply.id,
+          vaultName: asString(reply.name),
         };
         await this.deps.savePairing(pairing);
         this.pairing = pairing;
@@ -350,8 +360,9 @@ export class Session {
         this.liveVerified = true;
         this.capabilitiesTried = false;
         this.capabilitiesVersion = undefined;
-        this.setConnection({ kind: 'unlocked', databases: [pairing.vaultName] });
+        this.setConnection(this.openVault(pairing));
         await this.ensureCapabilities(epoch, assocVersion);
+        await this.askVaultName(epoch);
       } catch (error) {
         if (epoch === this.epoch) this.handleError(error);
       }
@@ -468,6 +479,7 @@ export class Session {
       return summary ? [summary] : [];
     });
     this.remember(entries);
+    this.learnVaultName(entries);
     if (query === '' && clampedLimit >= HOME_LIMIT) {
       this.homeAllCache = { entries: entries.map(e => ({ ...e })), fetchedAt: Date.now() };
     }
@@ -616,32 +628,33 @@ export class Session {
   async groups(): Promise<Group[]> {
     await this.ensureUnlocked();
     const reply = await this.call('get-database-groups', {});
-    return flattenGroups(reply.groups, [], []);
+    return parseGroups(reply.groups);
   }
 
   async saveLogin(input: {
     url: string;
     username: string;
     password: string;
-    title: string;
     uuid?: string;
     groupUuid?: string;
   }): Promise<void> {
     await this.ensureUnlocked();
+    // Without a folder the app makes one of its own, under an old name.
+    const groupUuid = input.uuid ? undefined
+      : input.groupUuid ?? usualFolder(await this.groups().catch(() => []))?.uuid;
     const reply = await this.call('set-login', () => {
       const fields: JsonObject = {
         url: input.url,
         login: input.username,
         password: input.password,
         id: this.pairing?.id,
-        title: input.title,
         downloadFavicon: 'false',
       };
       if (input.uuid) fields.uuid = input.uuid;
-      if (input.groupUuid) {
-        fields.groupUuid = input.groupUuid;
+      if (groupUuid) {
+        fields.groupUuid = groupUuid;
         // The desktop looks the group up by uuid when a group is named.
-        fields.group = input.groupUuid;
+        fields.group = groupUuid;
       }
       return fields;
     });
@@ -666,16 +679,6 @@ export class Session {
   async findForSave(url: string): Promise<SaveCandidate[]> {
     const raw = await this.rawLogins(url);
     return raw.map(({ uuid, username, password, title }) => ({ uuid, username, password, title }));
-  }
-
-  /**
-   * Ask the desktop to show an item. The protocol-2 spec lists search and
-   * entry actions only, so this uses the `qafl-show-entry` action name;
-   * a desktop without it answers an incorrect-action error.
-   */
-  async showEntry(uuid: string): Promise<void> {
-    await this.ensureUnlocked();
-    await this.call('qafl-show-entry', { uuid });
   }
 
   /** Cached summary for a uuid from earlier listings, when known. */
@@ -786,6 +789,29 @@ export class Session {
     this.setState();
   }
 
+  private openVault(pairing: Pairing): Connection {
+    return { kind: 'unlocked', databases: pairing.vaultName ? [pairing.vaultName] : [] };
+  }
+
+  /** The app names the vault only on the items it lists, and lists only those of the connected vault. */
+  private learnVaultName(entries: readonly EntrySummary[]): void {
+    const [name, ...others] = new Set(entries.map(entry => entry.database));
+    if (!name || others.length || !this.pairing || name === this.pairing.vaultName
+      || this.connection.kind !== 'unlocked') return;
+    this.pairing = { ...this.pairing, vaultName: name };
+    void this.deps.savePairing(this.pairing).catch(() => {});
+    this.setConnection(this.openVault(this.pairing));
+  }
+
+  /** A new connection knows no name yet: one look at the list gives it. */
+  private async askVaultName(epoch: number): Promise<void> {
+    if (this.pairing?.vaultName || this.protocol !== 2) return;
+    const reply = await this.ensureClient()
+      .request('qafl-search', { query: '', limit: 1, keys: this.associationKeys() }).catch(() => undefined);
+    const entries = Array.isArray(reply?.entries) ? reply.entries : [];
+    if (epoch === this.epoch) this.learnVaultName(entries.flatMap(entry => parseSummary(entry) ?? []));
+  }
+
   private clearDataCaches(): void {
     this.summaries.clear();
     this.offered.clear();
@@ -857,7 +883,8 @@ export class Session {
   private loadPairingOnce(): Promise<void> {
     if (!this.pairingLoaded) {
       const loading: Promise<void> = this.deps.loadPairing().then(pairing => {
-        this.pairing = pairing;
+        // Earlier versions kept the connection's own name as the vault's.
+        this.pairing = pairing?.vaultName === pairing?.id && pairing ? { ...pairing, vaultName: '' } : pairing;
       }).catch(error => {
         if (this.pairingLoaded === loading) this.pairingLoaded = undefined;
         throw error;
@@ -930,7 +957,7 @@ export class Session {
       this.noteVersion(reply);
       if (epoch !== this.epoch) return this.getState();
       if (reply.id !== pairing.id || typeof reply.hash !== 'string' || !reply.hash) throw new NativeError(8);
-      const nextVaultName = asString(reply.name) || pairing.vaultName || pairing.id;
+      const nextVaultName = asString(reply.name) || pairing.vaultName;
       if (reply.hash !== pairing.dbHash || nextVaultName !== pairing.vaultName) {
         const updated = { ...pairing, dbHash: reply.hash, vaultName: nextVaultName };
         await this.deps.savePairing(updated);
@@ -938,8 +965,9 @@ export class Session {
         if (epoch !== this.epoch) return this.getState();
       }
       this.liveVerified = true;
-      this.setConnection({ kind: 'unlocked', databases: [this.pairing.vaultName || this.pairing.id] });
+      this.setConnection(this.openVault(this.pairing));
       await this.ensureCapabilities(epoch, assocVersion);
+      await this.askVaultName(epoch);
     } catch (error) {
       if (epoch === this.epoch) this.handleError(error);
     }
@@ -1000,7 +1028,12 @@ export class Session {
     action: 'passkeys-get' | 'passkeys-register', origin: string, publicKey: Record<string, unknown>,
   ): Promise<Record<string, unknown> | null> {
     await this.ensureUnlocked();
-    const reply = await this.call(action, () => ({ origin, publicKey, keys: this.associationKeys() }) as JsonObject);
+    // Without a folder the app asks a second question, about making one under an old name.
+    const groupName = action === 'passkeys-register'
+      ? (await this.groups().catch(() => [])).find(group => group.name === APP_PASSKEY_FOLDER)?.path.replaceAll(' / ', '/') ?? '/'
+      : undefined;
+    const reply = await this.call(action,
+      () => ({ origin, publicKey, keys: this.associationKeys(), ...(groupName ? { groupName } : {}) }) as JsonObject);
     const response = reply.response;
     return response && typeof response === 'object' && !Array.isArray(response)
       && (response as Record<string, unknown>).type === 'public-key' ? response as Record<string, unknown> : null;

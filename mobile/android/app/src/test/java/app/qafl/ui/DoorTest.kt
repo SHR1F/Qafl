@@ -31,8 +31,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import app.qafl.core.PasswordQuality
@@ -202,5 +204,27 @@ class DoorTest {
         fields[2].performTextInput("-staple")
         compose.waitForIdle()
         assertPose(shut, door.pose)
+    }
+
+    /** Half of the right password is not a wrong one, but the button always answers. */
+    @Test
+    fun aHalfTypedPasswordIsNotCalledDifferent() {
+        var made = 0
+        compose.setContent {
+            CompositionLocalProvider(LocalDoor provides door) { QaflTheme { CreateVaultScreen(CreateVaultState(PasswordQuality.GOOD), {}, { _, _ -> made++ }, {}) } }
+        }
+        val differ = "The two passwords are different."
+        val fields = compose.onAllNodes(hasSetTextAction())
+        fields[0].performTextInput("Personal")
+        fields[1].performTextInput("hunter2")
+        fields[2].performTextInput("hunt")
+        compose.onNodeWithText(differ).assertDoesNotExist()
+        compose.onNodeWithText("Choose where to save it").performScrollTo().performClick()
+        compose.onNodeWithText(differ).assertExists()
+        fields[2].performTextInput("er")
+        compose.onNodeWithText(differ).assertDoesNotExist()
+        fields[2].performTextInput("x")
+        compose.onNodeWithText(differ).assertExists()
+        assertEquals(0, made)
     }
 }

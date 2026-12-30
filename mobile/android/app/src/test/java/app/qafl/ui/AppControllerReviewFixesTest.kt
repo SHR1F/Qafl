@@ -155,7 +155,7 @@ class AppControllerReviewFixesTest {
     }
 
     @Test
-    fun deleteSheetAsksTheVaultAboutItsRecycleBin() = runBlocking {
+    fun aDeleteThatCanBeTakenBackIsNotAskedAboutAndCanBeUndone() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val files = FakeFiles(context)
         val uri = "content://com.google.android.apps.docs.storage/document/bin"
@@ -169,9 +169,15 @@ class AppControllerReviewFixesTest {
                 vault.createItem("login", null, ItemEdit("GitHub", emptyList(), "", ByteArray(0), ByteArray(0), false))
             }
             val item = graph.session.open.value!!.items.single()
-            controller.askDelete(item)
             assertTrue(graph.session.open.value!!.vault.deletesToRecycleBin())
-            assertEquals(Sheet.Delete(item, true), controller.sheet)
+            // It can be taken back, so nothing is asked: the message has the way back.
+            controller.askDelete(item)
+            assertNull(controller.sheet)
+            awaitUntil(message = "item in the bin") { graph.session.open.value!!.items.isEmpty() && controller.toast.current?.action != null }
+            controller.toast.current!!.action!!.onClick()
+            awaitUntil(message = "item back") { graph.session.open.value!!.items.size == 1 }
+            assertEquals(item.id, graph.session.open.value!!.items.single().id)
+            assertEquals("", graph.session.open.value!!.items.single().folder)
         } finally {
             graph.session.lock()
             scope.cancel()
@@ -179,7 +185,7 @@ class AppControllerReviewFixesTest {
     }
 
     @Test
-    fun safetyCountsOnlyWhatItsCardsShowAndEachItemOnce() {
+    fun safetyCountsTheItemsThatNeedANewPasswordAndEachOnce() {
         val safety = SafetyView(
             score = 95.toUByte(),
             eligible = 9u,
@@ -192,8 +198,61 @@ class AppControllerReviewFixesTest {
             noCode = listOf("d"),
             noPasskey = listOf("d", "e", "f", "g"),
         )
-        assertEquals(4, itemsToFix(safety))
-        assertEquals(0, itemsToFix(safety.copy(reused = emptyList(), weak = emptyList(), expired = emptyList(), old = emptyList(), noCode = emptyList())))
+        assertEquals(3, itemsToFix(safety))
+        // Old passwords and missing codes are worth a look, and leave nothing open: the desktop counts the same way.
+        assertEquals(0, itemsToFix(safety.copy(reused = emptyList(), weak = emptyList(), expired = emptyList())))
+    }
+
+    /** The password is changed on the site behind the app, which can lock, or be closed, meanwhile. */
+    @Test
+    fun aNewPasswordWaitsInTheVaultUntilItIsConfirmed() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = FakeFiles(context)
+        val uri = "content://com.google.android.apps.docs.storage/document/change"
+        files.store[uri] = sampleVaultBytes()
+        files.persisted += uri
+        val ref = VaultRef(uri, "Personal.kdbx", "Personal", "Google Drive")
+        val (controller, graph, scope) = newController(files)
+        fun password() = graph.session.open.value!!.let { it.vault.fieldValue(it.items.single().id, "Password").decodeToString() }
+        try {
+            graph.session.unlockWithPassword(ref, "secret".encodeToByteArray(), null)
+            graph.session.change { vault ->
+                val fields = listOf(EditField("Password", "old-one".encodeToByteArray(), true))
+                vault.createItem("login", null, ItemEdit("GitHub", fields, "", ByteArray(0), ByteArray(0), false))
+            }
+            controller.startChange(graph.session.open.value!!.items.single())
+            val new = controller.change!!.newPassword
+            assertTrue(new.isNotEmpty())
+            controller.leaveForSite()
+            awaitUntil(message = "the new password is kept") { controller.change?.left == true }
+            assertEquals("old-one", password())
+            assertEquals(1, graph.session.open.value!!.changing.size)
+
+            // The vault locks behind the browser, and the steps are where they were after it opens again.
+            graph.session.lock()
+            awaitUntil(message = "nothing stays on the screen") { controller.change == null && controller.sheet == null }
+            graph.session.unlockWithPassword(ref, "secret".encodeToByteArray(), null)
+            controller.onVaultShown()
+            assertEquals(Sheet.Change, controller.sheet)
+            assertEquals(new, controller.change!!.newPassword)
+            assertTrue(controller.change!!.left)
+
+            controller.confirmChange()
+            awaitUntil(message = "the change is saved") { graph.session.open.value!!.changing.isEmpty() }
+            assertEquals(new, password())
+            awaitUntil(message = "the sheet is gone") { controller.sheet == null }
+
+            // One that did not work leaves the password as it is.
+            controller.startChange(graph.session.open.value!!.items.single())
+            controller.leaveForSite()
+            awaitUntil(message = "another one is kept") { controller.change?.left == true }
+            controller.dropChange()
+            awaitUntil(message = "it is forgotten") { graph.session.open.value!!.changing.isEmpty() }
+            assertEquals(new, password())
+        } finally {
+            graph.session.lock()
+            scope.cancel()
+        }
     }
 
     @Test

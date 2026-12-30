@@ -62,8 +62,8 @@ The identity C tokens from `DESIGN.md` §18, unchanged: **warm sand** (light) an
 
 | Style | Size / line | Weight | Use |
 |---|---|---|---|
-| Large title | 30 / 40 sp, no tracking | Display SemiBold | Tab titles (Codes, Safety) |
-| Hero | 26 / 36 sp, no tracking | Display SemiBold | First screen, the pages behind Safety |
+| Large title | 30 / 40 sp, no tracking | Display SemiBold | Tab titles |
+| Hero | 26 / 36 sp, no tracking | Display SemiBold | First screen, Codes, Safety |
 | Item title | 23 / 32 sp | Display SemiBold | The item's name |
 | Screen title | 20 / 28 sp | Display SemiBold | Vault name in the top bar and on the door |
 | Body | 16 / 24 sp | Medium for titles, Regular for values | List rows, fields |
@@ -93,16 +93,17 @@ Every screen mirrors in Arabic: the back arrow, chevrons, tiles at the start edg
 ## 4. Navigation
 
 ```
-Unlock ──► Vault ─┬─ search · filter chips ──► Item ──► Edit
-                  ├─ "needs attention" card ──► Safety
+Unlock ──► Vault ─┬─ search page ──► Item ──► Edit
+                  ├─ Safety note ──► Safety
                   └─ + ──► type picker ──► new item
-Codes   (every one-time code)            Safety (score and what to fix)
+Codes   (every one-time code)            Safety (what is open, and closing it)
 Settings                                 Vault switcher (tap the vault name)
 ```
 
-- **Bottom bar with four tabs: Vault, Codes, Safety, Settings.** The active tab has a tint pill behind its icon.
+- **Bottom bar with four tabs: Vault, Codes, Safety, Settings.** The active tab has a tint pill behind its icon and its name in the text colour.
 - **Codes is a tab of its own** because on a phone, copying a 2FA code is as common as filling a password. It lets Qafl replace a separate authenticator app.
-- **The top bar** shows the crest and the vault name (tap: vault switcher sheet) and a **lock button**, which is on every vault screen.
+- **The header** of the Vault tab holds the logo, which locks, and the vault's name (tap: the vaults sheet, which can lock too).
+- **The tabs keep their place:** coming back from an item, a page or search shows the list where it was, until the vault locks. The Safety tab carries an amber count of the items that need a new password.
 - **New item:** the + button on Vault opens the type picker sheet.
 - **Back** always goes one layer out, and the back gesture always works. Leaving the app does not lock it; the auto-lock timer does.
 - **Tablets and foldables (600 dp and wider):** list and item side by side (Compose adaptive list-detail); the bottom bar becomes a navigation rail.
@@ -119,51 +120,67 @@ Settings                                 Vault switcher (tap the vault name)
 - A wrong password shakes the field and shows "That password doesn't open this vault."
 
 ### 5.2 Vault (the main tab)
-In order:
-1. **Top bar:** crest, vault name with a chevron (vault switcher), lock button.
-2. **Search**, 52 dp, "Search 214 items". Setting: *Open the keyboard on Vault* (off by default).
-3. **Filter chips:** All, Logins, Cards, Passkeys, Notes, Wi-Fi, then the other types the vault has. One chip at a time; the active one is filled with the text colour.
-4. **Needs attention card** (only when something needs fixing): "3 passwords need attention · 2 reused · 1 weak". It opens Safety.
-5. **Recently used** and **Favorites** as grouped cards. Each row: tile, title, username (or the type's main field), and a **copy button** that copies the password (or the type's main secret). Rows of a group are cut apart by a 2 dp gap, with no lines.
-- While the search field has text, results replace the sections, with the same matching as desktop: titles, usernames, URLs, tags and notes; case- and accent-insensitive; Arabic normalised (alef forms, taa marbuta, tashkeel). A secret field is never searched.
-- **Long-press a row:** quick sheet with Copy username, Copy password, Copy code, Open website, Favorite.
+From the top:
+1. **Header:** the logo, which is the **lock button** (DESIGN.md §23), the vault's name with a chevron (the vaults sheet), and **Show and sort**. What Qafl has to say (copied, saved, merged, deleted) slides out of the logo; saving makes its two pins hop. An error or a long sentence, and every message at 150% text or more, stays in the pill at the bottom.
+2. **Notes**, only when there is something: the copy on this phone is shown, changes wait here, or one Safety finding (expired first, then shared passwords, then weak ones; the rest waits in Safety). A new password that waits for an answer comes before it.
+3. **Favorites** and **Recently used** (four, without the favorites that stand above). A tap on the title folds a block. *Sections on top* in the Show sheet hides, shows and orders them.
+4. **Everything**, in one block by name, or by month for the two date orders.
+5. **At the bottom, under the thumb:** search ("Search 214 items") and the **+** button, the one filled green of the screen.
+- **A row** is tile, title, the type's main field, and a quiet **copy button** for the password (or the type's main secret). A tap opens the item, a long press the quick sheet: copy password, username, code, open site, favorite.
+- **Show and sort** is one sheet: what the list holds (everything, favorites, each kind the vault has, passkeys, one folder), its order and the sections on top. While something is left out, the button has a tint and the list starts with "Cards · 6" and the way back to everything.
+- **Search is a page of its own:** the field and the keyboard at once, the last used items before the first letter, then the results. It matches titles, usernames, URLs, tags and notes, case- and accent-insensitive, with Arabic normalised (alef forms, taa marbuta, tashkeel). A secret field is never searched. When nothing matches, the same keys in the other language are tried ("معة" is "lum") and the page says so; when that finds nothing either, *Add it* starts a login with those words as its title. The setting *Open the keyboard at start* opens this page when the vault opens.
+- **An empty vault** shows the lock on its lattice and the two ways to fill it.
 
 ### 5.3 Item
-- **Top bar:** back; the brass **star** and **Edit** on the trailing side.
-- **Hero:** the 76 dp tile, the name (28 sp), then "Last used today" and the folder chip.
-- **Two buttons:** **Copy password** (primary) and **Open site** (secondary). For other types the pair changes: Card → Copy number / Copy code; Wi-Fi → Copy password / Show QR code; Note → Copy note / Edit. No type offers Share: a secret never goes to the share sheet.
-- **Fields card:** Username (copy), Password with a strength word and eye toggle, One-time code (Qafl Code 26 sp, a countdown ring; tap copies), Passkey ("Saved for github.com"), Website. Tapping any row copies it. **Long-press the password** opens Large type: full screen, grouped in 4s, with a character index under each group.
-- **Reassurance note** in tint: "Strong and unique: used nowhere else in your vault". When there is a problem, the same place shows it in the attention colours with a Fix button.
-- Then notes, attachments (open through the share sheet after a warning that the file leaves Qafl), and dates. **⋯ in the top bar:** Duplicate, Move to folder, Password history, Delete (last, danger red).
-- Type fields (card, Wi-Fi, identity and so on) use the desktop names, labels and protected flags. Wi-Fi gets **Show QR code** for guests (the standard `WIFI:` format, made on the phone).
+- **Header:** back, star, edit, ⋯. A message ("Username copied") slides out of the logo, which comes for it and leaves with it, over the star and edit.
+- **Face:** the 68 dp tile in the middle, the name (25 sp) and the site, which opens it. An item without a site shows its type there.
+- **Three tiles** for a login, a server and an API key: **Password** (the screen's one filled green, shaped like the bolt), **Username**, **Open site**. Each copies or opens at once. Cards, networks, notes and people have no tiles: their rows are enough.
+- **One amber note**, only when something is wrong: also used elsewhere, easy to guess, or expired, with **Change it**.
+- **Fields:** one group. **A row is the button:** a tap copies it, the row takes the tint and says "Copied" for a moment. The password's label carries its strength ("Strong, used only here"). A hidden secret is five pairs of dots, whatever its length; the eye shows it with digits and signs in their own colours. **A long press on a secret** opens Large type (TalkBack offers it as an action).
+- **The code** is 32 sp with a line under it that runs down. A new one falls into place digit by digit from the right (DESIGN.md §14.2). In the last five seconds the line turns amber, the label says "New in 4 s", and a copy gives the next code.
+- **After the fields:** the note, then one quiet group: attached files (they open in Qafl on the computer), folder and tags, earlier passwords, last used and dates. Wi-Fi has **Let a guest join**, a QR code made on the phone. No type offers Share: a secret never goes to the share sheet.
+- **⋯:** Large type, Duplicate, Move to a folder, Copy website, and Delete alone in red.
+- **Delete** happens at once when it can be taken back: the item goes to the recycle bin and the message says "Deleted · Undo" for six seconds. When the vault keeps no deleted items, or the item's folder can't be told apart from another of the same name, it asks first.
 
 ### 5.4 Codes
-- Large title "Codes", a **scan** button (add a code from a QR code with the camera; the camera image never leaves the phone and is not stored), and "Tap a code to copy it. A new code every 30 seconds."
-- A search field, then one grouped card with every item that has a one-time code: tile, the item name in small text, **the code large in Qafl Code**, and a countdown ring with the seconds left.
-- In the last 5 seconds the code and its ring turn to the attention colour, and tapping copies the **next** code.
-- Steam codes (5 characters) show as they are.
-- **Copy feedback** everywhere is the **toast**: a pill above the bottom bar, "✓ Code copied · clears in 30 s".
+- **Header:** the name of the page, "New in 12 s" and the QR button; under them one thin line of time for all codes. In the last five seconds both turn amber, and a copy gives the next code. A message takes the place of the first two, with the logo.
+- **One list:** tile, name and account, and the code at 30 sp ("482 913"). **A row is the button** that copies the code; it takes the tint and says "Copied". All codes change at once, without motion. A code whose period is not the usual one (some sites use 60 seconds) has its own small line and count.
+- **Search** is there from eight codes on. Steam codes (5 characters) show as they are.
+- **Scan a QR code:** the camera between four mint corners, and under it the two other ways: a picture, or typing the key (which opens the editor at that field). Before Android asks for the camera, the page says what it is for. When the camera was refused for good, the button opens Android's settings, and coming back starts the camera.
+- **Found codes** come in a sheet: each code with "Add to Lumen Bank" when an item of that name has none, or "New item". Nothing is saved until **Add**. A Google Authenticator export brings all of its codes at once.
+- **No codes yet:** two lines and **Scan a QR code**.
 
 ### 5.5 Safety
-- Large title, then a **score card**: an 88 dp ring and the score ("86 · Good · 3 things to fix").
-- **To fix:** a grouped card with one row per check, each with a soft icon, a one-line explanation and a count: Reused passwords, Weak passwords, No one-time code saved, and Expired or expiring soon (the same checks as desktop). A check with nothing to fix shows a tint check mark. Each opens its list of items.
-- A note at the bottom: "Checked on this phone. Nothing leaves it." **Breach checks are not on the phone in 1.0**: they need the network.
+- **The vault as a lock** (DESIGN.md §14 and §23): a deep green head with five pins over a bolt: Reused, Weak, Old, No code, Expiring. A pin that is level with the bolt is home; a raised one found something, up to three steps high, with its number over it. The first two and Expiring are amber, because something is open; Old and No code are mint, because they are worth a look.
+- **The sentence first:** "4 places to close", "Nothing urgent", "Closed tight". It counts the items that need a new password (shared, weak, expired or expiring), each once, and so does the count on the tab. The desktop counts the same way.
+- **A tap on a pin** shows its items under the lock. A row opens the item, a long press its actions, and its button closes the hole: *Change it*, or *Add a code* (the editor with the camera over it). The most pressing check is open from the start; the vault's note opens the one it speaks of.
+- While the passwords are checked the pins take turns moving. A pin sinks when its last item is fixed, and when all five are home the bolt slides over them. With reduced motion they are simply where they belong.
+- From 150% text on, the pins are five lines with their numbers.
+- A note at the bottom: "Checked on this phone. Nothing leaves it." **Breach checks are not on the phone**: they need the network.
+
+**The guided change** (also under ⋯ on a login) is one sheet with three steps:
+1. **Open the site and sign in.** The new password is saved with the item first, beside the old one, and only then the old one is copied and the browser opens. From here on nothing can lose it: not the auto-lock, not Android closing the app.
+2. **Set this as the new one there.** Copy, or the dice for another kind of password.
+3. **Come back and confirm.** *It worked, save it* makes it the item's password (the old one goes to earlier passwords, and an end date moves on by as long as it was set for). *It didn't, drop it* forgets it.
+
+Coming back after a lock opens the sheet at the same step. Put away, the change waits as a note in the vault, in Safety and on the item: "Did the new password for GitHub work?" The waiting password is the protected attribute `Qafl new password`. The phone keeps it out of its own lists; the desktop and other KeePass apps show it as an extra field until it is confirmed or dropped.
 
 ### 5.6 Edit and new item
-- The type picker sheet: Login, Secure note, Card, Identity, API key, Wi-Fi, then "More types" (Bank account, Passport, Server, Software licence). These are the same types as desktop.
-- The editor is one scrolling page with the same fields as the item page, in input-bordered fields. **Save** sits in the top bar; back asks before dropping changes.
-- **Generate** opens the generator sheet: length slider, A-Z / a-z / 0-9 / symbols, passphrase, and "Use password".
+- **What are you adding?** Four tiles (login, card, secure note, Wi-Fi), then identity, API key and bank account as lines, and "More types" (passport, server, software licence). These are the same types as desktop.
+- The editor is one scrolling page with the same fields as the item page: the name of a field above its box. **✕, the name and Save stay on the screen**; Save is the bolt and wakes up with the first change. A new item starts in its name with the keyboard up. A one-time code is one quiet line ("Scan a QR code or paste a key") until it is asked for.
+- Leaving with changes asks in a sheet: **Keep editing** is the main button, *Drop them* the other. What was typed is held by the app's controller, never by the saved state of the screen, so turning the phone keeps it and nothing secret is written to disk.
+- **A new password** (the dice): the password with its strength in words, characters or words, the length, the kinds of characters, and **Use it**. Opened from the launcher shortcut it says **Copy it**.
 - An item created from autofill gets its `androidapp://` link automatically (§6.3).
 
 ### 5.7 Settings tab
-Short, in this order:
-- **Unlock:** biometric on/off; ask for the master password every 7 / **14** / 30 days; auto-lock when the phone locks (on) and after leaving Qafl for 1 / **2** / 5 / 15 minutes.
-- **Autofill:** turn on Qafl autofill (opens the system setting), inline suggestions, autofill in browsers.
-- **Clipboard:** clear after 10 / **30** / 60 / 90 s.
-- **Appearance:** theme, accent.
-- **Security:** allow screenshots (off), lock all vaults.
-- **Vaults:** opened vaults, open another, create a vault.
-- **About:** version, licences, verify release.
+- **One sentence first:** "Opens with *your fingerprint* and locks *2 min after you leave*. Fills in *apps and browsers*." It says how Qafl behaves now, and the marked words are buttons that change it. An update, when there is one, comes under it.
+- **Five pages**, each with its present state under its name. Every line is the control itself: a switch, a value that opens its choices, or a way to a page.
+  1. **Unlock and privacy:** fingerprint or face; the master password every 7 / **14** / 30 days; lock when the phone locks (on) and after leaving for 1 / **2** / 5 / 15 minutes; clear what is copied after 10 / **30** / 60 / 90 s; allow screenshots (off).
+  2. **Filling and passkeys:** what Android has to allow, with a tick when it is on and *Turn on* when it is not (filling, passkeys on Android 14+), and Chrome's own switch, which Qafl can open but not read. Then: fill in browsers, logins above the keyboard, copy the one-time code too, offer to save (all on).
+  3. **Look and language:** light, dark or like the phone, as three small pictures; six accents; the language (Android 13+); start with search (off).
+  4. **Vaults and backup:** the vaults with their lock open or closed, open another, create one; an encrypted copy; how to bring a vault here; lock now.
+  5. **About and updates:** the version, check for updates, verify the release, licences.
+- With large text a value stands under its name and the three pictures under each other.
 
 ### 5.8 First run
 The top half is the door with the closed ق and the title; under it one group of three choices:
@@ -179,7 +196,12 @@ Qafl registers an Android `AutofillService`. During setup, a card explains it an
 ### 6.2 What the user sees
 Android lets an autofill service show suggestions, and lets a suggestion open the service's own screen over the app. Qafl uses both:
 - **Suggestion:** the keyboard's inline suggestions (Android 11+) show a chip with the tile and the account ("Lumen Bank · sara.khalid"); older Android shows the same in a dropdown under the field. One tap fills when the vault is unlocked and there is one clear match.
-- **The Qafl sheet** opens over the app whenever more is needed: the vault is locked, there are several accounts, or there is a passkey. It shows the crest and "Sign in to Lumen Bank", a line saying why Qafl trusts this app ("Verified app · lumenbank.example"), then the **best match outlined in accent with a Fill button**, the other accounts, "Use a passkey" when there is one, and at the bottom "Search all items" and the biometric note ("Fingerprint confirms"). Filling asks for the fingerprint when the vault is locked. The user never leaves the app they were in.
+- **The Qafl sheet** opens over the app whenever more is needed: the vault is locked, or there are several accounts. Saving a login and passkeys use the same sheet. From the top:
+  1. **The logo as the lock stands now**, what is asked ("Sign in to Lumen Bank") and who asks: the website, or the app's package name and whether it is linked. When the vault opens, the lock opens in front of you: the two pins rise and the bolt slides out (DESIGN.md §14, the opening in small). A wrong password makes the pins try and fall back.
+  2. **Locked:** the master password and one button. It is "Touch to unlock" while nothing is typed and a fingerprint is set up, and "Unlock" as soon as something is.
+  3. **Open:** the accounts in one group, the best match first with the green **Fill**; a tap anywhere on a row fills. "Search all items" is the group's last line. When nothing is saved for the place, the sheet says so and starts with the search.
+  - An account of another website is asked about in amber, because a look-alike site is what this check is for.
+  - Everything that is asked has a way out in words beside the green button: *Just this time*, *Not now*, *Close*. The user never leaves the app they were in.
 - **The keyboard's list** (Android 11+, or the dropdown on older Android) shows up to five accounts for the app or site. The order: logins whose saved address is exactly this host, then the ones used most recently, then favourites. The last entry always opens Qafl: "Open Qafl" when there are matches, "Other accounts" when the list is cut down to one person (see below), "No saved password for lumenbank.example" when nothing matches. When the vault is locked, the only entry is "Unlock Qafl to fill", and after the fingerprint the clear match is filled with no further tap.
 - **Two-step sign-in:** when the user picks an account on a username page, Qafl remembers that choice for five minutes. On the next page (the password field, or a one-time code field) the list shows only that account, plus "Other accounts". Typing a username by hand does the same for an account with that username. Locking forgets it.
 - **One-time code fields** offer the code of the account just used. On a sign-up form (a new-password field and no current one), the list offers "Strong password", a fresh 20-character password.

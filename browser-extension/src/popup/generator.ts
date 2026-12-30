@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { request, type GeneratorOptions } from '../shared/contract';
-import { copyBadge, el, icon, paneTitle, showCopied, strengthFromBits, strengthLabel, switchRow, type PopupEnv } from './kit';
+import { copyBadge, el, icon, paneTitle, showCopied, STRENGTHS, strengthFromBits, switchRow, type PopupEnv } from './kit';
 
 function tinted(password: string): HTMLElement {
   const out = el('span', 'gen-password-text');
@@ -23,10 +23,6 @@ function tinted(password: string): HTMLElement {
     out.append(el('span', kind, char));
   }
   return out;
-}
-
-function strengthSegments(bits: number): number {
-  return 1 + [36, 52, 72, 95].filter(threshold => bits >= threshold).length;
 }
 
 function updateRangeFill(range: HTMLInputElement, min: number, max: number): void {
@@ -111,17 +107,17 @@ export function renderGenerator(
 
   const bar = el('div', 'strength-bar');
   bar.setAttribute('role', 'meter');
+  bar.setAttribute('aria-label', env.t('genStrength'));
   bar.setAttribute('aria-valuemin', '0');
-  bar.setAttribute('aria-valuemax', '128');
+  bar.setAttribute('aria-valuemax', String(STRENGTHS.length));
 
   const strengthWord = el('span', 'detail-strength gen-strength-word');
-  const bitsLabel = el('span', 'gen-bits tech');
-  const strengthRow = el('div', 'gen-strength', bar, strengthWord, bitsLabel);
+  const strengthRow = el('div', 'gen-strength', bar, strengthWord);
   const outputCard = el('div', 'gen-card', el('div', 'gen-line', output, again), strengthRow);
 
   const regenerate = () => {
     options.length = Math.min(64, Math.max(8, Math.trunc(options.length) || 20));
-    options.words = Math.min(10, Math.max(3, Math.trunc(options.words) || 4));
+    options.words = Math.min(10, Math.max(3, Math.trunc(options.words) || 7));
     const mine = ++sequence;
     env.persistGenerator({ ...options });
     void request('generate', { options: { ...options } })
@@ -129,15 +125,15 @@ export function renderGenerator(
         if (disposed || mine !== sequence) return;
         current = result.password;
         output.replaceChildren(tinted(result.password));
-        const filled = strengthSegments(result.strengthBits);
         const level = strengthFromBits(result.strengthBits);
-        bar.setAttribute('aria-valuenow', String(Math.round(result.strengthBits)));
+        const filled = STRENGTHS.indexOf(level) + 1;
+        const words = env.t(filled > 2 ? 'genFine' : 'genShort');
         bar.dataset.level = level;
-        bar.setAttribute('aria-label', env.t('genStrength', { bits: Math.round(result.strengthBits) }));
-        bar.replaceChildren(...Array.from({ length: 5 }, (_, i) => el('span', i < filled ? 'active' : '')));
+        bar.setAttribute('aria-valuenow', String(filled));
+        bar.setAttribute('aria-valuetext', words);
+        bar.replaceChildren(...STRENGTHS.map((_, i) => el('span', i < filled ? 'active' : '')));
         strengthWord.dataset.level = level;
-        strengthWord.textContent = strengthLabel(level, env.t);
-        bitsLabel.textContent = env.t('genStrength', { bits: Math.round(result.strengthBits) });
+        strengthWord.textContent = words;
       })
       .catch(() => {
         if (!disposed && mine === sequence) env.toast(env.t('generateError'), true);

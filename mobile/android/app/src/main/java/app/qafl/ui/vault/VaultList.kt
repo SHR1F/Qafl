@@ -18,7 +18,6 @@
 package app.qafl.ui.vault
 
 import app.qafl.core.ItemSummary
-import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -90,11 +89,11 @@ data class VaultLayout(
     }
 }
 
-/** One headed group of the full list: a letter for A–Z, a month for the date sorts. */
-data class ListSection(val key: String, val label: String, val items: List<ItemSummary>)
+/** One group of the full list: everything at once by name (no [label]), a month for the date sorts. */
+data class ListSection(val key: String, val label: String?, val items: List<ItemSummary>)
 
 /**
- * The full list in [sort] order, split into headed sections. [byName] must already be in
+ * The full list in [sort] order, in its groups. [byName] must already be in
  * locale-collated title order (the cached vault index); the date sorts reorder it.
  */
 fun sectionedList(
@@ -106,11 +105,8 @@ fun sectionedList(
 ): List<ListSection> {
     if (byName.isEmpty()) return emptyList()
     return when (sort) {
-        // One section per letter even when the collator files a title away from its letter's
-        // run (digits and symbols all land under "#"); items keep their collated order inside.
-        VaultSort.Name -> byName.groupBy { letterKey(it.title) }.map { (key, items) ->
-            ListSection("letter:$key", key, items)
-        }
+        // Every tile already shows its letter, so the names run on in one block.
+        VaultSort.Name -> listOf(ListSection("all", null, byName))
         VaultSort.RecentlyUsed -> {
             val used = byName.filter { it.usedUnix > 0 }.sortedByDescending { it.usedUnix }
             val never = byName.filter { it.usedUnix <= 0 }
@@ -155,22 +151,4 @@ private inline fun <K> groupConsecutive(items: List<ItemSummary>, key: (ItemSumm
     @Suppress("UNCHECKED_CAST")
     if (current.isNotEmpty()) out += (currentKey as K) to current
     return out
-}
-
-/**
- * The letter an item files under: the first letter of its title in upper case, with Latin
- * accents dropped and Arabic hamza and madda forms filed under ا; anything else under "#".
- */
-fun letterKey(title: String): String {
-    val first = title.trimStart().firstOrNull { it.isLetterOrDigit() } ?: return "#"
-    if (!first.isLetter()) return "#"
-    return when (first) {
-        'أ', 'إ', 'آ', 'ٱ' -> "ا"
-        'ة' -> "ه"
-        'ى' -> "ي"
-        else -> {
-            val base = Normalizer.normalize(first.toString(), Normalizer.Form.NFD).firstOrNull() ?: first
-            base.uppercaseChar().toString()
-        }
-    }
 }

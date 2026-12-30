@@ -57,7 +57,6 @@ vi.mock('../src/background/session', () => ({
       return [];
     }
     async saveLogin() {}
-    async showEntry() {}
     async findForSave() {
       return [];
     }

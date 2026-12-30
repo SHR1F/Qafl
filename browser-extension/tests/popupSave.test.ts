@@ -36,7 +36,6 @@ describe('popup: a site with nothing saved, and a new login', () => {
     await vi.waitFor(() => expect(document.querySelector('#popup-detail #save-form')).toBeTruthy());
     const username = document.querySelector<HTMLInputElement>('#save-username')!;
     const password = document.querySelector<HTMLInputElement>('#save-password')!;
-    expect(document.querySelector<HTMLInputElement>('#save-title')?.value).toBe('example.com');
     username.value = 'new@example.com';
     username.dispatchEvent(new Event('input', { bubbles: true }));
     password.value = 'fixture-new-password';
@@ -51,7 +50,6 @@ describe('popup: a site with nothing saved, and a new login', () => {
             username: 'new@example.com',
             password: 'fixture-new-password',
           },
-          title: 'example.com',
         }),
       ]),
     );
