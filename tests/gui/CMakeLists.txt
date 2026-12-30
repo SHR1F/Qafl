@@ -138,5 +138,8 @@ add_unit_test(NAME testqaflwindows SOURCES TestQaflWindows.cpp LIBS ${TEST_LIBRA
 # Qafl: a folder in its own small window.
 add_unit_test(NAME testqaflfolder SOURCES TestQaflFolder.cpp LIBS ${TEST_LIBRARIES})
 
+# Qafl: taking a delete back.
+add_unit_test(NAME testqaflundo SOURCES TestQaflUndo.cpp LIBS ${TEST_LIBRARIES})
+
 # Qafl: design capture tool for the desktop audits. Skips unless QAFL_SCREENS_OUT is set.
 add_unit_test(NAME testqaflscreens SOURCES TestQaflScreens.cpp LIBS ${TEST_LIBRARIES})

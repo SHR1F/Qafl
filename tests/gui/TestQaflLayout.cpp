@@ -51,6 +51,7 @@
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflIsland.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflPalette.h"
@@ -2026,27 +2027,18 @@ private slots:
         database->entryView()->setCurrentEntry(entry);
         database->entryView()->setFocus();
 
-        const auto currentToast = [&] {
-            for (auto* toast : fixture.window->findChildren<QWidget*>("qaflActionToast")) {
-                if (toast->isVisible()) {
-                    return toast;
-                }
-            }
-            return static_cast<QWidget*>(nullptr);
-        };
+        // The logo says it, with "Undo" beside it (TestQaflUndo has the rest).
+        auto* island = fixture.window->findChild<Qafl::Shell::Island*>("qaflIsland");
+        QVERIFY(island);
         database->deleteEntries({entry}, false);
         QVERIFY(entry->isRecycled());
-        QTRY_VERIFY(currentToast());
-        auto* undo = currentToast()->findChild<QPushButton*>("qaflToastUndo");
-        QVERIFY(undo);
-        QCOMPARE(undo->text(), QStringLiteral("Undo"));
-        undo->click();
+        QCOMPARE(island->kind(), Qafl::Shell::Island::Kind::Undo);
+        QCOMPARE(island->actionText(), QStringLiteral("Undo"));
+        QVERIFY(island->handlePress());
         QCOMPARE(entry->group(), original);
-        QVERIFY(!currentToast());
 
         database->entryView()->setFocus();
         database->deleteEntries({entry}, false);
-        QTRY_VERIFY(currentToast());
         QTest::keyClick(database->entryView(), Qt::Key_Z, Qt::ControlModifier);
         QTRY_COMPARE(entry->group(), original);
 

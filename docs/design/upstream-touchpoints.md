@@ -269,7 +269,7 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 | `src/gui/MainWindow.cpp` | `updateTrayIcon` | Keep Lock available for a single open vault in the Qafl tray menu. |
 | `src/gui/MainWindow.cpp` | `keyPressEvent` | Focus the Qafl sidebar with F6 when visible. |
 | `src/gui/MainWindow.cpp` | `ActionCollection::setDefaultShortcut` | Give Close vault Ctrl+F4 and use Ctrl+, and Ctrl+Q for Qafl on Windows. |
-| `src/gui/DatabaseWidget.cpp` | `QaflMotion.h` include and `deleteEntries` | Offer eight-second Undo for entries successfully moved to the recycle bin. Invalidate the undo on vault lock, replacement or close. Permanent deletion still follows the upstream confirmation and reference handling path. |
+| `src/gui/DatabaseWidget.cpp` | `QaflUndo.h` include, `deleteEntries` and `deleteGroup` | Offer ten seconds of Undo (in the logo's strip and with Ctrl+Z) for entries and folders moved to the recycle bin. Locking, replacing, closing or leaving the vault ends it. Permanent deletion still follows the upstream confirmation and reference handling path. |
 | `src/gui/DatabaseWidget.cpp` | `restoreSelectedEntries` | Route Qafl restores to the original surviving folder, with fallback to the vault root. |
 | `src/gui/entry/EditEntryWidget.cpp` | `loadEntry` and tag serialization | Hide Favorites in the Qafl tag editor and its suggestions. Preserve the saved tag on edit. |
 | `src/gui/tag/TagView.cpp` | `QaflLayout.h` include and `contextMenuRequested` | Rename or remove Qafl tags and saved searches. Keep Favorites reserved and check that the vault is still current before applying an edit. |
@@ -320,4 +320,4 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 | `src/gui/tag/TagView.cpp` | Reuse the title "Confirm Remove Tag" | One name for one question. |
 | `src/gui/DatabaseWidget.cpp` | `Qafl::Folder::edit(...)` in `switchToGroupEdit` | A folder is edited in one small window. The classic look keeps `EditGroupWidget`. |
 | `src/gui/MainWindow.cpp` | `Qafl::Tray::makeMenu(this)` in `updateTrayIcon` | Qafl's own tray menu. The classic look keeps upstream's. |
-| `src/CMakeLists.txt`, `tests/gui/CMakeLists.txt` | `gui/styles/qafl/QaflSheet.cpp`, `gui/qafl/windows/*`, `gui/qafl/entry/QaflFolder.cpp`, `gui/qafl/entry/QaflPasskeys.cpp`, `gui/qafl/shell/QaflTray.cpp`; `testqaflwindows`, `testqaflfolder` | Build and test them. `gui/qafl/settings/QaflBrowserHub.cpp` is gone: the browser page of the settings does its work. |
+| `src/CMakeLists.txt`, `tests/gui/CMakeLists.txt` | `gui/styles/qafl/QaflSheet.cpp`, `gui/qafl/windows/*`, `gui/qafl/entry/QaflFolder.cpp`, `gui/qafl/entry/QaflPasskeys.cpp`, `gui/qafl/shell/QaflTray.cpp`, `gui/qafl/shell/QaflUndo.cpp`; `testqaflwindows`, `testqaflfolder`, `testqaflundo` | Build and test them. `gui/qafl/settings/QaflBrowserHub.cpp` is gone: the browser page of the settings does its work. |

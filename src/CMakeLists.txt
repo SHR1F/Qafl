@@ -161,6 +161,7 @@ set(gui_SOURCES
         gui/qafl/quick/QaflQuickParts.cpp # QAFL-HOOK: what the quick access panel is made of
         gui/qafl/shell/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay
         gui/qafl/shell/QaflTray.cpp # QAFL-HOOK: the tray menu
+        gui/qafl/shell/QaflUndo.cpp # QAFL-HOOK: undo after a delete
         gui/qafl/home/QaflNewItem.cpp # QAFL-HOOK: Qafl styling
         gui/qafl/onboarding/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/onboarding/QaflOnboardingWelcome.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state

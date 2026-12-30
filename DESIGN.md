@@ -599,6 +599,9 @@ Every small window and every question has **one shape**: a round sheet over the 
 - **Passkeys** (`Qafl::Passkeys`): one row each, which goes to its item, with a copy to a file at its end, and a row that brings one in.
 - `TestQaflWindows` opens every window and asks every question of the app, checks the shape, and takes the pictures in both languages, every theme and up to 200%.
 
+### 17.4 Taking it back (v2.0)
+Moving items or a folder to Deleted, and leaving an item out of Safety, can be taken back for ten seconds. The strip beside the logo says what happened with **Undo** at its end, and Ctrl+Z does the same wherever the keyboard is, except in a field that has typing of its own to undo. What comes back goes to the folder and place it left and is the chosen one again. One thing at a time; locking, closing or leaving the vault ends it (`src/gui/qafl/shell/QaflUndo.h`). When one message follows another, the strip grows or shrinks to the new words instead of jumping.
+
 ## 18. Identity C: "Mashrabiya + Warm night" (chosen by the owner 2026-12-01)
 
 Goal: Qafl must not look like any other password manager. The identity comes from two things the owner chose:

@@ -3054,16 +3054,6 @@ Save changes?</source>
         <translation>هل تعرض النسخة الأحدث؟</translation>
     </message>
     <message>
-        <source>Disable safe saves?</source>
-        <translation>هل تريد تعطيل الحفظ الآمن؟</translation>
-    </message>
-    <message>
-        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
-Disable safe saves and try again?</source>
-        <translation>لم ينجح الحفظ عدة مرات. قد يكون برنامج مزامنة ممسكًا بالملف.
-هل تجرّب بطريقة أخرى، مباشرة في الملف؟</translation>
-    </message>
-    <message>
         <source>Writing the database failed: %1</source>
         <translation>تعذّر حفظ الخزنة: %1</translation>
     </message>
@@ -3149,10 +3139,6 @@ Disable safe saves and try again?</source>
         <translation>تغيّرت هذه الخزنة في مكانين</translation>
     </message>
     <message>
-        <source>Database file overwritten.</source>
-        <translation>أصبح ملف الخزنة يحمل نسختك.</translation>
-    </message>
-    <message>
         <source>Database file on disk cannot be unlocked with current credentials.&lt;br&gt;Enter new credentials and/or present hardware key to continue.</source>
         <translation>تُفتح الخزنة الموجودة على القرص الآن بكلمة مرور أو مفتاح آخر.&lt;br&gt;أدخله هنا للمتابعة.</translation>
     </message>
@@ -3169,20 +3155,12 @@ Disable safe saves and try again?</source>
         <translation>تراجع</translation>
     </message>
     <message>
-        <source>Moved '%1' to Recycle bin</source>
-        <translation>تم نقل «%1» إلى المحذوفات</translation>
-    </message>
-    <message>
         <source>Retry save</source>
         <translation>إعادة محاولة الحفظ</translation>
     </message>
     <message>
         <source>Save a copy elsewhere…</source>
         <translation>حفظ نسخة في مكان آخر…</translation>
-    </message>
-    <message numerus="yes">
-        <source>Moved %n item(s) to Recycle bin</source>
-        <translation><numerusform>نُقل %n عنصر إلى المحذوفات</numerusform><numerusform>نُقل عنصر واحد إلى المحذوفات</numerusform><numerusform>نُقل عنصران إلى المحذوفات</numerusform><numerusform>نُقلت %n عناصر إلى المحذوفات</numerusform><numerusform>نُقل %n عنصرًا إلى المحذوفات</numerusform><numerusform>نُقل %n عنصر إلى المحذوفات</numerusform></translation>
     </message>
     <message>
         <source>Database file missing</source>
@@ -13212,10 +13190,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>جيد</translation>
     </message>
     <message>
-        <source>Show items</source>
-        <translation>اعرض العناصر</translation>
-    </message>
-    <message>
         <source>Expired</source>
         <translation>منتهية الصلاحية</translation>
     </message>
@@ -21850,6 +21824,32 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Lock all vaults</source>
         <translation>اقفل كل الخزن</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Undo</name>
+    <message>
+        <source>Undo</source>
+        <translation>تراجع</translation>
+    </message>
+    <message>
+        <source>Moved to Deleted</source>
+        <translation>نُقل إلى المحذوفات</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n moved to Deleted</source>
+        <translation>
+            <numerusform>المحذوفات كما هي</numerusform>
+            <numerusform>عنصر في المحذوفات</numerusform>
+            <numerusform>عنصران في المحذوفات</numerusform>
+            <numerusform>‏%n عناصر في المحذوفات</numerusform>
+            <numerusform>‏%n عنصرًا في المحذوفات</numerusform>
+            <numerusform>‏%n عنصر في المحذوفات</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Put back</source>
+        <translation>عاد كما كان</translation>
     </message>
 </context>
 </TS>

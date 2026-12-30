@@ -2857,16 +2857,6 @@ Save changes?</source>
         <translation>Show the newer version?</translation>
     </message>
     <message>
-        <source>Disable safe saves?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
-Disable safe saves and try again?</source>
-        <translation>Saving did not work a few times. A sync program may be holding on to the file.
-Try it another way, straight into the file?</translation>
-    </message>
-    <message>
         <source>Writing the database failed: %1</source>
         <translation>The vault could not be saved: %1</translation>
     </message>
@@ -2972,10 +2962,6 @@ Try it another way, straight into the file?</translation>
         <translation>This vault changed in two places</translation>
     </message>
     <message>
-        <source>Database file overwritten.</source>
-        <translation>The vault file has your version now.</translation>
-    </message>
-    <message>
         <source>Database file on disk cannot be unlocked with current credentials.&lt;br&gt;Enter new credentials and/or present hardware key to continue.</source>
         <translation>The vault on the disk opens with another password or key now.&lt;br&gt;Enter it here to go on.</translation>
     </message>
@@ -3020,13 +3006,6 @@ Try it another way, straight into the file?</translation>
 %2</source>
         <translation>&quot;%1&quot; did not sync:
 %2</translation>
-    </message>
-    <message numerus="yes">
-        <source>Moved %n item(s) to Recycle bin</source>
-        <translation>
-            <numerusform>Moved %n item to Recycle bin</numerusform>
-            <numerusform>Moved %n items to Recycle bin</numerusform>
-        </translation>
     </message>
     <message>
         <source>Nothing left in this list. Safety Check updates after you save.</source>
@@ -11059,10 +11038,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>Checking</translation>
     </message>
     <message>
-        <source>Show items</source>
-        <translation>Show items</translation>
-    </message>
-    <message>
         <source>Untitled</source>
         <translation>Untitled</translation>
     </message>
@@ -11705,6 +11680,16 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>
             <numerusform>They sign you in without a password. One saved here.</numerusform>
             <numerusform>They sign you in without a password. %n saved here.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Undo</name>
+    <message numerus="yes">
+        <source>%n moved to Deleted</source>
+        <translation>
+            <numerusform>One moved to Deleted</numerusform>
+            <numerusform>%n moved to Deleted</numerusform>
         </translation>
     </message>
 </context>
