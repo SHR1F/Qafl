@@ -34,7 +34,7 @@
     <string name="unlock_meta">Updated %1$s · %2$s</string>
     <string name="place_phone">This phone</string>
     <string name="key_file">Key file</string>
-    <string name="error_wrong_password">Wrong password. Check Caps Lock and try again.</string>
+    <string name="error_wrong_password">Wrong password. Check the letters and try again.</string>
     <string name="error_wrong_key">Wrong password or key file. Check both and try again.</string>
     <string name="error_kdf_memory">This vault asks for %1$d MiB of memory to unlock, and this phone allows %2$d MiB. In Qafl desktop, open Vault settings, Encryption, and lower the memory to 64 MiB, then open it here again.</string>
     <string name="error_unsupported">This vault uses an older format (KDBX 3). Open it once in Qafl desktop or KeePassXC and save it to update it to KDBX 4.</string>

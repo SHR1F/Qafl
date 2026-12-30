@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -84,6 +85,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
 import app.qafl.R
 import app.qafl.ui.components.DirectionalIcon
@@ -328,7 +330,12 @@ private fun PasswordField(
                 // It keeps the focus and the keyboard while the key is worked out, so nothing jumps.
                 onValueChange = { if (!state.working) onChange(it) },
                 singleLine = true,
-                textStyle = t.secretDots.copy(color = door.fieldText, textDirection = TextDirection.Ltr),
+                textStyle = t.secretDots.copy(
+                    color = door.fieldText,
+                    textDirection = TextDirection.Ltr,
+                    // A password reads left to right, but starts where the hint stood.
+                    textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left,
+                ),
                 cursorBrush = SolidColor(door.go),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
