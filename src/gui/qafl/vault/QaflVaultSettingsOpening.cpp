@@ -24,8 +24,9 @@
 #include "gui/dbsettings/DatabaseSettingsWidgetDatabaseKey.h"
 #include "gui/dbsettings/DatabaseSettingsWidgetEncryption.h"
 
-#include <QCoreApplication>
 #include <QComboBox>
+#include <QCoreApplication>
+#include <QEvent>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>

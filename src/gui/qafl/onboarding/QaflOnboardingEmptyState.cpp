@@ -51,7 +51,9 @@
 
 #include <QAbstractNativeEventFilter>
 #include <QAction>
+#include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFileInfo>
 #include <QFrame>
 #include <QGridLayout>
@@ -68,6 +70,7 @@
 #include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
 #endif

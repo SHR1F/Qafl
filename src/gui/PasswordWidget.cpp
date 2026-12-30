@@ -30,6 +30,7 @@
 #include <QEvent>
 #include <QLineEdit>
 #include <QRegularExpression>
+#include <QSignalBlocker>
 #include <QTimer>
 #include <QToolTip>
 
