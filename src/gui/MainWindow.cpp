@@ -60,6 +60,7 @@
 #include "gui/qafl/safety/QaflWatchtower.h" // QAFL-HOOK: Watchtower action
 #include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: welcome cards
 #include "gui/qafl/shell/QaflShortcuts.h" // QAFL-HOOK: label window shortcuts for the Ctrl+/ sheet
+#include "gui/qafl/shell/QaflTray.h" // QAFL-HOOK: the tray menu
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme guard
 #include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: cold-start trace scopes
 #include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: sync theme actions on live switch
@@ -1750,39 +1751,28 @@ void MainWindow::updateTrayIcon()
     if (config()->get(Config::GUI_ShowTrayIcon).toBool()) {
         if (!m_trayIcon) {
             m_trayIcon = new QSystemTrayIcon(this);
-            auto* menu = new QMenu(this);
-            menu->setObjectName(QStringLiteral("qaflTrayMenu"));
+            // QAFL-HOOK: Qafl's own tray menu; the classic look keeps this one.
+            auto* menu = Qafl::isActive() ? Qafl::Tray::makeMenu(this) : new QMenu(this);
 
-            auto* actionToggle = new QAction(Qafl::isActive() ? tr("Open Qafl") : tr("Toggle window"), menu);
-            actionToggle->setObjectName(QStringLiteral("qaflTrayToggleAction"));
-            menu->addAction(actionToggle);
-            actionToggle->setIcon(icons()->applicationIcon());
-
-            if (Qafl::isActive()) {
-                connect(menu, &QMenu::aboutToShow, this, [this, actionToggle] {
-                    actionToggle->setText((isVisible() && !isMinimized()) ? tr("Hide Qafl") : tr("Open Qafl"));
-                });
-                menu->addSeparator();
-                menu->addAction(m_ui->actionLockDatabase); // QAFL-HOOK: keep single-vault Lock available in the tray
-            }
-            menu->addAction(m_ui->actionLockAllDatabases);
-
-            if (Qafl::isActive()) {
-                menu->addSeparator();
-            }
+            if (!Qafl::isActive()) {
+                auto* actionToggle = new QAction(tr("Toggle window"), menu);
+                menu->addAction(actionToggle);
+                actionToggle->setIcon(icons()->applicationIcon());
+                connect(actionToggle, SIGNAL(triggered()), SLOT(toggleWindow()));
+                menu->addAction(m_ui->actionLockAllDatabases);
 #ifdef Q_OS_MACOS
-            auto actionQuit = new QAction(tr("Quit Qafl"), menu);
-            connect(actionQuit, SIGNAL(triggered()), SLOT(appExit()));
-            menu->addAction(actionQuit);
+                auto actionQuit = new QAction(tr("Quit Qafl"), menu);
+                connect(actionQuit, SIGNAL(triggered()), SLOT(appExit()));
+                menu->addAction(actionQuit);
 #else
-            menu->addAction(m_ui->actionQuit);
+                menu->addAction(m_ui->actionQuit);
 #endif
+            }
             m_trayIcon->setContextMenu(menu);
 
             connect(m_trayIcon,
                     SIGNAL(activated(QSystemTrayIcon::ActivationReason)),
                     SLOT(trayIconTriggered(QSystemTrayIcon::ActivationReason)));
-            connect(actionToggle, SIGNAL(triggered()), SLOT(toggleWindow()));
         }
 
         bool showUnlocked = m_ui->tabWidget->hasLockableDatabases();

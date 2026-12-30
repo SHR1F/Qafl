@@ -507,7 +507,9 @@ private:
     void check(QWidget* window)
     {
         QVERIFY(Qafl::Sheet::isDressed(window));
-        QVERIFY2(window->screen()->availableGeometry().contains(window->geometry().adjusted(26, 26, -26, -26)), "past the screen");
+        const auto whole = window->geometry().adjusted(26, 26, -26, -26);
+        QVERIFY2(window->screen()->availableGeometry().contains(whole),
+                 qPrintable(QStringLiteral("past the screen: %1 to %2").arg(whole.top()).arg(whole.bottom())));
         for (auto* button : window->findChildren<QPushButton*>()) {
             if (window->property("qaflFillsSheet").toBool()) {
                 break; // the small door has round buttons with a picture only

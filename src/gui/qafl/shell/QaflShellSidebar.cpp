@@ -8,7 +8,6 @@
 #include "gui/qafl/shell/QaflShell_p.h"
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_BROWSER
-#include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #endif
 #include "gui/qafl/entry/QaflQrScanner.h"
@@ -279,47 +278,6 @@ namespace Qafl::Shell
                 }
                 m_contentStack->addWidget(m_listPane);
                 m_contentStack->addWidget(m_safetyPage);
-                m_browserPageHost = new QWidget(m_contentStack);
-                m_browserPageHost->setObjectName(QStringLiteral("qaflBrowserHubHost"));
-                auto* browserHostLayout = new QVBoxLayout(m_browserPageHost);
-                browserHostLayout->setContentsMargins(0, 0, 0, 0);
-                browserHostLayout->setSpacing(0);
-                m_browserPlaceholder = createBrowserPlaceholder(m_browserPageHost, settingsAction);
-                browserHostLayout->addWidget(m_browserPlaceholder, 1);
-                m_contentStack->addWidget(m_browserPageHost);
-#ifdef KPXC_FEATURE_BROWSER
-                BrowserHub::Widget* browserHub = nullptr;
-                {
-                    const Qafl::Trace::Scope browserhubTrace("cold-sidebar-browserhub");
-                    browserHub = new BrowserHub::Widget(database, m_browserPageHost);
-                }
-                setBrowserHubWidget(browserHub);
-                connect(browserHub, &BrowserHub::Widget::entryOpenRequested, this, [this](Entry* entry) {
-                    if (!entry || !entry->group() || !m_database || m_database->isLocked()) {
-                        return;
-                    }
-                    reveal(entry);
-                    auto* view = m_database->entryView();
-                    if (auto* preview = m_database->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"))) {
-                        if (!config()->get(Config::GUI_HidePreviewPanel).toBool()) {
-                            preview->show();
-                        }
-                    }
-                    view->setFocus();
-                });
-                connect(browserHub, &BrowserHub::Widget::browserSettingsRequested, this, [this, settingsAction] {
-                    auto* settings = window()->findChild<ApplicationSettingsWidget*>(QStringLiteral("settingsWidget"));
-                    if (!settings || !settingsAction || !settingsAction->isEnabled()) {
-                        return;
-                    }
-                    if (!settings->isVisible()) {
-                        settingsAction->trigger();
-                    }
-                    if (settings->isVisible()) {
-                        SettingsPages::openSection(settings, QStringLiteral("browser"));
-                    }
-                });
-#endif
                 connect(m_safetyPage, &Watchtower::Widget::entryActivated, this, &Sidebar::openSafetyEntry);
                 connect(m_safetyPage, &Watchtower::Widget::showItemsRequested, this, &Sidebar::openSafetyList);
                 connect(m_safetyPage, &Watchtower::Widget::codeRequested, this, &Sidebar::addCode);
@@ -327,7 +285,7 @@ namespace Qafl::Shell
                 connect(m_safetyPage, &Watchtower::Widget::advancedReportsRequested,
                         database, &DatabaseWidget::switchToDatabaseReports);
                 connect(m_safetyPage, &Watchtower::Widget::backupSettingsRequested,
-                        this, [this, settingsAction] { openBackupSettings(settingsAction); });
+                        this, [this, settingsAction] { openSettings(settingsAction, QStringLiteral("backups")); });
                 connect(m_safetyPage, &Watchtower::Widget::emergencySheetRequested, this, [this] {
                     if (!m_database->isLocked()) {
                         EmergencySheet::showDialog(window(), EmergencySheet::readFacts(m_database->database().data()));
@@ -467,7 +425,9 @@ namespace Qafl::Shell
                 m_tagsSection->installEventFilter(this);
                 connect(&Settings::changes(), &Settings::Changes::themeActiveChanged, this, &Sidebar::mountTagsSection);
             }
-            connect(m_browserBtn, &QToolButton::clicked, this, [this] { showBrowserHub(); });
+            connect(m_browserBtn, &QToolButton::clicked, this, [this, settingsAction] {
+                openSettings(settingsAction, QStringLiteral("browser"));
+            });
             m_settingsBtn->setVisible(settingsAction != nullptr);
             if (settingsAction) {
                 connect(m_settingsBtn, &QToolButton::clicked, settingsAction, &QAction::trigger);
@@ -566,7 +526,7 @@ namespace Qafl::Shell
                 });
                 connect(m_homePage, &Home::Widget::safetyCheckRequested, this, &Sidebar::showSafety);
                 connect(m_homePage, &Home::Widget::backupSettingsRequested,
-                        this, [this, settingsAction] { openBackupSettings(settingsAction); });
+                        this, [this, settingsAction] { openSettings(settingsAction, QStringLiteral("backups")); });
                 connect(m_homePage, &Home::Widget::settingsRequested, this, [settingsAction] {
                     if (settingsAction && settingsAction->isEnabled() && !settingsAction->isChecked()) {
                         settingsAction->trigger();

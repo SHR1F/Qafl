@@ -8,7 +8,6 @@
 #include "gui/qafl/shell/QaflShell_p.h"
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_BROWSER
-#include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #endif
 #include "gui/qafl/entry/QaflQrScanner.h"
@@ -1135,22 +1134,6 @@ namespace Qafl::Shell
                     }
                 }
                 switcher->update();
-            }
-        }
-    }
-
-    void setBrowserHubWidget(DatabaseWidget* database, QWidget* hubWidget)
-    {
-        if (auto* sidebar = sidebarFor(database)) {
-            sidebar->setBrowserHubWidget(hubWidget);
-        }
-    }
-
-    void showBrowserHub(DatabaseWidget* database)
-    {
-        if (isActive()) {
-            if (auto* sidebar = sidebarFor(database)) {
-                sidebar->showBrowserHub();
             }
         }
     }

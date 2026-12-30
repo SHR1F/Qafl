@@ -13,6 +13,7 @@
 
 #include <QApplication>
 #include <QColorDialog>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QFileDialog>
 #include <QFontDialog>
@@ -27,6 +28,7 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -39,6 +41,8 @@ namespace Qafl::Sheet
         constexpr qreal Radius = 20.0;
         constexpr int NarrowRoom = 420; // the sheet itself, as SmallWindow counts it
         constexpr int WideRoom = 760;
+        constexpr int SmallHost = 700; // a window lower than this may be covered whole
+        constexpr int OpeningMs = 250; // until then a sheet still finds its size
         constexpr int Edge = 8; // where the mouse can take a sheet that may be resized
         constexpr auto DressedMark = "qaflDressed";
 
@@ -55,6 +59,24 @@ namespace Qafl::Sheet
         bool fillsSheet(const QWidget* window)
         {
             return window && window->property("qaflFillsSheet").toBool();
+        }
+
+        // The window it belongs to, while that one is on the screen.
+        QWidget* hostOf(const QWidget* window)
+        {
+            auto* host = window->parentWidget() ? window->parentWidget()->window() : nullptr;
+            return host && host->isVisible() && !host->isMinimized() ? host : nullptr;
+        }
+
+        // `level` counts the event loops that ran when the window was made. More of them now means that something
+        // it opened has not returned yet, and that code still uses it.
+        void deleteAtLevel(QDialog* window, int level)
+        {
+            if (QThread::currentThread()->loopLevel() <= level) {
+                window->deleteLater();
+            } else {
+                QTimer::singleShot(50, window, [window, level] { deleteAtLevel(window, level); });
+            }
         }
 
         bool hasSheet(const QWidget* window)
@@ -131,6 +153,12 @@ namespace Qafl::Sheet
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
+                if (m_scroll && watched == m_scroll->widget()) {
+                    if (event->type() == QEvent::LayoutRequest) { // a scroll area keeps this to itself
+                        QTimer::singleShot(0, this, [this] { fit(); });
+                    }
+                    return false;
+                }
                 if (watched != m_window || m_delivering || !m_window->isWindow()
                     || !(m_window->windowFlags() & Qt::FramelessWindowHint)) {
                     return false;
@@ -144,6 +172,7 @@ namespace Qafl::Sheet
                         putInOrder();
                         dim();
                         deliver(event);
+                        m_shown.start();
                         fit();
                         QTimer::singleShot(0, m_window, [this] { Painter::forgetKeys(m_window); });
                         return true;
@@ -283,13 +312,14 @@ namespace Qafl::Sheet
                     m_window->setMinimumSize(0, 0);
                     m_window->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
                 }
-                if (m_window->property("qaflFits").toBool() && !m_scrolls
-                    && layout->totalHeightForWidth(m_width) > screenRoom()) {
+                if (m_window->property("qaflFits").toBool() && !m_scroll
+                    && layout->totalHeightForWidth(m_width) > mostHeight()) {
                     layout = scrollInstead();
                 }
                 const int width = m_resizable && m_placed ? qMax(m_window->width(), m_width) : m_width;
-                const int needed =
-                    layout->hasHeightForWidth() ? layout->totalHeightForWidth(width) : layout->totalSizeHint().height();
+                const int needed = m_scroll                      ? heightWithScroll(layout)
+                                   : layout->hasHeightForWidth() ? layout->totalHeightForWidth(width)
+                                                                 : layout->totalSizeHint().height();
                 const int height = m_resizable ? qMax(m_placed ? m_window->height() : m_height, layout->totalMinimumSize().height())
                                                : needed;
                 if (m_placed && QSize(width, height) == m_window->size()) {
@@ -299,22 +329,61 @@ namespace Qafl::Sheet
                     m_window->resize(width, height);
                     return;
                 }
+                const bool settled = m_placed && m_shown.hasExpired(OpeningMs);
+                if (settled && m_window->pos() != m_put) { // it was dragged there
+                    m_home = m_window->pos();
+                }
                 m_window->resize(width, m_window->height());
                 place(m_window, height);
+                if (settled) {
+                    stayAt(m_home);
+                } else {
+                    m_home = m_window->pos();
+                }
+                m_put = m_window->pos();
                 m_placed = true;
             }
 
-            int screenRoom() const
+            // What opens further down, or a line that something was wrong, must not move what is above it as long
+            // as there is room below. And once it is gone, the sheet stands where it stood.
+            void stayAt(const QPoint& home)
             {
-                const auto* host = m_window->parentWidget();
-                const auto* screen = host ? host->window()->screen() : m_window->screen();
-                return screen ? screen->availableGeometry().height() : QWIDGETSIZE_MAX;
+                const auto* host = hostOf(m_window);
+                const auto* screen = host && host->screen() ? host->screen() : m_window->screen();
+                if (!screen) {
+                    return;
+                }
+                const auto room = screen->availableGeometry();
+                const int bottom = host ? qMin(room.bottom(), host->mapToGlobal(host->rect().bottomLeft()).y()) : room.bottom();
+                QRect frame = m_window->geometry();
+                frame.moveTopLeft(home);
+                if (frame.bottom() > bottom) {
+                    frame.moveBottom(qMin(frame.bottom(), qMax(bottom, m_window->geometry().bottom())));
+                }
+                m_window->move(frame.left(), qMax(room.top(), frame.top()));
             }
 
-            // A small screen at a large scale has no room for the whole sheet: what is inside scrolls then.
+            // Not past the screen, and not past the window it belongs to unless that one is small.
+            int mostHeight() const
+            {
+                const auto* host = hostOf(m_window);
+                const auto* screen = host && host->screen() ? host->screen() : m_window->screen();
+                const int most = screen ? screen->availableGeometry().height() : QWIDGETSIZE_MAX;
+                return host ? qMin(most, qMax(host->height(), Metrics::s(SmallHost))) : most;
+            }
+
+            int heightWithScroll(const QLayout* layout) const
+            {
+                const auto* inside = m_scroll->widget()->layout();
+                const int width = m_scroll->viewport()->width();
+                const int whole = inside->hasHeightForWidth() ? inside->totalHeightForWidth(width) : inside->totalSizeHint().height();
+                return qMin(mostHeight(), layout->totalSizeHint().height() - m_scroll->sizeHint().height() + whole);
+            }
+
+            // Without room for the whole sheet, on a small screen at a large scale or once more of it unfolds,
+            // what is inside scrolls.
             QLayout* scrollInstead()
             {
-                m_scrolls = true;
                 auto* all = m_window->layout();
                 // The line of buttons stays in view below it.
                 auto* last = all->itemAt(all->count() - 1);
@@ -342,6 +411,8 @@ namespace Qafl::Sheet
                 scroll->setMinimumHeight(0);
                 QTimer::singleShot(0, scroll, [scroll] { scroll->verticalScrollBar()->setValue(0); });
                 scroll->show();
+                m_scroll = scroll;
+                inside->installEventFilter(this);
                 return lines;
             }
 
@@ -407,13 +478,16 @@ namespace Qafl::Sheet
             QPointer<QWidget> m_window;
             QLabel* m_title;
             QPointer<QWidget> m_dim;
+            QPointer<QScrollArea> m_scroll;
+            QElapsedTimer m_shown;
+            QPoint m_home; // where it opened, or where it was dragged to
+            QPoint m_put; // where it was put last
             int m_titleHeight = 0;
             int m_width = 0;
             int m_height = 0;
             bool m_ordered = false;
             bool m_placed = false;
             bool m_resizable = false;
-            bool m_scrolls = false;
             bool m_delivering = false;
         };
 
@@ -469,16 +543,6 @@ namespace Qafl::Sheet
         painter.drawRoundedRect(sheet.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
     }
 
-    namespace
-    {
-        // The window it belongs to, while that one is on the screen.
-        QWidget* hostOf(const QWidget* window)
-        {
-            auto* host = window->parentWidget() ? window->parentWidget()->window() : nullptr;
-            return host && host->isVisible() && !host->isMinimized() ? host : nullptr;
-        }
-    } // namespace
-
     QWidget* dimHost(const QWidget* window)
     {
         auto* host = hostOf(window);
@@ -493,7 +557,7 @@ namespace Qafl::Sheet
         // A list gives way before the sheet grows past the window it belongs to, or past the screen. A sheet over
         // a smaller sheet may be larger than that one.
         const bool bounded = host && !hasSheet(host) && !window->property("qaflFits").toBool();
-        const int most = bounded ? host->height() : room.height();
+        const int most = bounded ? qMin(host->height(), room.height()) : room.height();
         if (most > 0 && window->layout()) {
             height = qMin(height, qMax(window->layout()->totalMinimumSize().height(), most - Metrics::s(2 * Metrics::Space4)));
         }
@@ -543,6 +607,19 @@ namespace Qafl::Sheet
     bool isDressed(const QWidget* window)
     {
         return window && window->property(DressedMark).toBool();
+    }
+
+    void deleteAfterUse(QDialog* window)
+    {
+        const int level = QThread::currentThread()->loopLevel();
+        QObject::connect(window, &QDialog::finished, window, [window, level] {
+            for (auto* inner : window->findChildren<QDialog*>()) {
+                if (inner->isVisible() && !inner->close()) {
+                    inner->done(QDialog::Rejected);
+                }
+            }
+            deleteAtLevel(window, level);
+        });
     }
 
     void dressDialogs(std::function<void(QWidget*)> arrange)

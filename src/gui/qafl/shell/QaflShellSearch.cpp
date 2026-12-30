@@ -8,7 +8,6 @@
 #include "gui/qafl/shell/QaflShell_p.h"
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_BROWSER
-#include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #endif
 #include "gui/qafl/entry/QaflQrScanner.h"

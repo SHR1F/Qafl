@@ -1167,17 +1167,6 @@ namespace Qafl::SettingsPages
         controller->setObjectName(QStringLiteral("qaflSettingsController"));
     }
 
-    void openGeneralBackups(ApplicationSettingsWidget* settings)
-    {
-        if (settings) {
-            auto* controller =
-                settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"), Qt::FindDirectChildrenOnly);
-            if (auto* pages = dynamic_cast<SettingsController*>(controller)) {
-                pages->openBackups();
-            }
-        }
-    }
-
     void openSection(ApplicationSettingsWidget* settings, const QString& sectionId)
     {
         if (settings) {

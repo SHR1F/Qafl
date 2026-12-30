@@ -3816,53 +3816,53 @@ Would you like to correct it?</source>
     <message>
         <source>Your KeePassXC version does not support sharing this container type.
 Supported extensions are: %1.</source>
-        <translation>Your Qafl version does not support sharing this container type.
-Supported extensions are: %1.</translation>
+        <translation>This kind of file cannot be shared.
+These can: %1.</translation>
     </message>
     <message>
         <source>%1 is already being exported by this database.</source>
-        <translation>%1 is already being exported by this vault.</translation>
+        <translation>Another folder of this vault already sends to %1. Choose another file.</translation>
     </message>
     <message>
         <source>%1 is already being imported by this database.</source>
-        <translation>%1 is already being imported by this vault.</translation>
+        <translation>Another folder of this vault already receives from %1.</translation>
     </message>
     <message>
         <source>%1 is being imported and exported by different groups in this database.</source>
-        <translation>%1 is being imported and exported by different folders in this vault.</translation>
+        <translation>One folder of this vault sends to %1 and another receives from it.</translation>
     </message>
     <message>
         <source>KeeShare is currently disabled. You can enable import/export in the application settings.</source>
         <comment>KeeShare is a proper noun</comment>
-        <translation type="unfinished"></translation>
+        <translation>Sharing is off now. Turn it on in Settings, Advanced, Shared folders.</translation>
     </message>
     <message>
         <source>Database export is currently disabled by application settings.</source>
-        <translation>Vault export is currently disabled by application settings.</translation>
+        <translation>Sending is off now. Turn it on in Settings, Advanced, Shared folders.</translation>
     </message>
     <message>
         <source>Database import is currently disabled by application settings.</source>
-        <translation>Vault import is currently disabled by application settings.</translation>
+        <translation>Receiving is off now. Turn it on in Settings, Advanced, Shared folders.</translation>
     </message>
     <message>
         <source>KeeShare container</source>
-        <translation type="unfinished"></translation>
+        <translation>Shared file</translation>
     </message>
     <message>
         <source>KeeShare signed container</source>
-        <translation type="unfinished"></translation>
+        <translation>Signed shared file</translation>
     </message>
     <message>
         <source>Select import source</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose the file to receive from</translation>
     </message>
     <message>
         <source>Select export target</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose the file to send to</translation>
     </message>
     <message>
         <source>Select import/export file</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose the shared file</translation>
     </message>
     <message>
         <source>Maintain group structure with shared database</source>
@@ -11433,24 +11433,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
 </context>
 <context>
-    <name>Qafl::BrowserHub::Widget</name>
-    <message numerus="yes">
-        <source>%n browser connection(s) paired with this vault.</source>
-        <translation>
-            <numerusform>%n browser connection paired with this vault.</numerusform>
-            <numerusform>%n browser connections paired with this vault.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>One-time code from a QR code</source>
-        <translation>One-time code from a QR code</translation>
-    </message>
-    <message>
-        <source>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</source>
-        <translation>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</translation>
-    </message>
-</context>
-<context>
     <name>Qafl::Edit::Card</name>
     <message>
         <source>Save (%1)</source>
@@ -11570,6 +11552,13 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n days before</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n saved. Copy one to a file, or bring one in.</source>
+        <translation>
+            <numerusform>One saved. Copy it to a file, or bring one in.</numerusform>
+            <numerusform>%n saved. Copy one to a file, or bring one in.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>QaflEnrollTotp</name>
@@ -11604,14 +11593,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 </context>
 <context>
     <name>Qafl::EnrollTotp::Dialog</name>
-    <message>
-        <source>(has a one-time code)</source>
-        <translation>(has a one-time code)</translation>
-    </message>
-    <message>
-        <source>Can&apos;t save this one-time code setup.</source>
-        <translation>Can&apos;t save this one-time code setup.</translation>
-    </message>
 </context>
 <context>
     <name>Qafl::QrScanner</name>
@@ -11714,6 +11695,16 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>
             <numerusform>%n deleted</numerusform>
             <numerusform>%n deleted</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Passkeys</name>
+    <message numerus="yes">
+        <source>They sign you in without a password. %n saved here.</source>
+        <translation>
+            <numerusform>They sign you in without a password. One saved here.</numerusform>
+            <numerusform>They sign you in without a password. %n saved here.</numerusform>
         </translation>
     </message>
 </context>

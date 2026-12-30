@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-
 #ifndef QAFL_SHELL_P_H
 #define QAFL_SHELL_P_H
 
@@ -13,7 +12,6 @@
 #ifdef KPXC_FEATURE_BROWSER
 #include "browser/BrowserService.h"
 #include "browser/BrowserSettings.h"
-#include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #endif
 #include "gui/qafl/entry/QaflQrScanner.h"
@@ -1392,14 +1390,6 @@ namespace Qafl::Shell
 
             void rebuildPinnedSearches();
 
-            QWidget* createBrowserPlaceholder(QWidget* parent, QAction* settingsAction);
-
-            void setBrowserHubWidget(QWidget* hubWidget);
-
-            bool isBrowserHubVisible() const;
-
-            void showBrowserHub();
-
             void setRailCollapsed(bool collapsed);
             void applyResponsiveCollapse();
 
@@ -1431,7 +1421,6 @@ namespace Qafl::Shell
 
             void bindSafetyAnalysis();
 
-
             void onDatabaseUnlocked();
 
             void setSafetyAttention(int count);
@@ -1440,7 +1429,7 @@ namespace Qafl::Shell
 
             void dismissSafetyReturn();
 
-            void openBackupSettings(QAction* settingsAction);
+            void openSettings(QAction* settingsAction, const QString& section);
 
             void showVault();
             // True only while showVault() fills the list: its first item must not open by itself then.
@@ -1522,9 +1511,6 @@ namespace Qafl::Shell
             Home::Widget* m_homePage = nullptr;
             Watchtower::Widget* m_safetyPage = nullptr;
             Codes::Page* m_codesPage = nullptr; // made when it is first opened
-            QWidget* m_browserPageHost = nullptr;
-            QWidget* m_browserPlaceholder = nullptr;
-            QPointer<QWidget> m_browserHubWidget;
             QPointer<Watchtower::Analysis> m_safetyAnalysis;
             QWidget* m_returnBar = nullptr;
             QLabel* m_returnContext = nullptr;

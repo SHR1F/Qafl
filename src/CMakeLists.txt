@@ -160,6 +160,7 @@ set(gui_SOURCES
         gui/qafl/quick/QaflQuickAccess.cpp # QAFL-HOOK: Ctrl+Shift+Space quick access panel
         gui/qafl/quick/QaflQuickParts.cpp # QAFL-HOOK: what the quick access panel is made of
         gui/qafl/shell/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay
+        gui/qafl/shell/QaflTray.cpp # QAFL-HOOK: the tray menu
         gui/qafl/home/QaflNewItem.cpp # QAFL-HOOK: Qafl styling
         gui/qafl/onboarding/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/onboarding/QaflOnboardingWelcome.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
@@ -168,6 +169,7 @@ set(gui_SOURCES
         gui/qafl/onboarding/QaflOnboardingEmptyState.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/vault/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups
         gui/qafl/entry/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet
+        gui/qafl/entry/QaflFolder.cpp # QAFL-HOOK: a folder in one small window
         gui/qafl/safety/QaflWatchtower.cpp # QAFL-HOOK: Qafl Watchtower page
         gui/qafl/safety/QaflWatchtowerAnalysis.cpp # QAFL-HOOK: Qafl Watchtower analysis
         gui/qafl/safety/QaflSafetyLeaks.cpp # QAFL-HOOK: the leak check of the Safety page
@@ -401,7 +403,7 @@ if(KPXC_FEATURE_BROWSER)
     set(browser_LIB browser)
     list(APPEND gui_SOURCES
             gui/qafl/entry/QaflEnrollTotp.cpp # QAFL-HOOK: browser TOTP enrollment dialog
-            gui/qafl/settings/QaflBrowserHub.cpp # QAFL-HOOK: Browser & passkeys hub
+            gui/qafl/entry/QaflPasskeys.cpp # QAFL-HOOK: the passkeys of the open vault
             gui/dbsettings/DatabaseSettingsWidgetBrowser.cpp
             gui/entry/EntryURLModel.cpp
             gui/reports/ReportsPageBrowserStatistics.cpp

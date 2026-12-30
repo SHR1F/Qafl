@@ -59,6 +59,7 @@
 #include "gui/styles/qafl/QaflMotion.h" // QAFL-HOOK: recycle undo toast
 #include "gui/qafl/home/QaflNewItem.h" // QAFL-HOOK: New item template
 #include "gui/qafl/entry/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
+#include "gui/qafl/entry/QaflFolder.h" // QAFL-HOOK: a folder is edited in a small window
 #include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: card list empty state
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
 #include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: search/unlock trace scopes
@@ -1605,6 +1606,15 @@ void DatabaseWidget::switchToEntryEdit(Entry* entry, bool create)
 void DatabaseWidget::switchToGroupEdit(Group* group, bool create)
 {
     if (!create && Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before editing a folder
+    if (Qafl::isActive()) { // QAFL-HOOK: a folder is edited in a small window over the vault
+        Qafl::Folder::edit(this, group, create ? m_newParent.data() : group->parentGroup(), create,
+                           [self = QPointer<DatabaseWidget>(this), create](bool accepted) {
+                               if (self && create) {
+                                   self->switchToMainView(accepted);
+                               }
+                           });
+        return;
+    }
     auto* editor = editGroupWidget();
     editor->loadGroup(group, create, m_db);
     setCurrentWidget(editor);

@@ -143,6 +143,7 @@ namespace Qafl::Layout
                 setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
                 setColor(viewport(), &Tokens::bgSurface, {QPalette::Base, QPalette::Window});
 
+                // One column in the middle, no wider than it reads well.
                 auto* body = new QWidget;
                 auto* sides = new QHBoxLayout(body);
                 sides->setContentsMargins(Metrics::margins(22, 22));

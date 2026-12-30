@@ -8,6 +8,7 @@
 
 #include <functional>
 
+class QDialog;
 class QPainterPath;
 class QWidget;
 
@@ -33,6 +34,9 @@ namespace Qafl::Sheet
     // The outline to fill for something that covers the sheet to its edges ("qaflFillsSheet"), in its own
     // coordinates. Everywhere else it is simply the rectangle of `part`.
     QPainterPath shapeInside(const QWidget* part);
+    // Instead of Qt::WA_DeleteOnClose, for a window that can ask something or pick a file: a vault that locks
+    // closes it, and what it had open, but it is only deleted when none of that is still on its way back to it.
+    void deleteAfterUse(QDialog* window);
     // Dresses every dialog of the app from now on. `arrange` puts the content of a window in order, once,
     // before it is seen.
     void dressDialogs(std::function<void(QWidget*)> arrange);

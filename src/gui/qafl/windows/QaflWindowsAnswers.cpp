@@ -36,6 +36,9 @@ namespace Qafl::Windows
         const std::vector<Answers>& answers()
         {
             using B = MessageBox;
+            // Where the question is asked, its title in the code, and the words for its buttons. After those comes
+            // the safe answer where that is not the first, then the one that loses something.
+            // A question that is not here keeps the words it came with.
             static const std::vector<Answers> all{
                 {"BrowserService",
                  "KeePassXC - Create a new group",

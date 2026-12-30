@@ -47,6 +47,7 @@
 #include "gui/dbsettings/DatabaseSettingsWidgetEncryption.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLinks.h"
+#include "gui/qafl/shell/QaflTray.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
@@ -1375,17 +1376,36 @@ private slots:
         QVERIFY(quitAct);
         QCOMPARE(quitAct->text(), QStringLiteral("Quit Qafl"));
 
-        if (auto* trayMenu = window.findChild<QMenu*>("qaflTrayMenu")) {
-            auto* toggleAct = trayMenu->findChild<QAction*>("qaflTrayToggleAction");
-            QVERIFY(toggleAct);
-            emit trayMenu->aboutToShow();
-            QCOMPARE(toggleAct->text(), QStringLiteral("Open Qafl"));
-            window.show();
-            QCoreApplication::processEvents();
-            emit trayMenu->aboutToShow();
-            QCOMPARE(toggleAct->text(), QStringLiteral("Hide Qafl"));
-            window.hide();
+        // The menu next to the clock: open, search, a new password, lock and quit.
+        auto* tray = window.findChild<QMenu*>("qaflTrayMenu");
+        if (!tray) {
+            tray = Qafl::Tray::makeMenu(&window);
         }
+        const auto named = [tray](const char* name) { return tray->findChild<QAction*>(QLatin1String(name)); };
+        QStringList shown;
+        for (const auto* action : tray->actions()) {
+            shown.append(action->isSeparator() ? QStringLiteral("-") : action->text().section(QLatin1Char('\t'), 0, 0));
+        }
+        QCOMPARE(shown,
+                 QStringList({"Open Qafl", "Quick Access", "Make a password", "-", "Lock now", "Quit Qafl"}));
+        QVERIFY(!named("qaflTrayLock")->isEnabled());
+
+        config()->set(Config::QuickAccess_Enabled, false);
+        emit tray->aboutToShow();
+        QVERIFY(!named("qaflTrayQuickAccess")->isVisible());
+        config()->set(Config::QuickAccess_Enabled, true);
+        config()->set(Config::QuickAccess_Shortcut, QStringLiteral("Ctrl+Shift+Space"));
+        emit tray->aboutToShow();
+        QVERIFY(named("qaflTrayQuickAccess")->isVisible());
+        QCOMPARE(named("qaflTrayQuickAccess")->text(), QStringLiteral("Quick Access\tCtrl+Shift+Space"));
+
+        named("qaflTrayPassword")->trigger();
+        QVERIFY(window.isVisible());
+        QVERIFY(window.findChild<QAction*>("actionPasswordGenerator")->isChecked());
+        window.hide();
+        named("qaflTrayOpen")->trigger();
+        QVERIFY(window.isVisible());
+        window.hide();
     }
 
     // Every row title was as bold as its section heading, so a page had no hierarchy

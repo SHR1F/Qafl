@@ -4054,53 +4054,53 @@ Would you like to correct it?</source>
     <message>
         <source>Your KeePassXC version does not support sharing this container type.
 Supported extensions are: %1.</source>
-        <translation>لا يدعم إصدار قفل هذا مشاركة هذا النوع من الحاويات.
-الامتدادات المدعومة: %1.</translation>
+        <translation>لا يمكن مشاركة هذا النوع من الملفات.
+الأنواع الممكنة: ⁦%1⁩.</translation>
     </message>
     <message>
         <source>%1 is already being exported by this database.</source>
-        <translation>يتم بالفعل تصدير %1 بواسطة الخزنة هذه.</translation>
+        <translation>مجلد آخر في هذه الخزنة يرسل إلى ⁦%1⁩ بالفعل. اختر ملفًا آخر.</translation>
     </message>
     <message>
         <source>%1 is already being imported by this database.</source>
-        <translation>يتم بالفعل استيراد %1 بواسطة الخزنة هذه.</translation>
+        <translation>مجلد آخر في هذه الخزنة يستقبل من ⁦%1⁩ بالفعل.</translation>
     </message>
     <message>
         <source>%1 is being imported and exported by different groups in this database.</source>
-        <translation>تستورد مجلدات مختلفة في هذه الخزنة %1 وتصدّره.</translation>
+        <translation>مجلد في هذه الخزنة يرسل إلى ⁦%1⁩ ومجلد آخر يستقبل منه.</translation>
     </message>
     <message>
         <source>KeeShare is currently disabled. You can enable import/export in the application settings.</source>
         <comment>KeeShare is a proper noun</comment>
-        <translation>‏KeeShare معطل حاليا. يمكنك تفعيل الاستيراد/التصدير في إعدادات التطبيق.</translation>
+        <translation>المشاركة متوقفة الآن. شغّلها من الإعدادات، ثم متقدم، ثم المجلدات المشتركة.</translation>
     </message>
     <message>
         <source>Database export is currently disabled by application settings.</source>
-        <translation>تصدير الخزنة حاليًا مٌعطل من خلال إعدادات التطبيق.</translation>
+        <translation>الإرسال متوقف الآن. شغّله من الإعدادات، ثم متقدم، ثم المجلدات المشتركة.</translation>
     </message>
     <message>
         <source>Database import is currently disabled by application settings.</source>
-        <translation>استيراد الخزنة حاليًا مٌعطل من خلال إعدادات التطبيق.</translation>
+        <translation>الاستقبال متوقف الآن. شغّله من الإعدادات، ثم متقدم، ثم المجلدات المشتركة.</translation>
     </message>
     <message>
         <source>KeeShare container</source>
-        <translation>حاوية KeeShare</translation>
+        <translation>ملف مشترك</translation>
     </message>
     <message>
         <source>KeeShare signed container</source>
-        <translation>حاوية KeeShare موقعة</translation>
+        <translation>ملف مشترك موقّع</translation>
     </message>
     <message>
         <source>Select import source</source>
-        <translation>حدد مصدر الاستيراد</translation>
+        <translation>اختر الملف الذي تستقبل منه</translation>
     </message>
     <message>
         <source>Select export target</source>
-        <translation>حدد هدف التصدير</translation>
+        <translation>اختر الملف الذي ترسل إليه</translation>
     </message>
     <message>
         <source>Select import/export file</source>
-        <translation>حدد ملف الاستيراد/التصدير</translation>
+        <translation>اختر الملف المشترك</translation>
     </message>
     <message>
         <source>Maintain group structure with shared database</source>
@@ -7407,14 +7407,6 @@ Are you sure you want to continue with this file?</source>
     <message>
         <source>Review update</source>
         <translation>مراجعة التحديث</translation>
-    </message>
-    <message>
-        <source>Open Qafl</source>
-        <translation>فتح قفل</translation>
-    </message>
-    <message>
-        <source>Hide Qafl</source>
-        <translation>إخفاء قفل</translation>
     </message>
     <message>
         <source>Qafl is still running in the background</source>
@@ -12263,7 +12255,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Lock all vaults</source>
-        <translation>قفل كل الخزنات</translation>
+        <translation>قفل كل الخزن</translation>
     </message>
     <message>
         <source>Keep window on top</source>
@@ -12518,7 +12510,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Recent vaults</source>
-        <translation>الخزنات الأخيرة</translation>
+        <translation>الخزن الأخيرة</translation>
     </message>
     <message>
         <source>More import options…</source>
@@ -13013,10 +13005,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ورقة الطوارئ…</translation>
     </message>
     <message>
-        <source>A one-page summary of where your vault and its backups are, and what to do if your computer is lost. It contains no passwords.</source>
-        <translation>ملخص من صفحة واحدة يوضح مكان خزنتك ونسخها الاحتياطية، وما يجب فعله إذا فُقد حاسوبك. لا تحتوي على أي كلمات مرور.</translation>
-    </message>
-    <message>
         <source>Save as PDF…</source>
         <translation>حفظ بصيغة PDF…</translation>
     </message>
@@ -13039,14 +13027,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Vault</source>
         <translation>خزنة</translation>
-    </message>
-    <message>
-        <source>Saved to %1</source>
-        <translation>تم الحفظ في %1</translation>
-    </message>
-    <message>
-        <source>The sheet could not be saved. Check that the folder can be written to and try again.</source>
-        <translation>تعذّر حفظ الورقة. تأكد من إمكانية الكتابة في المجلد ثم حاول مرة أخرى.</translation>
     </message>
     <message>
         <source>The file could not be written.</source>
@@ -13091,10 +13071,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Backup copies are saved next to your vault, named with the pattern %1.</source>
         <translation>تُحفظ النسخ الاحتياطية بجوار خزنتك، وتُسمّى وفق النمط %1.</translation>
-    </message>
-    <message>
-        <source>Automatic backups are off. Turn them on in Settings → General.</source>
-        <translation>النسخ الاحتياطي التلقائي متوقف. فعّله من الإعدادات ← العام.</translation>
     </message>
     <message>
         <source>Other copies I keep (USB stick, cloud folder…):</source>
@@ -13151,10 +13127,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Keep this sheet somewhere safe. It contains no passwords.</source>
         <translation>احتفظ بهذه الورقة في مكان آمن. لا تحتوي على أي كلمات مرور.</translation>
-    </message>
-    <message>
-        <source>Automatic backups are off. Turn them on in Settings, under Backups &amp; sync.</source>
-        <translation>النسخ الاحتياطي التلقائي متوقف. شغّله من الإعدادات، في قسم النسخ الاحتياطي والمزامنة.</translation>
     </message>
     <message>
         <source>Automatic backups are off. Turn them on in Settings, under Backup.</source>
@@ -13867,7 +13839,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Vaults</source>
-        <translation>الخزنات</translation>
+        <translation>الخزن</translation>
     </message>
     <message>
         <source>Switch vault (%1)</source>
@@ -13998,10 +13970,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>كلمة مرور ضعيفة</translation>
     </message>
     <message>
-        <source>Power tools</source>
-        <translation>أدوات متقدمة</translation>
-    </message>
-    <message>
         <source>Focus mode</source>
         <translation>وضع التركيز</translation>
     </message>
@@ -14030,10 +13998,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>iCloud Drive</translation>
     </message>
     <message>
-        <source>Browser &amp; passkeys</source>
-        <translation>المتصفح ومفاتيح المرور</translation>
-    </message>
-    <message>
         <source>Pinned searches</source>
         <translation>عمليات البحث المثبّتة</translation>
     </message>
@@ -14052,14 +14016,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Unpin search</source>
         <translation>إلغاء تثبيت البحث</translation>
-    </message>
-    <message>
-        <source>Connect your browser extension to autofill logins, verification codes, and passkeys from this vault.</source>
-        <translation>اربط إضافة المتصفح للتعبئة التلقائية لبيانات الدخول ورموز التحقق ومفاتيح المرور من هذه الخزنة.</translation>
-    </message>
-    <message>
-        <source>Open browser settings…</source>
-        <translation>فتح إعدادات المتصفح…</translation>
     </message>
     <message>
         <source>Sync now</source>
@@ -14463,7 +14419,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Recent vaults</source>
-        <translation>الخزنات الأخيرة</translation>
+        <translation>الخزن الأخيرة</translation>
     </message>
     <message>
         <source>&amp;Item</source>
@@ -14527,7 +14483,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Lock &amp;all vaults</source>
-        <translation>إقفال &amp;كل الخزنات</translation>
+        <translation>إقفال &amp;كل الخزن</translation>
     </message>
     <message>
         <source>&amp;New item…</source>
@@ -14975,10 +14931,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>شعارات المواقع</translation>
     </message>
     <message>
-        <source>Browser &amp; passkeys</source>
-        <translation>المتصفح ومفاتيح المرور</translation>
-    </message>
-    <message>
         <source>Automatic backups</source>
         <translation>النسخ الاحتياطي التلقائي</translation>
     </message>
@@ -15125,10 +15077,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>No matching settings</source>
         <translation>لا توجد إعدادات مطابقة</translation>
-    </message>
-    <message>
-        <source>Storage mode</source>
-        <translation>وضع التخزين</translation>
     </message>
     <message>
         <source>Cloud + Local</source>
@@ -15424,7 +15372,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Recent vaults</source>
-        <translation>الخزنات الأخيرة</translation>
+        <translation>الخزن الأخيرة</translation>
     </message>
     <message>
         <source>Run only one copy of Qafl</source>
@@ -15589,10 +15537,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Keys for servers, from items in your vault.</source>
         <translation>مفاتيح للخوادم من عناصر خزنتك.</translation>
-    </message>
-    <message>
-        <source>Share a folder with someone through a file.</source>
-        <translation>شارك مجلدًا مع شخص عن طريق ملف.</translation>
     </message>
     <message>
         <source>Lets other Linux apps ask Qafl for passwords.</source>
@@ -17063,6 +17007,37 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Press the keys</source>
         <translation>اضغط المفاتيح</translation>
+    </message>
+    <message>
+        <source>Get the extension</source>
+        <translation>تنزيل إضافة المتصفح</translation>
+    </message>
+    <message>
+        <source>For Chrome, Edge and Brave. Download it from the page of the latest release.</source>
+        <translation>لمتصفحات Chrome وEdge وBrave. نزّلها من صفحة أحدث إصدار.</translation>
+    </message>
+    <message>
+        <source>Passkeys</source>
+        <translation>مفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>Open a vault to see its passkeys.</source>
+        <translation>افتح خزنة لترى مفاتيح المرور فيها.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n saved. Copy one to a file, or bring one in.</source>
+        <translation>
+            <numerusform>لا يوجد أي مفتاح بعد.</numerusform>
+            <numerusform>مفتاح واحد محفوظ. انسخه إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+            <numerusform>مفتاحان محفوظان. انسخ أحدهما إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+            <numerusform>%n مفاتيح محفوظة. انسخ أحدها إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+            <numerusform>%n مفتاحًا محفوظًا. انسخ أحدها إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+            <numerusform>%n مفتاح محفوظ. انسخ أحدها إلى ملف، أو أحضر مفتاحًا آخر.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>None yet. When a website offers one, Qafl can keep it for you.</source>
+        <translation>لا توجد بعد. عندما يعرض عليك موقع مفتاح مرور، يستطيع قفل حفظه لك.</translation>
     </message>
 </context>
 <context>
@@ -19246,14 +19221,6 @@ The file at %1 stays until you delete it yourself.</source>
 <context>
     <name>Qafl::EnrollTotp::Dialog</name>
     <message>
-        <source>Save one-time code</source>
-        <translation>حفظ الرمز لمرة واحدة</translation>
-    </message>
-    <message>
-        <source>Save one-time code to your vault</source>
-        <translation>حفظ الرمز لمرة واحدة في الخزنة</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>إلغاء</translation>
     </message>
@@ -19262,92 +19229,12 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>متابعة</translation>
     </message>
     <message>
-        <source>Live verification code preview</source>
-        <translation>معاينة مباشرة لرمز التحقق</translation>
-    </message>
-    <message>
         <source>Unlock a vault before saving a one-time code.</source>
         <translation>افتح خزنة أولًا قبل حفظ رمز لمرة واحدة.</translation>
     </message>
     <message>
-        <source>Create a new login item for this account</source>
-        <translation>إنشاء عنصر تسجيل دخول جديد لهذا الحساب</translation>
-    </message>
-    <message>
-        <source>This login already has a one-time code saved. Continuing will replace the existing secret.</source>
-        <translation>يحتوي تسجيل الدخول هذا بالفعل على رمز لمرة واحدة محفوظ. ستؤدي المتابعة إلى استبدال السر الحالي.</translation>
-    </message>
-    <message>
-        <source>(has 2FA)</source>
-        <translation>(لديه مصادقة ثنائية)</translation>
-    </message>
-    <message>
-        <source>Account: %1 (%2)</source>
-        <translation>الحساب: %1 (%2)</translation>
-    </message>
-    <message>
-        <source>Account: %1</source>
-        <translation>الحساب: %1</translation>
-    </message>
-    <message>
-        <source>Site: %1</source>
-        <translation>الموقع: %1</translation>
-    </message>
-    <message>
-        <source>Cannot save this 2FA setup code.</source>
-        <translation>يتعذّر حفظ رمز إعداد المصادقة الثنائية هذا.</translation>
-    </message>
-    <message>
-        <source>Matched login item: %1</source>
-        <translation>عنصر تسجيل الدخول المطابق: %1</translation>
-    </message>
-    <message>
-        <source>Choose which login item should store this one-time code, or create a new item.</source>
-        <translation>اختر عنصر تسجيل الدخول الذي سيُحفظ فيه الرمز لمرة واحدة، أو أنشئ عنصرًا جديدًا.</translation>
-    </message>
-    <message>
         <source>selected item</source>
         <translation>العنصر المحدد</translation>
-    </message>
-    <message>
-        <source>Replace existing one-time code on &quot;%1&quot;?</source>
-        <translation>هل تريد استبدال الرمز لمرة واحدة الحالي في &quot;%1&quot;؟</translation>
-    </message>
-    <message>
-        <source>Continue anyway</source>
-        <translation>المتابعة على أي حال</translation>
-    </message>
-    <message>
-        <source>Confirm the live code below to save it into a new login item &quot;%1&quot;.</source>
-        <translation>أكّد الرمز المباشر أدناه لحفظه في عنصر تسجيل دخول جديد باسم &quot;%1&quot;.</translation>
-    </message>
-    <message>
-        <source>Confirm the live code below to save it to &quot;%1&quot;.</source>
-        <translation>أكّد الرمز المباشر أدناه لحفظه في &quot;%1&quot;.</translation>
-    </message>
-    <message>
-        <source>One-time code saved.</source>
-        <translation>تم حفظ الرمز لمرة واحدة.</translation>
-    </message>
-    <message>
-        <source>Refreshes in %1 s</source>
-        <translation>يتجدد خلال %1 ث</translation>
-    </message>
-    <message>
-        <source>Site address does not match this QR code.</source>
-        <translation>عنوان الموقع لا يطابق رمز QR هذا.</translation>
-    </message>
-    <message>
-        <source>Warning: This page (%1) does not match the issuer inside the QR code (%2). This can happen on lookalike or phishing sites. Verify the address carefully before continuing.</source>
-        <translation>تحذير: هذه الصفحة (%1) لا تطابق الجهة المُصدرة داخل رمز QR (%2). قد يحدث ذلك في المواقع المقلّدة أو التصيّد الاحتيالي. تحقق من العنوان بعناية قبل المتابعة.</translation>
-    </message>
-    <message>
-        <source>(has a one-time code)</source>
-        <translation>(له رمز لمرة واحدة)</translation>
-    </message>
-    <message>
-        <source>Can&apos;t save this one-time code setup.</source>
-        <translation>تعذّر حفظ إعداد الرمز لمرة واحدة هذا.</translation>
     </message>
     <message>
         <source>Items</source>
@@ -19455,249 +19342,6 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Chinese (Traditional)</source>
         <translation>الصينية (التقليدية)</translation>
-    </message>
-</context>
-<context>
-    <name>Qafl::BrowserHub::Widget</name>
-    <message>
-        <source>Browser and passkeys</source>
-        <translation>المتصفح ومفاتيح المرور</translation>
-    </message>
-    <message>
-        <source>Connect your browser extension over an encrypted local channel to fill logins, one-time codes, and passkeys.</source>
-        <translation>اربط إضافة المتصفح عبر قناة محلية مشفّرة لتعبئة بيانات الدخول والرموز لمرة واحدة ومفاتيح المرور.</translation>
-    </message>
-    <message>
-        <source>Browser integration</source>
-        <translation>تكامل المتصفح</translation>
-    </message>
-    <message>
-        <source>Enable</source>
-        <translation>تفعيل</translation>
-    </message>
-    <message>
-        <source>Enable browser integration</source>
-        <translation>تفعيل تكامل المتصفح</translation>
-    </message>
-    <message>
-        <source>Chrome / Brave / Vivaldi</source>
-        <translation>Chrome / Brave / Vivaldi</translation>
-    </message>
-    <message>
-        <source>Microsoft Edge</source>
-        <translation>Microsoft Edge</translation>
-    </message>
-    <message>
-        <source>Firefox / Tor</source>
-        <translation>Firefox / Tor</translation>
-    </message>
-    <message>
-        <source>Chromium</source>
-        <translation>Chromium</translation>
-    </message>
-    <message>
-        <source>Chrome</source>
-        <translation>Chrome</translation>
-    </message>
-    <message>
-        <source>Edge</source>
-        <translation>Edge</translation>
-    </message>
-    <message>
-        <source>Firefox</source>
-        <translation>Firefox</translation>
-    </message>
-    <message>
-        <source>Brave</source>
-        <translation>Brave</translation>
-    </message>
-    <message>
-        <source>Vivaldi</source>
-        <translation>Vivaldi</translation>
-    </message>
-    <message>
-        <source>Browser settings…</source>
-        <translation>إعدادات المتصفح…</translation>
-    </message>
-    <message>
-        <source>2FA QR code setup</source>
-        <translation>إعداد رمز QR للمصادقة الثنائية</translation>
-    </message>
-    <message>
-        <source>Enroll a time-based 2FA authenticator code directly from any QR code on your screen, clipboard, or image file — completely offline.</source>
-        <translation>أضف رمز مصادقة ثنائية مؤقتًا مباشرةً من أي رمز QR على شاشتك أو في الحافظة أو من ملف صورة — بالكامل دون اتصال بالإنترنت.</translation>
-    </message>
-    <message>
-        <source>Scan QR from screen</source>
-        <translation>مسح رمز QR من الشاشة</translation>
-    </message>
-    <message>
-        <source>Read QR from clipboard</source>
-        <translation>قراءة رمز QR من الحافظة</translation>
-    </message>
-    <message>
-        <source>Import QR image…</source>
-        <translation>استيراد صورة رمز QR…</translation>
-    </message>
-    <message>
-        <source>Paste otpauth:// link or Base32 setup key…</source>
-        <translation>الصق رابط otpauth:// أو مفتاح إعداد Base32…</translation>
-    </message>
-    <message>
-        <source>Set up code</source>
-        <translation>إعداد الرمز</translation>
-    </message>
-    <message>
-        <source>Fill logins and usernames on matching websites</source>
-        <translation>تعبئة بيانات الدخول وأسماء المستخدمين في المواقع المطابقة</translation>
-    </message>
-    <message>
-        <source>Fill one-time codes</source>
-        <translation>تعبئة الرموز لمرة واحدة</translation>
-    </message>
-    <message>
-        <source>Create and sign in with WebAuthn passkeys</source>
-        <translation>إنشاء مفاتيح مرور WebAuthn وتسجيل الدخول بها</translation>
-    </message>
-    <message>
-        <source>Save new or updated logins from your browser</source>
-        <translation>حفظ بيانات الدخول الجديدة أو المحدّثة من المتصفح</translation>
-    </message>
-    <message>
-        <source>Passkeys in this vault</source>
-        <translation>مفاتيح المرور في هذه الخزنة</translation>
-    </message>
-    <message>
-        <source>Import passkey…</source>
-        <translation>استيراد مفتاح مرور…</translation>
-    </message>
-    <message>
-        <source>No passkeys saved in this vault yet. When a website offers to create a passkey, Qafl can store and sync it inside your .kdbx vault.</source>
-        <translation>لا توجد مفاتيح مرور محفوظة في هذه الخزنة بعد. عندما يعرض عليك موقع إنشاء مفتاح مرور، يمكن لقفل حفظه ومزامنته داخل خزنة .kdbx.</translation>
-    </message>
-    <message>
-        <source>Privacy and security boundaries</source>
-        <translation>حدود الخصوصية والأمان</translation>
-    </message>
-    <message>
-        <source>Browser traffic stays strictly local over an encrypted native messaging channel (X25519 + XSalsa20-Poly1305).</source>
-        <translation>تبقى اتصالات المتصفح محلية بالكامل عبر قناة مراسلة أصلية مشفّرة (X25519 + XSalsa20-Poly1305).</translation>
-    </message>
-    <message>
-        <source>QR screen snips and clipboard images are decoded locally in memory and wiped immediately without touching disk.</source>
-        <translation>تُفك شيفرة لقطات رموز QR وصور الحافظة محليًا في الذاكرة وتُمحى فورًا دون كتابتها على القرص.</translation>
-    </message>
-    <message>
-        <source>Passkeys and passwords are only offered to the exact website domain or Relying Party they belong to.</source>
-        <translation>لا تُعرض مفاتيح المرور وكلمات المرور إلا لنطاق الموقع أو الجهة المعتمدة المطابقة تمامًا.</translation>
-    </message>
-    <message>
-        <source>When your vault is locked, browser extensions cannot read entries, codes, or passkeys.</source>
-        <translation>عندما تكون خزنتك مقفلة، لا تستطيع إضافات المتصفح قراءة أي عناصر أو رموز أو مفاتيح مرور.</translation>
-    </message>
-    <message>
-        <source>Off</source>
-        <translation>متوقف</translation>
-    </message>
-    <message>
-        <source>Turn on browser integration to connect the KeePassXC-Browser extension.</source>
-        <translation>فعّل تكامل المتصفح لربط إضافة KeePassXC-Browser.</translation>
-    </message>
-    <message>
-        <source>Proxy missing</source>
-        <translation>الوسيط مفقود</translation>
-    </message>
-    <message>
-        <source>Native messaging helper (%1) was not found. Check Browser settings.</source>
-        <translation>لم يُعثر على مساعد المراسلة الأصلي (%1). راجع إعدادات المتصفح.</translation>
-    </message>
-    <message>
-        <source>Connected (%1)</source>
-        <translation>متصل (%1)</translation>
-    </message>
-    <message>
-        <source>An active browser extension is connected.</source>
-        <translation>توجد إضافة متصفح نشطة متصلة حاليًا.</translation>
-    </message>
-    <message>
-        <source>Active connection · Enabled for %1.</source>
-        <translation>اتصال نشط · مفعّل لـ %1.</translation>
-    </message>
-    <message>
-        <source>Ready</source>
-        <translation>جاهز</translation>
-    </message>
-    <message>
-        <source>Select one or more browsers below, then install the KeePassXC-Browser extension.</source>
-        <translation>اختر متصفحًا واحدًا أو أكثر أدناه، ثم ثبّت إضافة KeePassXC-Browser.</translation>
-    </message>
-    <message>
-        <source>Listening for connections · Enabled for %1.</source>
-        <translation>بانتظار الاتصالات · مفعّل لـ %1.</translation>
-    </message>
-    <message>
-        <source>No browser extensions paired with this vault yet.</source>
-        <translation>لا توجد إضافات متصفح مقترنة بهذه الخزنة بعد.</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n browser connection(s) paired with this vault.</source>
-        <translation><numerusform>لا توجد اتصالات متصفح مقترنة بهذه الخزنة.</numerusform><numerusform>اتصال متصفح واحد مقترن بهذه الخزنة.</numerusform><numerusform>اتصالا متصفح مقترنان بهذه الخزنة.</numerusform><numerusform>%n اتصالات متصفح مقترنة بهذه الخزنة.</numerusform><numerusform>%n اتصال متصفح مقترن بهذه الخزنة.</numerusform><numerusform>%n اتصال متصفح مقترن بهذه الخزنة.</numerusform></translation>
-    </message>
-    <message>
-        <source>Untitled passkey</source>
-        <translation>مفتاح مرور بلا عنوان</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>فتح</translation>
-    </message>
-    <message>
-        <source>Offline QR decoding is not available in this build.</source>
-        <translation>فك ترميز رموز QR دون اتصال غير متاح في هذا الإصدار.</translation>
-    </message>
-    <message>
-        <source>Paste an otpauth:// link or Base32 setup key first.</source>
-        <translation>الصق رابط otpauth:// أو مفتاح إعداد Base32 أولًا.</translation>
-    </message>
-    <message>
-        <source>That text is not a valid otpauth:// link or Base32 secret key.</source>
-        <translation>هذا النص ليس رابط otpauth:// أو مفتاحًا سريًا بصيغة Base32 صالحًا.</translation>
-    </message>
-    <message>
-        <source>One-time code saved to your vault.</source>
-        <translation>تم حفظ الرمز لمرة واحدة في خزنتك.</translation>
-    </message>
-    <message>
-        <source>Chrome / Brave / Vivaldi / Opera</source>
-        <translation>Chrome / Brave / Vivaldi / Opera</translation>
-    </message>
-    <message>
-        <source>Qafl Browser extension</source>
-        <translation>إضافة متصفح قفل (Qafl Browser)</translation>
-    </message>
-    <message>
-        <source>Install Qafl Browser for Chrome, Edge, Brave, Opera, Vivaldi, or Arc (load unpacked from the release package in chrome://extensions). KeePassXC-Browser also remains supported.</source>
-        <translation>ثبّت إضافة Qafl Browser لمتصفحات Chrome وEdge وBrave وOpera وVivaldi وArc (اختر «تحميل إضافة غير محزّمة» من حزمة الإصدار في chrome://extensions). تبقى إضافة KeePassXC-Browser مدعومة أيضًا.</translation>
-    </message>
-    <message>
-        <source>Get Qafl Browser…</source>
-        <translation>الحصول على Qafl Browser…</translation>
-    </message>
-    <message>
-        <source>Get Qafl Browser</source>
-        <translation>الحصول على Qafl Browser</translation>
-    </message>
-    <message>
-        <source>Open the latest Qafl release page to download the Qafl Browser extension.</source>
-        <translation>فتح صفحة أحدث إصدار لقفل لتنزيل إضافة Qafl Browser.</translation>
-    </message>
-    <message>
-        <source>One-time code from a QR code</source>
-        <translation>رمز لمرة واحدة من رمز QR</translation>
-    </message>
-    <message>
-        <source>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</source>
-        <translation>أضف رمزًا لمرة واحدة من أي رمز QR على شاشتك أو في الحافظة أو في ملف صورة. لا يغادر أي شيء جهازك.</translation>
     </message>
 </context>
 <context>
@@ -20242,7 +19886,7 @@ The file at %1 stays until you delete it yourself.</source>
     <name>Qafl::Cloud::ICloudProvider</name>
     <message>
         <source>Listing remote vaults is not supported by this provider.</source>
-        <translation>عرض قائمة الخزنات البعيدة غير مدعوم لدى هذا المزوّد.</translation>
+        <translation>عرض قائمة الخزن البعيدة غير مدعوم لدى هذا المزوّد.</translation>
     </message>
 </context>
 <context>
@@ -20272,16 +19916,8 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>فتح خزنة من السحابة</translation>
     </message>
     <message>
-        <source>Browse encrypted .kdbx vaults stored in your cloud provider and open one directly in Qafl.</source>
-        <translation>تصفّح خزنات .kdbx المشفّرة المحفوظة لدى مزوّد السحابة وافتح إحداها مباشرة في قفل.</translation>
-    </message>
-    <message>
         <source>Cloud provider</source>
         <translation>مزوّد السحابة</translation>
-    </message>
-    <message>
-        <source>Choose which cloud provider holds your encrypted .kdbx vault.</source>
-        <translation>اختر مزوّد السحابة الذي يحتوي على خزنة .kdbx المشفّرة.</translation>
     </message>
     <message>
         <source>Google Drive</source>
@@ -20312,10 +19948,6 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>تسجيل الدخول عبر المتصفح</translation>
     </message>
     <message>
-        <source>Sign in through your default browser using OAuth 2.0 + PKCE.</source>
-        <translation>سجّل الدخول عبر متصفحك الافتراضي باستخدام OAuth 2.0 + PKCE.</translation>
-    </message>
-    <message>
         <source>Cancel sign-in</source>
         <translation>إلغاء تسجيل الدخول</translation>
     </message>
@@ -20326,10 +19958,6 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Use custom OAuth app</source>
         <translation>استخدام تطبيق OAuth مخصّص</translation>
-    </message>
-    <message>
-        <source>Enter a custom OAuth Desktop Client ID and Client Secret.</source>
-        <translation>أدخل معرّف العميل والسر المخصّصين لتطبيق OAuth لسطح المكتب.</translation>
     </message>
     <message>
         <source>Custom OAuth Desktop Client ID (optional if built in)</source>
@@ -20352,10 +19980,6 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>رابط مجلد WebDAV</translation>
     </message>
     <message>
-        <source>Enter the HTTPS URL of the WebDAV or Nextcloud folder containing your .kdbx vaults.</source>
-        <translation>أدخل رابط HTTPS لمجلد WebDAV أو Nextcloud الذي يحتوي على خزنات .kdbx.</translation>
-    </message>
-    <message>
         <source>Username</source>
         <translation>اسم المستخدم</translation>
     </message>
@@ -20372,60 +19996,12 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>كلمة مرور تطبيق WebDAV، تُحفظ مشفّرة عبر Windows DPAPI.</translation>
     </message>
     <message>
-        <source>List vaults</source>
-        <translation>عرض الخزنات</translation>
-    </message>
-    <message>
-        <source>Connect to the WebDAV server and list available .kdbx vaults.</source>
-        <translation>الاتصال بخادم WebDAV وعرض خزنات .kdbx المتاحة.</translation>
-    </message>
-    <message>
-        <source>Choose a detected cloud-synced folder to scan for .kdbx vaults.</source>
-        <translation>اختر مجلدًا متزامنًا مكتشفًا للبحث فيه عن خزنات .kdbx.</translation>
-    </message>
-    <message>
-        <source>Browse folder…</source>
-        <translation>استعراض مجلد…</translation>
-    </message>
-    <message>
-        <source>Browse folder</source>
-        <translation>استعراض مجلد</translation>
-    </message>
-    <message>
-        <source>Pick any local synced folder to scan for .kdbx vaults.</source>
-        <translation>اختر أي مجلد محلي متزامن للبحث فيه عن خزنات .kdbx.</translation>
-    </message>
-    <message>
-        <source>Encrypted vaults</source>
-        <translation>الخزنات المشفّرة</translation>
-    </message>
-    <message>
         <source>Refresh</source>
         <translation>تحديث</translation>
     </message>
     <message>
-        <source>Refresh vault list</source>
-        <translation>تحديث قائمة الخزنات</translation>
-    </message>
-    <message>
-        <source>Reload the list of .kdbx vaults from the selected cloud provider.</source>
-        <translation>إعادة تحميل قائمة خزنات .kdbx من مزوّد السحابة المحدّد.</translation>
-    </message>
-    <message>
-        <source>Select the encrypted .kdbx vault you want to open.</source>
-        <translation>اختر خزنة .kdbx المشفّرة التي تريد فتحها.</translation>
-    </message>
-    <message>
-        <source>Storage mode on this PC</source>
-        <translation>وضع التخزين على هذا الجهاز</translation>
-    </message>
-    <message>
         <source>Cloud + Local (Recommended)</source>
         <translation>السحابة + الجهاز (موصى به)</translation>
-    </message>
-    <message>
-        <source>Keep an offline local copy and sync changes automatically to your cloud.</source>
-        <translation>احتفظ بنسخة محلية تعمل دون اتصال وزامن التغييرات تلقائيًا مع السحابة.</translation>
     </message>
     <message>
         <source>Local folder</source>
@@ -20440,48 +20016,12 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>استعراض…</translation>
     </message>
     <message>
-        <source>Browse local folder</source>
-        <translation>استعراض المجلد المحلي</translation>
-    </message>
-    <message>
-        <source>Choose a local folder for your synced vault copy.</source>
-        <translation>اختر مجلدًا محليًا للنسخة المتزامنة من خزنتك.</translation>
-    </message>
-    <message>
         <source>Cloud only</source>
         <translation>السحابة فقط</translation>
     </message>
     <message>
-        <source>Use a temporary encrypted cache while open and securely wipe it on lock or close.</source>
-        <translation>استخدم نسخة مؤقتة مشفّرة أثناء فتح الخزنة وامحها بأمان عند القفل أو الإغلاق.</translation>
-    </message>
-    <message>
-        <source>Temporary local cache is securely wiped whenever you lock or close the vault. Requires internet access to reopen.</source>
-        <translation>تُمحى النسخة المحلية المؤقتة بأمان كلما أقفلت الخزنة أو أغلقتها. يتطلب إعادة فتحها اتصالًا بالإنترنت.</translation>
-    </message>
-    <message>
         <source>Cancel</source>
         <translation>إلغاء</translation>
-    </message>
-    <message>
-        <source>Close without opening a cloud vault.</source>
-        <translation>إغلاق دون فتح خزنة سحابية.</translation>
-    </message>
-    <message>
-        <source>Download &amp; Open</source>
-        <translation>تنزيل وفتح</translation>
-    </message>
-    <message>
-        <source>Download the selected encrypted vault and open it in Qafl.</source>
-        <translation>تنزيل الخزنة المشفّرة المحدّدة وفتحها في قفل.</translation>
-    </message>
-    <message>
-        <source>All detected cloud folders</source>
-        <translation>جميع مجلدات السحابة المكتشفة</translation>
-    </message>
-    <message>
-        <source>No synced folder detected — choose Browse folder…</source>
-        <translation>لم يُكتشف مجلد متزامن — اختر استعراض مجلد…</translation>
     </message>
     <message>
         <source>Choose synced folder</source>
@@ -20496,28 +20036,12 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>فتح خزنة</translation>
     </message>
     <message>
-        <source>Enter your WebDAV folder URL and click List vaults.</source>
-        <translation>أدخل رابط مجلد WebDAV ثم اضغط عرض الخزنات.</translation>
-    </message>
-    <message>
-        <source>Using your saved %1 sign-in.</source>
-        <translation>استخدام تسجيل الدخول المحفوظ لحساب %1.</translation>
-    </message>
-    <message>
         <source>Switch %1 account…</source>
         <translation>تبديل حساب %1…</translation>
     </message>
     <message>
-        <source>Sign in through your default browser using OAuth 2.0 + PKCE. Tokens are stored encrypted with Windows DPAPI.</source>
-        <translation>سجّل الدخول عبر متصفحك الافتراضي باستخدام OAuth 2.0 + PKCE. تُحفظ الرموز مشفّرة عبر Windows DPAPI.</translation>
-    </message>
-    <message>
         <source>Sign in to %1…</source>
         <translation>تسجيل الدخول إلى %1…</translation>
-    </message>
-    <message>
-        <source>Sign in to %1 to browse your encrypted vaults.</source>
-        <translation>سجّل الدخول إلى %1 لتصفّح خزناتك المشفّرة.</translation>
     </message>
     <message>
         <source>Enter an OAuth Desktop Client ID above to sign in with %1.</source>
@@ -20528,56 +20052,8 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>يتطلب Google Desktop OAuth عنصر معرّف العميل وسر العميل معًا.</translation>
     </message>
     <message>
-        <source>Signed in to %1.</source>
-        <translation>تم تسجيل الدخول إلى %1.</translation>
-    </message>
-    <message>
         <source>Waiting for browser sign-in… complete authorization in your browser.</source>
         <translation>بانتظار تسجيل الدخول في المتصفح… أكمل التفويض في متصفحك.</translation>
-    </message>
-    <message>
-        <source>Enter a valid WebDAV folder URL.</source>
-        <translation>أدخل رابط مجلد WebDAV صالحًا.</translation>
-    </message>
-    <message>
-        <source>WebDAV requires HTTPS for public servers.</source>
-        <translation>يتطلب WebDAV استخدام HTTPS للخوادم العامة.</translation>
-    </message>
-    <message>
-        <source>Selected cloud provider is unavailable.</source>
-        <translation>مزوّد السحابة المحدّد غير متاح.</translation>
-    </message>
-    <message>
-        <source>Loading vaults…</source>
-        <translation>جارٍ تحميل الخزنات…</translation>
-    </message>
-    <message>
-        <source>Session expired. Sign in to %1 again.</source>
-        <translation>انتهت صلاحية الجلسة. سجّل الدخول إلى %1 مجددًا.</translation>
-    </message>
-    <message>
-        <source>Could not load vaults.</source>
-        <translation>تعذّر تحميل الخزنات.</translation>
-    </message>
-    <message>
-        <source>No .kdbx vaults found in Qafl/ yet.</source>
-        <translation>لم يُعثر على خزنات .kdbx في مجلد Qafl/ بعد.</translation>
-    </message>
-    <message>
-        <source>Selected vault file no longer exists.</source>
-        <translation>ملف الخزنة المحدّد لم يعد موجودًا.</translation>
-    </message>
-    <message>
-        <source>Replace existing local vault?</source>
-        <translation>استبدال الخزنة المحلية الموجودة؟</translation>
-    </message>
-    <message>
-        <source>A file named %1 already exists in %2.
-
-Replace it with the encrypted copy from %3?</source>
-        <translation>يوجد ملف باسم %1 بالفعل في %2.
-
-هل تريد استبداله بالنسخة المشفّرة من %3؟</translation>
     </message>
     <message>
         <source>Downloading encrypted vault from %1…</source>
@@ -20586,10 +20062,6 @@ Replace it with the encrypted copy from %3?</source>
     <message>
         <source>Could not download encrypted vault from %1.</source>
         <translation>تعذّر تنزيل الخزنة المشفّرة من %1.</translation>
-    </message>
-    <message>
-        <source>Could not create destination folder for the vault.</source>
-        <translation>تعذّر إنشاء مجلد الوجهة للخزنة.</translation>
     </message>
     <message>
         <source>Open a vault from the cloud</source>
@@ -20895,40 +20367,16 @@ Replace it with the encrypted copy from %3?</source>
         <translation>فشل التنزيل. يُرجى التحقق من اتصالك والمحاولة مجددًا.</translation>
     </message>
     <message>
-        <source>Software update</source>
-        <translation>تحديث البرنامج</translation>
-    </message>
-    <message>
         <source>Skip this version</source>
         <translation>تخطّي هذا الإصدار</translation>
-    </message>
-    <message>
-        <source>Open releases page</source>
-        <translation>فتح صفحة الإصدارات</translation>
     </message>
     <message>
         <source>Later</source>
         <translation>لاحقًا</translation>
     </message>
     <message>
-        <source>Download canceled.</source>
-        <translation>تم إلغاء التنزيل.</translation>
-    </message>
-    <message>
-        <source>Update now</source>
-        <translation>التحديث الآن</translation>
-    </message>
-    <message>
         <source>Checking for updates…</source>
         <translation>جارٍ التحقق من التحديثات…</translation>
-    </message>
-    <message>
-        <source>Current version: %1</source>
-        <translation>الإصدار الحالي: %1</translation>
-    </message>
-    <message>
-        <source>Connecting securely to GitHub Releases…</source>
-        <translation>جارٍ الاتصال الآمن بإصدارات GitHub…</translation>
     </message>
     <message>
         <source>Close</source>
@@ -20939,56 +20387,8 @@ Replace it with the encrypted copy from %3?</source>
         <translation>الإصدار %1 من قفل متاح الآن</translation>
     </message>
     <message>
-        <source>Installed: %1 · Latest: %2</source>
-        <translation>المُثبَّت: %1 · الأحدث: %2</translation>
-    </message>
-    <message>
-        <source>Includes the latest improvements, security updates, and fixes.</source>
-        <translation>يتضمن أحدث التحسينات والتحديثات الأمنية والإصلاحات.</translation>
-    </message>
-    <message>
-        <source>Verified via SHA-256 checksum from GitHub Releases before installation.</source>
-        <translation>مُوثَّق عبر بصمة SHA-256 من إصدارات GitHub قبل التثبيت.</translation>
-    </message>
-    <message>
-        <source>Qafl is up to date</source>
-        <translation>قفل محدّث إلى آخر إصدار</translation>
-    </message>
-    <message>
-        <source>You are already running the latest version of Qafl.</source>
-        <translation>أنت تستخدم بالفعل أحدث إصدار من قفل.</translation>
-    </message>
-    <message>
         <source>Could not check for updates</source>
         <translation>تعذّر التحقق من التحديثات</translation>
-    </message>
-    <message>
-        <source>Downloading SHA-256 checksums…</source>
-        <translation>جارٍ تنزيل بصمات SHA-256…</translation>
-    </message>
-    <message>
-        <source>Downloading installer… %1 of %2</source>
-        <translation>جارٍ تنزيل المُثبِّت… %1 من %2</translation>
-    </message>
-    <message>
-        <source>Downloading installer… %1 of %2 · %3</source>
-        <translation>جارٍ تنزيل المُثبِّت… %1 من %2 · %3</translation>
-    </message>
-    <message>
-        <source>Downloading installer… %1</source>
-        <translation>جارٍ تنزيل المُثبِّت… %1</translation>
-    </message>
-    <message>
-        <source>Downloading installer… %1 · %2</source>
-        <translation>جارٍ تنزيل المُثبِّت… %1 · %2</translation>
-    </message>
-    <message>
-        <source>Verifying SHA-256 checksum…</source>
-        <translation>جارٍ التحقق من بصمة SHA-256…</translation>
-    </message>
-    <message>
-        <source>Checksum verified. Starting installer…</source>
-        <translation>تم التحقق من البصمة بنجاح. جارٍ بدء المُثبِّت…</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -20997,10 +20397,6 @@ Replace it with the encrypted copy from %3?</source>
     <message>
         <source>This update could not be verified, so Qafl will not install it automatically.</source>
         <translation>تعذّر التحقق من هذا التحديث، لذا لن يُثبِّته قفل تلقائيًا.</translation>
-    </message>
-    <message>
-        <source>Open release page</source>
-        <translation>فتح صفحة الإصدار</translation>
     </message>
     <message>
         <source>What is new</source>
@@ -21223,14 +20619,6 @@ Replace it with the encrypted copy from %3?</source>
 </context>
 <context>
     <name>Qafl::Layout</name>
-    <message>
-        <source>Select an item</source>
-        <translation>اختر عنصرًا</translation>
-    </message>
-    <message>
-        <source>Select an item or press %1</source>
-        <translation>اختر عنصرًا أو اضغط %1</translation>
-    </message>
 </context>
 <context>
     <name>Qafl::Motion</name>
@@ -22174,6 +21562,294 @@ Replace it with the encrypted copy from %3?</source>
     <message>
         <source>Restore Defaults</source>
         <translation>العودة إلى الافتراضي</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Folder</name>
+    <message>
+        <source>Receives from %1</source>
+        <translation>يستقبل من %1</translation>
+    </message>
+    <message>
+        <source>Sends to %1</source>
+        <translation>يرسل إلى %1</translation>
+    </message>
+    <message>
+        <source>Sends to and receives from %1</source>
+        <translation>يرسل إلى %1 ويستقبل منه</translation>
+    </message>
+    <message>
+        <source>For family, with its own password (KeeShare).</source>
+        <translation>للعائلة، بكلمة مرور خاصة به (KeeShare).</translation>
+    </message>
+    <message>
+        <source>Share “%1” as a file</source>
+        <translation>مشاركة «%1» كملف</translation>
+    </message>
+    <message>
+        <source>Not shared</source>
+        <translation>غير مشترك</translation>
+    </message>
+    <message>
+        <source>Only receive from it</source>
+        <translation>الاستقبال منه فقط</translation>
+    </message>
+    <message>
+        <source>Only send to it</source>
+        <translation>الإرسال إليه فقط</translation>
+    </message>
+    <message>
+        <source>Send and receive</source>
+        <translation>الإرسال والاستقبال</translation>
+    </message>
+    <message>
+        <source>What the file is for</source>
+        <translation>فائدة الملف</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>الملف</translation>
+    </message>
+    <message>
+        <source>Its own password</source>
+        <translation>كلمة مرور خاصة به</translation>
+    </message>
+    <message>
+        <source>Give it to the other person yourself. Their Qafl or KeePassXC opens the file with it.</source>
+        <translation>أعطها للشخص الآخر بنفسك. ويفتح بها قفل أو KeePassXC الملف لديه.</translation>
+    </message>
+    <message>
+        <source>Keep the folders inside it</source>
+        <translation>احتفظ بالمجلدات التي بداخله</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Start sharing</source>
+        <translation>ابدأ المشاركة</translation>
+    </message>
+    <message>
+        <source>Stop sharing</source>
+        <translation>أوقف المشاركة</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>New folder</source>
+        <translation>مجلد جديد</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>المجلد</translation>
+    </message>
+    <message>
+        <source>Change its picture</source>
+        <translation>غيّر صورته</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>الاسم</translation>
+    </message>
+    <message>
+        <source>Inside</source>
+        <translation>داخل</translation>
+    </message>
+    <message>
+        <source>Nothing, it stands alone</source>
+        <translation>لا شيء، مجلد رئيسي</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>نعم</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>لا</translation>
+    </message>
+    <message>
+        <source>Same as above: yes</source>
+        <translation>مثل ما فوقه: نعم</translation>
+    </message>
+    <message>
+        <source>Same as above: no</source>
+        <translation>مثل ما فوقه: لا</translation>
+    </message>
+    <message>
+        <source>Same as above</source>
+        <translation>مثل ما فوقه</translation>
+    </message>
+    <message>
+        <source>Offer its items in the browser</source>
+        <translation>اعرض عناصره في المتصفح</translation>
+    </message>
+    <message>
+        <source>Sign in after filling</source>
+        <translation>سجّل الدخول بعد الملء</translation>
+    </message>
+    <message>
+        <source>Count www. as the same website</source>
+        <translation>اعتبر www. الموقع نفسه</translation>
+    </message>
+    <message>
+        <source>In the browser&apos;s own sign-in window</source>
+        <translation>في نافذة الدخول الخاصة بالمتصفح</translation>
+    </message>
+    <message>
+        <source>Fill there too</source>
+        <translation>املأها أيضًا</translation>
+    </message>
+    <message>
+        <source>Fill only there</source>
+        <translation>املأها وحدها</translation>
+    </message>
+    <message>
+        <source>Never fill there</source>
+        <translation>لا تملأها أبدًا</translation>
+    </message>
+    <message>
+        <source>Only for this browser</source>
+        <translation>لهذا المتصفح فقط</translation>
+    </message>
+    <message>
+        <source>Any browser</source>
+        <translation>أي متصفح</translation>
+    </message>
+    <message>
+        <source>Share as an encrypted file</source>
+        <translation>مشاركة كملف مشفّر</translation>
+    </message>
+    <message>
+        <source>Notes, expiry, typing and search</source>
+        <translation>الملاحظات والانتهاء والكتابة والبحث</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>ملاحظات</translation>
+    </message>
+    <message>
+        <source>Find its items in search</source>
+        <translation>أظهر عناصره في البحث</translation>
+    </message>
+    <message>
+        <source>Type its items into other apps</source>
+        <translation>اكتب عناصره في البرامج الأخرى</translation>
+    </message>
+    <message>
+        <source>What it types</source>
+        <translation>ما يكتبه</translation>
+    </message>
+    <message>
+        <source>An order of its own</source>
+        <translation>ترتيب خاص به</translation>
+    </message>
+    <message>
+        <source>Made on %1, changed on %2.</source>
+        <translation>أُنشئ في %1، وتغيّر في %2.</translation>
+    </message>
+    <message>
+        <source>Expires</source>
+        <translation>ينتهي</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>أبدًا</translation>
+    </message>
+    <message>
+        <source>In a month</source>
+        <translation>بعد شهر</translation>
+    </message>
+    <message>
+        <source>In 6 months</source>
+        <translation>بعد 6 أشهر</translation>
+    </message>
+    <message>
+        <source>In a year</source>
+        <translation>بعد سنة</translation>
+    </message>
+    <message>
+        <source>On a date</source>
+        <translation>في تاريخ</translation>
+    </message>
+    <message>
+        <source>Expiry date</source>
+        <translation>تاريخ الانتهاء</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>اختيار…</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Passkeys</name>
+    <message>
+        <source>Passkeys</source>
+        <translation>مفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>A copy of a passkey can sign in as you</source>
+        <translation>نسخة مفتاح المرور تستطيع الدخول باسمك</translation>
+    </message>
+    <message>
+        <source>Keep the file only as long as you need it.</source>
+        <translation>احتفظ بالملف للمدة التي تحتاجها فقط.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>No passkeys yet. When a website offers one, Qafl can keep it for you.</source>
+        <translation>لا توجد مفاتيح مرور بعد. عندما يعرض عليك موقع مفتاح مرور، يستطيع قفل حفظه لك.</translation>
+    </message>
+    <message numerus="yes">
+        <source>They sign you in without a password. %n saved here.</source>
+        <translation>
+            <numerusform>تدخل بها دون كلمة مرور. لا يوجد أي منها هنا.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا مفتاح واحد.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا مفتاحان.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا %n مفاتيح.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا %n مفتاحًا.</numerusform>
+            <numerusform>تدخل بها دون كلمة مرور. هنا %n مفتاح.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Bring a passkey from a file</source>
+        <translation>إحضار مفتاح مرور من ملف</translation>
+    </message>
+    <message>
+        <source>Save a copy as a file</source>
+        <translation>حفظ نسخة كملف</translation>
+    </message>
+    <message>
+        <source>Save a copy of %1 as a file</source>
+        <translation>حفظ نسخة من %1 كملف</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Tray</name>
+    <message>
+        <source>Open Qafl</source>
+        <translation>فتح قفل</translation>
+    </message>
+    <message>
+        <source>Quick Access</source>
+        <translation>الوصول السريع</translation>
+    </message>
+    <message>
+        <source>Make a password</source>
+        <translation>إنشاء كلمة مرور</translation>
+    </message>
+    <message>
+        <source>Lock now</source>
+        <translation>اقفل الآن</translation>
+    </message>
+    <message>
+        <source>Lock all vaults</source>
+        <translation>اقفل كل الخزن</translation>
     </message>
 </context>
 </TS>

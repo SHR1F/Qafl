@@ -625,6 +625,7 @@ namespace Qafl::OpenFromCloud
                     return;
                 }
 
+                // Only the answer to the newest question counts, also when an older one comes in later.
                 const quint64 gen = ++m_listGeneration;
                 setFeedback({});
                 setListPlaceholder(Text::tr("Looking for vaults…"));
@@ -641,6 +642,7 @@ namespace Qafl::OpenFromCloud
                         }
                         self->m_refreshBtn->setEnabled(!self->m_busy);
 
+                        // The sign-in ran out: get a new one quietly, once, and ask again.
                         if (res.authExpired && allowTokenRefresh && !self->m_activeTokens.refreshToken.isEmpty()
                             && (kind == Qafl::Cloud::ProviderType::GoogleDrive
                                 || kind == Qafl::Cloud::ProviderType::Dropbox)) {
@@ -704,6 +706,7 @@ namespace Qafl::OpenFromCloud
                             return;
                         }
 
+                        // Each row: the file's name, and its size and date under it.
                         for (qsizetype i = 0; i < self->m_vaults.size(); ++i) {
                             const auto& v = self->m_vaults.at(i);
                             QStringList more;
@@ -722,7 +725,8 @@ namespace Qafl::OpenFromCloud
                             item->setToolTip(QDir::toNativeSeparators(v.remotePath));
                         }
                         self->setHint({});
-                        self->m_vaultList->setFixedHeight(Metrics::s(56) * int(qMin<qsizetype>(self->m_vaults.size(), 4)));
+                        constexpr qsizetype MostRows = 4; // the rest scrolls
+                        self->m_vaultList->setFixedHeight(Metrics::s(56) * int(qMin(self->m_vaults.size(), MostRows)));
                         self->m_vaultList->show();
                         self->m_vaultList->setCurrentRow(0);
                         self->updateOpenButtonState();
@@ -790,6 +794,7 @@ namespace Qafl::OpenFromCloud
                 profile.remotePath = selected.remotePath;
                 profile.enabled = true;
 
+                // Without a copy of its own on this computer, the vault lies among the app's own files.
                 QString targetLocalPath;
                 if (storageMode == Qafl::Cloud::StorageMode::CloudOnly) {
                     targetLocalPath = m_mgr->cloudCachePathForProfile(profile.profileId);
@@ -851,6 +856,7 @@ namespace Qafl::OpenFromCloud
                             return;
                         }
 
+                        // Written beside the old file first, so a full disk never leaves half a vault.
                         QSaveFile out(targetLocalPath);
                         if (!out.open(QIODevice::WriteOnly)) {
                             self->setBusy(false);

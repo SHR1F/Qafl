@@ -33,6 +33,7 @@
 #include "gui/qafl/settings/QaflSettings.h"
 #include "core/Database.h"
 #include "core/Entry.h"
+#include "core/EntryAttributes.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
 #include "core/Totp.h"
@@ -51,11 +52,14 @@
 #include "gui/databasekey/PasswordEditWidget.h"
 #include "gui/dbsettings/DatabaseSettingsDialog.h"
 #include "gui/entry/EntryView.h"
+#include "gui/group/GroupView.h"
+#include "gui/qafl/entry/QaflPasskeys.h"
 #include "gui/qafl/quick/QaflQuickAccess.h"
 #include "gui/qafl/safety/QaflSafetyPins.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflShell.h"
+#include "gui/qafl/shell/QaflTray.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflRows.h"
@@ -86,7 +90,6 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QTemporaryDir>
-#include <QScrollArea>
 #include <QTest>
 #include <QTimer>
 #include <QToolBar>
@@ -901,9 +904,19 @@ private slots:
         auto* tabs = window->findChild<DatabaseTabWidget*>();
         QVERIFY(tabs && tabs->currentDatabaseWidget());
         auto* vault = tabs->currentDatabaseWidget();
-        Qafl::Shell::showBrowserHub(vault);
+        auto* tray = Qafl::Tray::makeMenu(window.get());
+        tray->popup(window->mapToGlobal(QPoint(480, 300)));
+        settle(200);
+        shotWith(window.get(), tray, QStringLiteral("other-tray"));
+        tray->close();
+        delete tray;
+        Qafl::Passkeys::open(vault);
         settle(300);
-        shot(window.get(), QStringLiteral("other-browser"));
+        auto* passkeys = QApplication::activeModalWidget();
+        QVERIFY(passkeys);
+        shotWith(window.get(), passkeys, QStringLiteral("other-passkeys"));
+        passkeys->close();
+        settle(100);
 
         if (auto* all = window->findChild<QAbstractButton*>(QStringLiteral("qaflAllItems"))) {
             all->click();
@@ -924,9 +937,29 @@ private slots:
             row->click();
         }
 
+        config()->set(Config::Browser_Enabled, true);
+        vault->groupView()->setCurrentGroup(vault->database()->rootGroup()->children().at(1));
         vault->switchToGroupEdit();
         settle(300);
-        shot(window.get(), QStringLiteral("other-folder"));
+        auto* folder = QApplication::activeModalWidget();
+        QVERIFY(folder);
+        shotWith(window.get(), folder, QStringLiteral("other-folder"));
+        folder->findChild<QAbstractButton*>(QStringLiteral("qaflFolderMore"))->click();
+        settle(100);
+        shotWith(window.get(), folder, QStringLiteral("other-folder-more"));
+        if (auto* scroll = folder->findChild<QScrollArea*>()) {
+            scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+            settle(100);
+            shotWith(window.get(), folder, QStringLiteral("other-folder-more-end"));
+        }
+        folder->findChild<QAbstractButton*>(QStringLiteral("qaflFolderMore"))->click();
+        settle(100);
+        shotWith(window.get(), folder, QStringLiteral("other-folder-again"));
+        folder->findChild<QAbstractButton*>(QStringLiteral("qaflFolderShare"))->click();
+        settle(100);
+        shotWith(window.get(), QApplication::activeModalWidget(), QStringLiteral("other-folder-share"));
+        QApplication::activeModalWidget()->close();
+        folder->close();
     }
 
     // The pins while they move: frame by frame, for a look at how one moment replaces another.
