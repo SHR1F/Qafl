@@ -177,7 +177,7 @@ private fun LinkQuestion(state: SheetUiState, item: ItemSummary, onConfirm: (Ite
         PromptRow(item.tileLetter, item.tileHue.toInt(), title, item.subtitle, Modifier.groupedRow(true, true, Qafl.colors.card))
         QaflNote(
             if (state.web) QaflIcons.ShieldWarn else QaflIcons.Info,
-            stringResource(if (state.web) R.string.autofill_fill_unmatched else R.string.autofill_link_question, title, state.title),
+            if (state.web) stringResource(R.string.autofill_fill_unmatched, title, state.title) else stringResource(R.string.autofill_link_question, state.title),
             stringResource(if (state.web) R.string.autofill_link_explain_web else R.string.autofill_link_explain),
             Modifier.padding(top = m.space10),
             // A site the item was not saved for may only look like the right one.

@@ -141,7 +141,7 @@ class EditScreenshotTest(private val variant: ScreenshotVariant) {
     fun change() = shot("38_change_password") {
         SheetFrame {
             ChangeContent(
-                ChangeUi("1", "GitHub", hasSite = true, newPassword = "Tq7#mLx0-vR2pZ9w!kE4", left = true, renews = "3 Jan 2027"),
+                ChangeUi("1", "GitHub", hasSite = true, newPassword = "Tq7#mLx0-vR2pZ9w!kE4", left = true, renews = if (ar) "3 يناير 2027" else "3 Jan 2027"),
                 ChangeActions({}, {}, {}, {}, {}, {}),
             )
         }

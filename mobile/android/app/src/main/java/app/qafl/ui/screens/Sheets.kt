@@ -171,7 +171,8 @@ fun SheetFrame(content: @Composable ColumnScope.() -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SheetHandle()
-            Column(Modifier.fillMaxWidth(), content = content)
+            // Scrolls like the sheet itself: with big text the last rows wait below, they are never squeezed.
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), content = content)
         }
     }
 }

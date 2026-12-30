@@ -263,7 +263,7 @@
     <string name="autofill_search_all">ابحث في كل العناصر</string>
     <string name="autofill_fill">املأ</string>
     <string name="autofill_locked">%1$s مقفلة. افتحها للملء.</string>
-    <string name="autofill_link_question">استخدام %1$s مع %2$s من الآن؟</string>
+    <string name="autofill_link_question">هل تستخدم بيانات الدخول هذه في %1$s من الآن؟</string>
     <string name="autofill_link_explain">يضيف قفل هذا التطبيق إلى العنصر، ليُقترح في المرة القادمة بلمسة واحدة. لا تحصل عليه تطبيقات أخرى بمجرد الاسم.</string>
     <string name="autofill_link_once">هذه المرة فقط</string>
     <string name="autofill_link_yes">استخدمه من الآن</string>

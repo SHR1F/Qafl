@@ -80,6 +80,7 @@ import app.qafl.ui.screens.VaultTab
 import app.qafl.ui.screens.VaultTabActions
 import app.qafl.ui.screens.VaultTabState
 import app.qafl.ui.screens.WifiQrContent
+import app.qafl.ui.theme.LatinDigitsContext
 import app.qafl.ui.theme.LocalReducedMotion
 import app.qafl.ui.theme.QaflTheme
 import app.qafl.ui.vault.VaultSort
@@ -186,7 +187,7 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
     /** What the logo says after a copy. The message is there from the start, so its first frame is its last. */
     @Test
     fun vaultCopied() = shot("04_vault_copied") {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val context = LatinDigitsContext(ApplicationProvider.getApplicationContext<Context>())
         val toasts = remember {
             ToastState(CoroutineScope(SupervisorJob())).apply {
                 show(context.getString(R.string.toast_code_copied), context.getString(R.string.toast_clears_in, 30))
