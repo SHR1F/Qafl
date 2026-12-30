@@ -887,6 +887,7 @@ private slots:
         const auto section = sectionOf(preview);
         QVERIFY(section);
         QVERIFY(!section->isVisible());
+        QCoreApplication::processEvents(); // Today has taken its place
 
         // A healthy item shows nothing: the strength dot already says "Good".
         preview->setEntry(entry);
@@ -912,6 +913,7 @@ private slots:
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Columns);
         QTRY_VERIFY(!section->isVisible());
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        preview->setEntry(weak); // nothing is chosen in the list, so Today is back
         QTRY_VERIFY(section->isVisible());
     }
 

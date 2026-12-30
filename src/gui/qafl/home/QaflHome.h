@@ -26,29 +26,32 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <functional>
+
 class Database;
 class DatabaseWidget;
 class Entry;
-class QFrame;
 class QGridLayout;
 class QLabel;
 class QLineEdit;
 class QPushButton;
 class QScrollArea;
-class QToolButton;
-class QVBoxLayout;
+
+namespace Qafl
+{
+    class Note;
+    class RowList;
+} // namespace Qafl
 
 namespace Qafl::Watchtower
 {
     class Analysis;
-}
+    struct Report;
+} // namespace Qafl::Watchtower
 
 namespace Qafl::Home
 {
     constexpr int MaxRecentItems = 6;
-    constexpr int MaxRecentExpandedItems = 50;
-    constexpr int MaxFavoriteItems = 8;
-    constexpr int MaxAttentionRows = 3;
 
     // Localized time-of-day greeting: morning (05:00-11:59), afternoon (12:00-17:59), evening (otherwise).
     QString greetingText(const QTime& time, const QString& name = {});
@@ -56,9 +59,8 @@ namespace Qafl::Home
     // Up to `limit` non-recycled entries ordered by lastAccessTime descending.
     QList<Entry*> recentEntries(const QSharedPointer<Database>& database, int limit = MaxRecentItems);
 
-    // Up to `limit` non-recycled entries matching the FavoritesQuery tag rule.
-    QList<Entry*> favoriteEntries(const QSharedPointer<Database>& database, int limit = MaxFavoriteItems);
-
+    // Today: what stands on the item page while no item is chosen. One sentence on how the vault is, one thing
+    // worth a minute, the items used lately and the few dates that matter. Never a list of everything.
     class Widget final : public QWidget
     {
         Q_OBJECT
@@ -73,7 +75,6 @@ namespace Qafl::Home
 
     signals:
         void entryOpenRequested(Entry* entry);
-        void entryFillRequested(Entry* entry);
         void safetyCheckRequested();
         void settingsRequested();
         void backupSettingsRequested();
@@ -86,90 +87,64 @@ namespace Qafl::Home
         bool eventFilter(QObject* watched, QEvent* event) override;
 
     private:
-        class GreetingHeader;
-        class CardFrame;
-        class AttentionRow;
-        class EntryListRow;
+        class Body;
+        class Tile;
 
         void scheduleRefresh();
         void onDatabaseReplaced();
         void ensureSafetyAnalysis();
         void applySafetyResult();
         void clearSafetyAnalysis();
-        void refreshGreetingAndPrompt();
-        void refreshNamePromptRows();
+        void refreshGreeting();
+        void refreshNamePrompt();
         void refreshStaticText();
-        void refreshAttention();
-        void refreshSafetyDisplay();
-        void rebuildAttentionRows();
-        void rebuildRecentRows();
-        void rebuildFavoriteRows();
-        void relayoutQuickActions();
+        void refreshAdvice();
+        void refreshLastBackup();
+        void rebuildTiles();
+        void placeTiles();
         void refreshTheme();
         void saveName();
         void dismissName();
         void cancelNameEdit();
+        const Watchtower::Report* report() const;
 
         QPointer<DatabaseWidget> m_database;
         QPointer<Watchtower::Analysis> m_analysis;
         QTimer m_refreshTimer;
         QTimer m_safetyTimer;
         bool m_dirty = true;
-        bool m_hasSafetyResult = false;
         bool m_nameEditing = false;
-        bool m_showAllRecent = false;
-        int m_attention = 0;
-        int m_passwordAttention = 0;
-        int m_upgradeSuggestions = 0;
-        int m_recentTotal = 0;
-        int m_quickColumns = 0;
+        int m_columns = 0;
+        QString m_lastBackup;
+        quint64 m_backupScan = 0;
 
-        QScrollArea* m_scroll = nullptr;
-        QWidget* m_body = nullptr;
-        QWidget* m_column = nullptr;
+        QScrollArea* m_scroll;
+        Body* m_body;
+        QLabel* m_greeting;
+        QLabel* m_sentence;
 
-        GreetingHeader* m_greetingHeader = nullptr;
+        QWidget* m_nameCard;
+        QWidget* m_nameLinkRow;
+        QPushButton* m_nameAdd;
+        QPushButton* m_nameDismiss;
+        QWidget* m_nameEditRow;
+        QLineEdit* m_nameEdit;
+        QPushButton* m_nameSave;
 
-        QWidget* m_nameCard = nullptr;
-        QWidget* m_nameLinkRow = nullptr;
-        QPushButton* m_nameAdd = nullptr;
-        QPushButton* m_nameDismiss = nullptr;
-        QWidget* m_nameEditRow = nullptr;
-        QLineEdit* m_nameEdit = nullptr;
-        QPushButton* m_nameSave = nullptr;
+        Note* m_advice;
+        std::function<void()> m_adviceStep;
 
-        CardFrame* m_safetyCard = nullptr;
-        QLabel* m_safetyHeading = nullptr;
-        QLabel* m_safetySummary = nullptr;
-        QPushButton* m_openSafetyButton = nullptr;
-        QWidget* m_attentionHost = nullptr;
-        QVBoxLayout* m_attentionLayout = nullptr;
-        QLabel* m_checkingRow = nullptr;
-        QList<AttentionRow*> m_attentionRows;
-        QWidget* m_allGoodRow = nullptr;
-        QLabel* m_allGoodIcon = nullptr;
-        QLabel* m_allGoodLabel = nullptr;
+        QLabel* m_recentHeading;
+        QWidget* m_tilesHost;
+        QGridLayout* m_tilesGrid;
+        QList<Tile*> m_tiles;
 
-        QLabel* m_recentHeading = nullptr;
-        QWidget* m_recentListHost = nullptr;
-        QVBoxLayout* m_recentLayout = nullptr;
-        QLabel* m_recentEmpty = nullptr;
-        QPushButton* m_recentShowAll = nullptr;
-        QList<EntryListRow*> m_recentRows;
-
-        QWidget* m_favoritesSection = nullptr;
-        QLabel* m_favoritesHeading = nullptr;
-        QWidget* m_favoritesListHost = nullptr;
-        QVBoxLayout* m_favoritesLayout = nullptr;
-        QList<EntryListRow*> m_favoriteRows;
-
-        QLabel* m_quickHeading = nullptr;
-        QGridLayout* m_quickGrid = nullptr;
-        QList<QToolButton*> m_quickButtons;
+        RowList* m_dates;
     };
 
+    // The Today page of a vault, or nothing before its window parts are built.
+    Widget* pageFor(const DatabaseWidget* database);
     bool isVisibleFor(const DatabaseWidget* database);
-    void hideFor(DatabaseWidget* database);
     void insertInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView);
 } // namespace Qafl::Home
 

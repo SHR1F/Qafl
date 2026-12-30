@@ -172,7 +172,7 @@ namespace Qafl
         showDatabasePage();
         auto* database = m_tabs->currentDatabaseWidget();
         if (database && !database->isLocked()) {
-            Home::hideFor(database);
+            Shell::showList(database);
             if (!database->isEntryViewActive()) {
                 database->switchToMainView();
             }

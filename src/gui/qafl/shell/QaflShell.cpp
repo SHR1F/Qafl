@@ -219,12 +219,14 @@ namespace Qafl::Shell
                              QToolBar* toolbar,
                              QAction* searchItem,
                              QAction* spacerItem,
+                             QAction* newItem,
                              QWidget* palette)
                 : QObject(searchItem)
                 , m_tabs(tabs)
                 , m_toolbar(toolbar)
                 , m_searchItem(searchItem)
                 , m_spacerItem(spacerItem)
+                , m_newItem(newItem)
             {
                 if (palette) {
                     palette->installEventFilter(this);
@@ -262,6 +264,11 @@ namespace Qafl::Shell
                     m_spacerItem->setVisible(showSpacer);
                     changed = true;
                 }
+                const bool showNew = isActive() && vault && !vault->isLocked();
+                if (showNew != m_newItem->isVisible()) {
+                    m_newItem->setVisible(showNew);
+                    changed = true;
+                }
                 if (changed) {
                     // A shortcut can focus and use the field before the next layout event.
                     m_toolbar->layout()->activate();
@@ -272,6 +279,7 @@ namespace Qafl::Shell
             QToolBar* const m_toolbar;
             QAction* const m_searchItem;
             QAction* const m_spacerItem;
+            QAction* const m_newItem;
             bool m_paletteOpen = false;
         };
     } // namespace
@@ -438,12 +446,19 @@ namespace Qafl::Shell
         installSearch(tabs, search);
         auto* toolbarSpacer = new ToolbarSpacer(toolbar);
         auto* spacerItem = toolbar->addWidget(toolbarSpacer);
-        new SearchVisibility(tabs, toolbar, searchItem, spacerItem, window->findChild<QWidget*>(QStringLiteral("qaflCommandPalette")));
 
-        // D1: the top-bar New item button moved to the list header. The sync chip
-        // takes its place between search and Lock, shown only for cloud-synced vaults.
+        // Shown only for vaults that sync with a cloud.
         auto* syncChip = new SyncChipButton(toolbar);
         toolbar->addWidget(syncChip);
+        // At the end of the bar, so it is in the same place on every page of an open vault.
+        auto* newItem = toolbar->addWidget(
+            NewItem::createButton(toolbar, command(window, "actionEntryNew"), command(window, "actionImport")));
+        new SearchVisibility(tabs,
+                             toolbar,
+                             searchItem,
+                             spacerItem,
+                             newItem,
+                             window->findChild<QWidget*>(QStringLiteral("qaflCommandPalette")));
         const auto refreshSyncChip = [tabs, syncChip] {
             bool configured = false;
             int syncState = 0;
@@ -644,13 +659,12 @@ namespace Qafl::Shell
         hideTabBar();
         auto* safety = command(window, "actionWatchtower");
         auto* settingsAction = command(window, "actionSettings");
-        auto* autoTypeAction = command(window, "actionEntryAutoType");
         auto* searchEdit = search ? search->findChild<QLineEdit*>(QStringLiteral("searchEdit")) : nullptr;
-        const auto addSidebar = [tabs, safety, settingsAction, autoTypeAction, searchEdit, applyFocusToVault](DatabaseWidget* database) {
+        const auto addSidebar = [tabs, safety, settingsAction, searchEdit, applyFocusToVault](DatabaseWidget* database) {
             if (!database || sidebarFor(database)) {
                 return;
             }
-            new Sidebar(database, tabs, safety, settingsAction, autoTypeAction, searchEdit);
+            new Sidebar(database, tabs, safety, settingsAction, searchEdit);
             applyFocusToVault(database);
         };
         // Cold start shows the locked unlock screen first: the sidebar lives in the hidden main
@@ -875,9 +889,9 @@ namespace Qafl::Shell
             // rows live inside the scroll area, so container tab traversal no
             // longer lands there by itself).
             if (next) {
-                if (auto* home = database->findChild<QWidget*>(QStringLiteral("qaflHome"))) {
-                    home->setFocus(reason);
-                    if (home->hasFocus()) {
+                if (auto* vault = database->findChild<QWidget*>(QStringLiteral("qaflAllItems"))) {
+                    vault->setFocus(reason);
+                    if (vault->hasFocus()) {
                         return true;
                     }
                 }
@@ -908,11 +922,22 @@ namespace Qafl::Shell
         return sidebar && sidebar->isHomeVisible();
     }
 
-    void hideHome(DatabaseWidget* database)
+    void showList(DatabaseWidget* database)
     {
         if (auto* sidebar = sidebarFor(database)) {
-            sidebar->hideHome();
+            sidebar->showList();
         }
+    }
+
+    bool isOpeningToday(const QWidget* view)
+    {
+        for (auto* parent = view; parent; parent = parent->parentWidget()) {
+            if (const auto* database = qobject_cast<const DatabaseWidget*>(parent)) {
+                const auto* sidebar = sidebarFor(database);
+                return sidebar && sidebar->isOpeningToday();
+            }
+        }
+        return false;
     }
 
     void showSafety(DatabaseWidget* database)
@@ -997,7 +1022,7 @@ namespace Qafl::Shell
             return Text::tr("Favorites");
         }
         if (isCodesQuery(query)) {
-            return Text::tr("One-time codes");
+            return Text::tr("Codes");
         }
         if (isPasskeysQuery(query)) {
             return Text::tr("Passkeys");
@@ -1007,13 +1032,6 @@ namespace Qafl::Shell
         }
         const auto* type = Layout::typeFromQuery(query);
         return type ? NewItem::typeName(*type) : QString();
-    }
-
-    void refreshCategoriesNow(DatabaseWidget* database)
-    {
-        if (auto* sidebar = sidebarFor(database)) {
-            sidebar->refreshCategoriesNow();
-        }
     }
 
     QString formatLockCountdown(int remainingMs)

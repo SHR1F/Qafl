@@ -61,7 +61,6 @@ namespace Qafl::IconTheme
     QIcon withBadge(const QIcon& icon, const QString& name);
     QIcon favoriteStar(bool filled);
     QIcon outlineIcon(const QString& iconName);
-    QIcon homeIcon();
 
     // The Qafl app tile (docs/design/qafl-logo). Draws qafl-app-small.svg when the icon is drawn at
     // SmallAppIconMaxPx device pixels or less (title bar, taskbar list, 16 to 24 px rows), and the

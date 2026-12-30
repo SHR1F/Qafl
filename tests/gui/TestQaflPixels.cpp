@@ -213,12 +213,11 @@ namespace
         settleEvents();
         QVERIFY(vault->entryView());
 
-        auto* homeBtn = vault->findChild<QToolButton*>(QStringLiteral("qaflHome"));
         auto* allBtn = vault->findChild<QToolButton*>(QStringLiteral("qaflAllItems"));
         auto* safetyBtn = vault->findChild<QToolButton*>(QStringLiteral("qaflSafetyCheck"));
-        QVERIFY(homeBtn && allBtn && safetyBtn);
+        QVERIFY(allBtn && safetyBtn);
 
-        homeBtn->click();
+        allBtn->click();
         settleEvents();
         auto* homePage = vault->findChild<QWidget*>(QStringLiteral("qaflHomePage"));
         QVERIFY(homePage && homePage->isVisible());

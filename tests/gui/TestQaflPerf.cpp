@@ -729,9 +729,10 @@ private slots:
         }
         QCOMPARE(matches, 2);
 
+        // Clearing the search shows the whole vault again, as it was right after unlocking.
         vault->search(QStringLiteral(""));
         drainEvents();
-        QVERIFY(!vault->isSearchActive());
+        QCOMPARE(vault->entryView()->model()->rowCount(), vault->database()->rootGroup()->entriesRecursive().size());
         QCOMPARE(vault->currentMode(), DatabaseWidget::Mode::ViewMode);
     }
 
@@ -1119,11 +1120,10 @@ private slots:
                                 .arg(regressions.join('\n'))));
     }
 
-    void categoriesRefresh5000()
+    void listTitleMenu5000()
     {
         config()->set(Config::GUI_ApplicationTheme, "light");
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
-        Qafl::Settings::setCategoriesExpanded(true);
         kpxcApp->applyTheme();
 
         auto database = QSharedPointer<Database>::create();
@@ -1201,41 +1201,37 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         drainEvents();
 
-        // D1: categories are always visible in the scrolling sidebar (no rail tabs).
-        QVERIFY(!vault->findChild<QWidget*>("qaflRailTabTypes"));
+        auto* all = vault->findChild<QToolButton*>("qaflAllItems");
+        QVERIFY(all);
+        all->click();
         drainEvents();
 
-        auto* loginCat = vault->findChild<QToolButton*>("qaflCategory_login");
-        auto* noteCat = vault->findChild<QToolButton*>("qaflCategory_secure-note");
-        auto* passportCat = vault->findChild<QToolButton*>("qaflCategory_passport");
-        QVERIFY(loginCat && noteCat && passportCat);
-        QVERIFY(loginCat->isVisible());
-        QVERIFY(noteCat->isVisible());
-        QVERIFY(passportCat->isHidden());
-
-        // Warm up, then measure 20 full 5,000-entry sidebar category refreshes.
-        Qafl::Shell::refreshCategoriesNow(vault);
-        const auto sample = QaflPerf::withinBudget(QStringLiteral("Categories refresh (5,000 items)"), 15.0 * QaflPerf::machineBudgetScale(), [&] {
+        // Behind the list's title every kind of item is counted, each time it opens.
+        auto* title = vault->findChild<QToolButton*>("qaflTypeFilter");
+        auto* menu = vault->findChild<QMenu*>("qaflTypeFilterMenu");
+        QVERIFY(title && menu);
+        title->click();
+        QVERIFY(menu->findChild<QAction*>("qaflTypeFilterAction_login"));
+        QVERIFY(!menu->findChild<QAction*>("qaflTypeFilterAction_passport"));
+        menu->hide();
+        const double budget = 50.0 * QaflPerf::machineBudgetScale();
+        const auto sample = QaflPerf::withinBudget(QStringLiteral("List title menu (5,000 items)"), budget, [&] {
             QVector<double> samples;
-            samples.reserve(20);
             for (int i = 0; i < 20; ++i) {
                 QElapsedTimer timer;
                 timer.start();
-                Qafl::Shell::refreshCategoriesNow(vault);
+                title->click();
                 samples.append(timer.nsecsElapsed() / 1000000.0);
+                menu->hide();
+                drainEvents();
             }
             return samples;
         });
-        qInfo().noquote() << QStringLiteral("Categories refresh (5,000 items): p50 %1 ms, p95 %2 ms, max %3 ms")
+        qInfo().noquote() << QStringLiteral("List title menu (5,000 items): p50 %1 ms, p95 %2 ms, max %3 ms")
                                  .arg(sample.p50, 0, 'f', 2)
                                  .arg(sample.p95, 0, 'f', 2)
                                  .arg(sample.max, 0, 'f', 2);
-        QVERIFY2(sample.p95 <= 15.0 * QaflPerf::machineBudgetScale(),
-                 qPrintable(QStringLiteral("Categories refresh p50=%1 p95=%2 max=%3 budget=%4 ms")
-                                .arg(sample.p50, 0, 'f', 2)
-                                .arg(sample.p95, 0, 'f', 2)
-                                .arg(sample.max, 0, 'f', 2)
-                                .arg(15.0 * QaflPerf::machineBudgetScale(), 0, 'f', 2)));
+        QVERIFY2(sample.p95 <= budget, qPrintable(QStringLiteral("p95=%1 budget=%2 ms").arg(sample.p95).arg(budget)));
     }
 
     void largeVaultInteractions()
@@ -1289,18 +1285,17 @@ private slots:
 
         auto entries = vault->entryView();
         auto homePage = vault->findChild<QWidget*>("qaflHomePage");
-        auto greeting = vault->findChild<QWidget*>("qaflHomeGreetingHeader");
-        auto home = vault->findChild<QToolButton*>("qaflHome");
+        auto greeting = vault->findChild<QWidget*>("qaflHomeColumn");
         auto all = vault->findChild<QToolButton*>("qaflAllItems");
-        auto favorites = vault->findChild<QToolButton*>("qaflFavorites");
+        auto codes = vault->findChild<QToolButton*>("qaflOneTimeCodes");
         auto search = window->findChild<QLineEdit*>("searchEdit");
         auto palette = window->findChild<QWidget*>("qaflCommandPalette");
         auto title = vault->findChild<ElidedLabel*>("entryTitleLabel");
-        QVERIFY(homePage && greeting && home && all && favorites && search && palette && title);
+        QVERIFY(homePage && greeting && all && codes && search && palette && title);
         auto results = palette->findChild<QListView*>("qaflCommandResults");
         QVERIFY(results && results->model());
 
-        QList<double> unlockHome, unlockAll, switchHome, switchAll, switchFavorites, firstKey, nextKeys, details;
+        QList<double> unlockHome, unlockAll, switchAll, switchCodes, firstKey, nextKeys, details;
         // The 42 unlocks below dominate this slot (each unlocks and repaints a
         // 5,000-entry vault). Measured whole-slot times grow from ~96 s at
         // loadavg ~10 to ~232 s at loadavg ~38, i.e. toward QtTest's 300 s
@@ -1364,12 +1359,11 @@ private slots:
             QVERIFY(button->isChecked());
         };
         for (int i = 0; i < Repetitions; ++i) {
-            switchView(favorites, switchFavorites);
-            QCOMPARE(entries->model()->rowCount(), EntryCount / 10);
-            switchView(home, switchHome);
-            QVERIFY(homePage->isVisible());
+            switchView(codes, switchCodes);
+            QCOMPARE(entries->model()->rowCount(), EntryCount / 7);
             switchView(all, switchAll);
             QCOMPARE(entries->model()->rowCount(), EntryCount);
+            QVERIFY(homePage->isVisible());
 
             const auto index = entries->model()->index(i, EntryModel::Title);
             const auto entry = entries->entryFromIndex(index);
@@ -1412,11 +1406,10 @@ private slots:
                 << QString::number(median, 'f', 2).rightJustified(10)
                 << QString::number(p95(samples), 'f', 2).rightJustified(10) << '\n';
         };
-        stats("Unlock to Home paint", unlockHome);
+        stats("Unlock to Today paint", unlockHome);
         stats("Unlock to All items paint", unlockAll);
-        stats("Sidebar to Home", switchHome);
-        stats("Sidebar to All items", switchAll);
-        stats("Sidebar to Favorites", switchFavorites);
+        stats("Sidebar to Vault and Today", switchAll);
+        stats("Sidebar to Codes", switchCodes);
         stats("Search first keystroke", firstKey);
         stats("Search following keystrokes", nextKeys);
         stats("Open details card", details);

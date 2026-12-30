@@ -1265,7 +1265,7 @@ namespace Qafl
         if (!database->isEntryViewActive()) {
             database->switchToMainView();
         }
-        Home::hideFor(database);
+        Shell::showList(database);
         {
             const QScopedValueRollback suppress(m_suppressInput, true);
             database->endSearch();

@@ -62,6 +62,14 @@ namespace Qafl::Painter
                    bool rightToLeft,
                    bool rail = false);
 
+    // The surface of a page. `openTop` to `openBottom` is where its leading edge stays open because a
+    // list row runs into it; nothing is open when the first is negative.
+    void drawSheet(QPainter& painter,
+                   const QRectF& rect,
+                   bool rightToLeft = false,
+                   qreal openTop = -1.0,
+                   qreal openBottom = -1.0);
+
     // Insets around the visible card reserve space for its painted shadow.
     inline const QMargins popoverShadowMargins{14, 4, 14, 20};
     void drawPopoverCard(QPainter& painter, const QRectF& cardRect);

@@ -29,7 +29,6 @@
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflMotion.h"
-#include "gui/qafl/home/QaflNewItem.h"
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
@@ -201,21 +200,20 @@ namespace Qafl::Shell
             QWidget::changeEvent(event);
             if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange
                 || event->type() == QEvent::LayoutDirectionChange) {
-                m_home->setIcon(IconTheme::homeIcon());
-                m_favorites->setIcon(IconTheme::favoriteStar(false));
                 if (m_railCollapse) {
                     m_railCollapse->setIcon(icons()->icon(panelIconName(this)));
                 }
-                for (int i = 0; i < NewItem::TypeCount; ++i) {
-                    if (m_categoryButtons[i]) { // StyleChange can arrive before the rows are built
-                        refreshCategoryIcon(i);
-                    }
-                }
             } else if (event->type() == QEvent::LanguageChange) {
-                const QString homeLabel = Text::tr("Home");
-                m_home->setText(homeLabel);
-                m_home->setAccessibleName(homeLabel);
-                m_home->setToolTip(homeLabel);
+                const auto label = [](SidebarButton* button, const QString& text) {
+                    button->setText(text);
+                    button->setAccessibleName(text);
+                    button->setToolTip(text);
+                };
+                label(m_all, Text::tr("Vault"));
+                label(m_codes, Text::tr("Codes"));
+                label(m_safety, Text::tr("Safety"));
+                label(m_recycle, Text::tr("Deleted"));
+                label(m_settingsBtn, Text::tr("Settings"));
                 if (m_pinnedHeader) {
                     m_pinnedHeader->setText(Text::tr("Pinned searches"));
                 }
@@ -227,38 +225,12 @@ namespace Qafl::Shell
                     m_newFolderBtn->setToolTip(Text::tr("New folder"));
                     m_newFolderBtn->setAccessibleName(Text::tr("New folder"));
                 }
-                if (m_codes) {
-                    const QString codesLabel = Text::tr("One-time codes");
-                    m_codes->setText(codesLabel);
-                    m_codes->setAccessibleName(codesLabel);
-                    m_codes->setToolTip(codesLabel);
-                }
-                if (m_passkeysBtn) {
-                    const QString passkeysLabel = Text::tr("Passkeys");
-                    m_passkeysBtn->setText(passkeysLabel);
-                    m_passkeysBtn->setAccessibleName(passkeysLabel);
-                    m_passkeysBtn->setToolTip(passkeysLabel);
-                }
                 refreshBrowserStatus();
-                const QString catTitle = Text::tr("Categories");
-                if (m_categoriesHeader) {
-                    m_categoriesHeader->setText(catTitle);
-                    m_categoriesHeader->setAccessibleName(catTitle);
-                }
                 m_foldersHeader->setText(Text::tr("Folders"));
-                for (int i = 0; i < NewItem::TypeCount; ++i) {
-                    updateCategoryButton(i);
-                }
                 if (m_railCollapse) {
                     const QString tip = m_collapsed ? Text::tr("Expand sidebar") : Text::tr("Collapse sidebar");
                     m_railCollapse->setToolTip(tooltip(tip, QKeySequence(QStringLiteral("Ctrl+\\"))));
                     m_railCollapse->setAccessibleName(tip);
-                }
-                if (m_settingsBtn) {
-                    const QString lbl = Text::tr("Settings");
-                    m_settingsBtn->setText(lbl);
-                    m_settingsBtn->setAccessibleName(lbl);
-                    m_settingsBtn->setToolTip(lbl);
                 }
             }
         }
@@ -277,23 +249,13 @@ namespace Qafl::Shell
         QList<QWidget*> Sidebar::sidebarNavList() const
         {
             QList<QWidget*> list;
-            list.append(m_home);
             list.append(m_all);
-            list.append(m_favorites);
             list.append(m_codes);
-            list.append(m_passkeysBtn);
             list.append(m_safety);
             if (!m_collapsed) {
                 for (auto* btn : m_pinnedButtons) {
                     if (!btn->isHidden()) {
                         list.append(btn);
-                    }
-                }
-                if (!m_categoriesContainer->isHidden()) {
-                    for (auto* btn : m_categoryButtons) {
-                        if (!btn->isHidden()) {
-                            list.append(btn);
-                        }
                     }
                 }
                 if (!m_groups->isHidden()) {
@@ -337,36 +299,9 @@ namespace Qafl::Shell
             }
         }
 
-        void Sidebar::scheduleCategoriesRefresh()
+        void Sidebar::scheduleCountsRefresh()
         {
-            m_categoriesTimer.start();
-        }
-
-        void Sidebar::refreshCategoryIcon(int index)
-        {
-            auto* button = m_categoryButtons[index];
-            if (!button) {
-                return;
-            }
-            const auto& type = NewItem::itemTypes()[index];
-            button->setIcon(icons()->icon(QLatin1String(type.icon), true, QColor(current().textSecondary)));
-        }
-
-        void Sidebar::updateCategoryButton(int index)
-        {
-            const auto& type = NewItem::itemTypes()[index];
-            auto* button = m_categoryButtons[index];
-            if (!button) {
-                return;
-            }
-            const int count = m_categoryCounts[index];
-            const QString name = NewItem::typeName(type);
-            button->setText(name);
-            button->setCount(count);
-            const QString accessible = Text::tr("%1, %n item(s)", nullptr, count).arg(name);
-            button->setAccessibleName(accessible);
-            button->setToolTip(accessible);
-            button->setVisible(count > 0);
+            m_countsTimer.start();
         }
 
         void Sidebar::activateSearch(const QString& query)
@@ -416,25 +351,15 @@ namespace Qafl::Shell
             syncRecycleBinRow();
             const auto search = m_database->getCurrentSearch();
             const bool inReports = m_database->currentMode() == DatabaseWidget::Mode::ReportsMode;
-            const bool home = isHomeVisible() && !inReports;
             const bool safety = isSafetyVisible() && !inReports;
             const bool browser = isBrowserHubVisible() && !inReports;
-            const bool entries = !home && !safety && !browser && !inReports;
-            m_database->entryView()->setProperty("qaflHomeVisible", home);
-            m_home->setChecked(home);
+            const bool entries = !safety && !browser && !inReports;
             m_all->setChecked(entries && search == u"*");
-            m_favorites->setChecked(entries && Layout::isFavoritesQuery(search));
             m_codes->setChecked(entries && isCodesQuery(search));
-            m_passkeysBtn->setChecked(entries && isPasskeysQuery(search));
             m_safety->setChecked(safety);
             refreshBrowserStatus();
             if (m_browserBtn) {
                 m_browserBtn->setChecked(browser);
-            }
-            const auto* activeType = entries ? Layout::typeFromQuery(search) : nullptr;
-            const auto& types = NewItem::itemTypes();
-            for (int i = 0; i < NewItem::TypeCount; ++i) {
-                m_categoryButtons[i]->setChecked(activeType == &types[i]);
             }
             bool pinnedActive = false;
             for (auto* btn : m_pinnedButtons) {
@@ -445,9 +370,7 @@ namespace Qafl::Shell
             if (m_pinCurrentBtn) {
                 const QString trimmed = search.trimmed();
                 const bool customSearch = entries && !trimmed.isEmpty() && trimmed != QLatin1String("*")
-                                          && !Layout::isFavoritesQuery(trimmed) && !isCodesQuery(trimmed)
-                                          && !isPasskeysQuery(trimmed) && activeType == nullptr
-                                          && !Settings::pinnedSearches().contains(trimmed);
+                                          && !isCodesQuery(trimmed) && !Settings::pinnedSearches().contains(trimmed);
                 m_pinCurrentBtn->setVisible(customSearch);
                 if (m_pinnedSection) {
                     m_pinnedSection->setVisible(!m_collapsed && (!m_pinnedButtons.isEmpty() || customSearch));
@@ -457,10 +380,9 @@ namespace Qafl::Shell
             m_recycle->setVisible(!m_collapsed && bin != nullptr);
             m_recycle->setChecked(entries && bin && search.isEmpty() && m_database->currentGroup() == bin);
 
-            const bool suppressGroupSelection = m_home->isChecked() || m_all->isChecked()
-                                                || m_favorites->isChecked() || m_codes->isChecked()
-                                                || m_passkeysBtn->isChecked() || m_safety->isChecked() || browser
-                                                || activeType != nullptr || pinnedActive || m_recycle->isChecked();
+            const bool suppressGroupSelection = !entries || m_all->isChecked() || m_codes->isChecked() || pinnedActive
+                                                || Layout::isFavoritesQuery(search) || isPasskeysQuery(search)
+                                                || Layout::typeFromQuery(search) || m_recycle->isChecked();
             if (m_groups->property("qaflShellSuppressSelection").toBool() != suppressGroupSelection) {
                 m_groups->setProperty("qaflShellSuppressSelection", suppressGroupSelection);
                 m_groups->viewport()->update();

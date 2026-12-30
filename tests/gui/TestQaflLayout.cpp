@@ -51,6 +51,7 @@
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflPainter.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -117,6 +118,17 @@
 
 namespace
 {
+    // The splitter that holds the list and the item beside it.
+    QSplitter* listSplitter(const QWidget* view)
+    {
+        for (auto* parent = view->parentWidget(); parent; parent = parent->parentWidget()) {
+            if (auto* splitter = qobject_cast<QSplitter*>(parent)) {
+                return splitter;
+            }
+        }
+        return nullptr;
+    }
+
     using Qafl::Settings::ListStyle;
     using Qafl::Settings::IconStyle;
     using Qafl::Settings::LetterTiles;
@@ -713,7 +725,7 @@ private slots:
         auto view = widget.entryView();
         view->setCurrentEntry(sample);
         auto preview = widget.findChild<EntryPreviewWidget*>();
-        auto splitter = qobject_cast<QSplitter*>(view->parentWidget());
+        auto splitter = listSplitter(view);
         QVERIFY(preview);
         QVERIFY(splitter);
         QTRY_VERIFY(preview->isVisible());
@@ -904,7 +916,8 @@ private slots:
         QTRY_VERIFY(preview && preview->isVisible() && preview->width() == expectedWidth);
         QCOMPARE(widget->isSearchActive(), search);
         QCOMPARE(view->model()->rowCount(), search ? 3 : 5);
-        QCOMPARE(preview->x() > view->x(), direction == Qt::LeftToRight);
+        const auto left = [&widget](QWidget* part) { return part->mapTo(widget.get(), QPoint()).x(); };
+        QCOMPARE(left(preview) > left(view), direction == Qt::LeftToRight);
         // D1: letter-group strips make title-sort rows non-uniform. During search the strips are
         // absent, rows return to the plain height and the view uses uniform heights (no per-row sizeHint).
         QCOMPARE(view->uniformRowHeights(), search);
@@ -921,7 +934,12 @@ private slots:
         QVERIFY(!widget->findChild<QWidget*>("qaflRailTabTags"));
         QVERIFY(!tagsHeader->isChecked());
         QVERIFY(!tagView->isVisible());
+        // Tags are read in the title of the list; the sidebar has them once they are asked for.
+        QVERIFY(!tagsHeader->isVisible());
+        const auto hideTags = qScopeGuard([] { Qafl::Settings::setSidebarTags(false); });
         if (expanded) {
+            Qafl::Settings::setSidebarTags(true);
+            QTRY_VERIFY(tagsHeader->isVisible());
             tagsHeader->click();
             QCoreApplication::processEvents();
         }
@@ -936,8 +954,9 @@ private slots:
         // the footer (settings) is pinned below the scroll area.
         const auto* scrollContent = widget->groupView()->parentWidget();
         QCOMPARE(tagsSection->parentWidget(), scrollContent);
-        QVERIFY(tagsSection->mapTo(scrollContent, QPoint(0, 0)).y()
-                > widget->groupView()->mapTo(scrollContent, QPoint(0, 0)).y());
+        QVERIFY(!expanded
+                || tagsSection->mapTo(scrollContent, QPoint(0, 0)).y()
+                       > widget->groupView()->mapTo(scrollContent, QPoint(0, 0)).y());
         QCOMPARE(settings->parentWidget()->geometry().bottom(), sidebar->contentsRect().bottom());
         if (expanded) {
             QCOMPARE(tagView->verticalScrollBar()->maximum(), 0);
@@ -1213,11 +1232,12 @@ private slots:
             return image.pixelColor(rtl ? image.width() - 1 - x : x, qFloor((y + 0.5) * scale));
         };
         if (cards) {
-            const QColor listBg(Qafl::current().bgSurface);
-            const QColor selectedPill(Qafl::current().accentSelected);
+            const QColor listBg(Qafl::current().bgWindow);
+            const QColor sheet(Qafl::current().bgSurface);
+            // The open item's row is one surface with its sheet: inset where it starts, open where it ends.
             QCOMPARE(pixel(2, row.center().y()), listBg);
-            QCOMPARE(pixel(9, row.center().y()), accent);
-            QCOMPARE(pixel(12, row.center().y()), selectedPill);
+            QCOMPARE(pixel(14, row.center().y()), sheet);
+            QCOMPARE(pixel(view->viewport()->width() - 1, row.center().y()), sheet);
         } else {
             for (const int y : {row.top(), row.center().y(), row.bottom()}) {
                 for (int x = 0; x < 3; ++x) {
@@ -1445,13 +1465,9 @@ private slots:
         auto* sort = fixture.widget->findChild<QToolButton*>("qaflCardSort");
         auto* view = fixture.widget->entryView();
         auto* typeFilter = fixture.widget->findChild<QToolButton*>("qaflTypeFilter");
-        auto* newButton = fixture.widget->findChild<QToolButton*>("qaflListNewItem");
-        QVERIFY(sort && typeFilter && newButton);
-        QTRY_VERIFY(sort->isVisible() && typeFilter->isVisible() && newButton->isVisible());
-        // The label fits: padding + icon + gap + text + padding.
-        QVERIFY(newButton->width()
-                >= Qafl::Metrics::s(24) + newButton->iconSize().width() + Qafl::Metrics::s(6)
-                       + QFontMetrics(Qafl::Type::bodyStrong()).horizontalAdvance(newButton->text()));
+        auto* several = fixture.widget->findChild<QToolButton*>("qaflSelectSeveral");
+        QVERIFY(sort && typeFilter && several);
+        QTRY_VERIFY(sort->isVisible() && typeFilter->isVisible() && several->isVisible());
         sort->setFocus(Qt::TabFocusReason);
         QTRY_VERIFY(sort->hasFocus());
         QTest::keyClick(sort, Qt::Key_Space);
@@ -1460,15 +1476,16 @@ private slots:
         QCOMPARE(menu->actions().size(), 4); // Title, Last modified, Date created, Recently used
         QTest::keyClick(menu, Qt::Key_Escape);
         QTRY_VERIFY(!menu->isVisible());
-        sort->setFocus(Qt::TabFocusReason);
-        QTest::keyClick(sort, Qt::Key_Tab);
-        QCOMPARE(QApplication::focusWidget(), typeFilter);
+        // The head of the list in the order it is read: its title, the sort, choosing several.
+        typeFilter->setFocus(Qt::TabFocusReason);
         QTest::keyClick(typeFilter, Qt::Key_Tab);
-        QCOMPARE(QApplication::focusWidget(), newButton);
-        QTest::keyClick(newButton, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), sort);
+        QTest::keyClick(sort, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), several);
+        QTest::keyClick(several, Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget(), view);
         QTest::keyClick(view, Qt::Key_Tab, Qt::ShiftModifier);
-        QCOMPARE(QApplication::focusWidget(), newButton);
+        QCOMPARE(QApplication::focusWidget(), several);
     }
 
     void testFavorites_data()
@@ -1580,15 +1597,21 @@ private slots:
         QTest::keyClick(edit->findChild<QLineEdit*>("qaflEditTitle"), Qt::Key_Escape);
         QTRY_VERIFY(!widget->isEntryEditActive());
 
-        const auto showFavorites = [sidebar, &widget] {
-            if (auto* favoritesButton = widget->findChild<QToolButton*>("qaflFavorites")) {
-                favoritesButton->click();
-                return;
-            }
-            QTest::mouseClick(sidebar->viewport(),
-                              Qt::LeftButton,
-                              Qt::NoModifier,
-                              sidebar->visualRect(sidebar->model()->index(0, 0)).center());
+        // Favorites are the first choice in the title of the list.
+        const auto showFavorites = [&widget] {
+            auto* all = widget->findChild<QToolButton*>("qaflAllItems");
+            QVERIFY(all);
+            all->click();
+            auto* title = widget->findChild<QToolButton*>("qaflTypeFilter");
+            auto* menu = widget->findChild<QMenu*>("qaflTypeFilterMenu");
+            QVERIFY(title && menu);
+            title->click();
+            QCoreApplication::processEvents();
+            auto* favorites = menu->findChild<QAction*>("qaflAttributeFilter_favorite");
+            QVERIFY(favorites);
+            favorites->trigger();
+            menu->hide();
+            QCoreApplication::processEvents();
         };
         QCOMPARE(sidebar->model()->index(0, 0).data().toString(), QStringLiteral("Favorites"));
         for (int row = 1; row < sidebar->model()->rowCount(); ++row) {
@@ -1614,8 +1637,9 @@ private slots:
         QCOMPARE(sample->tagList(), originalTags);
         QCOMPARE(sample->historyItems().size(), historyCount + 2);
         QTRY_COMPARE(Qafl::Cards::entryCount(view), 1);
-        QCOMPARE(view->currentEntry(), legacy);
-        QVERIFY(star->isChecked());
+        // The one beside it opens.
+        QTRY_COMPARE(view->currentEntry(), legacy);
+        QTRY_VERIFY(star->isChecked());
         QCOMPARE(chips->tags(), QStringList({"Work"}));
         QVERIFY(copyUser->isHidden() && copyPassword->isHidden() && copyUrl->isHidden());
 
@@ -2277,7 +2301,7 @@ private slots:
         QVERIFY(mainSplitter);
         QCOMPARE(mainSplitter->geometry(), widget.currentWidget()->rect());
         const auto groupSplitter = qobject_cast<QSplitter*>(mainSplitter->widget(0));
-        const auto previewSplitter = qobject_cast<QSplitter*>(entryView->parentWidget());
+        const auto previewSplitter = listSplitter(entryView);
         QVERIFY(groupSplitter);
         QVERIFY(previewSplitter);
         QCOMPARE(groupSplitter->minimumWidth(), 180);
@@ -2649,24 +2673,25 @@ private slots:
         QVERIFY(bulk && details && star);
         auto* count = bulk->findChild<QLabel*>("qaflBulkCount");
         auto* overflow = bulk->findChild<QLabel*>("qaflBulkOverflow");
-        auto* favorite = bulk->findChild<QPushButton*>("qaflBulkFavorite");
-        auto* move = bulk->findChild<QPushButton*>("qaflBulkMove");
-        auto* tag = bulk->findChild<QPushButton*>("qaflBulkTag");
-        auto* remove = bulk->findChild<QPushButton*>("qaflBulkDelete");
-        QVERIFY(count && overflow && favorite && move && tag && remove);
-        QCOMPARE(bulk->findChildren<QPushButton*>().size(), 4);
+        auto* favorite = bulk->findChild<Qafl::ListRow*>("qaflBulkFavorite");
+        auto* move = bulk->findChild<Qafl::ListRow*>("qaflBulkMove");
+        auto* tag = bulk->findChild<Qafl::ListRow*>("qaflBulkTag");
+        auto* remove = bulk->findChild<Qafl::ListRow*>("qaflBulkDelete");
+        auto* done = bulk->findChild<QPushButton*>("qaflBulkDone");
+        QVERIFY(count && overflow && favorite && move && tag && remove && done);
         QTRY_VERIFY(view->isVisible());
         const auto selectRow = [view](int row, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
             const auto index = view->model()->index(row, EntryModel::Title);
             QTest::mouseClick(view->viewport(), Qt::LeftButton, modifiers, view->visualRect(index).center());
         };
+        const auto leftOf = [&widget](QWidget* part) { return part->mapTo(widget.get(), QPoint()).x(); };
         selectRow(0);
         QVERIFY(bulk->isHidden());
         selectRow(1, Qt::ControlModifier);
         QTRY_VERIFY(bulk->isVisible() && !details->isVisible());
         QTRY_VERIFY(preview->width() >= Qafl::Settings::MinimumCardWidth
-                    && (rtl ? preview->geometry().right() < view->geometry().left()
-                            : preview->geometry().left() > view->geometry().right()));
+                    && (rtl ? leftOf(preview) + preview->width() <= leftOf(view)
+                            : leftOf(preview) >= leftOf(view) + view->width()));
         QCOMPARE(count->text(), rtl ? QStringLiteral("تم تحديد عنصرين") : QStringLiteral("2 items selected"));
         QVERIFY(overflow->isHidden());
         selectRow(0);
@@ -2677,16 +2702,19 @@ private slots:
         QCOMPARE(count->text(), rtl ? QStringLiteral("تم تحديد 6 عناصر") : QStringLiteral("6 items selected"));
         QVERIFY(overflow->isVisible());
         QCOMPARE(overflow->text(), QStringLiteral("+%1").arg(QLocale().toString(1)));
-        const auto tiles = bulk->findChildren<QLabel*>("qaflBulkTile");
+        // The first item lies on top of the pile, so it is the last child.
+        auto tiles = bulk->findChildren<QLabel*>("qaflBulkTile");
+        std::reverse(tiles.begin(), tiles.end());
         QCOMPARE(tiles.size(), 5);
         for (auto* tile : tiles) {
             QVERIFY(tile->isVisible() && !tile->pixmap().isNull());
         }
         QTRY_COMPARE(tiles.first()->x() > tiles.last()->x(), rtl);
-        QCOMPARE(tiles.first()->geometry().intersected(tiles.at(1)->geometry()).width(), 6);
-        for (auto* action : {favorite, move, tag, remove}) {
-            QCOMPARE(action->height(), 40);
-            QVERIFY(!action->icon().isNull());
+        QCOMPARE(tiles.first()->geometry().intersected(tiles.at(1)->geometry()).width(), 14);
+        QTRY_VERIFY(move->y() < tag->y() && tag->y() < favorite->y() && favorite->y() < remove->y());
+        for (auto* action : {move, tag, favorite, remove}) {
+            QVERIFY(action->height() >= 40);
+            QVERIFY(!action->accessibleName().isEmpty());
         }
         QCoreApplication::processEvents();
         QTRY_VERIFY(bulk->isVisible() && bulk->width() >= Qafl::Settings::MinimumCardWidth
@@ -2701,24 +2729,27 @@ private slots:
 
         view->setFocus();
         QTest::keyClick(view, Qt::Key_Tab);
-        QTRY_COMPARE(qApp->focusWidget(), favorite);
-        QTest::keyClick(favorite, Qt::Key_Tab);
-        QCOMPARE(qApp->focusWidget(), move);
+        QTRY_COMPARE(qApp->focusWidget(), move);
         QTest::keyClick(move, Qt::Key_Tab);
         QCOMPARE(qApp->focusWidget(), tag);
         QTest::keyClick(tag, Qt::Key_Tab);
+        QCOMPARE(qApp->focusWidget(), favorite);
+        QTest::keyClick(favorite, Qt::Key_Tab);
         QCOMPARE(qApp->focusWidget(), remove);
-        QTest::keyClick(remove, Qt::Key_Tab, Qt::ShiftModifier);
-        QCOMPARE(qApp->focusWidget(), tag);
+        QTest::keyClick(remove, Qt::Key_Tab);
+        QCOMPARE(qApp->focusWidget(), done);
+        QTest::keyClick(done, Qt::Key_Tab, Qt::ShiftModifier);
+        QCOMPARE(qApp->focusWidget(), remove);
+        favorite->setFocus(Qt::OtherFocusReason);
 
-        QCOMPARE(favorite->text(), EntryPreviewWidget::tr("Add to favorites"));
+        QCOMPARE(favorite->accessibleName(), EntryPreviewWidget::tr("Add to favorites"));
         QTest::keyClick(favorite, Qt::Key_Return);
         for (auto* entry : entries) {
             QVERIFY(entry->tagList().contains(QStringLiteral("Favorite"), Qt::CaseInsensitive));
             QCOMPARE(entry->historyItems().size(), entry == entries.first() ? 0 : 1);
         }
         QVERIFY(db->isModified());
-        QCOMPARE(favorite->text(), EntryPreviewWidget::tr("Remove from favorites"));
+        QCOMPARE(favorite->accessibleName(), EntryPreviewWidget::tr("Remove from favorites"));
         QTest::keyClick(favorite, Qt::Key_Escape);
         QCOMPARE(view->selectedEntries().size(), 1);
         QVERIFY(bulk->isHidden() && details->isVisible() && star->isVisible() && star->isChecked());
@@ -2967,7 +2998,8 @@ private slots:
             QPainter sp(&selImg);
             delegate->paint(&sp, opt, idx);
             sp.end();
-            QCOMPARE(selImg.pixelColor(12, 28), QColor(Qafl::current().accentSelected));
+            // Open in its sheet it is one surface with it; among several chosen ones it is a green row.
+            QCOMPARE(selImg.pixelColor(14, 28), QColor(Qafl::current().bgSurface));
         }
 
         // 2. The hero precedes the action bar, with item controls on the trailing edge.

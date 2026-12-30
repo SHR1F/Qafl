@@ -213,21 +213,21 @@ namespace Qafl
                     return;
                 }
 
-                const bool typeFiltered = Cards::activeTypeFilter(m_view) != nullptr;
+                const QString filtered = Cards::emptyFilterText(m_view);
                 const bool search = m_database->isSearchActive();
-                const bool noMatches = search && !sidebarSearch && !typeFiltered;
+                const bool noMatches = search && !sidebarSearch && filtered.isEmpty();
                 const auto sidebarMessage = Layout::emptySearchText(query, {});
                 const auto group = m_database->currentGroup();
-                const bool firstRun = !typeFiltered && (!search || query == u"*") && group && !group->isRecycled()
+                const bool firstRun = filtered.isEmpty() && (!search || query == u"*") && group && !group->isRecycled()
                     && !hasVaultEntries(database->rootGroup(), database->metadata()->recycleBin());
                 m_icon->setVisible(firstRun);
                 m_title->setVisible(firstRun);
                 m_create->setVisible(firstRun);
                 m_import->setVisible(firstRun);
                 m_clear->setVisible(noMatches);
-                if (typeFiltered) {
+                if (!filtered.isEmpty()) {
                     m_searchBanner->hide();
-                    m_message->setText(tr("No items of this type"));
+                    m_message->setText(filtered);
                 } else if (!sidebarMessage.isEmpty()) {
                     m_message->setText(sidebarMessage);
                 } else if (search && !sidebarSearch) {

@@ -46,6 +46,7 @@
 #include <QLocale>
 #include <QPainter>
 #include <QScopeGuard>
+#include <QSet>
 #include <QScrollBar>
 #include <QStandardPaths>
 #include <QStyleOptionButton>
@@ -152,31 +153,25 @@ private slots:
         QCOMPARE(QFontMetrics(toggle->font()).elidedText(toggle->text(), Qt::ElideRight, int(labelWidth)), toggle->text());
     }
 
-    // Home's Recently used list showed a rule under every other row. Each row after the first
-    // now has one hairline on its top edge.
-    void testHomeRowsAllHaveDividers()
+    // Today's tiles stand in full rows of one height, and none runs past the page.
+    void testTodayTilesLineUp()
     {
-        auto* home = m_vault->findChild<QToolButton*>(QStringLiteral("qaflHome"));
-        QVERIFY(home);
-        home->click();
+        auto* all = m_vault->findChild<QToolButton*>(QStringLiteral("qaflAllItems"));
+        QVERIFY(all);
+        all->click();
         QCoreApplication::processEvents();
-        auto rows = m_vault->findChildren<QWidget*>(QStringLiteral("qaflHomeRecentRow"));
-        rows.erase(std::remove_if(rows.begin(), rows.end(), [](QWidget* row) { return !row->isVisible(); }), rows.end());
-        QVERIFY2(rows.size() >= 3, qPrintable(QString::number(rows.size())));
-        std::sort(rows.begin(), rows.end(), [](QWidget* a, QWidget* b) { return a->mapToGlobal(QPoint()).y() < b->mapToGlobal(QPoint()).y(); });
-        const QColor rule(Qafl::current().borderSubtle);
-        m_window->repaint();
-        QCoreApplication::processEvents();
-        // The first row sits under the card's own border, so start from the second.
-        for (int i = 1; i < rows.size(); ++i) {
-            auto* row = rows.at(i);
-            const QPoint top = row->mapTo(m_window.get(), QPoint(row->width() / 2, 0));
-            const QColor pixel = m_window->grab(QRect(top, QSize(1, 1))).toImage().pixelColor(0, 0);
-            const bool isRule = qAbs(pixel.red() - rule.red()) <= 2 && qAbs(pixel.green() - rule.green()) <= 2
-                                && qAbs(pixel.blue() - rule.blue()) <= 2;
-            QVERIFY2(isRule,
-                     qPrintable(QStringLiteral("row %1 top pixel %2, rule %3").arg(i).arg(pixel.name(), rule.name())));
+        auto* column = m_vault->findChild<QWidget*>(QStringLiteral("qaflHomeColumn"));
+        const auto tiles = m_vault->findChildren<QWidget*>(QStringLiteral("qaflHomeRecentItem"));
+        QVERIFY(column && column->isVisible());
+        QVERIFY2(tiles.size() >= 3, qPrintable(QString::number(tiles.size())));
+        QSet<int> rows;
+        for (const auto* tile : tiles) {
+            const QRect place(tile->mapTo(column, QPoint(0, 0)), tile->size());
+            QVERIFY(column->rect().contains(place));
+            QCOMPARE(place.size(), tiles.first()->size());
+            rows.insert(place.top());
         }
+        QVERIFY(rows.size() < tiles.size());
     }
 
     // Shared focus ring helper respects keyboard-only vs alwaysShowFocusRings and High Contrast width,

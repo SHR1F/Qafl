@@ -13,7 +13,11 @@
 #ifndef QAFL_ROWS_H
 #define QAFL_ROWS_H
 
+#include <QAbstractButton>
 #include <QFrame>
+#include <QPainterPath>
+#include <QPixmap>
+#include <QPointer>
 #include <QWidget>
 
 namespace Qafl
@@ -26,6 +30,9 @@ namespace Qafl
     public:
         explicit RowGroup(QWidget* parent = nullptr);
 
+        // The shape of one row: the group's own round corners outside, small ones where rows meet.
+        static QPainterPath segment(const QRectF& row, bool first, bool last);
+
     protected:
         void paintEvent(QPaintEvent* event) override;
     };
@@ -34,6 +41,85 @@ namespace Qafl
     {
     public:
         explicit RowGap(QWidget* parent = nullptr);
+    };
+
+    // A row group that puts the gaps in itself, also while rows come and go. Hidden while it has no rows.
+    class RowList : public RowGroup
+    {
+    public:
+        explicit RowList(QWidget* parent = nullptr);
+
+        // The list owns the row from here on.
+        void addRow(QWidget* row);
+        void clearRows();
+        QList<QWidget*> rows() const;
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
+    private:
+        void syncGaps();
+
+        QList<QWidget*> m_rows;
+        QList<QWidget*> m_gaps;
+    };
+
+    // One row that is one button: a picture or a small icon, a title, quieter words under it, and at the
+    // end an arrow, a word or a control of its own.
+    class ListRow : public QAbstractButton
+    {
+    public:
+        enum class End
+        {
+            Nothing,
+            Arrow,
+            Outside, // opens something outside Qafl
+        };
+
+        explicit ListRow(QWidget* parent = nullptr);
+
+        void setGlyph(const QString& iconName);
+        // 32 px at its longer side; takes the place of the glyph.
+        void setPicture(const QPixmap& picture);
+        void setWords(const QString& title, const QString& detail = {});
+        // Codes, addresses and numbers stay left to right inside Arabic.
+        void setLeftToRight(bool title, bool detail);
+        void setEnd(End end);
+        void setEndText(const QString& text);
+        // A switch, a choice or a button at the row's end. The row owns it.
+        void setControl(QWidget* control);
+        QWidget* control() const;
+        void setDanger(bool danger);
+        // A row that only tells something is not a button: no hover, no focus.
+        void setPressable(bool pressable);
+        QString detail() const;
+
+        bool hasHeightForWidth() const override;
+        int heightForWidth(int width) const override;
+        QSize sizeHint() const override;
+        QSize minimumSizeHint() const override;
+
+    protected:
+        void paintEvent(QPaintEvent* event) override;
+        void keyPressEvent(QKeyEvent* event) override;
+        void resizeEvent(QResizeEvent* event) override;
+        void changeEvent(QEvent* event) override;
+
+    private:
+        int endWidth() const;
+        QRect wordsRect(int width) const;
+        void placeControl();
+
+        QString m_glyph;
+        QPixmap m_picture;
+        QString m_detail;
+        QString m_endText;
+        End m_end = End::Nothing;
+        QPointer<QWidget> m_control;
+        bool m_titleLtr = false;
+        bool m_detailLtr = false;
+        bool m_danger = false;
+        bool m_pressable = true;
     };
 } // namespace Qafl
 

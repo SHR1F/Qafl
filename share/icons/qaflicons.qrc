@@ -16,6 +16,7 @@
         <file>qafl/16x16/actions/chevron-left.svg</file>
         <file>qafl/16x16/actions/chevron-right.svg</file>
         <file>qafl/16x16/actions/clipboard-text.svg</file>
+        <file>qafl/16x16/actions/clock.svg</file>
         <file>qafl/16x16/actions/cloud.svg</file>
         <file>qafl/16x16/actions/configure.svg</file>
         <file>qafl/16x16/actions/credit-card.svg</file>
@@ -90,9 +91,11 @@
         <file>qafl/16x16/actions/remote-sync.svg</file>
         <file>qafl/16x16/actions/reports-exclude.svg</file>
         <file>qafl/16x16/actions/reports.svg</file>
+        <file>qafl/16x16/actions/select.svg</file>
         <file>qafl/16x16/actions/shield-alert.svg</file>
         <file>qafl/16x16/actions/sort-alphabetical-ascending.svg</file>
         <file>qafl/16x16/actions/sort-alphabetical-descending.svg</file>
+        <file>qafl/16x16/actions/star.svg</file>
         <file>qafl/16x16/actions/statistics.svg</file>
         <file>qafl/16x16/actions/sun.svg</file>
         <file>qafl/16x16/actions/system-help.svg</file>
@@ -111,6 +114,7 @@
         <file>qafl/16x16/actions/url-copy.svg</file>
         <file>qafl/16x16/actions/user-guide.svg</file>
         <file>qafl/16x16/actions/username-copy.svg</file>
+        <file>qafl/16x16/actions/vault.svg</file>
         <file>qafl/16x16/actions/view-history.svg</file>
         <file>qafl/16x16/actions/web.svg</file>
         <file>qafl/16x16/actions/wifi.svg</file>
@@ -208,6 +212,7 @@
         <file>qafl/scalable/actions/chevron-left.svg</file>
         <file>qafl/scalable/actions/chevron-right.svg</file>
         <file>qafl/scalable/actions/clipboard-text.svg</file>
+        <file>qafl/scalable/actions/clock.svg</file>
         <file>qafl/scalable/actions/cloud.svg</file>
         <file>qafl/scalable/actions/configure.svg</file>
         <file>qafl/scalable/actions/credit-card.svg</file>
@@ -282,9 +287,11 @@
         <file>qafl/scalable/actions/remote-sync.svg</file>
         <file>qafl/scalable/actions/reports-exclude.svg</file>
         <file>qafl/scalable/actions/reports.svg</file>
+        <file>qafl/scalable/actions/select.svg</file>
         <file>qafl/scalable/actions/shield-alert.svg</file>
         <file>qafl/scalable/actions/sort-alphabetical-ascending.svg</file>
         <file>qafl/scalable/actions/sort-alphabetical-descending.svg</file>
+        <file>qafl/scalable/actions/star.svg</file>
         <file>qafl/scalable/actions/statistics.svg</file>
         <file>qafl/scalable/actions/sun.svg</file>
         <file>qafl/scalable/actions/system-help.svg</file>
@@ -303,6 +310,7 @@
         <file>qafl/scalable/actions/url-copy.svg</file>
         <file>qafl/scalable/actions/user-guide.svg</file>
         <file>qafl/scalable/actions/username-copy.svg</file>
+        <file>qafl/scalable/actions/vault.svg</file>
         <file>qafl/scalable/actions/view-history.svg</file>
         <file>qafl/scalable/actions/web.svg</file>
         <file>qafl/scalable/actions/wifi.svg</file>

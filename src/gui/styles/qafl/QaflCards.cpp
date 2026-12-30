@@ -42,7 +42,6 @@
 #include "gui/Icons.h"
 #include "gui/SortFilterHideProxyModel.h"
 #include "gui/entry/EntryView.h"
-#include "gui/widgets/ElidedLabel.h"
 
 #include <QApplication>
 #include <QAction>
@@ -57,6 +56,7 @@
 #include <QGridLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QCursor>
 #include <QListView>
 #include <QMenu>
 #include <QMouseEvent>
@@ -65,12 +65,15 @@
 #include <QPersistentModelIndex>
 #include <QPointer>
 #include <QProgressBar>
+#include <QScopedValueRollback>
 #include <QSignalBlocker>
+#include <QSplitter>
 #include <QStyle>
 #include <QStyledItemDelegate>
 #include <QTimeZone>
 #include <QTimer>
 #include <QToolButton>
+#include <QToolTip>
 #include <QUuid>
 
 #include <algorithm>
@@ -103,7 +106,7 @@ namespace Qafl::Cards
         }
 
         // D1 letter groups: first letter (case-folded), "#" for digits/symbols/empty.
-        // Arabic letters are returned as-is (no alef folding).
+        // Every alef is one letter: Windows sorts them together, whatever sits on or under them.
         QString letterKeyForTitle(QStringView title)
         {
             const auto trimmed = title.trimmed();
@@ -111,6 +114,9 @@ namespace Qafl::Cards
                 return QStringLiteral("#");
             }
             const QChar first = trimmed.at(0);
+            if (QStringLiteral("\u0622\u0623\u0625\u0671").contains(first)) {
+                return QStringLiteral("\u0627");
+            }
             return first.isLetter() ? QString(first.toUpper()) : QStringLiteral("#");
         }
 
@@ -133,7 +139,7 @@ namespace Qafl::Cards
             if (text.isEmpty() || maxWidth <= 0) {
                 return {};
             }
-            const QString elided = metrics.elidedText(text, Qt::ElideRight, maxWidth);
+            const QString elided = metrics.elidedText(text, Qt::ElideRight, maxWidth + 1);
             return looksLtrIdentifier(elided) ? isolateLtr(elided) : isolated(elided);
         }
 
@@ -196,41 +202,38 @@ namespace Qafl::Cards
             QList<QPersistentModelIndex> rows;
         };
 
-        class HeaderMenuButton final : public QToolButton
+        // The list's own name, and the way to show only part of it: a click opens the menu of types, favorites
+        // and tags. The number of items stands quietly after the name.
+        class TitleButton final : public QToolButton
         {
         public:
-            using QToolButton::QToolButton;
-
-        protected:
-            void keyPressEvent(QKeyEvent* event) override
+            explicit TitleButton(QWidget* parent)
+                : QToolButton(parent)
             {
-                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
-                    click();
-                    event->accept();
-                    return;
-                }
-                QToolButton::keyPressEvent(event);
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                setFocusPolicy(Qt::StrongFocus);
+                setCursor(Qt::PointingHandCursor);
+                setAttribute(Qt::WA_Hover);
             }
-        };
 
-        // Primary list-header New button: paints its own accent fill like the
-        // former top-bar NewItemButton did (QToolButton has no primary style).
-        class ListNewButton final : public QToolButton
-        {
-        public:
-            using QToolButton::QToolButton;
+            void setTitle(const QString& name, const QString& count)
+            {
+                m_name = name;
+                m_count = count;
+                setText(EntryView::tr("%1 · %2").arg(name, count));
+                setAccessibleName(text());
+                setToolTip(EntryView::tr("Show only some items"));
+                update();
+            }
 
-            // Width follows what paintEvent draws (padding, icon, gap, label, padding), so the
-            // label is never clipped in any language.
             QSize sizeHint() const override
             {
-                const int width = Metrics::s(12) * 2 + iconSize().width() + Metrics::s(6)
-                                  + QFontMetrics(Type::bodyStrong()).horizontalAdvance(text()) + Metrics::s(2);
-                return {width, QToolButton::sizeHint().height()};
+                return {Metrics::s(160), Metrics::s(34)};
             }
+
             QSize minimumSizeHint() const override
             {
-                return sizeHint();
+                return {Metrics::s(72), Metrics::s(34)};
             }
 
         protected:
@@ -247,45 +250,48 @@ namespace Qafl::Cards
             void paintEvent(QPaintEvent*) override
             {
                 const auto colors = current();
-                const auto visual = [this](const QRect& bounds) {
-                    return QStyle::visualRect(layoutDirection(), rect(), bounds);
+                const auto nameFont = Type::sectionHeading();
+                const auto countFont = Type::listSecondary();
+                const QFontMetrics nameMetrics(nameFont);
+                const int padding = Metrics::s(Metrics::Space2);
+                const int gap = Metrics::s(6);
+                const int arrow = Metrics::s(14);
+                const int count = QFontMetrics(countFont).horizontalAdvance(m_count);
+                const int room = qMax(0, width() - 2 * padding - 2 * gap - count - arrow);
+                const auto name = nameMetrics.elidedText(m_name, Qt::ElideRight, room);
+                const int nameWidth = nameMetrics.horizontalAdvance(name);
+                const auto visual = [this](const QRect& logical) {
+                    return QStyle::visualRect(layoutDirection(), rect(), logical);
                 };
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
-                const QColor bg = !isEnabled()
-                                      ? QColor(colors.bgControl)
-                                      : (isDown() || underMouse() ? QColor(colors.accentHover) : QColor(colors.accent));
-                const bool focus = Painter::shouldDrawFocusRing(this);
-                const bool rtl = layoutDirection() == Qt::RightToLeft;
-                QRectF body(rect());
-                if (focus) {
-                    const qreal ringW = focusRingWidth();
-                    const qreal half = ringW / 2.0;
-                    painter.setPen(QPen(QColor(colors.accent), ringW));
-                    painter.setBrush(Qt::NoBrush);
-                    painter.drawPath(Painter::boltPath(body.adjusted(half, half, -half, -half), rtl));
-                    const qreal inset = ringW + Metrics::FocusRingOffset;
-                    body.adjust(inset, inset, -inset, -inset);
+                const QRect body = visual({0, 0, 2 * padding + nameWidth + 2 * gap + count + arrow, height()});
+                const qreal radius = Metrics::sf(Metrics::RadiusControl);
+                if (isEnabled() && (underMouse() || isDown())) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(isDown() ? colors.bgControlHover : colors.bgControl));
+                    painter.drawRoundedRect(body, radius, radius);
                 }
-                painter.setBrush(bg);
-                painter.setPen(Qt::NoPen);
-                painter.drawPath(Painter::boltPath(body, rtl));
-                const int horizontalPadding = Metrics::s(12);
-                const int iconSide = iconSize().width();
-                const QRect iconRect = visual(QRect(horizontalPadding,
-                                                    (height() - iconSide) / 2,
-                                                    iconSide,
-                                                    iconSide));
-                icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
-                const int textStart = horizontalPadding + iconSide + Metrics::s(6);
-                const QRect textRect =
-                    visual(QRect(textStart, 0, qMax(0, width() - textStart - horizontalPadding), height()));
-                painter.setFont(Type::bodyStrong());
-                painter.setPen(QColor(isEnabled() ? colors.accentOn : colors.textDisabled));
-                painter.drawText(textRect,
-                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
-                                 text());
+                if (Painter::shouldDrawFocusRing(this)) {
+                    Painter::drawFocusRing(painter, QRectF(body), radius);
+                }
+                const auto alignment = QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter)
+                                       | Qt::TextSingleLine;
+                painter.setFont(nameFont);
+                painter.setPen(QColor(colors.textPrimary));
+                painter.drawText(visual({padding, 0, nameWidth + 1, height()}), alignment, isolated(name));
+                painter.setFont(countFont);
+                painter.setPen(QColor(colors.textSecondary));
+                painter.drawText(visual({padding + nameWidth + gap, 0, count + 1, height()}), alignment, m_count);
+                icons()
+                    ->icon(QStringLiteral("chevron-down"), true, QColor(colors.textSecondary))
+                    .paint(&painter,
+                           visual({padding + nameWidth + 2 * gap + count, (height() - arrow) / 2, arrow, arrow}));
             }
+
+        private:
+            QString m_name;
+            QString m_count;
         };
 
         DatabaseWidget* findDatabaseWidget(QWidget* widget)
@@ -298,7 +304,7 @@ namespace Qafl::Cards
             return nullptr;
         }
 
-        enum AttributeFilter { Has2fa = 1, Expired = 2, Weak = 4 };
+        enum AttributeFilter { Has2fa = 1, Expired = 2, Weak = 4, Favorite = 8, Passkey = 16 };
         struct FilterOption
         {
             AttributeFilter flag;
@@ -307,7 +313,9 @@ namespace Qafl::Cards
             const char* icon;
         };
         constexpr FilterOption attributeFilters[] = {
+            {Favorite, "favorite", QT_TRANSLATE_NOOP("EntryView", "Favorites"), "star"},
             {Has2fa, "totp", QT_TRANSLATE_NOOP("EntryView", "Has one-time code"), "totp"},
+            {Passkey, "passkey", QT_TRANSLATE_NOOP("EntryView", "Has a passkey"), "passkey"},
             {Expired, "expired", QT_TRANSLATE_NOOP("EntryView", "Expired"), "entry-expire"},
             {Weak, "weak", QT_TRANSLATE_NOOP("EntryView", "Weak password"), "password-copy"},
         };
@@ -331,6 +339,8 @@ namespace Qafl::Cards
             {
                 if (!entry || (type && &NewItem::detectType(entry) != type)
                     || ((attributes & Has2fa) && !entry->hasValidTotp())
+                    || ((attributes & Favorite) && !Layout::isFavorite(entry))
+                    || ((attributes & Passkey) && !entry->hasPasskey())
                     || ((attributes & Expired) && !entry->isExpired())) {
                     return false;
                 }
@@ -346,13 +356,48 @@ namespace Qafl::Cards
             }
         };
 
+        // An open item that stops fitting the filter, like a favorite that loses its star, hands over to its neighbor.
+        void openNeighborLater(EntryView* view, int row)
+        {
+            QMetaObject::invokeMethod(
+                view,
+                [view, row] {
+                    const auto* model = view->model();
+                    if (!model || view->selectionModel()->hasSelection() || isSelecting(view)) {
+                        return;
+                    }
+                    const int count = model->rowCount();
+                    for (int step = 0; step < 2 * count; ++step) {
+                        // Down from where it was, then up.
+                        const int candidate = row + step < count ? row + step : row - 1 - (row + step - count);
+                        auto* entry = view->entryFromIndex(model->index(candidate, 0));
+                        if (entry) {
+                            view->setCurrentEntry(entry);
+                            return;
+                        }
+                    }
+                },
+                Qt::QueuedConnection);
+        }
+
         class TypeFilterProxy final : public SortFilterHideProxyModel
         {
         public:
-            TypeFilterProxy(EntryModel* entries, QObject* parent)
-                : SortFilterHideProxyModel(parent)
+            TypeFilterProxy(EntryModel* entries, EntryView* view)
+                : SortFilterHideProxyModel(view)
                 , m_entries(entries)
             {
+                connect(this, &QAbstractItemModel::rowsAboutToBeRemoved, view, [this, view](const auto&, int first, int last) {
+                    if (view->model() != this || !m_filters.active() || m_settingFilters) {
+                        return;
+                    }
+                    for (int row = first; row <= last; ++row) {
+                        if (view->selectionModel()->isRowSelected(row, {})) {
+                            openNeighborLater(view, first);
+                            return;
+                        }
+                    }
+                });
                 setSourceModel(entries);
                 setDynamicSortFilter(true);
                 setSortLocaleAware(true);
@@ -365,6 +410,7 @@ namespace Qafl::Cards
             {
                 if (!(m_filters == filters)) {
                     m_filters = filters;
+                    const QScopedValueRollback setting(m_settingFilters, true);
                     invalidateFilter();
                 }
             }
@@ -379,6 +425,7 @@ namespace Qafl::Cards
         private:
             EntryModel* const m_entries;
             Filters m_filters;
+            bool m_settingFilters = false;
         };
 
         class DateSections : public QAbstractProxyModel
@@ -631,7 +678,7 @@ namespace Qafl::Cards
                 const bool checkDate = valuesChanged && includesColumn(m_dateColumn);
                 // Type detection can depend on custom attributes, which have no model column.
                 const bool checkFilters = valuesChanged
-                                          && (m_filters.type
+                                          && (m_filters.type || (m_filters.attributes & (Favorite | Passkey))
                                               || ((m_filters.attributes & Has2fa) && includesColumn(EntryModel::Totp))
                                               || ((m_filters.attributes & Expired) && includesColumn(EntryModel::Expires))
                                               || ((m_filters.attributes & Weak)
@@ -646,6 +693,10 @@ namespace Qafl::Cards
                         const bool wasShown = m_rowForSource.at(row) >= 0;
                         if ((checkFilters && matchesFilters(row) != wasShown)
                             || (wasShown && checkDate && m_times.at(row) != timestamp(row))) {
+                            if (wasShown && !matchesFilters(row)
+                                && m_view->selectionModel()->isRowSelected(m_rowForSource.at(row), {})) {
+                                openNeighborLater(m_view, m_rowForSource.at(row));
+                            }
                             resetDates();
                             return;
                         }
@@ -672,157 +723,19 @@ namespace Qafl::Cards
             int m_dateColumn = EntryModel::Modified;
         };
 
-        class RowHoverAnimator final : public QObject
+        constexpr auto SplitProperty = "qaflSplit";
+        constexpr auto SelectingProperty = "qaflSelecting";
+        constexpr auto FoldersProperty = "qaflShowsFolders";
+
+        bool onlyOneChosen(const EntryView* view)
         {
-        public:
-            explicit RowHoverAnimator(EntryView* view)
-                : QObject(view)
-                , m_view(view)
-            {
-                m_view->viewport()->setMouseTracking(true);
-                m_view->viewport()->setAttribute(Qt::WA_Hover, true);
-                m_view->viewport()->installEventFilter(this);
-                m_timer.setInterval(std::chrono::milliseconds(16));
-                connect(&m_timer, &QTimer::timeout, this, &RowHoverAnimator::step);
-            }
-
-            qreal progress(const QModelIndex& index, bool stateHovered) const
-            {
-                if (!Motion::enabled()) {
-                    return stateHovered ? 1.0 : 0.0;
-                }
-                const auto it = m_rows.constFind(QPersistentModelIndex(index));
-                if (it != m_rows.constEnd()) {
-                    return it->t;
-                }
-                return stateHovered ? 1.0 : 0.0;
-            }
-
-        protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (watched == m_view->viewport()) {
-                    if (event->type() == QEvent::MouseMove) {
-                        const auto* me = static_cast<QMouseEvent*>(event);
-                        setHovered(m_view->indexAt(me->pos()));
-                    } else if (event->type() == QEvent::Leave) {
-                        setHovered({});
-                    }
-                }
+            const auto* model = view->selectionModel();
+            if (!model) {
                 return false;
             }
-
-        private:
-            struct RowState
-            {
-                qreal t = 0.0;
-                qreal startT = 0.0;
-                qreal target = 0.0;
-                qint64 startMs = 0;
-            };
-
-            static constexpr qreal DurationMs = 120.0;
-            static constexpr int MaxTrackedRows = 16;
-
-            void setHovered(const QModelIndex& next)
-            {
-                const QPersistentModelIndex nextKey(next);
-                if (m_hovered == nextKey) {
-                    return;
-                }
-                if (!Motion::enabled()) {
-                    const QPersistentModelIndex prev = m_hovered;
-                    m_hovered = nextKey;
-                    m_rows.clear();
-                    repaintIndex(prev);
-                    repaintIndex(nextKey);
-                    return;
-                }
-                if (!m_clock.isValid()) {
-                    m_clock.start();
-                }
-                const qint64 now = m_clock.elapsed();
-                if (m_hovered.isValid()) {
-                    auto it = m_rows.find(m_hovered);
-                    if (it != m_rows.end()) {
-                        it->startT = it->t;
-                        it->target = 0.0;
-                        it->startMs = now;
-                    } else {
-                        m_rows.insert(m_hovered, {1.0, 1.0, 0.0, now});
-                    }
-                }
-                m_hovered = nextKey;
-                if (nextKey.isValid()) {
-                    if (m_rows.size() >= MaxTrackedRows && !m_rows.contains(nextKey)) {
-                        m_rows.erase(m_rows.begin());
-                    }
-                    auto it = m_rows.find(nextKey);
-                    if (it != m_rows.end()) {
-                        it->startT = it->t;
-                        it->target = 1.0;
-                        it->startMs = now;
-                    } else {
-                        m_rows.insert(nextKey, {0.0, 0.0, 1.0, now});
-                    }
-                }
-                repaintIndex(nextKey);
-                if (!m_timer.isActive() && !m_rows.isEmpty()) {
-                    m_timer.start();
-                }
-            }
-
-            void step()
-            {
-                if (!m_view || !m_view->viewport()) {
-                    m_timer.stop();
-                    return;
-                }
-                const qint64 now = m_clock.elapsed();
-                const QEasingCurve curve(QEasingCurve::OutCubic);
-                bool anyMoving = false;
-                for (auto it = m_rows.begin(); it != m_rows.end();) {
-                    const QPersistentModelIndex idx = it.key();
-                    if (!idx.isValid()) {
-                        it = m_rows.erase(it);
-                        continue;
-                    }
-                    const qreal elapsed = static_cast<qreal>(now - it->startMs);
-                    const qreal raw = std::clamp(elapsed / DurationMs, 0.0, 1.0);
-                    const qreal eased = curve.valueForProgress(raw);
-                    it->t = it->startT + (it->target - it->startT) * eased;
-                    repaintIndex(idx);
-                    if (raw < 1.0) {
-                        anyMoving = true;
-                        ++it;
-                    } else if (it->target <= 0.0) {
-                        it = m_rows.erase(it);
-                    } else {
-                        ++it;
-                    }
-                }
-                if (!anyMoving) {
-                    m_timer.stop();
-                }
-            }
-
-            void repaintIndex(const QModelIndex& index) const
-            {
-                if (!m_view || !m_view->viewport() || !index.isValid()) {
-                    return;
-                }
-                const QRect r = m_view->visualRect(index);
-                if (r.isValid()) {
-                    m_view->viewport()->update(QRect(0, r.y(), m_view->viewport()->width(), r.height()));
-                }
-            }
-
-            EntryView* const m_view;
-            QTimer m_timer;
-            QElapsedTimer m_clock;
-            QPersistentModelIndex m_hovered;
-            QHash<QPersistentModelIndex, RowState> m_rows;
-        };
+            const auto ranges = model->selection();
+            return ranges.size() == 1 && ranges.first().height() == 1;
+        }
 
         class CardDelegate : public QStyledItemDelegate
         {
@@ -830,8 +743,24 @@ namespace Qafl::Cards
             explicit CardDelegate(EntryView* view)
                 : QStyledItemDelegate(view)
                 , m_view(view)
-                , m_hover(new RowHoverAnimator(view))
             {
+            }
+
+            // The end of a row while the pointer is on it: copies the password without opening the item.
+            QRect copyRect(const QModelIndex& index) const
+            {
+                const auto row = contentRect(m_view->visualRect(index), index);
+                const int side = Metrics::s(30);
+                const int end = Metrics::s(14);
+                return QStyle::visualRect(m_view->layoutDirection(),
+                                          row,
+                                          {row.right() + 1 - end - side, row.top() + (row.height() - side) / 2, side, side});
+            }
+
+            QRect contentRect(const QRect& row, const QModelIndex& index) const
+            {
+                const int strip = isLetterHeader(index) ? Metrics::s(SectionHeight) : 0;
+                return row.adjusted(0, strip, 0, 0);
             }
 
             void invalidateCache()
@@ -852,8 +781,7 @@ namespace Qafl::Cards
 
             bool letterHeadersEnabled() const
             {
-                return m_view && m_view->property("qaflLetterHeaders").toBool()
-                       && !m_view->property("qaflHomeVisible").toBool();
+                return m_view && m_view->property("qaflLetterHeaders").toBool();
             }
 
             bool isLetterHeader(const QModelIndex& index) const
@@ -869,7 +797,7 @@ namespace Qafl::Cards
                 // group in one pass and answer from that, instead of reading two titles per call.
                 watchModel(model);
                 if (!m_headerRowsValid || m_headerRows.size() != model->rowCount()) {
-                    rebuildHeaderRows(model, index.column());
+                    rebuildHeaderRows(model);
                 }
                 const int row = index.row();
                 return row >= 0 && row < m_headerRows.size() && m_headerRows.at(row);
@@ -941,53 +869,50 @@ namespace Qafl::Cards
                 const bool selected = item.state.testFlag(QStyle::State_Selected);
                 const bool hovered = !selected && item.state.testFlag(QStyle::State_Enabled)
                                      && item.state.testFlag(QStyle::State_MouseOver);
-                const qreal hoverT =
-                    selected ? 0.0 : (m_hover ? m_hover->progress(index, hovered) : (hovered ? 1.0 : 0.0));
+                const bool selecting = m_view->property(SelectingProperty).toBool();
+                const bool split = m_view->property(SplitProperty).toBool();
+                const bool joined = selected && split && !selecting && onlyOneChosen(m_view);
+                const bool rtl = item.direction == Qt::RightToLeft;
                 const QRectF pill = QRectF(contentRect).adjusted(rowInset, 1, -rowInset, -1);
                 if (item.backgroundBrush.style() != Qt::NoBrush) {
                     painter->fillRect(contentRect, item.backgroundBrush);
                 }
-                if (selected || hoverT > 0.005) {
+                if (joined) {
+                    drawJoinedRow(*painter, QRectF(contentRect), rtl);
+                } else if (selected || hovered) {
                     painter->save();
                     painter->setRenderHint(QPainter::Antialiasing);
+                    painter->setBrush(QColor(selected ? tokens.accentSelected : tokens.bgControl));
+                    painter->setPen(isHighContrast() ? QPen(QColor(selected ? tokens.accent : tokens.borderStrong), 1.0)
+                                                     : QPen(Qt::NoPen));
+                    painter->drawRoundedRect(pill, Metrics::sf(RowRadius), Metrics::sf(RowRadius));
+                    painter->restore();
+                }
+
+                const int boxSide = selecting ? Metrics::s(20) : 0;
+                const int boxRoom = selecting ? boxSide + Metrics::s(Metrics::Space2) : 0;
+                if (selecting) {
+                    const QRect box = visual(QRect(rect.left() + rowInset + rowPadding,
+                                                   contentRect.top() + (contentRect.height() - boxSide) / 2,
+                                                   boxSide,
+                                                   boxSide));
+                    painter->save();
+                    painter->setRenderHint(QPainter::Antialiasing);
+                    painter->setPen(selected ? QPen(Qt::NoPen) : QPen(QColor(tokens.borderStrong), 1.5));
+                    painter->setBrush(QColor(selected ? tokens.accent : tokens.bgSurface));
+                    painter->drawRoundedRect(QRectF(box).adjusted(1, 1, -1, -1), Metrics::sf(6), Metrics::sf(6));
                     if (selected) {
-                        painter->setPen(Qt::NoPen);
-                        painter->setBrush(QColor(tokens.accentSelected));
-                        painter->drawRoundedRect(pill, RowRadius, RowRadius);
-                        const QRect pr = pill.toRect();
-                        const int insetV = Metrics::d(9, 7);
-                        const QRect bar = visual(QRect(pr.left(),
-                                                       pr.top() + insetV,
-                                                       Metrics::s(3),
-                                                       (std::max)(Metrics::s(8), pr.height() - insetV * 2)));
-                        painter->setBrush(QColor(tokens.accent));
-                        painter->drawRoundedRect(QRectF(bar), Metrics::sf(1.5), Metrics::sf(1.5));
-                    } else {
-                        const bool dark = isDark();
-                        const bool highContrast = isHighContrast();
-                        QColor lift(tokens.textPrimary);
-                        lift.setAlpha(qRound((dark ? 14.0 : 10.0) * hoverT));
-                        QColor tint(tokens.accent);
-                        tint.setAlpha(qRound((dark ? 30.0 : 22.0) * hoverT));
-                        painter->setPen(Qt::NoPen);
-                        painter->setBrush(lift);
-                        painter->drawRoundedRect(pill, RowRadius, RowRadius);
-                        painter->setBrush(tint);
-                        painter->drawRoundedRect(pill, RowRadius, RowRadius);
-                        QColor stroke(highContrast ? tokens.borderStrong : tokens.accent);
-                        stroke.setAlpha(qRound((highContrast ? 220.0 : (dark ? 65.0 : 55.0)) * hoverT));
-                        painter->setPen(QPen(stroke, 1.0));
-                        painter->setBrush(Qt::NoBrush);
-                        painter->drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5), RowRadius, RowRadius);
+                        icons()
+                            ->icon(QStringLiteral("dialog-ok"), true, QColor(tokens.accentOn))
+                            .paint(painter, box.adjusted(3, 3, -3, -3));
                     }
                     painter->restore();
                 }
 
-                const int hoverShift = (Motion::enabled() && !selected) ? qRound(2.0 * hoverT) : 0;
                 const auto entry = m_view->entryFromIndex(index);
                 const auto titleIcon = IconTheme::entryIconPixmap(entry, ::IconSize::Default, m_view, iconSize);
                 if (!titleIcon.isNull()) {
-                    const QRect iconRect = visual(QRect(rect.left() + rowInset + rowPadding + hoverShift,
+                    const QRect iconRect = visual(QRect(rect.left() + rowInset + rowPadding + boxRoom,
                                                         contentRect.top() + (contentRect.height() - iconSize) / 2,
                                                         iconSize,
                                                         iconSize));
@@ -1004,7 +929,26 @@ namespace Qafl::Cards
 
                 const RowMeta meta = rowMetaFor(entry);
                 int trailing = rect.right() + 1 - rowInset - rowPadding;
-                if (meta.hasSafetyWarning) {
+                const bool copies = item.state.testFlag(QStyle::State_MouseOver) && !selecting && entry
+                                    && !entry->password().isEmpty();
+                if (copies) {
+                    const QRect button = copyRect(index);
+                    const bool lit = button.contains(m_view->viewport()->mapFromGlobal(QCursor::pos()));
+                    painter->save();
+                    painter->setRenderHint(QPainter::Antialiasing);
+                    if (lit) {
+                        painter->setPen(Qt::NoPen);
+                        painter->setBrush(QColor(tokens.bgControlHover));
+                        painter->drawRoundedRect(button, Metrics::sf(9), Metrics::sf(9));
+                    }
+                    const int inset = (button.width() - Metrics::s(17)) / 2;
+                    icons()
+                        ->icon(QStringLiteral("password-copy"), true, QColor(lit ? tokens.textPrimary : tokens.textSecondary))
+                        .paint(painter, button.adjusted(inset, inset, -inset, -inset));
+                    painter->restore();
+                    trailing = rect.right() + 1 - Metrics::s(14) - button.width() - indicatorGap;
+                }
+                if (meta.hasSafetyWarning && !copies) {
                     trailing -= indicatorSize;
                     const QRect warning(trailing,
                                         contentRect.top() + (contentRect.height() - indicatorSize) / 2,
@@ -1016,7 +960,7 @@ namespace Qafl::Cards
                 }
                 for (const auto column : {EntryModel::Totp, EntryModel::Paperclip}) {
                     const auto icon = index.siblingAtColumn(column).data(Qt::DecorationRole).value<QIcon>();
-                    if (!icon.isNull()) {
+                    if (!icon.isNull() && !copies) {
                         trailing -= indicatorSize;
                         icon.paint(painter,
                                    visual(QRect(trailing,
@@ -1028,10 +972,13 @@ namespace Qafl::Cards
                 }
 
                 // Both strings come from the proxy, including the existing username masking.
-                const QString rawUsername = index.siblingAtColumn(EntryModel::Username).data(Qt::DisplayRole).toString();
+                const QString shownUsername = index.siblingAtColumn(EntryModel::Username).data(Qt::DisplayRole).toString();
+                const QString& rawUsername = shownUsername.isEmpty() ? meta.kind : shownUsername;
+                // The folder is news only in the results of a search that the user typed.
                 const QString rawGroup =
-                    m_view->inSearchMode() ? index.siblingAtColumn(EntryModel::ParentGroup).data(Qt::DisplayRole).toString()
-                                           : QString();
+                    m_view->property(FoldersProperty).toBool()
+                        ? index.siblingAtColumn(EntryModel::ParentGroup).data(Qt::DisplayRole).toString()
+                        : QString();
 
                 // An item with no title shows the word "Untitled" in the secondary colour, like Home,
                 // Quick Access and the details card, instead of an empty line above the username.
@@ -1047,7 +994,7 @@ namespace Qafl::Cards
                 const QFontMetrics& titleMetrics = selected ? m_titleSelectedMetrics : m_titleMetrics;
                 const QFontMetrics& subtitleMetrics = m_subtitleMetrics;
 
-                const int leading = rect.left() + rowInset + rowPadding + hoverShift + iconSize + textGap;
+                const int leading = rect.left() + rowInset + rowPadding + boxRoom + iconSize + textGap;
                 const int width = (std::max)(0, trailing - leading);
                 const bool hasSubtitle = !rawUsername.isEmpty() || !rawGroup.isEmpty();
                 const bool singleLineCompact =
@@ -1146,10 +1093,32 @@ namespace Qafl::Cards
             }
 
         private:
+            // The chosen row while its item is open beside it: the same surface and edge as the item's sheet,
+            // round where it starts and open where it runs into the sheet.
+            static void drawJoinedRow(QPainter& painter, const QRectF& row, bool rtl)
+            {
+                const auto tokens = current();
+                const qreal line = isHighContrast() ? 1.5 : 1.0;
+                const qreal radius = Metrics::sf(Metrics::RadiusJoinedRow);
+                const qreal start = Metrics::sf(RowInset);
+                const QRectF body = row.adjusted(rtl ? -radius : start, 0, rtl ? -start : radius, 0)
+                                        .adjusted(line / 2.0, line / 2.0, -line / 2.0, -line / 2.0);
+                QPainterPath shape;
+                shape.addRoundedRect(body, radius, radius);
+                painter.save();
+                painter.setRenderHint(QPainter::Antialiasing);
+                // What reaches past the row is cut off by the row's own clip, so the end is straight and open.
+                painter.fillPath(shape, QColor(tokens.bgSurface));
+                painter.strokePath(shape,
+                                   QPen(QColor(isHighContrast() ? tokens.borderStrong : tokens.borderSubtle), line));
+                painter.restore();
+            }
+
             struct RowMeta
             {
                 bool isFavorite = false;
                 bool hasSafetyWarning = false;
+                QString kind; // of an item that is not a login
             };
 
             RowMeta rowMetaFor(const Entry* entry) const
@@ -1168,6 +1137,9 @@ namespace Qafl::Cards
                 }
                 RowMeta meta;
                 meta.isFavorite = Layout::isFavorite(entry);
+                if (const auto& type = NewItem::detectType(entry); QLatin1String(type.id) != QLatin1String("login")) {
+                    meta.kind = NewItem::typeName(type);
+                }
                 meta.hasSafetyWarning = safety && safety->affectedEntries.contains(entry->uuid());
                 m_metaCache.insert(entry->uuid(), meta);
                 return meta;
@@ -1194,7 +1166,6 @@ namespace Qafl::Cards
             }
 
             EntryView* const m_view;
-            RowHoverAnimator* const m_hover;
             mutable QHash<QUuid, RowMeta> m_metaCache;
             mutable QVector<bool> m_headerRows;
             mutable bool m_headerRowsValid = false;
@@ -1227,14 +1198,14 @@ namespace Qafl::Cards
                         });
             }
 
-            void rebuildHeaderRows(const QAbstractItemModel* model, int column) const
+            void rebuildHeaderRows(const QAbstractItemModel* model) const
             {
                 const int rows = model->rowCount();
                 m_headerRows.resize(rows);
                 QString previousKey;
                 bool havePrevious = false;
                 for (int row = 0; row < rows; ++row) {
-                    const auto idx = model->index(row, column);
+                    const auto idx = model->index(row, EntryModel::Title);
                     if (isSectionHeader(idx)) {
                         m_headerRows[row] = false;
                         havePrevious = false;
@@ -1275,6 +1246,7 @@ namespace Qafl::Cards
                 , m_finishRestore(std::move(finishRestore))
             {
                 m_view->installEventFilter(this);
+                m_view->viewport()->installEventFilter(this);
                 installThemeRefresh(m_view, [this] {
                     applyBackground();
                     m_delegate->invalidateCache();
@@ -1291,12 +1263,11 @@ namespace Qafl::Cards
                     if (m_sortButton) {
                         m_sortButton->setFixedSize(Metrics::s(32), Metrics::s(32));
                     }
-                    if (m_typeFilterButton) {
-                        m_typeFilterButton->setFixedHeight(Metrics::buttonHeightSmall());
+                    if (m_selectButton) {
+                        m_selectButton->setFixedSize(Metrics::s(32), Metrics::s(32));
                     }
-                    if (m_newButton) {
-                        m_newButton->setFixedHeight(Metrics::buttonHeight());
-                        m_newButton->setIconSize(Metrics::size(14, 14));
+                    if (m_titleButton) {
+                        m_titleButton->updateGeometry();
                     }
                     m_view->doItemsLayout();
                     m_view->viewport()->update();
@@ -1344,9 +1315,72 @@ namespace Qafl::Cards
                 return m_dates->entryCount();
             }
 
+            QString emptyFilterText() const
+            {
+                if (m_filters.type) {
+                    return QCoreApplication::translate("Qafl::EmptyState", "No items of this type");
+                }
+                switch (m_filters.attributes) {
+                case 0:
+                    return {};
+                case Favorite:
+                    return Layout::emptySearchText(Layout::favoritesQuery(), {});
+                case Passkey:
+                    return Layout::emptySearchText(Shell::passkeysQuery(), {});
+                case Has2fa:
+                    return Layout::emptySearchText(Shell::codesQuery(), {});
+                default:
+                    return EntryView::tr("Nothing here fits what you chose to show.");
+                }
+            }
+
             const NewItem::TypeInfo* typeFilter() const
             {
                 return m_filters.type;
+            }
+
+            void setSplit(bool split)
+            {
+                m_view->setProperty(SplitProperty, split);
+                applyBackground();
+                m_view->viewport()->update();
+            }
+
+            QRect joinedRow() const
+            {
+                if (!m_active || !m_view->property(SplitProperty).toBool()
+                    || m_view->property(SelectingProperty).toBool() || !onlyOneChosen(m_view)) {
+                    return {};
+                }
+                const QModelIndex index = m_view->selectionModel()->selection().first().topLeft();
+                const auto row = m_view->visualRect(index.siblingAtColumn(EntryModel::Title));
+                return m_delegate->contentRect(row, index).intersected(m_view->viewport()->rect());
+            }
+
+            bool isSelecting() const
+            {
+                return m_view->property(SelectingProperty).toBool();
+            }
+
+            void setSelecting(bool selecting)
+            {
+                if (selecting == isSelecting()) {
+                    return;
+                }
+                if (m_selectButton) {
+                    m_selectButton->setChecked(selecting);
+                }
+                m_view->setProperty(SelectingProperty, selecting);
+                if (selecting) {
+                    m_view->setFocus(Qt::OtherFocusReason);
+                } else if (!onlyOneChosen(m_view)) {
+                    m_view->setCurrentEntry(m_view->entryFromIndex(m_view->currentIndex()));
+                }
+                m_view->setSelectionMode(selecting ? QAbstractItemView::MultiSelection
+                                                   : QAbstractItemView::ExtendedSelection);
+                refreshSelectButton();
+                m_view->viewport()->update();
+                emit m_view->entrySelectionChanged(m_view->currentEntry());
             }
 
             void setFilters(Filters filters)
@@ -1364,24 +1398,23 @@ namespace Qafl::Cards
                 updateHeaderTitle();
             }
 
-            void addSortControl(QVBoxLayout* layout, QWidget* before)
+            // The list's own head stands above the list only, so the item's sheet starts at the top of the page.
+            void addHead(QSplitter* splitter)
             {
                 m_database = findDatabaseWidget(m_view);
-                m_sortBar = new QWidget(layout->parentWidget());
+                auto* host = new QWidget;
+                host->setObjectName(QStringLiteral("qaflListColumn"));
+                auto* column = new QVBoxLayout(host);
+                column->setContentsMargins(0, 0, 0, 0);
+                column->setSpacing(0);
+                splitter->replaceWidget(splitter->indexOf(m_view), host);
+                splitter->setStretchFactor(splitter->indexOf(host), 100);
+                m_sortBar = new QWidget(host);
                 m_sortBar->setObjectName(QStringLiteral("qaflCardSortBar"));
                 m_sortBar->setFixedHeight(Metrics::s(SortBarHeight));
                 auto row = new QHBoxLayout(m_sortBar);
-                row->setContentsMargins(Metrics::margins(12, 0));
-                row->setSpacing(Metrics::s(6));
-
-                m_headerTitle = new ElidedLabel(m_sortBar);
-                m_headerTitle->setMinimumWidth(0);
-                m_headerTitle->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-                m_headerTitle->setObjectName(QStringLiteral("qaflListHeaderTitle"));
-                m_headerTitle->setTextFormat(Qt::PlainText);
-                m_headerTitle->setFocusPolicy(Qt::NoFocus);
-                Type::apply(m_headerTitle, Type::subtitle);
-                m_headerTitle->hide();
+                row->setContentsMargins(Metrics::margins(6, 0));
+                row->setSpacing(Metrics::s(2));
 
                 auto button = new QToolButton(m_sortBar);
                 button->setObjectName(QStringLiteral("qaflCardSort"));
@@ -1392,16 +1425,10 @@ namespace Qafl::Cards
                 button->setFocusPolicy(Qt::StrongFocus);
                 Type::apply(button, Type::controlLabel);
 
-                m_typeFilterButton = new HeaderMenuButton(m_sortBar);
-                m_typeFilterButton->setObjectName(QStringLiteral("qaflTypeFilter"));
-                m_typeFilterButton->setAutoRaise(true);
-                m_typeFilterButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-                m_typeFilterButton->setIconSize(Metrics::size(15, 15));
-                m_typeFilterButton->setFixedHeight(Metrics::s(28));
-                m_typeFilterButton->setFocusPolicy(Qt::StrongFocus);
-                Type::apply(m_typeFilterButton, Type::controlLabel);
+                m_titleButton = new TitleButton(m_sortBar);
+                m_titleButton->setObjectName(QStringLiteral("qaflTypeFilter"));
 
-                m_typeFilterMenu = new QMenu(m_typeFilterButton);
+                m_typeFilterMenu = new QMenu(m_titleButton);
                 m_typeFilterMenu->setObjectName(QStringLiteral("qaflTypeFilterMenu"));
                 m_typeFilterGroup = new QActionGroup(m_typeFilterMenu);
                 m_typeFilterGroup->setExclusive(true);
@@ -1413,19 +1440,19 @@ namespace Qafl::Cards
                 });
                 connect(m_typeFilterGroup, &QActionGroup::triggered, this, [this](QAction* action) {
                     const QString id = action->data().toString();
-                    setFilters({id.isEmpty() ? nullptr : NewItem::findType(id), m_filters.attributes});
+                    setFilters(id.isEmpty() ? Filters{} : Filters{NewItem::findType(id), m_filters.attributes});
                     m_typeFilterDirty = true;
                 });
-                connect(m_typeFilterButton, &QToolButton::clicked, this, [this] {
+                connect(m_titleButton, &QToolButton::clicked, this, [this] {
                     if (m_typeFilterDirty) {
                         rebuildTypeFilterMenu();
                         m_typeFilterDirty = false;
                     }
-                    auto anchor = m_typeFilterButton->rect().bottomLeft();
-                    if (m_typeFilterButton->isRightToLeft()) {
-                        anchor = m_typeFilterButton->rect().bottomRight() - QPoint(m_typeFilterMenu->sizeHint().width(), 0);
+                    auto anchor = m_titleButton->rect().bottomLeft();
+                    if (m_titleButton->isRightToLeft()) {
+                        anchor = m_titleButton->rect().bottomRight() - QPoint(m_typeFilterMenu->sizeHint().width(), 0);
                     }
-                    m_typeFilterMenu->popup(m_typeFilterButton->mapToGlobal(anchor));
+                    m_typeFilterMenu->popup(m_titleButton->mapToGlobal(anchor));
                 });
 
                 // D1: icon-only ghost sort button; the current sort is in its
@@ -1448,7 +1475,8 @@ namespace Qafl::Cards
                 addChoice(EntryView::tr("Recently used"),
                           CardSort::Used);
                 const auto refreshIcons = [button, this] {
-                    button->setIcon(icons()->icon(QStringLiteral("list"), true, QColor(current().accent)));
+                    button->setIcon(icons()->icon(QStringLiteral("arrow-up-down"), true, QColor(current().textSecondary)));
+                    refreshSelectButton();
                     rebuildFilterChips();
                 };
                 refreshIcons();
@@ -1478,55 +1506,33 @@ namespace Qafl::Cards
                     }
                     menu->popup(button->mapToGlobal(anchor));
                 });
-                // D1 primary New button, moved here from the top bar. It opens the
-                // same new-item picker (NewItem::install) bound to the same actions.
-                m_newButton = new ListNewButton(m_sortBar);
-                m_newButton->setObjectName(QStringLiteral("qaflListNewItem"));
-                m_newButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-                m_newButton->setFixedHeight(Metrics::buttonHeight());
-                m_newButton->setIconSize(Metrics::size(14, 14));
-                m_newButton->setFocusPolicy(Qt::StrongFocus);
-                m_newButton->setProperty("qaflPrimaryButton", true);
-                Type::apply(m_newButton, Type::bodyStrong);
-                {
-                    auto* top = m_view->window();
-                    auto* newEntry = top ? top->findChild<QAction*>(QStringLiteral("actionEntryNew")) : nullptr;
-                    auto* importAction = top ? top->findChild<QAction*>(QStringLiteral("actionImport")) : nullptr;
-                    m_newEntryAction = newEntry;
-                    syncNewButton();
-                    installThemeRefresh(m_newButton, [this] { syncNewButton(); });
-                    if (newEntry) {
-                        connect(newEntry, &QAction::changed, m_newButton, [this] { syncNewButton(); });
-                        if (importAction) {
-                            NewItem::install(m_newButton, newEntry, importAction);
-                        } else {
-                            connect(m_newButton, &QToolButton::clicked, newEntry, &QAction::trigger);
-                        }
-                    }
-                }
+                m_selectButton = new QToolButton(m_sortBar);
+                m_selectButton->setObjectName(QStringLiteral("qaflSelectSeveral"));
+                m_selectButton->setAutoRaise(true);
+                m_selectButton->setCheckable(true);
+                m_selectButton->setIconSize(Metrics::size(16, 16));
+                m_selectButton->setFixedSize(Metrics::s(32), Metrics::s(32));
+                m_selectButton->setFocusPolicy(Qt::StrongFocus);
+                connect(m_selectButton, &QToolButton::clicked, this, [this](bool on) { setSelecting(on); });
+                refreshSelectButton();
 
-                row->addWidget(m_headerTitle, 1);
+                row->addWidget(m_titleButton, 1);
                 row->addWidget(button);
-                row->addWidget(m_typeFilterButton);
-                row->addWidget(m_newButton);
-                layout->insertWidget(layout->indexOf(before), m_sortBar);
-                m_chips = new QWidget(layout->parentWidget());
+                row->addWidget(m_selectButton);
+                m_chips = new QWidget(host);
                 m_chips->setObjectName(QStringLiteral("qaflFilterChips"));
                 m_chipLayout = new QGridLayout(m_chips);
                 m_chipLayout->setContentsMargins(
                     Metrics::s(Metrics::Space3), 0, Metrics::s(Metrics::Space3), Metrics::s(Metrics::Space1));
                 m_chipLayout->setSpacing(Metrics::s(Metrics::Space1));
-                layout->insertWidget(layout->indexOf(before), m_chips);
+                column->addWidget(m_sortBar);
+                column->addWidget(m_chips);
+                column->addWidget(m_view, 1);
+                m_view->show();
                 m_chips->hide();
                 m_sortBar->show();
                 m_sortButton = button;
                 m_sortButton->setVisible(m_active);
-                if (m_newButton) {
-                    m_newButton->setVisible(m_active);
-                }
-                m_typeFilterButton->setText(EntryView::tr("Filter ▾"));
-                m_typeFilterButton->setAccessibleName(EntryView::tr("Filter"));
-
                 auto* countUpdate = new QTimer(this);
                 countUpdate->setSingleShot(true);
                 connect(countUpdate, &QTimer::timeout, this, &CardList::updateHeaderTitle);
@@ -1593,10 +1599,9 @@ namespace Qafl::Cards
                 auto header = m_view->header();
                 if (m_sortBar) {
                     m_sortButton->setVisible(cards);
-                    if (m_newButton) {
-                        m_newButton->setVisible(cards);
-                    }
+                    m_selectButton->setVisible(cards);
                 }
+                setSelecting(false);
                 if (cards) {
                     m_defaultState = header->saveState();
                     m_initialSearch = m_view->inSearchMode();
@@ -1651,6 +1656,14 @@ namespace Qafl::Cards
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
+                if (watched == m_view->viewport()) {
+                    return m_active && copyFromRow(event);
+                }
+                if (watched == m_view && event->type() == QEvent::KeyPress && isSelecting()
+                    && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+                    setSelecting(false);
+                    return true;
+                }
                 if (watched == m_view && event->type() == QEvent::KeyPress && m_active && m_filters.active() && !datesActive()) {
                     const auto* keyEvent = static_cast<QKeyEvent*>(event);
                     const int count = m_view->model()->rowCount();
@@ -1674,35 +1687,59 @@ namespace Qafl::Cards
             }
 
         private:
-            void syncNewButton()
+            // The copy button at the end of the row under the pointer. The press never reaches the list, so the
+            // item that is open stays open.
+            bool copyFromRow(QEvent* event)
             {
-                if (!m_newButton) {
+                const auto type = event->type();
+                if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonRelease
+                    && type != QEvent::MouseButtonDblClick && type != QEvent::MouseMove && type != QEvent::ToolTip) {
+                    return false;
+                }
+                const auto position = type == QEvent::ToolTip ? static_cast<QHelpEvent*>(event)->pos()
+                                                              : static_cast<QMouseEvent*>(event)->position().toPoint();
+                const auto index = isSelecting() ? QModelIndex() : m_view->indexAt(position);
+                auto* entry = index.isValid() && !isSectionHeader(index) ? m_view->entryFromIndex(index) : nullptr;
+                const bool on = entry && !entry->password().isEmpty() && m_delegate->copyRect(index).contains(position);
+                if (type == QEvent::MouseMove) {
+                    if (on != m_overCopy) {
+                        m_overCopy = on;
+                        m_view->viewport()->setCursor(on ? Qt::PointingHandCursor : Qt::ArrowCursor);
+                        m_view->viewport()->update();
+                    }
+                    return false;
+                }
+                if (!on) {
+                    return false;
+                }
+                if (type == QEvent::ToolTip) {
+                    QToolTip::showText(static_cast<QHelpEvent*>(event)->globalPos(), EntryView::tr("Copy password"), m_view);
+                } else if (type == QEvent::MouseButtonRelease
+                           && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton && m_database) {
+                    m_database->setClipboardTextAndMinimize(entry->resolveMultiplePlaceholders(entry->password()));
+                    Motion::showCopiedToast(m_view->window(), Motion::CopiedField::Password);
+                }
+                return true;
+            }
+
+            void refreshSelectButton()
+            {
+                if (!m_selectButton) {
                     return;
                 }
-                const QString label = EntryView::tr("New item");
-                m_newButton->setText(EntryView::tr("New"));
-                m_newButton->setAccessibleName(label);
-                if (m_newEntryAction) {
-                    m_newButton->setEnabled(m_newEntryAction->isEnabled());
-                    const QString shortcut = m_newEntryAction->shortcut().toString(QKeySequence::NativeText);
-                    m_newButton->setToolTip(shortcut.isEmpty() ? label : QStringLiteral("%1 (%2)").arg(label, shortcut));
-                } else {
-                    m_newButton->setToolTip(label);
-                }
-                const auto colors = current();
-                m_newButton->setIcon(icons()->icon(QStringLiteral("entry-new"),
-                                                    true,
-                                                    QColor(m_newButton->isEnabled() ? colors.accentOn
-                                                                                    : colors.iconDisabled)));
+                const bool on = m_selectButton->isChecked();
+                const auto text = on ? EntryView::tr("Stop selecting") : EntryView::tr("Select several");
+                m_selectButton->setToolTip(text);
+                m_selectButton->setAccessibleName(text);
+                m_selectButton->setIcon(icons()->icon(
+                    QStringLiteral("select"), true, QColor(on ? current().accent : current().textSecondary)));
             }
 
             void updateLetterHeaders()
             {
                 bool enabled = m_active && Settings::cardSort() == CardSort::Title && !datesActive();
                 if (enabled && m_database) {
-                    if (Shell::isHomeVisible(m_database)) {
-                        enabled = false;
-                    } else if (m_database->isSearchActive()) {
+                    if (m_database->isSearchActive()) {
                         const QString query = m_database->getCurrentSearch().trimmed();
                         if (!query.isEmpty() && !Layout::isSidebarQuery(query)) {
                             enabled = false;
@@ -1728,32 +1765,30 @@ namespace Qafl::Cards
                 const bool inSearch = m_database->isSearchActive();
                 const QString query = inSearch ? m_database->getCurrentSearch() : QString();
                 auto* group = m_database->currentGroup();
+                if (inSearch != m_lastWasSearch || query != m_lastSearch || group != m_lastGroup || m_database->isLocked()) {
+                    setSelecting(false);
+                }
                 m_lastWasSearch = inSearch;
                 m_lastSearch = query;
                 m_lastGroup = group;
 
-                if (m_typeFilterButton) {
-                    // The entries page already controls visibility when changing vault modes.
-                    m_typeFilterButton->setVisible(m_active);
-                    m_typeFilterButton->setText(EntryView::tr("Filter ▾"));
-                    m_typeFilterButton->setAccessibleName(EntryView::tr("Filter"));
-                }
-                if (m_newButton) {
-                    m_newButton->setVisible(m_active);
-                    syncNewButton();
-                }
+                m_titleButton->setEnabled(m_active);
+                m_view->setProperty(FoldersProperty, inSearch && !Layout::isSidebarQuery(query.trimmed()));
                 updateHeaderTitle();
                 updateLetterHeaders();
             }
 
             void updateHeaderTitle()
             {
-                if (!m_headerTitle || !m_database) {
+                if (!m_titleButton || !m_database) {
                     return;
                 }
                 const bool searching = m_database->isSearchActive();
                 const auto query = searching ? m_database->getCurrentSearch() : QString();
                 auto scope = Shell::sidebarSearchTitle(query);
+                if (scope.isEmpty() && searching) {
+                    scope = savedQueryName(query);
+                }
                 if (scope.isEmpty() && searching) {
                     for (const auto* name : {"qaflSavedSearches", "tagView", "qaflClassicSearches"}) {
                         const auto* list = m_database->findChild<QListView*>(QLatin1String(name));
@@ -1778,11 +1813,7 @@ namespace Qafl::Cards
                     scope = searching ? EntryView::tr("Search results")
                                       : (folder ? folder->name() : EntryView::tr("All items"));
                 }
-                const auto title = EntryView::tr("%1 · %2").arg(scope, Settings::uiLocale().toString(entryCount(m_view)));
-                m_headerTitle->setRawText(title);
-                m_headerTitle->setAccessibleName(title);
-                m_headerTitle->setToolTip(title);
-                m_headerTitle->show();
+                m_titleButton->setTitle(scope, formatNumber(entryCount(m_view)));
             }
 
             void rebuildFilterChips()
@@ -1810,7 +1841,7 @@ namespace Qafl::Cards
                     m_chipLayout->addWidget(chip, position / 2, position % 2, Qt::AlignLeading);
                     chip->show();
                     connect(chip, &QToolButton::clicked, this, [this, replacement] {
-                        m_typeFilterButton->setFocus(Qt::OtherFocusReason);
+                        m_titleButton->setFocus(Qt::OtherFocusReason);
                         setFilters(replacement);
                     });
                 };
@@ -1832,16 +1863,17 @@ namespace Qafl::Cards
                     return;
                 }
                 m_typeFilterMenu->clear();
-                if (m_typeFilterButton) {
-                    m_typeFilterMenu->setLayoutDirection(m_typeFilterButton->layoutDirection());
+                if (m_titleButton) {
+                    m_typeFilterMenu->setLayoutDirection(m_titleButton->layoutDirection());
                 }
 
-                auto* allAction = m_typeFilterMenu->addAction(icons()->icon("list"), EntryView::tr("All types"));
+                auto* allAction = m_typeFilterMenu->addAction(icons()->icon("list"), EntryView::tr("Everything here"));
                 allAction->setObjectName(QStringLiteral("qaflTypeFilterAction_all"));
                 allAction->setCheckable(true);
-                allAction->setChecked(m_filters.type == nullptr);
+                allAction->setChecked(!m_filters.active());
                 allAction->setData(QString());
                 m_typeFilterGroup->addAction(allAction);
+                addAttributeAction(attributeFilters[0]); // favorites
 
                 NewItem::TypeCounts counts{};
                 const int rowCount = m_entries ? m_entries->rowCount() : 0;
@@ -1872,15 +1904,84 @@ namespace Qafl::Cards
                 }
                 m_typeFilterMenu->addSeparator();
                 for (const auto& option : attributeFilters) {
-                    auto* action = m_typeFilterMenu->addAction(icons()->icon(QLatin1String(option.icon)), EntryView::tr(option.label));
-                    action->setObjectName(QStringLiteral("qaflAttributeFilter_") + QLatin1String(option.id));
-                    action->setCheckable(true);
-                    action->setChecked(m_filters.attributes & option.flag);
-                    connect(action, &QAction::triggered, this, [this, flag = option.flag](bool enabled) {
-                        const unsigned flags = enabled ? m_filters.attributes | flag : m_filters.attributes & ~unsigned(flag);
-                        setFilters({m_filters.type, flags});
-                    });
+                    if (option.flag != Favorite) {
+                        addAttributeAction(option);
+                    }
                 }
+                addQueryMenus();
+            }
+
+            void addAttributeAction(const FilterOption& option)
+            {
+                auto* action =
+                    m_typeFilterMenu->addAction(icons()->icon(QLatin1String(option.icon)), EntryView::tr(option.label));
+                action->setObjectName(QStringLiteral("qaflAttributeFilter_") + QLatin1String(option.id));
+                action->setCheckable(true);
+                action->setChecked(m_filters.attributes & option.flag);
+                connect(action, &QAction::triggered, this, [this, flag = option.flag](bool enabled) {
+                    const unsigned flags =
+                        enabled ? m_filters.attributes | flag : m_filters.attributes & ~unsigned(flag);
+                    setFilters({m_filters.type, flags});
+                    m_typeFilterDirty = true;
+                });
+            }
+
+            // Tags and the searches saved in the vault, each a menu of its own while there are any.
+            void addQueryMenus()
+            {
+                if (!m_database) {
+                    return;
+                }
+                const auto current = m_database->getCurrentSearch();
+                const auto fill = [&](const char* listName, const QString& title, const char* menuName, const char* icon) {
+                    QMenu* menu = nullptr;
+                    const auto* list = m_database->findChild<QListView*>(QLatin1String(listName));
+                    const auto* model = list ? list->model() : nullptr;
+                    for (int row = 0; model && row < model->rowCount(); ++row) {
+                        const auto index = model->index(row, 0);
+                        const auto query = index.data(Qt::UserRole).toString();
+                        if (query.isEmpty() || list->isRowHidden(row)) {
+                            continue;
+                        }
+                        if (!menu) {
+                            m_typeFilterMenu->addSeparator();
+                            menu = m_typeFilterMenu->addMenu(icons()->icon(QLatin1String(icon)), title);
+                            menu->setObjectName(QLatin1String(menuName));
+                        }
+                        auto* action = menu->addAction(index.data(Qt::DisplayRole).toString());
+                        action->setCheckable(true);
+                        action->setChecked(query == current);
+                        connect(action, &QAction::triggered, this, [this, query] {
+                            setFilters({});
+                            m_database->search(query);
+                        });
+                    }
+                    return menu;
+                };
+                if (auto* tags = fill("tagView", EntryView::tr("By tag"), "qaflTagFilterMenu", "tag")) {
+                    tags->addSeparator();
+                    auto* keep = tags->addAction(EntryView::tr("Show tags in the sidebar"));
+                    keep->setObjectName(QStringLiteral("qaflTagsInSidebar"));
+                    keep->setCheckable(true);
+                    keep->setChecked(Settings::sidebarTags());
+                    connect(keep, &QAction::toggled, this, [](bool shown) { Settings::setSidebarTags(shown); });
+                }
+                fill("qaflSavedSearches", EntryView::tr("Saved searches"), "qaflSavedSearchMenu", "system-search");
+            }
+
+            QString savedQueryName(const QString& query) const
+            {
+                for (const auto* name : {"tagView", "qaflSavedSearches"}) {
+                    const auto* list = m_database->findChild<QListView*>(QLatin1String(name));
+                    const auto* model = list ? list->model() : nullptr;
+                    for (int row = 0; model && row < model->rowCount(); ++row) {
+                        const auto index = model->index(row, 0);
+                        if (index.data(Qt::UserRole).toString() == query) {
+                            return index.data(Qt::DisplayRole).toString();
+                        }
+                    }
+                }
+                return {};
             }
 
             void applyBackground()
@@ -1894,9 +1995,12 @@ namespace Qafl::Cards
                 }
                 auto palette = m_view->palette();
                 const auto colors = current();
-                // Polish guide D: the list and the item pane are one surface panel on the window canvas.
-                palette.setColor(QPalette::All, QPalette::Base, QColor(colors.bgSurface));
-                palette.setColor(QPalette::All, QPalette::Window, QColor(m_active ? colors.bgSurface : colors.bgWindow));
+                // Beside an open item the list stands on the window; alone it stands on the page's sheet.
+                const bool onWindow = m_view->property(SplitProperty).toBool();
+                palette.setColor(QPalette::All, QPalette::Base, QColor(onWindow ? colors.bgWindow : colors.bgSurface));
+                palette.setColor(QPalette::All,
+                                 QPalette::Window,
+                                 QColor(m_active && !onWindow ? colors.bgSurface : colors.bgWindow));
                 m_view->setPalette(palette);
                 if (auto* vp = m_view->viewport()) {
                     vp->setPalette(palette);
@@ -1968,13 +2072,12 @@ namespace Qafl::Cards
             std::function<void()> m_refreshSortIcons;
             QPointer<DatabaseWidget> m_database;
             QWidget* m_sortBar = nullptr;
-            ElidedLabel* m_headerTitle = nullptr;
+            TitleButton* m_titleButton = nullptr;
+            QToolButton* m_selectButton = nullptr;
+            bool m_overCopy = false;
             QToolButton* m_sortButton = nullptr;
             QWidget* m_chips = nullptr;
             QGridLayout* m_chipLayout = nullptr;
-            QToolButton* m_typeFilterButton = nullptr;
-            QToolButton* m_newButton = nullptr;
-            QPointer<QAction> m_newEntryAction;
             QMenu* m_typeFilterMenu = nullptr;
             QActionGroup* m_typeFilterGroup = nullptr;
             Filters m_filters;
@@ -2366,10 +2469,36 @@ namespace Qafl::Cards
         return letterKeyForTitle(title);
     }
 
-    void addSortControl(EntryView* view, QVBoxLayout* layout, QWidget* before)
+    void addHead(EntryView* view, QSplitter* splitter)
     {
         if (auto cards = controller(view)) {
-            cards->addSortControl(layout, before);
+            cards->addHead(splitter);
+        }
+    }
+
+    void setSplit(EntryView* view, bool split)
+    {
+        if (auto* list = controller(view)) {
+            list->setSplit(split);
+        }
+    }
+
+    QRect joinedRow(const EntryView* view)
+    {
+        const auto* list = controller(view);
+        return list ? list->joinedRow() : QRect();
+    }
+
+    bool isSelecting(const EntryView* view)
+    {
+        const auto* list = controller(view);
+        return list && list->isSelecting();
+    }
+
+    void setSelecting(EntryView* view, bool selecting)
+    {
+        if (auto* list = controller(view)) {
+            list->setSelecting(selecting);
         }
     }
 
@@ -2421,6 +2550,12 @@ namespace Qafl::Cards
     {
         const auto* cards = view ? controller(view) : nullptr;
         return cards ? cards->typeFilter() : nullptr;
+    }
+
+    QString emptyFilterText(const EntryView* view)
+    {
+        const auto* cards = view ? controller(view) : nullptr;
+        return cards ? cards->emptyFilterText() : QString();
     }
 
     QByteArray entryListState(const EntryView* view)

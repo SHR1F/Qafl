@@ -5147,6 +5147,14 @@ Would you like to overwrite the existing attachment?</source>
         <source>Website now uses https</source>
         <translation>الموقع يستخدم https الآن</translation>
     </message>
+    <message>
+        <source>Choose items in the list</source>
+        <translation>اختر عناصر من القائمة</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
 </context>
 <context>
     <name>EntryURLModel</name>
@@ -5272,6 +5280,50 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Recently used</source>
         <translation>المستخدمة مؤخرًا</translation>
+    </message>
+    <message>
+        <source>Has a passkey</source>
+        <translation>له مفتاح مرور</translation>
+    </message>
+    <message>
+        <source>Show only some items</source>
+        <translation>اعرض بعض العناصر فقط</translation>
+    </message>
+    <message>
+        <source>Copy password</source>
+        <translation>نسخ كلمة المرور</translation>
+    </message>
+    <message>
+        <source>Stop selecting</source>
+        <translation>إنهاء التحديد</translation>
+    </message>
+    <message>
+        <source>Select several</source>
+        <translation>تحديد عدة عناصر</translation>
+    </message>
+    <message>
+        <source>Everything here</source>
+        <translation>كل ما هنا</translation>
+    </message>
+    <message>
+        <source>By tag</source>
+        <translation>حسب الوسم</translation>
+    </message>
+    <message>
+        <source>Show tags in the sidebar</source>
+        <translation>إظهار الوسوم في الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Saved searches</source>
+        <translation>عمليات البحث المحفوظة</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>المفضلة</translation>
+    </message>
+    <message>
+        <source>Nothing here fits what you chose to show.</source>
+        <translation>لا شيء هنا يطابق ما اخترت عرضه.</translation>
     </message>
 </context>
 <context>
@@ -13923,10 +13975,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>المجلدات</translation>
     </message>
     <message>
-        <source>Tags and searches</source>
-        <translation>الوسوم وعمليات البحث</translation>
-    </message>
-    <message>
         <source>Vaults</source>
         <translation>الخزنات</translation>
     </message>
@@ -13949,26 +13997,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>System</source>
         <translation>النظام</translation>
-    </message>
-    <message>
-        <source>Light theme</source>
-        <translation>المظهر الفاتح</translation>
-    </message>
-    <message>
-        <source>Dark theme</source>
-        <translation>المظهر الداكن</translation>
-    </message>
-    <message>
-        <source>Follow system theme</source>
-        <translation>مطابقة مظهر النظام</translation>
-    </message>
-    <message>
-        <source>Appearance: %1</source>
-        <translation>المظهر: %1</translation>
-    </message>
-    <message>
-        <source>Switch appearance</source>
-        <translation>تبديل المظهر</translation>
     </message>
     <message>
         <source>Switch vault (%1, Ctrl+1–9)</source>
@@ -13995,32 +14023,16 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ابحث في %1</translation>
     </message>
     <message>
-        <source>Search or type a command</source>
-        <translation>ابحث أو اكتب أمرًا</translation>
-    </message>
-    <message>
         <source>Search</source>
         <translation>بحث</translation>
-    </message>
-    <message>
-        <source>Ctrl F</source>
-        <translation>Ctrl F</translation>
     </message>
     <message>
         <source>Ctrl K</source>
         <translation>Ctrl K</translation>
     </message>
     <message>
-        <source>Open command palette</source>
-        <translation>فتح لوحة الأوامر</translation>
-    </message>
-    <message>
         <source>New item</source>
         <translation>عنصر جديد</translation>
-    </message>
-    <message>
-        <source>+ New item</source>
-        <translation>+ عنصر جديد</translation>
     </message>
     <message>
         <source>Save</source>
@@ -14037,10 +14049,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>Locks in %n min</source>
         <translation><numerusform>يُقفل خلال %n دقيقة</numerusform><numerusform>يُقفل خلال دقيقة واحدة</numerusform><numerusform>يُقفل خلال دقيقتين</numerusform><numerusform>يُقفل خلال %n دقائق</numerusform><numerusform>يُقفل خلال %n دقيقة</numerusform><numerusform>يُقفل خلال %n دقيقة</numerusform></translation>
-    </message>
-    <message>
-        <source>⋯ More</source>
-        <translation>⋯ المزيد</translation>
     </message>
     <message>
         <source>More</source>
@@ -14070,10 +14078,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Categories</source>
         <translation>الفئات</translation>
     </message>
-    <message numerus="yes">
-        <source>%1, %n item(s)</source>
-        <translation><numerusform>%1، لا توجد عناصر</numerusform><numerusform>%1، عنصر واحد</numerusform><numerusform>%1، عنصران</numerusform><numerusform>%1، %n عناصر</numerusform><numerusform>%1، %n عنصرًا</numerusform><numerusform>%1، %n عنصر</numerusform></translation>
-    </message>
     <message>
         <source>Tags</source>
         <translation>الوسوم</translation>
@@ -14085,22 +14089,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Built-in searches</source>
         <translation>عمليات البحث المدمجة</translation>
-    </message>
-    <message>
-        <source>Offline · %1</source>
-        <translation>دون اتصال · %1</translation>
-    </message>
-    <message>
-        <source>Saving… · %1</source>
-        <translation>جارٍ الحفظ… · %1</translation>
-    </message>
-    <message>
-        <source>Unsaved · %1</source>
-        <translation>غير محفوظ · %1</translation>
-    </message>
-    <message>
-        <source>Not saved · %1</source>
-        <translation>لم يُحفظ · %1</translation>
     </message>
     <message>
         <source>Untitled vault</source>
@@ -14123,18 +14111,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>كلمة مرور ضعيفة</translation>
     </message>
     <message>
-        <source>Guided Rotation</source>
-        <translation>تغيير كلمة المرور خطوة بخطوة</translation>
-    </message>
-    <message>
-        <source>Open account security. Copy the replacement to the site. Save here once it works.</source>
-        <translation>افتح إعدادات أمان الحساب، ثم انسخ كلمة المرور الجديدة إلى الموقع، واحفظها هنا بعد قبولها.</translation>
-    </message>
-    <message>
-        <source>Open account security</source>
-        <translation>فتح أمان الحساب</translation>
-    </message>
-    <message>
         <source>Copy current password</source>
         <translation>نسخ كلمة المرور الحالية</translation>
     </message>
@@ -14145,10 +14121,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Site accepted · Save</source>
         <translation>قبلها الموقع · حفظ</translation>
-    </message>
-    <message>
-        <source>← Back to Safety Check</source>
-        <translation>→ العودة إلى فحص الأمان</translation>
     </message>
     <message>
         <source>Dismiss Safety Check return</source>
@@ -14183,32 +14155,12 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>العودة إلى فحص الأمان</translation>
     </message>
     <message>
-        <source>No categorized items yet</source>
-        <translation>لا توجد عناصر مصنفة بعد</translation>
-    </message>
-    <message>
-        <source>No tags yet</source>
-        <translation>لا توجد وسوم بعد</translation>
-    </message>
-    <message>
-        <source>OneDrive folder</source>
-        <translation>مجلد OneDrive</translation>
-    </message>
-    <message>
-        <source>Dropbox folder</source>
-        <translation>مجلد Dropbox</translation>
-    </message>
-    <message>
         <source>Google Drive folder</source>
         <translation>مجلد Google Drive</translation>
     </message>
     <message>
         <source>iCloud Drive</source>
         <translation>iCloud Drive</translation>
-    </message>
-    <message>
-        <source>Syncthing folder</source>
-        <translation>مجلد Syncthing</translation>
     </message>
     <message>
         <source>Browser &amp; passkeys</source>
@@ -14227,10 +14179,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>تثبيت البحث الحالي في الشريط الجانبي</translation>
     </message>
     <message>
-        <source>Browse by</source>
-        <translation>تصفّح حسب</translation>
-    </message>
-    <message>
         <source>New folder</source>
         <translation>مجلد جديد</translation>
     </message>
@@ -14245,10 +14193,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Open browser settings…</source>
         <translation>فتح إعدادات المتصفح…</translation>
-    </message>
-    <message>
-        <source>Saved · %1</source>
-        <translation>تم الحفظ · %1</translation>
     </message>
     <message>
         <source>Sync now</source>
@@ -14291,20 +14235,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>قفل</translation>
     </message>
     <message>
-        <source>Scan 2FA QR code…</source>
-        <translation>مسح رمز QR للمصادقة الثنائية…</translation>
-    </message>
-    <message>
-        <source>2FA QR code scanned</source>
-        <translation>تم مسح رمز QR للمصادقة الثنائية</translation>
-    </message>
-    <message>
         <source>One-time code saved</source>
         <translation>تم حفظ الرمز لمرة واحدة</translation>
-    </message>
-    <message>
-        <source>2FA QR code decoded</source>
-        <translation>تم فك ترميز رمز QR للمصادقة الثنائية</translation>
     </message>
     <message>
         <source>Scan QR from screen</source>
@@ -14341,10 +14273,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Saving…</source>
         <translation>جارٍ الحفظ…</translation>
-    </message>
-    <message>
-        <source>One-time codes</source>
-        <translation>رموز لمرة واحدة</translation>
     </message>
     <message>
         <source>Passkeys</source>
@@ -14417,6 +14345,18 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>One-time code QR read</source>
         <translation>تمت قراءة رمز QR</translation>
+    </message>
+    <message>
+        <source>Codes</source>
+        <translation>الرموز</translation>
+    </message>
+    <message>
+        <source>Safety</source>
+        <translation>الأمان</translation>
+    </message>
+    <message>
+        <source>Deleted</source>
+        <translation>المحذوفات</translation>
     </message>
 </context>
 <context>
@@ -14955,6 +14895,14 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>No matching types</source>
         <translation>لا توجد أنواع مطابقة</translation>
+    </message>
+    <message>
+        <source>New item</source>
+        <translation>عنصر جديد</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>جديد</translation>
     </message>
 </context>
 <context>
@@ -17921,15 +17869,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>الرئيسية</translation>
     </message>
     <message>
-        <source>dddd, d MMMM</source>
-        <extracomment>Qt date format for the weekday, day, and month on Home.</extracomment>
-        <translation>dddd، d MMMM</translation>
-    </message>
-    <message>
-        <source>Quick actions</source>
-        <translation>إجراءات سريعة</translation>
-    </message>
-    <message>
         <source>New item</source>
         <translation>عنصر جديد</translation>
     </message>
@@ -17974,14 +17913,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>مساء الخير، %1</translation>
     </message>
     <message>
-        <source>What should Qafl call you?</source>
-        <translation>بماذا يناديك قفل؟</translation>
-    </message>
-    <message>
-        <source>Stored only on this computer, never in your vault.</source>
-        <translation>يُحفظ على هذا الجهاز فقط، ولا يُحفظ أبدًا في خزنتك.</translation>
-    </message>
-    <message>
         <source>Your name</source>
         <translation>اسمك</translation>
     </message>
@@ -17998,16 +17929,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>فحص الأمان</translation>
     </message>
     <message>
-        <source>Open Safety Check</source>
-        <translation>فتح فحص الأمان</translation>
-    </message>
-    <message>
         <source>Everything looks good</source>
         <translation>كل شيء يبدو جيدًا</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n item(s) need attention</source>
-        <translation><numerusform>لا توجد عناصر تحتاج إلى انتباه</numerusform><numerusform>عنصر واحد يحتاج إلى انتباه</numerusform><numerusform>عنصران يحتاجان إلى انتباه</numerusform><numerusform>%n عناصر تحتاج إلى انتباه</numerusform><numerusform>%n عنصرًا يحتاج إلى انتباه</numerusform><numerusform>%n عنصر يحتاج إلى انتباه</numerusform></translation>
     </message>
     <message>
         <source>Backups on</source>
@@ -18018,76 +17941,24 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>النسخ الاحتياطي متوقف</translation>
     </message>
     <message>
-        <source>2FA saved everywhere</source>
-        <translation>المصادقة الثنائية محفوظة للجميع</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n login(s) without 2FA</source>
-        <translation><numerusform>لا توجد حسابات بدون مصادقة ثنائية</numerusform><numerusform>حساب واحد بدون مصادقة ثنائية</numerusform><numerusform>حسابان بدون مصادقة ثنائية</numerusform><numerusform>%n حسابات بدون مصادقة ثنائية</numerusform><numerusform>%n حسابًا بدون مصادقة ثنائية</numerusform><numerusform>%n حساب بدون مصادقة ثنائية</numerusform></translation>
-    </message>
-    <message numerus="yes">
-        <source>Locks after %n minute(s)</source>
-        <translation><numerusform>يُقفل بعد %n دقيقة</numerusform><numerusform>يُقفل بعد دقيقة واحدة</numerusform><numerusform>يُقفل بعد دقيقتين</numerusform><numerusform>يُقفل بعد %n دقائق</numerusform><numerusform>يُقفل بعد %n دقيقة</numerusform><numerusform>يُقفل بعد %n دقيقة</numerusform></translation>
-    </message>
-    <message>
-        <source>Auto-lock off</source>
-        <translation>القفل التلقائي متوقف</translation>
-    </message>
-    <message>
         <source>Recently used</source>
         <translation>المستخدمة مؤخرًا</translation>
-    </message>
-    <message>
-        <source>Items you use will appear here.</source>
-        <translation>ستظهر هنا العناصر التي تستخدمها.</translation>
     </message>
     <message>
         <source>Fill</source>
         <translation>املأ</translation>
     </message>
     <message>
-        <source>Fill %1</source>
-        <translation>املأ %1</translation>
-    </message>
-    <message>
         <source>Favorites</source>
         <translation>المفضلة</translation>
-    </message>
-    <message>
-        <source>Star an item to keep it here.</source>
-        <translation>ضع نجمة على عنصر للاحتفاظ به هنا.</translation>
-    </message>
-    <message>
-        <source>Safety score: %1</source>
-        <translation>تقييم الأمان: %1</translation>
-    </message>
-    <message>
-        <source>Safety score %1 of 100, %2</source>
-        <translation>تقييم الأمان %1 من 100، %2</translation>
-    </message>
-    <message>
-        <source>Checking safety score</source>
-        <translation>جارٍ حساب تقييم الأمان</translation>
     </message>
     <message>
         <source>Checking vault on this device…</source>
         <translation>جارٍ فحص الخزنة على هذا الجهاز…</translation>
     </message>
     <message>
-        <source>Checking 2FA…</source>
-        <translation>جارٍ فحص المصادقة الثنائية…</translation>
-    </message>
-    <message>
         <source>Backups off · Turn on</source>
         <translation>النسخ الاحتياطي متوقف · تفعيل</translation>
-    </message>
-    <message>
-        <source>No sign-in upgrades found</source>
-        <translation>لا توجد ترقيات متاحة لتسجيل الدخول</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n sign-in upgrade(s) available</source>
-        <translation><numerusform>لا توجد ترقيات متاحة لتسجيل الدخول</numerusform><numerusform>ترقية واحدة متاحة لتسجيل الدخول</numerusform><numerusform>ترقيتان متاحتان لتسجيل الدخول</numerusform><numerusform>%n ترقيات متاحة لتسجيل الدخول</numerusform><numerusform>%n ترقية متاحة لتسجيل الدخول</numerusform><numerusform>%n ترقية متاحة لتسجيل الدخول</numerusform></translation>
     </message>
     <message>
         <source>Add your name</source>
@@ -18096,14 +17967,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Needs attention</source>
         <translation>تحتاج إلى انتباه</translation>
-    </message>
-    <message>
-        <source>Checking your vault…</source>
-        <translation>جارٍ فحص خزنتك…</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n item(s) have weak or reused passwords</source>
-        <translation><numerusform>لا توجد عناصر بكلمات مرور ضعيفة أو معاد استخدامها</numerusform><numerusform>عنصر واحد بكلمة مرور ضعيفة أو معاد استخدامها</numerusform><numerusform>عنصران بكلمتي مرور ضعيفتين أو معاد استخدامهما</numerusform><numerusform>%n عناصر بكلمات مرور ضعيفة أو معاد استخدامها</numerusform><numerusform>%n عنصرًا بكلمة مرور ضعيفة أو معاد استخدامها</numerusform><numerusform>%n عنصر بكلمة مرور ضعيفة أو معاد استخدامها</numerusform></translation>
     </message>
     <message>
         <source>Show all</source>
@@ -18122,8 +17985,170 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>فتح الرابط</translation>
     </message>
     <message>
-        <source>Copied to clipboard</source>
-        <translation>نُسخ إلى الحافظة</translation>
+        <source>Last backup: today, %1</source>
+        <translation>آخر نسخة احتياطية: اليوم %1</translation>
+    </message>
+    <message>
+        <source>Last backup: yesterday, %1</source>
+        <translation>آخر نسخة احتياطية: أمس %1</translation>
+    </message>
+    <message>
+        <source>Last backup: %1</source>
+        <translation>آخر نسخة احتياطية: %1</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>اليوم</translation>
+    </message>
+    <message>
+        <source>Used lately</source>
+        <translation>استُخدمت مؤخرًا</translation>
+    </message>
+    <message>
+        <source>The password of %1 has leaked</source>
+        <translation>تسرّبت كلمة مرور %1</translation>
+    </message>
+    <message>
+        <source>Attackers try leaked passwords first. Change it today.</source>
+        <translation>يجرّب المهاجمون كلمات المرور المسرّبة أولًا. غيّرها اليوم.</translation>
+    </message>
+    <message>
+        <source>Change it</source>
+        <translation>غيّرها</translation>
+    </message>
+    <message>
+        <source>%1 and %2 share a password</source>
+        <translation>%1 و%2 لهما كلمة المرور نفسها</translation>
+    </message>
+    <message>
+        <source>Give each its own. One takes about a minute.</source>
+        <translation>أعطِ كلًّا منها كلمة خاصة. تستغرق الواحدة دقيقة تقريبًا.</translation>
+    </message>
+    <message>
+        <source>Give one of them its own. It takes about a minute.</source>
+        <translation>أعطِ أحدهما كلمة خاصة. يستغرق ذلك دقيقة تقريبًا.</translation>
+    </message>
+    <message>
+        <source>Fix it</source>
+        <translation>أصلحها</translation>
+    </message>
+    <message>
+        <source>The password of %1 is easy to guess</source>
+        <translation>كلمة مرور %1 سهلة التخمين</translation>
+    </message>
+    <message>
+        <source>Qafl can make a strong one for you.</source>
+        <translation>يستطيع قفل إنشاء كلمة قوية لك.</translation>
+    </message>
+    <message>
+        <source>Qafl is not keeping backups</source>
+        <translation>قفل لا يحتفظ بنسخ احتياطية</translation>
+    </message>
+    <message>
+        <source>With backups on, there is always an earlier copy to go back to.</source>
+        <translation>عند تفعيل النسخ الاحتياطي تجد دائمًا نسخة سابقة تعود إليها.</translation>
+    </message>
+    <message>
+        <source>Turn on backups</source>
+        <translation>فعّل النسخ الاحتياطي</translation>
+    </message>
+    <message>
+        <source>Qafl does not lock by itself</source>
+        <translation>قفل لا يُقفل تلقائيًا</translation>
+    </message>
+    <message>
+        <source>Let it lock when you step away from the computer.</source>
+        <translation>دعه يُقفل عندما تبتعد عن الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>Set a time</source>
+        <translation>حدّد المدة</translation>
+    </message>
+    <message>
+        <source>Your vault is open. One thing is worth a minute today.</source>
+        <translation>خزنتك مفتوحة. أمر واحد يستحق دقيقة اليوم.</translation>
+    </message>
+    <message>
+        <source>Your vault is open. Nothing needs you today.</source>
+        <translation>خزنتك مفتوحة. لا شيء يحتاج إليك اليوم.</translation>
+    </message>
+    <message>
+        <source>Your vault is open.</source>
+        <translation>خزنتك مفتوحة.</translation>
+    </message>
+    <message>
+        <source>%1 has expired</source>
+        <translation>انتهت صلاحية %1</translation>
+    </message>
+    <message>
+        <source>%1 expires today</source>
+        <translation>تنتهي صلاحية %1 اليوم</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n password(s) have leaked</source>
+        <translation>
+            <numerusform>لم تتسرّب أي كلمة مرور</numerusform>
+            <numerusform>تسرّبت كلمة مرور واحدة</numerusform>
+            <numerusform>تسرّبت كلمتا مرور</numerusform>
+            <numerusform>تسرّبت %n كلمات مرور</numerusform>
+            <numerusform>تسرّبت %n كلمة مرور</numerusform>
+            <numerusform>تسرّبت %n كلمة مرور</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 and %n more share a password</source>
+        <translation>
+            <numerusform>%1 لها كلمة مرور خاصة</numerusform>
+            <numerusform>%1 وعنصر آخر لهما كلمة المرور نفسها</numerusform>
+            <numerusform>%1 وعنصران آخران لها كلمة المرور نفسها</numerusform>
+            <numerusform>%1 و%n عناصر أخرى لها كلمة المرور نفسها</numerusform>
+            <numerusform>%1 و%n عنصرًا آخر لها كلمة المرور نفسها</numerusform>
+            <numerusform>%1 و%n عنصر آخر لها كلمة المرور نفسها</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n password(s) are easy to guess</source>
+        <translation>
+            <numerusform>لا كلمات مرور سهلة التخمين</numerusform>
+            <numerusform>كلمة مرور واحدة سهلة التخمين</numerusform>
+            <numerusform>كلمتا مرور سهلتا التخمين</numerusform>
+            <numerusform>%n كلمات مرور سهلة التخمين</numerusform>
+            <numerusform>%n كلمة مرور سهلة التخمين</numerusform>
+            <numerusform>%n كلمة مرور سهلة التخمين</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 expires in %n day(s)</source>
+        <translation>
+            <numerusform>تنتهي صلاحية %1 اليوم</numerusform>
+            <numerusform>تنتهي صلاحية %1 غدًا</numerusform>
+            <numerusform>تنتهي صلاحية %1 بعد يومين</numerusform>
+            <numerusform>تنتهي صلاحية %1 بعد %n أيام</numerusform>
+            <numerusform>تنتهي صلاحية %1 بعد %n يومًا</numerusform>
+            <numerusform>تنتهي صلاحية %1 بعد %n يوم</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more item(s) to look at in Safety</source>
+        <translation>
+            <numerusform>لا شيء آخر في صفحة الأمان</numerusform>
+            <numerusform>عنصر آخر يستحق نظرة في صفحة الأمان</numerusform>
+            <numerusform>عنصران آخران يستحقان نظرة في صفحة الأمان</numerusform>
+            <numerusform>%n عناصر أخرى تستحق نظرة في صفحة الأمان</numerusform>
+            <numerusform>%n عنصرًا آخر يستحق نظرة في صفحة الأمان</numerusform>
+            <numerusform>%n عنصر آخر يستحق نظرة في صفحة الأمان</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) to look at in Safety</source>
+        <translation>
+            <numerusform>لا شيء في صفحة الأمان</numerusform>
+            <numerusform>عنصر واحد يستحق نظرة في صفحة الأمان</numerusform>
+            <numerusform>عنصران يستحقان نظرة في صفحة الأمان</numerusform>
+            <numerusform>%n عناصر تستحق نظرة في صفحة الأمان</numerusform>
+            <numerusform>%n عنصرًا يستحق نظرة في صفحة الأمان</numerusform>
+            <numerusform>%n عنصر يستحق نظرة في صفحة الأمان</numerusform>
+        </translation>
     </message>
 </context>
 <context>

@@ -54,11 +54,6 @@ QToolBar#toolBar {
     border: none;
     border-bottom: none;
 }
-#qaflCardSortBar {
-    background: palette(alternate-base);
-    border-bottom: 1px solid palette(mid);
-}
-
 QToolButton[qaflShellButton="true"] {
     background: transparent;
     color: palette(window-text);
@@ -408,26 +403,7 @@ QListWidget#categoryList[qaflVaultSettingsCategories="true"] {
     border: none;
     outline: 0;
 }
-QToolButton[qaflHomeQuickAction="true"] {
-    background: palette(base);
-    color: palette(window-text);
-    border: 1px solid palette(mid);
-    border-radius: 14px;
-    padding: 8px;
-}
-QToolButton[qaflHomeQuickAction="true"]:hover {
-    background: palette(midlight);
-    border-color: palette(dark);
-}
-QToolButton[qaflHomeQuickAction="true"]:pressed {
-    background: palette(bright-text);
-}
-QToolButton[qaflHomeQuickAction="true"]:focus {
-    border: ${focus.border-width}px solid palette(highlight);
-}
-QToolButton[qaflHomeQuickAction="true"]:disabled {
-    color: palette(window-text);
-}
+
 QAbstractScrollArea[qaflEditorField="true"] {
     background: palette(base);
     border: 1px solid palette(shadow);

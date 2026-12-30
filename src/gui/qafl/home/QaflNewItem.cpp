@@ -660,6 +660,119 @@ namespace Qafl::NewItem
         }
     }
 
+    namespace
+    {
+        class NewButton final : public QToolButton
+        {
+        public:
+            explicit NewButton(QWidget* parent)
+                : QToolButton(parent)
+            {
+                setObjectName(QStringLiteral("qaflListNewItem"));
+                setFocusPolicy(Qt::StrongFocus);
+                setAttribute(Qt::WA_Hover);
+                refreshMetrics();
+                connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, &NewButton::refreshMetrics);
+                connect(&Settings::changes(), &Settings::Changes::densityChanged, this, &NewButton::refreshMetrics);
+                installThemeRefresh(this, [this] { update(); });
+            }
+
+            // Follows what paintEvent draws, so the word is whole in every language.
+            QSize sizeHint() const override
+            {
+                return {2 * Metrics::s(Metrics::Space3) + Metrics::s(16) + Metrics::s(6)
+                            + QFontMetrics(Type::controlLabel()).horizontalAdvance(text()) + Metrics::s(4),
+                        Metrics::buttonHeight()};
+            }
+
+            QSize minimumSizeHint() const override
+            {
+                return sizeHint();
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QToolButton::keyPressEvent(event);
+            }
+
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto colors = current();
+                const bool rtl = isRightToLeft();
+                const QColor ink(isEnabled() ? colors.textPrimary : colors.textDisabled);
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                QRectF body(rect());
+                if (Painter::shouldDrawFocusRing(this)) {
+                    const qreal ring = focusRingWidth();
+                    painter.strokePath(Painter::boltPath(body.adjusted(ring / 2, ring / 2, -ring / 2, -ring / 2), rtl),
+                                       QPen(QColor(colors.accent), ring));
+                    const qreal inset = ring + Metrics::FocusRingOffset;
+                    body.adjust(inset, inset, -inset, -inset);
+                }
+                const bool lit = isEnabled() && (underMouse() || isDown());
+                painter.fillPath(Painter::boltPath(body, rtl), QColor(lit ? colors.bgControlHover : colors.bgControl));
+                if (isHighContrast()) {
+                    painter.strokePath(Painter::boltPath(body.adjusted(0.75, 0.75, -0.75, -0.75), rtl),
+                                       QPen(QColor(colors.borderStrong), 1.5));
+                }
+                const int padding = Metrics::s(Metrics::Space3);
+                const int side = Metrics::s(16);
+                const auto visual = [this](const QRect& logical) {
+                    return QStyle::visualRect(layoutDirection(), rect(), logical);
+                };
+                icons()
+                    ->icon(QStringLiteral("entry-new"), true, ink)
+                    .paint(&painter, visual({padding, (height() - side) / 2, side, side}));
+                const int start = padding + side + Metrics::s(6);
+                painter.setFont(Type::controlLabel());
+                painter.setPen(ink);
+                painter.drawText(visual({start, 0, width() - start - padding / 2, height()}),
+                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter)
+                                     | Qt::TextSingleLine,
+                                 text());
+            }
+
+        private:
+            void refreshMetrics()
+            {
+                setFixedHeight(Metrics::buttonHeight());
+                updateGeometry();
+            }
+        };
+    } // namespace
+
+    QToolButton* createButton(QWidget* parent, QAction* newEntry, QAction* import)
+    {
+        auto* button = new NewButton(parent);
+        const auto sync = [button, action = QPointer<QAction>(newEntry)] {
+            const QString label = Text::tr("New item");
+            button->setText(Text::tr("New"));
+            button->setAccessibleName(label);
+            button->setEnabled(action && action->isEnabled());
+            const QString shortcut = action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
+            button->setToolTip(shortcut.isEmpty() ? label : QStringLiteral("%1 (%2)").arg(label, shortcut));
+            button->updateGeometry();
+        };
+        sync();
+        if (newEntry) {
+            QObject::connect(newEntry, &QAction::changed, button, sync);
+            if (import) {
+                install(button, newEntry, import);
+            } else {
+                QObject::connect(button, &QToolButton::clicked, newEntry, &QAction::trigger);
+            }
+        }
+        installThemeRefresh(button, sync); // also after a change of language
+        return button;
+    }
+
     void createLoginForWebsite(QAction* newEntry, const QString& title, const QString& url)
     {
         if (isActive() && newEntry && newEntry->isEnabled()) {
@@ -765,15 +878,5 @@ namespace Qafl::NewItem
         TypeCounts counts{};
         accumulateGroup(group, recycleBin, counts);
         return counts;
-    }
-
-    TypeCounts countByType(const Database* database)
-    {
-        if (!database || !database->rootGroup()) {
-            return {};
-        }
-        const auto* metadata = database->metadata();
-        const Group* bin = (metadata && metadata->recycleBinEnabled()) ? metadata->recycleBin() : nullptr;
-        return countGroupByType(database->rootGroup(), bin);
     }
 } // namespace Qafl::NewItem

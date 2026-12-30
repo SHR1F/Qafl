@@ -58,6 +58,7 @@ namespace Qafl::Settings
         void tagsExpandedChanged(bool expanded);
         void classicSidebarSearchesChanged(bool enabled);
         void categoriesExpandedChanged(bool expanded);
+        void sidebarTagsChanged(bool shown);
         void fetchSiteLogosChanged(bool enabled);
         void themeActiveChanged(bool active);
         void themeChanged();
@@ -100,6 +101,10 @@ namespace Qafl::Settings
 
     bool classicSidebarSearches();
     void setClassicSidebarSearches(bool enabled);
+
+    // Tags live behind the list's title; this keeps them in the sidebar too.
+    bool sidebarTags();
+    void setSidebarTags(bool shown);
 
     bool categoriesExpanded();
     void setCategoriesExpanded(bool expanded);

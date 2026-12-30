@@ -16,6 +16,7 @@ class Entry;
 class Group;
 class QAction;
 class QToolButton;
+class QWidget;
 
 namespace Qafl::NewItem
 {
@@ -34,6 +35,8 @@ namespace Qafl::NewItem
     using TypeCounts = std::array<int, TypeCount>;
 
     void install(QToolButton* anchor, QAction* newEntry, QAction* import);
+    // The top bar's New button with its picker. Quiet: the screen below it has the one filled button.
+    QToolButton* createButton(QWidget* parent, QAction* newEntry, QAction* import);
     void applyPending(Entry* entry);
     void createLoginForWebsite(QAction* newEntry, const QString& title, const QString& url);
 
@@ -44,7 +47,6 @@ namespace Qafl::NewItem
     int detectTypeIndex(const Entry* entry);
     const TypeInfo& detectType(const Entry* entry);
     TypeCounts countGroupByType(const Group* group, const Group* recycleBin = nullptr);
-    TypeCounts countByType(const Database* database);
 } // namespace Qafl::NewItem
 
 #endif // QAFL_NEW_ITEM_H

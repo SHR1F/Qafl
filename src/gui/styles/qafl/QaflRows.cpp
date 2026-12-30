@@ -12,13 +12,23 @@
 
 #include "gui/styles/qafl/QaflRows.h"
 
+#include "gui/Icons.h"
 #include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflType.h"
 
+#include <QEvent>
+#include <QKeyEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QStyle>
+#include <QTextLayout>
+#include <QVBoxLayout>
+#include <QtMath>
 
 #include <algorithm>
+#include <utility>
 
 namespace Qafl
 {
@@ -44,7 +54,68 @@ namespace Qafl
             path.closeSubpath();
             return path;
         }
+
+        bool startsRightToLeft(const QString& text)
+        {
+            return text.isRightToLeft();
+        }
+
+        // One or more lines of words that stand at the row's start side, whatever language they are in.
+        // Returns the height; draws only with a painter.
+        qreal words(QPainter* painter,
+                    const QRectF& rect,
+                    const QString& text,
+                    const QFont& font,
+                    const QColor& color,
+                    bool uiRightToLeft,
+                    bool leftToRight,
+                    int maxLines)
+        {
+            if (text.isEmpty() || rect.width() <= 0) {
+                return 0;
+            }
+            QTextOption option;
+            option.setTextDirection(leftToRight ? Qt::LeftToRight
+                                                : (startsRightToLeft(text) ? Qt::RightToLeft : Qt::LeftToRight));
+            option.setAlignment(Qt::AlignAbsolute | (uiRightToLeft ? Qt::AlignRight : Qt::AlignLeft));
+            option.setWrapMode(maxLines == 1 ? QTextOption::NoWrap : QTextOption::WrapAtWordBoundaryOrAnywhere);
+            const QFontMetricsF metrics(font);
+            const QString shown = maxLines == 1 ? metrics.elidedText(text, Qt::ElideRight, rect.width()) : text;
+            QTextLayout layout(shown, font);
+            layout.setTextOption(option);
+            layout.beginLayout();
+            qreal y = 0;
+            for (int line = 0; line < maxLines; ++line) {
+                auto textLine = layout.createLine();
+                if (!textLine.isValid()) {
+                    break;
+                }
+                textLine.setLineWidth(rect.width());
+                textLine.setPosition(QPointF(0, y));
+                y += metrics.lineSpacing();
+            }
+            layout.endLayout();
+            if (painter) {
+                painter->setPen(color);
+                layout.draw(painter, rect.topLeft());
+            }
+            return y;
+        }
+
+        constexpr int RowPadding = 14;
+        constexpr int GlyphColumn = 28;
+        constexpr int PictureSide = 32;
+        constexpr int WordsGap = 12;
+        constexpr int ArrowSide = 16;
+        constexpr int MaxDetailLines = 4;
     } // namespace
+
+    QPainterPath RowGroup::segment(const QRectF& row, bool first, bool last)
+    {
+        const qreal outer = Metrics::sf(Metrics::RadiusContainer);
+        const qreal inner = Metrics::sf(InnerRadius);
+        return Qafl::segment(row, first ? outer : inner, last ? outer : inner);
+    }
 
     RowGroup::RowGroup(QWidget* parent)
         : QFrame(parent)
@@ -99,5 +170,324 @@ namespace Qafl
         setFixedHeight(Metrics::s(GapHeight));
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+    RowList::RowList(QWidget* parent)
+        : RowGroup(parent)
+    {
+        auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(0);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        setVisible(false);
+    }
+
+    void RowList::addRow(QWidget* row)
+    {
+        auto* gap = new RowGap(this);
+        layout()->addWidget(gap);
+        layout()->addWidget(row);
+        m_gaps.append(gap);
+        m_rows.append(row);
+        row->installEventFilter(this);
+        syncGaps();
+    }
+
+    void RowList::clearRows()
+    {
+        const auto rows = std::exchange(m_rows, {});
+        const auto gaps = std::exchange(m_gaps, {});
+        qDeleteAll(rows);
+        qDeleteAll(gaps);
+        syncGaps();
+    }
+
+    QList<QWidget*> RowList::rows() const
+    {
+        return m_rows;
+    }
+
+    bool RowList::eventFilter(QObject* watched, QEvent* event)
+    {
+        if (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent) {
+            syncGaps();
+        }
+        return RowGroup::eventFilter(watched, event);
+    }
+
+    void RowList::syncGaps()
+    {
+        bool any = false;
+        for (qsizetype i = 0; i < m_rows.size(); ++i) {
+            const bool shown = !m_rows.at(i)->isHidden();
+            m_gaps.at(i)->setVisible(shown && any);
+            any = any || shown;
+        }
+        setVisible(any);
+        update();
+    }
+
+    ListRow::ListRow(QWidget* parent)
+        : QAbstractButton(parent)
+    {
+        setFocusPolicy(Qt::StrongFocus);
+        setAttribute(Qt::WA_Hover);
+        setCursor(Qt::PointingHandCursor);
+        QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        policy.setHeightForWidth(true);
+        setSizePolicy(policy);
+    }
+
+    void ListRow::setGlyph(const QString& iconName)
+    {
+        m_glyph = iconName;
+        update();
+    }
+
+    void ListRow::setPicture(const QPixmap& picture)
+    {
+        m_picture = picture;
+        update();
+    }
+
+    void ListRow::setWords(const QString& title, const QString& detail)
+    {
+        m_detail = detail;
+        setText(title);
+        setAccessibleName(title);
+        setAccessibleDescription(detail);
+        updateGeometry();
+        update();
+    }
+
+    void ListRow::setLeftToRight(bool title, bool detail)
+    {
+        m_titleLtr = title;
+        m_detailLtr = detail;
+        update();
+    }
+
+    void ListRow::setEnd(End end)
+    {
+        m_end = end;
+        updateGeometry();
+        update();
+    }
+
+    void ListRow::setEndText(const QString& text)
+    {
+        m_endText = text;
+        updateGeometry();
+        update();
+    }
+
+    void ListRow::setControl(QWidget* control)
+    {
+        if (m_control && m_control != control) {
+            m_control->deleteLater();
+        }
+        m_control = control;
+        if (control) {
+            control->setParent(this);
+            control->show();
+            placeControl();
+        }
+        updateGeometry();
+        update();
+    }
+
+    QWidget* ListRow::control() const
+    {
+        return m_control;
+    }
+
+    void ListRow::setDanger(bool danger)
+    {
+        m_danger = danger;
+        update();
+    }
+
+    void ListRow::setPressable(bool pressable)
+    {
+        m_pressable = pressable;
+        setFocusPolicy(pressable ? Qt::StrongFocus : Qt::NoFocus);
+        setCursor(pressable ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        update();
+    }
+
+    QString ListRow::detail() const
+    {
+        return m_detail;
+    }
+
+    int ListRow::endWidth() const
+    {
+        const int gap = Metrics::s(Metrics::Space3);
+        if (m_control) {
+            return m_control->sizeHint().expandedTo(m_control->minimumSize()).boundedTo(m_control->maximumSize()).width()
+                   + gap;
+        }
+        int width = 0;
+        if (!m_endText.isEmpty()) {
+            width += QFontMetrics(Type::listSecondary()).horizontalAdvance(m_endText) + gap;
+        }
+        if (m_end != End::Nothing && m_pressable) {
+            width += Metrics::s(ArrowSide) + gap;
+        }
+        return width;
+    }
+
+    // In left-to-right coordinates; the caller mirrors it.
+    QRect ListRow::wordsRect(int width) const
+    {
+        int left = Metrics::s(RowPadding);
+        if (!m_picture.isNull()) {
+            left += Metrics::s(PictureSide) + Metrics::s(WordsGap);
+        } else if (!m_glyph.isEmpty()) {
+            left += Metrics::s(GlyphColumn) + Metrics::s(WordsGap);
+        }
+        return {left, 0, qMax(0, width - left - Metrics::s(RowPadding) - endWidth()), height()};
+    }
+
+    bool ListRow::hasHeightForWidth() const
+    {
+        return true;
+    }
+
+    int ListRow::heightForWidth(int width) const
+    {
+        const auto rect = wordsRect(width);
+        const qreal title = QFontMetricsF(Type::listTitle()).lineSpacing();
+        const qreal detail = words(
+            nullptr, QRectF(0, 0, rect.width(), 0), m_detail, Type::listSecondary(), {}, false, m_detailLtr, MaxDetailLines);
+        const int least = m_detail.isEmpty() ? Metrics::d(48, 46, 42) : Metrics::d(58, 54, 48);
+        const int control = m_control ? m_control->sizeHint().height() + Metrics::s(12) : 0;
+        return qMax(qMax(least, control), qCeil(title + detail) + Metrics::s(18));
+    }
+
+    QSize ListRow::sizeHint() const
+    {
+        const int width = qMax(Metrics::s(240), this->width());
+        return {width, heightForWidth(width)};
+    }
+
+    QSize ListRow::minimumSizeHint() const
+    {
+        return {Metrics::s(120), Metrics::d(48, 46, 42)};
+    }
+
+    void ListRow::placeControl()
+    {
+        if (!m_control) {
+            return;
+        }
+        const auto size =
+            m_control->sizeHint().expandedTo(m_control->minimumSize()).boundedTo(m_control->maximumSize());
+        const QRect logical(
+            width() - Metrics::s(RowPadding) - size.width(), (height() - size.height()) / 2, size.width(), size.height());
+        m_control->setGeometry(QStyle::visualRect(layoutDirection(), rect(), logical));
+    }
+
+    void ListRow::resizeEvent(QResizeEvent* event)
+    {
+        QAbstractButton::resizeEvent(event);
+        placeControl();
+    }
+
+    void ListRow::changeEvent(QEvent* event)
+    {
+        QAbstractButton::changeEvent(event);
+        if (event->type() == QEvent::LayoutDirectionChange || event->type() == QEvent::FontChange) {
+            placeControl();
+            updateGeometry();
+        }
+    }
+
+    void ListRow::keyPressEvent(QKeyEvent* event)
+    {
+        if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat() && m_pressable) {
+            click();
+            event->accept();
+            return;
+        }
+        QAbstractButton::keyPressEvent(event);
+    }
+
+    void ListRow::paintEvent(QPaintEvent*)
+    {
+        const auto colors = current();
+        const bool rtl = isRightToLeft();
+        const auto visual = [this](const QRect& logical) {
+            return QStyle::visualRect(layoutDirection(), rect(), logical);
+        };
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+
+        const auto* group = parentWidget();
+        const bool first = !group || y() <= 0;
+        const bool last = !group || geometry().bottom() >= group->height() - 1;
+        const bool lit = isEnabled() && m_pressable && (isDown() || underMouse());
+        if (lit) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(isDown() ? colors.bgControlHover : colors.bgControl));
+            painter.drawPath(RowGroup::segment(QRectF(rect()), first, last));
+        }
+        if (Painter::shouldDrawFocusRing(this)) {
+            const qreal ring = focusRingWidth();
+            painter.setPen(QPen(QColor(colors.accent), ring));
+            painter.setBrush(Qt::NoBrush);
+            const qreal inset = ring / 2.0 + 1.0;
+            painter.drawPath(RowGroup::segment(QRectF(rect()).adjusted(inset, inset, -inset, -inset), first, last));
+        }
+
+        const QColor quiet(!isEnabled() ? colors.textDisabled : m_danger ? colors.danger : colors.textSecondary);
+        const QColor loud(!isEnabled() ? colors.textDisabled : m_danger ? colors.danger : colors.textPrimary);
+        if (!m_picture.isNull()) {
+            const int side = Metrics::s(PictureSide);
+            painter.drawPixmap(visual({Metrics::s(RowPadding), (height() - side) / 2, side, side}), m_picture);
+        } else if (!m_glyph.isEmpty()) {
+            const int side = Metrics::s(18);
+            const QRect at(Metrics::s(RowPadding) + (Metrics::s(GlyphColumn) - side) / 2, (height() - side) / 2, side, side);
+            icons()->icon(m_glyph, true, quiet).paint(&painter, visual(at));
+        }
+
+        const auto area = wordsRect(width());
+        const auto titleFont = Type::listTitle();
+        const auto detailFont = Type::listSecondary();
+        const qreal titleHeight = QFontMetricsF(titleFont).lineSpacing();
+        const qreal detailHeight = words(
+            nullptr, QRectF(0, 0, area.width(), 0), m_detail, detailFont, {}, rtl, m_detailLtr, MaxDetailLines);
+        const qreal top = (height() - titleHeight - detailHeight) / 2.0;
+        const QRectF block(visual(area));
+        words(&painter, {block.left(), top, block.width(), titleHeight}, text(), titleFont, loud, rtl, m_titleLtr, 1);
+        words(&painter,
+              {block.left(), top + titleHeight, block.width(), detailHeight},
+              m_detail,
+              detailFont,
+              QColor(isEnabled() ? colors.textSecondary : colors.textDisabled),
+              rtl,
+              m_detailLtr,
+              MaxDetailLines);
+
+        if (m_control) {
+            return;
+        }
+        int end = width() - Metrics::s(RowPadding);
+        if (m_end != End::Nothing && m_pressable) {
+            const int side = Metrics::s(ArrowSide);
+            end -= side;
+            const auto name = m_end == End::Outside ? QStringLiteral("external-link")
+                              : rtl                 ? QStringLiteral("chevron-left")
+                                                    : QStringLiteral("chevron-right");
+            icons()->icon(name, true, QColor(colors.textSecondary)).paint(&painter, visual({end, (height() - side) / 2, side, side}));
+            end -= Metrics::s(Metrics::Space3);
+        }
+        if (!m_endText.isEmpty()) {
+            painter.setFont(detailFont);
+            painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
+            const int width = QFontMetrics(detailFont).horizontalAdvance(m_endText);
+            painter.drawText(visual({end - width, 0, width + 1, height()}), Qt::AlignCenter | Qt::TextSingleLine, m_endText);
+        }
     }
 } // namespace Qafl

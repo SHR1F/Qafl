@@ -33,6 +33,7 @@
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/MainWindow.h"
+#include "gui/styles/qafl/QaflNote.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/entry/EntryView.h"
@@ -707,9 +708,9 @@ private slots:
 
         auto* stack = vault->findChild<QStackedWidget*>("qaflContentStack");
         auto* sidebar = vault->findChild<QAbstractButton*>("qaflSafetyCheck");
-        auto* home = vault->findChild<QAbstractButton*>("qaflHome");
+        auto* home = vault->findChild<QAbstractButton*>("qaflAllItems");
         QVERIFY(stack && sidebar && home);
-        QCOMPARE(stack->count(), 4);
+        QCOMPARE(stack->count(), 3);
         auto* page = stack->findChild<Radar::Widget*>();
         QVERIFY(page && page->parentWidget() == stack);
         const auto inShell = [&] {
@@ -736,22 +737,11 @@ private slots:
 
         home->click();
         QVERIFY(!page->isLoaded() && !page->isVisible());
-        config()->set(Config::BackupBeforeSave, false);
-        QAbstractButton* backupRow = nullptr;
-        QTRY_VERIFY((backupRow =
-                         [&vault] {
-                             for (auto* row : vault->findChildren<QAbstractButton*>("qaflHomeAttentionRow")) {
-                                 if (row->text() == QStringLiteral("Backups off")) {
-                                     return row;
-                                 }
-                             }
-                             return static_cast<QAbstractButton*>(nullptr);
-                         }())
-                    != nullptr);
-        checkBackupLink(backupRow);
-        auto* homeRadar = vault->findChild<QPushButton*>("qaflHomeOpenSafety");
-        QVERIFY(homeRadar && homeRadar->isVisible());
-        homeRadar->click();
+        // Today tells of the weak password first, and leads back here.
+        auto* advice = vault->findChild<Qafl::Note*>("qaflHomeAdvice");
+        QVERIFY(advice);
+        QTRY_VERIFY(advice->isVisible() && advice->title().contains(QStringLiteral("easy to guess")));
+        advice->mainButton()->click();
         QTRY_VERIFY(inShell());
 
         home->click();

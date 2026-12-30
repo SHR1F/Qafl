@@ -142,52 +142,14 @@ namespace Qafl::Home
         return result;
     }
 
-    QList<Entry*> favoriteEntries(const QSharedPointer<Database>& database, int limit)
-    {
-        if (!database || !database->rootGroup() || limit <= 0) {
-            return {};
-        }
-        const auto* metadata = database->metadata();
-        const bool protectTitle = !metadata || metadata->protectTitle();
-        struct RankedFav
-        {
-            Entry* entry;
-            qsizetype order;
-            QString title;
-        };
-        QList<RankedFav> entries;
-        qsizetype idx = 0;
-        for (auto* entry : database->rootGroup()->entriesRecursive()) {
-            if (!entry || entry->isRecycled() || !Layout::isFavorite(entry)) {
-                continue;
-            }
-            entries.append({entry, idx++, publicAttribute(entry, EntryAttributes::TitleKey, protectTitle)});
-        }
-        const auto cmp = [](const RankedFav& a, const RankedFav& b) {
-            const int titleCmp = QString::localeAwareCompare(a.title, b.title);
-            if (titleCmp != 0) {
-                return titleCmp < 0;
-            }
-            return a.order < b.order;
-        };
-        const qsizetype keep = qMin<qsizetype>(entries.size(), limit);
-        std::partial_sort(entries.begin(), entries.begin() + keep, entries.end(), cmp);
-        QList<Entry*> result;
-        result.reserve(keep);
-        for (qsizetype i = 0; i < keep; ++i) {
-            result.append(entries[i].entry);
-        }
-        return result;
-    }
-
     bool isVisibleFor(const DatabaseWidget* database)
     {
         return Shell::isHomeVisible(database);
     }
 
-    void hideFor(DatabaseWidget* database)
+    Widget* pageFor(const DatabaseWidget* database)
     {
-        Shell::hideHome(database);
+        return database ? database->findChild<Widget*>(QStringLiteral("qaflHomePage")) : nullptr;
     }
 
     void insertInFocusOrder(QList<QWidget*>& sequence, QWidget* entryView)
@@ -199,8 +161,8 @@ namespace Qafl::Home
         if (!database || !isVisibleFor(database)) {
             return;
         }
-        auto* home = database->findChild<Widget*>(QStringLiteral("qaflHomePage"));
-        if (!home || !home->isVisible()) {
+        const auto* home = pageFor(database);
+        if (!home) {
             return;
         }
         const int insertAt = sequence.indexOf(entryView);
@@ -209,7 +171,7 @@ namespace Qafl::Home
         }
         QList<QWidget*> homeControls;
         home->collectFocusOrder(homeControls);
-        int pos = insertAt;
+        int pos = insertAt + 1; // Today stands beside the list, on the item page
         for (QWidget* control : homeControls) {
             sequence.insert(pos++, control);
         }

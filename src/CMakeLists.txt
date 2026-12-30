@@ -111,8 +111,10 @@ set(gui_SOURCES
         gui/styles/qafl/QaflIcons.cpp # QAFL-HOOK: Qafl icon theme
         gui/styles/qafl/QaflMark.cpp # QAFL-HOOK: the live logo
         gui/styles/qafl/QaflDoor.cpp # QAFL-HOOK: the door and how it opens
-        gui/styles/qafl/QaflRows.cpp # QAFL-HOOK: the live logo
+        gui/styles/qafl/QaflRows.cpp # QAFL-HOOK: groups of rows
+        gui/styles/qafl/QaflNote.cpp # QAFL-HOOK: a tinted note with a sentence and a button
         gui/qafl/shell/QaflLayout.cpp # QAFL-HOOK: Qafl layout
+        gui/qafl/shell/QaflDetailSheet.cpp # QAFL-HOOK: the item page's sheet and its joined row
         gui/qafl/shell/QaflLayoutPreviewCard.cpp # QAFL-HOOK: Qafl entry preview card construction
         gui/qafl/shell/QaflLayoutPreviewCardRefresh.cpp # QAFL-HOOK: Qafl entry preview card refresh
         gui/qafl/shell/QaflLayoutPreviewCardSections.cpp # QAFL-HOOK: Qafl entry preview card sections

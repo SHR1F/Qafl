@@ -250,7 +250,7 @@ namespace Qafl::Layout
         auto* card = preview ? previewCard(preview) : nullptr;
         if (card) {
             if (create) {
-                Shell::hideHome(database);
+                Shell::showList(database);
                 card->prepareForCreateEditor();
             } else {
                 preview->setEntry(entry);
@@ -268,60 +268,6 @@ namespace Qafl::Layout
         }
     }
 
-    namespace
-    {
-        // The item pane's "nothing chosen" state: the real logo, large and faint, and one line of help.
-        class EmptyPreviewPage final : public QWidget
-        {
-        public:
-            explicit EmptyPreviewPage(QWidget* parent)
-                : QWidget(parent)
-            {
-                setObjectName(QStringLiteral("qaflEmptyPreview"));
-                setAttribute(Qt::WA_TransparentForMouseEvents);
-                installThemeRefresh(this, [this] { update(); });
-            }
-
-            QString message() const
-            {
-                const auto* action = window() ? window()->findChild<QAction*>(QStringLiteral("actionEntryNew")) : nullptr;
-                const QString shortcut = action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
-                return shortcut.isEmpty() ? QCoreApplication::translate("Qafl::Layout", "Select an item")
-                                          : QCoreApplication::translate("Qafl::Layout", "Select an item or press %1")
-                                                .arg(shortcut);
-            }
-
-        protected:
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                painter.setRenderHint(QPainter::SmoothPixmapTransform);
-                const int side = qMin(Metrics::s(160), qMin(width(), height()) / 2);
-                const int gap = Metrics::s(Metrics::Space4);
-                const QFont font = Type::body();
-                const QFontMetrics metrics(font);
-                const int blockHeight = side + gap + metrics.height();
-                const int top = (height() - blockHeight) / 2;
-                const QRect logo((width() - side) / 2, top, side, side);
-                if (side > 0) {
-                    painter.setOpacity(0.08);
-                    icons()->applicationIcon().paint(&painter, logo);
-                    painter.setOpacity(1.0);
-                }
-                painter.setFont(font);
-                painter.setPen(QColor(current().textSecondary));
-                const QRect textRect(Metrics::s(Metrics::Space4),
-                                     logo.bottom() + gap,
-                                     width() - Metrics::s(Metrics::Space4) * 2,
-                                     metrics.height());
-                painter.drawText(textRect,
-                                 Qt::AlignHCenter | Qt::AlignVCenter,
-                                 metrics.elidedText(message(), Qt::ElideRight, textRect.width()));
-            }
-        };
-    } // namespace
-
     bool showEmptyPreview(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
     {
         if (!isActive() || !preview || !ui || Settings::listStyle() != Settings::ListStyle::Cards) {
@@ -332,16 +278,15 @@ namespace Qafl::Layout
         if (!database || !database->entryView() || Cards::entryCount(database->entryView()) == 0) {
             return false;
         }
-        // EmptyPreviewPage has no Q_OBJECT, so look it up as a QWidget (Qt 6.7+ asserts on
-        // findChild with a class that lacks it).
-        auto* page = static_cast<EmptyPreviewPage*>(
-            ui->stackedWidget->findChild<QWidget*>(QStringLiteral("qaflEmptyPreview"), Qt::FindDirectChildrenOnly));
-        if (!page) {
-            page = new EmptyPreviewPage(ui->stackedWidget);
-            ui->stackedWidget->addWidget(page);
+        auto* today = Home::pageFor(database);
+        if (!today) {
+            return false;
         }
-        ui->stackedWidget->setCurrentWidget(page);
-        page->update();
+        // The sidebar makes the page before the item page exists.
+        if (today->parentWidget() != ui->stackedWidget) {
+            ui->stackedWidget->addWidget(today);
+        }
+        ui->stackedWidget->setCurrentWidget(today);
         return true;
     }
 

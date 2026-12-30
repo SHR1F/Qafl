@@ -263,10 +263,11 @@ private:
 
         auto* header = m_vault->findChild<QWidget*>(QStringLiteral("qaflCardSortBar"));
         QVERIFY(header && header->isVisible());
+        // The list stands on the window; only the item beside it lies on a sheet.
         const QColor headerBg = dominantColor(grab(header));
-        QVERIFY2(near(headerBg, t.bgSurfaceAlt),
+        QVERIFY2(near(headerBg, t.bgWindow),
                  qPrintable(where(QStringLiteral("list header background %1, expected %2")
-                                      .arg(headerBg.name(), QColor(t.bgSurfaceAlt).name()))));
+                                      .arg(headerBg.name(), QColor(t.bgWindow).name()))));
 
         auto* groupView = m_vault->findChild<GroupView*>();
         auto* sidebar = groupView ? groupView->parentWidget() : nullptr;

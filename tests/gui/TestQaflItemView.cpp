@@ -47,6 +47,7 @@
 #include <QFontMetrics>
 #include <QImage>
 #include <QLabel>
+#include <QMenu>
 #include <QPainter>
 #include <QLayout>
 #include <QLocale>
@@ -350,10 +351,15 @@ private slots:
         QVERIFY(folderTitle);
         QVERIFY(!folderTitle->isVisible());
 
-        // The Passkeys list says where passkeys come from instead of only "No passkeys yet."
-        auto* passkeys = empty->findChild<QToolButton*>(QStringLiteral("qaflPasskeys"));
+        // Asking for passkeys says where they come from instead of only "No passkeys yet."
+        auto* title = empty->findChild<QToolButton*>(QStringLiteral("qaflTypeFilter"));
+        auto* menu = empty->findChild<QMenu*>(QStringLiteral("qaflTypeFilterMenu"));
+        QVERIFY(title && menu);
+        title->click();
+        auto* passkeys = menu->findChild<QAction*>(QStringLiteral("qaflAttributeFilter_passkey"));
         QVERIFY(passkeys);
-        passkeys->click();
+        passkeys->trigger();
+        menu->hide();
         QCoreApplication::processEvents();
         auto* message = empty->findChild<QLabel*>(QStringLiteral("qaflEmptyMessage"));
         QVERIFY(message);
@@ -365,9 +371,8 @@ private slots:
     // A long folder name ran past the sidebar instead of ending in "…" (round 2 audit). With
     // "stretch last section" also on, Qt keeps the folder tree's only column as wide as its
     // longest name once it has laid out a vault opened from its file; the column must only stretch.
-    // Spec 2.1: with nothing chosen in a list that has items, the item pane stays and shows the
-    // faint logo with "Select an item or press Ctrl+N" instead of collapsing.
-    void testNothingSelectedShowsEmptyPane()
+    // With nothing chosen in a list that has items, the item's place shows Today instead of collapsing.
+    void testNothingSelectedShowsToday()
     {
         auto* view = m_vault->entryView();
         auto* preview = m_vault->findChild<EntryPreviewWidget*>(QStringLiteral("previewWidget"));
@@ -379,12 +384,12 @@ private slots:
         auto* stack = preview->findChild<QStackedWidget*>(QStringLiteral("stackedWidget"));
         QVERIFY(stack);
         QTRY_VERIFY(preview->isVisible());
-        QTRY_COMPARE(stack->currentWidget()->objectName(), QStringLiteral("qaflEmptyPreview"));
+        QTRY_COMPARE(stack->currentWidget()->objectName(), QStringLiteral("qaflHomePage"));
 
-        // Choosing an item replaces the empty state with the item.
+        // Choosing an item puts the item there.
         view->setCurrentEntry(m_full);
         QCoreApplication::processEvents();
-        QTRY_VERIFY(stack->currentWidget()->objectName() != QStringLiteral("qaflEmptyPreview"));
+        QTRY_VERIFY(stack->currentWidget()->objectName() != QStringLiteral("qaflHomePage"));
 
         // A very wide pane keeps the item's content in a centred column of at most 720 px.
         auto* body = preview->findChild<QWidget*>(QStringLiteral("qaflDetailsBody"));

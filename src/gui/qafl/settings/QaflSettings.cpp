@@ -48,6 +48,7 @@ namespace Qafl::Settings
         constexpr auto CardWidthKey = "MainWindow/CardWidth";
         constexpr auto TagsExpandedKey = "MainWindow/TagsExpanded";
         constexpr auto ClassicSidebarSearchesKey = "MainWindow/ClassicSidebarSearches";
+        constexpr auto SidebarTagsKey = "MainWindow/SidebarTags";
         constexpr auto CategoriesExpandedKey = "MainWindow/CategoriesExpanded";
         constexpr auto FetchSiteLogosKey = "MainWindow/FetchSiteLogos";
         constexpr auto NeutralsKey = "Appearance/Neutrals";
@@ -350,6 +351,19 @@ namespace Qafl::Settings
         if (enabled != classicSidebarSearches()) {
             store().setValue(QLatin1String(ClassicSidebarSearchesKey), enabled);
             emit changes().classicSidebarSearchesChanged(enabled);
+        }
+    }
+
+    bool sidebarTags()
+    {
+        return store().value(QLatin1String(SidebarTagsKey), false).toBool();
+    }
+
+    void setSidebarTags(bool shown)
+    {
+        if (sidebarTags() != shown) {
+            store().setValue(QLatin1String(SidebarTagsKey), shown);
+            emit changes().sidebarTagsChanged(shown);
         }
     }
 
