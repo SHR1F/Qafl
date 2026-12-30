@@ -135,11 +135,10 @@
     <string name="toast_copied">%1$s copied</string>
     <string name="toast_code_copied">Code copied</string>
     <string name="toast_clears_in">clears in %1$d s</string>
-    <string name="codes_hint">Tap a code to copy it. A new code every 30 seconds.</string>
     <string name="search_codes">Search codes</string>
     <string name="scan_code">Scan a QR code</string>
-    <string name="codes_empty_title">No one-time codes yet</string>
-    <string name="codes_empty_body">Items with a two-factor code show here, so Qafl can replace your authenticator app.</string>
+    <string name="codes_empty_title">No codes yet</string>
+    <string name="codes_empty_body">Scan the code a site shows, or bring them all from your authenticator app.</string>
     <string name="to_fix">To fix</string>
     <string name="score_excellent">Excellent</string>
     <string name="score_good">Good</string>
@@ -343,17 +342,17 @@
     <string name="toast_conflict">Saved on this phone. The file now needs a different password: unlock again to sync.</string>
     <string name="toast_deleted_bin">Moved to the recycle bin</string>
     <string name="toast_deleted">Deleted</string>
-    <string name="scan_point">Point the camera at the QR code</string>
-    <string name="scan_camera_needed">Qafl needs the camera to read the QR code</string>
-    <string name="scan_private">The picture stays on this phone and is not saved.</string>
+    <string name="scan_point">Point at the QR code. The picture is not kept.</string>
+    <string name="scan_camera_needed">Qafl needs the camera for this</string>
+    <string name="scan_private">Only to read the QR code. The picture stays on this phone and is not saved.</string>
     <string name="scan_allow_camera">Allow the camera</string>
-    <string name="scan_from_picture">Choose a picture</string>
+    <string name="scan_from_picture">Use a picture</string>
     <string name="scan_no_code_in_picture">No QR code was found in that picture.</string>
     <string name="scan_not_a_code">That QR code isn\'t a one-time code.</string>
     <string name="scan_counter_based">That code counts sign-ins instead of using the time. Qafl makes time-based codes only.</string>
     <string name="scan_unreadable">That export can\'t be read. Make a new one in the authenticator app and scan it again.</string>
     <string name="scan_edit_one_code">Scan the QR code for this one account here. To import many codes, scan from the Codes tab.</string>
-    <string name="scan_found_note">Choose where each code goes. Nothing is saved until you add them.</string>
+    <string name="scan_found_note">Choose where each one goes. Nothing is saved until you add them.</string>
     <string name="scan_add_to">Add to %1$s</string>
     <string name="scan_new_item">New item</string>
     <string name="scan_will_be_new">Saved as a new item</string>
@@ -560,4 +559,7 @@
         <item quantity="one">%d earlier password</item>
         <item quantity="other">%d earlier passwords</item>
     </plurals>
+    <string name="scan_blocked">The camera is off for Qafl. You can turn it on in Android\'s settings, under Permissions.</string>
+    <string name="scan_open_settings">Open settings</string>
+    <string name="scan_type_key">Type the key</string>
 </resources>

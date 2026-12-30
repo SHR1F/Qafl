@@ -366,6 +366,8 @@ fun QaflChip(
     text: String,
     selected: Boolean,
     role: Role = Role.Tab,
+    /** On a card, where the usual fill would not show. */
+    onField: Boolean = false,
     onClick: () -> Unit,
 ) {
     val c = Qafl.colors
@@ -383,7 +385,7 @@ fun QaflChip(
             Modifier
                 .heightIn(min = m.chipMinHeight)
                 .clip(CircleShape)
-                .background(if (selected) c.tint else c.card)
+                .background(if (selected) c.tint else if (onField) c.field else c.card)
                 .padding(horizontal = m.chipHorizontalPadding, vertical = m.space6),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(m.space6),

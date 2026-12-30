@@ -37,9 +37,11 @@ import app.qafl.passkey.PasskeyChoice
 import app.qafl.passkey.PasskeyMode
 import app.qafl.passkey.PasskeySheet
 import app.qafl.passkey.PasskeyUiState
+import app.qafl.ui.screens.CameraAccess
+import app.qafl.ui.screens.ScanActions
 import app.qafl.ui.screens.ScanCodeUi
 import app.qafl.ui.screens.ScanResultContent
-import app.qafl.ui.screens.ScanScreen
+import app.qafl.ui.screens.ScanFrame
 import app.qafl.ui.screens.SheetFrame
 import app.qafl.ui.theme.QaflTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -80,15 +82,17 @@ class ReleaseScreenshotTest(private val variant: ScreenshotVariant) {
     }
 
     @Test
-    fun scanner() = shot("40_scan") { ScanScreen(onText = {}, onClose = {}, camera = false) }
+    fun scanner() = shot("40_scan") { ScanFrame(CameraAccess.Allowed, null, ScanActions({}, {}, {}, {})) }
+
+    @Test
+    fun scannerAsks() = shot("40_scan_allow") { ScanFrame(CameraAccess.Ask, null, ScanActions({}, {}, {}, {})) }
 
     @Test
     fun scannerMessage() = shot("41_scan_not_a_code") {
-        ScanScreen(
-            onText = {},
-            onClose = {},
-            message = if (ar) "رمز QR هذا ليس رمزًا لمرة واحدة." else "That QR code isn't a one-time code.",
-            camera = false,
+        ScanFrame(
+            CameraAccess.Allowed,
+            if (ar) "رمز QR هذا ليس رمزًا لمرة واحدة." else "That QR code isn't a one-time code.",
+            ScanActions({}, {}, {}, {}),
         )
     }
 

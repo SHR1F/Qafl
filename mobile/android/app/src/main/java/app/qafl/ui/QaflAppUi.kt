@@ -236,6 +236,7 @@ fun QaflAppUi(controller: AppController) {
                     app.qafl.ui.screens.ScanScreen(
                         onText = { controller.onScanned(it, top.forEdit) },
                         onClose = { controller.back() },
+                        onTypeKey = { controller.typeScanKey(top.forEdit) },
                         message = controller.scanMessage,
                     )
                 }
@@ -633,6 +634,8 @@ private fun CodesTabHost(controller: AppController, open: OpenVault, locale: Loc
             canScan = true,
             nowMillis = { nowMillis.longValue },
             generatedAtSec = snapshot.generatedAtSec,
+            loading = snapshot.generatedAtSec == 0L,
+            copied = controller.copied?.takeIf { it.second == app.qafl.ui.screens.COPIED_CODE }?.first,
         ),
         onQuery = { controller.codesQuery = it },
         onCopy = { controller.copyCode(it.id) },

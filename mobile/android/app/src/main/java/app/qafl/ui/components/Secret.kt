@@ -160,17 +160,22 @@ private const val CODE_DIGIT_MS = 176f
 /** The seconds a code has left, as a thin line that gets shorter towards the start of the row. */
 @Composable
 fun TimeBar(share: Float, color: Color, modifier: Modifier = Modifier) {
-    val m = Qafl.metrics
-    val track = Qafl.colors.hairline
     var last by remember { mutableFloatStateOf(share) }
     val falls = share < last && !Qafl.reducedMotion
     if (last != share) last = share
     val width = animateFloatAsState(share, if (falls) tween(1000, easing = LinearEasing) else snap(), label = "time")
+    TimeBar({ width.value }, color, modifier)
+}
+
+/** The same line for a clock that runs by itself: [share] is read while drawing. */
+@Composable
+fun TimeBar(share: () -> Float, color: Color, modifier: Modifier = Modifier) {
+    val track = Qafl.colors.hairline
     Spacer(
-        modifier.fillMaxWidth().height(m.timeBarHeight).drawBehind {
+        modifier.fillMaxWidth().height(Qafl.metrics.timeBarHeight).drawBehind {
             val corner = CornerRadius(size.height / 2f)
             drawRoundRect(track, cornerRadius = corner)
-            val w = size.width * width.value.coerceIn(0f, 1f)
+            val w = size.width * share().coerceIn(0f, 1f)
             val left = if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f
             drawRoundRect(color, Offset(left, 0f), Size(w, size.height), corner)
         },

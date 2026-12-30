@@ -1502,7 +1502,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
                 text.fill(0)
                 val problem = preview?.problem
                 if (preview != null && problem == null && preview.codes.size == 1 && uri.startsWith("otpauth://totp", ignoreCase = true)) {
-                    updateEdit { it.copy(otp = uri) }
+                    updateEdit { it.copy(otp = uri, otpOpen = false) }
                     back()
                 } else {
                     val msg = when {
@@ -1556,6 +1556,14 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
     }
 
+    /** The scan page's way out for a key that is written, not drawn: it is typed in the editor. */
+    fun typeScanKey(forEdit: Boolean) {
+        routes = routes.filterNot { it is Route.Scan }
+        scanMessage = null
+        if (!forEdit) startNew("login")
+        openOtp()
+    }
+
     private fun retryScan(message: String) {
         scanMessage = message
         scanAttempt++
@@ -1585,7 +1593,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
             if (outcome == app.qafl.data.SaveOutcome.Conflict || outcome == app.qafl.data.SaveOutcome.OfflineOnly) {
                 toastSave(outcome)
             } else {
-                toast.show(context.resources.getQuantityString(R.plurals.toast_codes_added, count, count))
+                toast.show(context.resources.getQuantityString(R.plurals.toast_codes_added, count, count), told = Told.Saved)
             }
         }
     }

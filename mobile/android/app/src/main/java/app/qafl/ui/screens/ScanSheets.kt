@@ -17,35 +17,25 @@
 
 package app.qafl.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.qafl.R
+import app.qafl.ui.components.GroupCard
 import app.qafl.ui.components.LetterTile
-import app.qafl.ui.components.LtrText
-import app.qafl.ui.components.QIcon
-import app.qafl.ui.components.QaflButton
-import app.qafl.ui.components.QaflIcons
-import app.qafl.ui.components.focusRing
+import app.qafl.ui.components.LineRow
+import app.qafl.ui.components.QaflChip
+import app.qafl.ui.components.SheetButtons
+import app.qafl.ui.components.SheetTitle
 import app.qafl.ui.theme.Qafl
 
 /** One code read from a QR code, and where it will go. */
@@ -60,7 +50,8 @@ data class ScanCodeUi(
     val toSuggested: Boolean,
 )
 
-/** What a scan found: each code, with "add to the item" or "new item" (MOBILE.md §5.4). */
+/** What a scan found: each code and where it goes, an item that is there already or a new one (MOBILE.md §5.4). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScanResultContent(
     codes: List<ScanCodeUi>,
@@ -69,85 +60,43 @@ fun ScanResultContent(
     onAdd: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val c = Qafl.colors
-    val t = Qafl.type
-    Text(
-        pluralStringResource(R.plurals.scan_found, codes.size, codes.size),
-        style = t.sheetTitle,
-        color = c.text,
-        modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
-    )
-    Text(
-        stringResource(R.string.scan_found_note),
-        style = t.bodySmall,
-        color = c.textSecondary,
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-    )
-    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val m = Qafl.metrics
+    SheetTitle(pluralStringResource(R.plurals.scan_found, codes.size, codes.size), stringResource(R.string.scan_found_note))
+    GroupCard {
         codes.forEachIndexed { index, code ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(c.card)
-                    .border(1.dp, c.hairline, RoundedCornerShape(18.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LetterTile(code.tileLetter, code.tileHue)
-                    Column(Modifier.weight(1f)) {
-                        Text(code.issuer.ifEmpty { code.account }, style = t.bodyStrong, color = c.text, maxLines = 1)
-                        if (code.issuer.isNotEmpty() && code.account.isNotEmpty()) {
-                            LtrText(code.account, t.caption, c.textSecondary)
-                        }
-                    }
-                }
-                if (code.suggestedTitle != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Choice(stringResource(R.string.scan_add_to, code.suggestedTitle), code.toSuggested, Modifier.weight(1f)) {
+            val suggested = code.suggestedTitle
+            Column(Modifier.fillMaxWidth()) {
+                LineRow(
+                    code.issuer.ifEmpty { code.account },
+                    detail = when {
+                        suggested == null -> stringResource(R.string.scan_will_be_new)
+                        code.issuer.isNotEmpty() -> code.account
+                        else -> null
+                    },
+                    lead = { LetterTile(code.tileLetter, code.tileHue) },
+                )
+                if (suggested != null) {
+                    FlowRow(
+                        Modifier.padding(start = m.space18, end = m.space18, bottom = m.space10),
+                        horizontalArrangement = Arrangement.spacedBy(m.space8),
+                    ) {
+                        QaflChip(stringResource(R.string.scan_add_to, suggested), code.toSuggested, role = Role.RadioButton, onField = true) {
                             if (!code.toSuggested) onToggle(index)
                         }
-                        Choice(stringResource(R.string.scan_new_item), !code.toSuggested, Modifier.weight(1f)) {
+                        QaflChip(stringResource(R.string.scan_new_item), !code.toSuggested, role = Role.RadioButton, onField = true) {
                             if (code.toSuggested) onToggle(index)
                         }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        QIcon(QaflIcons.Plus, c.tintText, size = 16.dp)
-                        Text(stringResource(R.string.scan_will_be_new), style = t.caption, color = c.tintText)
                     }
                 }
             }
         }
     }
-    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        QaflButton(stringResource(R.string.cancel), onCancel, Modifier.weight(1f), primary = false)
-        QaflButton(
-            pluralStringResource(R.plurals.scan_add_codes, codes.size, codes.size),
-            onAdd,
-            Modifier.weight(1f),
-            enabled = !saving,
-        )
-    }
-}
-
-@Composable
-private fun Choice(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = Qafl.colors
-    Row(
-        modifier
-            .focusRing(Qafl.metrics.radiusSquareButton)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) c.tint else c.card)
-            .border(if (selected) 2.dp else 1.dp, if (selected) c.accent else c.hairline, RoundedCornerShape(14.dp))
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (selected) QIcon(QaflIcons.Check, c.tintText, size = 16.dp)
-        Text(text, style = Qafl.type.bodySmall, color = if (selected) c.tintText else c.text, maxLines = 2)
-    }
+    SheetButtons(
+        pluralStringResource(R.plurals.scan_add_codes, codes.size, codes.size),
+        onAdd,
+        other = stringResource(R.string.cancel),
+        onOther = onCancel,
+        enabled = !saving,
+        loading = saving,
+    )
 }
