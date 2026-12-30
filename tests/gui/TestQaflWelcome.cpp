@@ -686,16 +686,15 @@ private slots:
 #endif
         QVERIFY(tabs->closeDatabaseTab(0));
 
-        // Genuine filesystem / unreadable-file errors must stay intact (not replaced with wrong-password copy).
+        // A file that is away has nothing to do with the password.
         {
             DatabaseOpenWidget missingOpen;
             missingOpen.load(m_configDir.filePath("does-not-exist.kdbx"));
             missingOpen.show();
-            passwordEdit(&missingOpen)->setText("some-password");
-            missingOpen.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
-            auto message = missingOpen.findChild<MessageWidget*>("messageWidget");
-            QVERIFY(message && message->isVisible());
-            QVERIFY(!message->text().contains(QStringLiteral("That password didn't unlock")));
+            auto* trouble = missingOpen.findChild<QWidget*>("qaflDoorTrouble");
+            QVERIFY(trouble && trouble->isVisible());
+            QVERIFY(trouble->accessibleName().contains("does-not-exist.kdbx"));
+            QVERIFY(!passwordEdit(&missingOpen)->isVisible());
         }
 
         // Arabic RTL unlock: calm wrong-password copy and explicit Close localization.
@@ -957,16 +956,16 @@ private slots:
             pending = nullptr;
             done(QuickUnlockInterface::Outcome::Success, {});
         }
-        auto* message = open->findChild<MessageWidget*>("messageWidget");
-        QVERIFY(message);
-        QTRY_VERIFY(message->isVisible() && message->text().contains(QStringLiteral("hello-vault.kdbx")));
+        auto* trouble = open->findChild<QWidget*>("qaflDoorTrouble");
+        QVERIFY(trouble);
+        QTRY_VERIFY(trouble->isVisible() && trouble->accessibleName().contains(QStringLiteral("hello-vault.kdbx")));
         QVERIFY(hello->hasKey(uuid));
-        // After any failed attempt the password field returns, with Windows Hello still offered inside it.
+        // The drive is back, and so is the door, with Windows Hello still on offer.
+        QVERIFY(QFile::rename(awayPath, vaultPath));
+        QTRY_VERIFY(!trouble->isVisible());
         auto* helloAction = open->findChild<QAction*>("qaflUnlockHelloAction");
         QVERIFY(helloAction);
         QVERIFY(helloAction->isVisible());
-        QVERIFY(enterComponent->isVisible());
-        QVERIFY(QFile::rename(awayPath, vaultPath));
 
         if (!open->isQuickUnlockPromptActive() && usePassword->isEnabled()) {
             usePassword->click();

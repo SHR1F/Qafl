@@ -34,6 +34,7 @@
 #include "gui/Clipboard.h"
 #include "gui/DatabaseIcons.h"
 #include "gui/styles/qafl/QaflIcons.h" // QAFL-HOOK: live public tab icons
+#include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: only in the Qafl look
 #include "gui/DatabaseOpenDialog.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/DatabaseWidgetStateSync.h"
@@ -208,6 +209,11 @@ void DatabaseTabWidget::addDatabaseTab(const QString& filePath,
     }
 #endif
 
+    const bool isAway = canonicalFilePath.isEmpty() && Qafl::isActive();
+    if (isAway) { // QAFL-HOOK: its door says that it is away, and opens once it is back
+        canonicalFilePath = fileInfo.absoluteFilePath();
+    }
+
     if (canonicalFilePath.isEmpty()) {
         emit messageGlobal(tr("Failed to open %1. It either does not exist or is not accessible.").arg(cleanFilePath),
                            MessageWidget::Error);
@@ -235,6 +241,9 @@ void DatabaseTabWidget::addDatabaseTab(const QString& filePath,
 
     auto* dbWidget = new DatabaseWidget(QSharedPointer<Database>::create(cleanFilePath), this);
     addDatabaseTab(dbWidget, inBackground);
+    if (isAway) {
+        return; // QAFL-HOOK: neither a key to try nor a vault to remember
+    }
     dbWidget->performUnlockDatabase(password, keyfile);
     updateLastDatabases(dbWidget->database());
 }

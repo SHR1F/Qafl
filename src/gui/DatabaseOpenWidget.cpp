@@ -770,6 +770,14 @@ void DatabaseOpenWidget::handleOpenResult(const OpenResult& result)
         clearForms();
         emit openOperationFinished();
     } else {
+        if (Qafl::isActive() && Qafl::Onboarding::isFileTrouble(m_filename, result.error)) { // QAFL-HOOK: the file is away or damaged, whatever the key
+            setUserInteractionLock(false);
+            m_retryUnlockWithEmptyPassword = false;
+            Qafl::Onboarding::showFileTrouble(this, result.error, result.key);
+            emit openOperationFinished();
+            return;
+        }
+
         // Database::open() records a hash as soon as it has read the file, before trying the key.
         const bool fileWasRead = result.db && !result.db->fileBlockHash().isEmpty();
         if (result.fromQuickUnlock && !fileWasRead) {

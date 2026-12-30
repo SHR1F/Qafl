@@ -19,10 +19,12 @@
 #define QAFL_ONBOARDING_H
 
 #include <QPainterPath>
+#include <QSharedPointer>
 #include <QString>
 
 #include <optional>
 
+class CompositeKey;
 class QAction;
 class Database;
 class DatabaseOpenWidget;
@@ -45,6 +47,10 @@ namespace Qafl::Onboarding
     void setUnlockTitle(Ui::DatabaseOpenWidget& ui, const QString& path, Database& database);
     void setUnlockQuickUnlockState(Ui::DatabaseOpenWidget& ui, bool helloAvailable, const QString& hintText = {});
     void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error = {});
+    bool isCredentialError(const QString& error);
+    // The key may be right, but the file is away or cannot be read: the door says so in the password's place.
+    bool isFileTrouble(const QString& path, const QString& error);
+    void showFileTrouble(DatabaseOpenWidget* page, const QString& error, const QSharedPointer<const CompositeKey>& key);
     // Folds the door of this vault into the logo in the top bar; the vault is already open under it.
     void openDoor(QWidget* database, QWidget* logo);
     // The vault was just locked: the bolt slides in over the green that already covers it.

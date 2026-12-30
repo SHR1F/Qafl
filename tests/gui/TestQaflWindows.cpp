@@ -126,6 +126,9 @@ private slots:
             Qafl::setSystemHighContrastForTesting(true, theme.endsWith("dark"));
         }
         makeVault();
+        for (const auto* locked : {"Family.kdbx", "Old laptop.kdbx"}) {
+            QVERIFY(QFile::copy(m_dir.filePath("Personal.kdbx"), m_dir.filePath(QString::fromLatin1(locked))));
+        }
         m_window.reset(new MainWindow);
         m_window->setAllowScreenCapture(true);
         m_window->resize(qEnvironmentVariableIntValue("QAFL_SCREENS_WIDTH") ? qEnvironmentVariableIntValue("QAFL_SCREENS_WIDTH") : 1000,
@@ -255,6 +258,13 @@ private slots:
             auto* locked = new DatabaseWidget(QSharedPointer<Database>::create(m_dir.filePath("Work.kdbx")), unlock);
             locked->hide();
             unlock->setTarget(locked, m_dir.filePath("Work.kdbx"));
+            return unlock;
+        });
+        add("unlock-away", [this] {
+            auto* unlock = new DatabaseOpenDialog(m_window.data());
+            auto* away = new DatabaseWidget(QSharedPointer<Database>::create(m_dir.filePath("Unplugged/Work.kdbx")), unlock);
+            away->hide();
+            unlock->setTarget(away, m_dir.filePath("Unplugged/Work.kdbx"));
             return unlock;
         });
         add("unlock-many", [this] {

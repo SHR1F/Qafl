@@ -12490,10 +12490,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::UnlockCard</name>
     <message>
-        <source>%1 is not where it was. It may have been moved, or its drive is not connected.</source>
-        <translation>لم نجد %1 في مكانه المعتاد. ربما نُقل، أو أن القرص الذي عليه غير متصل.</translation>
-    </message>
-    <message>
         <source>Master password</source>
         <translation>كلمة المرور الرئيسية</translation>
     </message>
@@ -12526,10 +12522,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>افتح خزنة أخرى</translation>
     </message>
     <message>
-        <source>That password didn't unlock %1. Check Caps Lock and keyboard language (EN/ع).</source>
-        <translation>لم تفتح كلمة المرور هذه %1. تحقّق من Caps Lock ولغة لوحة المفاتيح (EN/ع).</translation>
-    </message>
-    <message>
         <source>this vault</source>
         <translation>هذه الخزنة</translation>
     </message>
@@ -12556,10 +12548,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Unlock with Windows Hello</source>
         <translation>الفتح باستخدام Windows Hello</translation>
-    </message>
-    <message>
-        <source>Wrong password. Try again.</source>
-        <translation>كلمة المرور غير صحيحة. حاول مرة أخرى.</translation>
     </message>
     <message>
         <source>Unlocking…</source>
@@ -21883,6 +21871,101 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Cancel</source>
         <translation>إلغاء</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::DoorTrouble</name>
+    <message>
+        <source>“%1” is not where it was</source>
+        <translation>‏«%1» ليس في مكانه</translation>
+    </message>
+    <message>
+        <source>It was in %1. It may have been moved or renamed.</source>
+        <translation>كان في %1. ربما نُقل أو تغيّر اسمه.</translation>
+    </message>
+    <message>
+        <source>It was in %1. Its drive may be unplugged. It opens here as soon as it is back.</source>
+        <translation>كان في %1. ربما فُصل القرص. يُفتح هنا فور عودته.</translation>
+    </message>
+    <message>
+        <source>Look for it</source>
+        <translation>ابحث عنه</translation>
+    </message>
+    <message>
+        <source>Forget this vault</source>
+        <translation>انسَ هذه الخزنة</translation>
+    </message>
+    <message>
+        <source>Look for “%1”</source>
+        <translation>ابحث عن «%1»</translation>
+    </message>
+    <message>
+        <source>Vaults</source>
+        <translation>الخزن</translation>
+    </message>
+    <message>
+        <source>All files</source>
+        <translation>كل الملفات</translation>
+    </message>
+    <message>
+        <source>Qafl cannot read this file</source>
+        <translation>لا يستطيع قفل قراءة هذا الملف</translation>
+    </message>
+    <message>
+        <source>Looking for a backup that opens…</source>
+        <translation>جارٍ البحث عن نسخة احتياطية تُفتح…</translation>
+    </message>
+    <message>
+        <source>Choose another file</source>
+        <translation>اختر ملفًا آخر</translation>
+    </message>
+    <message>
+        <source>It is damaged, or it is not a vault. There is no backup of it on this computer.</source>
+        <translation>إنه تالف، أو ليس خزنة. ولا توجد نسخة احتياطية منه على هذا الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>today, %1</source>
+        <translation>اليوم، %1</translation>
+    </message>
+    <message>
+        <source>yesterday, %1</source>
+        <translation>أمس، %1</translation>
+    </message>
+    <message>
+        <source>The newest backup is from %1, and it opens fine. What you changed after that is not in it.</source>
+        <translation>أحدث نسخة احتياطية من %1، وتُفتح بلا مشكلة. ما غيّرته بعدها ليس فيها.</translation>
+    </message>
+    <message>
+        <source>The newest backup is from %1. It may open with the password you had then.</source>
+        <translation>أحدث نسخة احتياطية من %1. قد تُفتح بكلمة المرور التي كانت لديك وقتها.</translation>
+    </message>
+    <message>
+        <source>Open the backup</source>
+        <translation>افتح النسخة الاحتياطية</translation>
+    </message>
+    <message>
+        <source>The backup could not take its place</source>
+        <translation>تعذّر وضع النسخة الاحتياطية في مكانه</translation>
+    </message>
+    <message>
+        <source>The folder may not allow changes, or another app is using the file.</source>
+        <translation>ربما لا يسمح المجلد بالتغيير، أو أن تطبيقًا آخر يستخدم الملف.</translation>
+    </message>
+    <message>
+        <source>Open a copy of it</source>
+        <translation>افتح نسخة منها</translation>
+    </message>
+    <message>
+        <source>This is the backup from %1. The damaged file is still beside it, as %2.</source>
+        <translation>هذه هي النسخة الاحتياطية من %1. والملف التالف ما زال بجوارها باسم %2.</translation>
+    </message>
+    <message>
+        <source>The backup could not be copied. Its folder may not allow changes, or the drive is full.</source>
+        <translation>تعذّر نسخ النسخة الاحتياطية. ربما لا يسمح مجلدها بالتغيير، أو أن القرص ممتلئ.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
     </message>
 </context>
 </TS>

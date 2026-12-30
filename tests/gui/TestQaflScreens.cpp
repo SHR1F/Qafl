@@ -941,6 +941,61 @@ private slots:
         shot(window.get(), QStringLiteral("new-vault-open"));
     }
 
+    // The door when the file is the trouble and not the password.
+    void doorTrouble()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto folder = QDir(m_dir.filePath(QStringLiteral("Work")));
+        QVERIFY(QDir().mkpath(folder.path()));
+        const auto vault = folder.filePath(arabic ? QString::fromUtf8("العمل القديم.kdbx") : QStringLiteral("Old work.kdbx"));
+        const auto backup = QString(vault).replace(QStringLiteral(".kdbx"), QStringLiteral(".old.kdbx"));
+        QVERIFY(writeVault(makeSampleVault(arabic), backup));
+        const auto damage = [&] {
+            QVERIFY(QFile::exists(vault) || QFile::copy(backup, vault));
+            QFile file(vault);
+            QVERIFY(file.open(QIODevice::ReadWrite));
+            QVERIFY(file.seek(file.size() / 2) && file.write(QByteArray(64, 'x')) == 64);
+        };
+        auto window = newWindow();
+        window->openDatabase(vault);
+        settle(700);
+        shot(window.get(), QStringLiteral("trouble-moved"));
+        auto* tabs = window->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs->closeDatabaseTab(0));
+        window->openDatabase(m_dir.filePath(QStringLiteral("Unplugged/Private/Old work.kdbx")));
+        settle(700);
+        shot(window.get(), QStringLiteral("trouble-unplugged"));
+        QVERIFY(tabs->closeDatabaseTab(0));
+
+        damage();
+        const auto open = [&](const char* password) {
+            window->openDatabase(vault, QString::fromLatin1(password));
+            auto* sentence = tabs->currentDatabaseWidget()->findChild<QLabel*>(QStringLiteral("qaflDoorTroubleSentence"));
+            QTRY_VERIFY(sentence->isVisible());
+        };
+        open(VaultPassword);
+        shot(window.get(), QStringLiteral("trouble-looking"));
+        auto* main = tabs->currentDatabaseWidget()->findChild<QPushButton*>(QStringLiteral("qaflDoorTroubleMain"));
+        QTRY_VERIFY_WITH_TIMEOUT(main->isVisible(), 20000);
+        settle(700);
+        shot(window.get(), QStringLiteral("trouble-backup"));
+        main->click();
+        QTRY_VERIFY_WITH_TIMEOUT(!tabs->currentDatabaseWidget()->isLocked(), 20000);
+        settle(900);
+        shot(window.get(), QStringLiteral("trouble-restored"));
+        QVERIFY(tabs->closeDatabaseTab(0));
+
+        damage();
+        QVERIFY(QFile::remove(backup));
+        for (const auto& aside : folder.entryInfoList({QStringLiteral("*-damaged-*")})) {
+            QVERIFY(QFile::remove(aside.filePath()));
+        }
+        open(VaultPassword);
+        settle(1500);
+        shot(window.get(), QStringLiteral("trouble-no-backup"));
+        QVERIFY(tabs->closeDatabaseTab(0));
+    }
+
     // What no other round of pictures shows: the browser page, folders and more than one item.
     void otherPages()
     {

@@ -5,7 +5,6 @@
 
 #include "config-keepassx.h"
 #include "core/Config.h"
-#include "core/Tools.h"
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
@@ -15,18 +14,17 @@
 #include "gui/qafl/settings/QaflSettingsPicks.h"
 #include "gui/qafl/settings/QaflSyncPanel.h"
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/vault/QaflBackups.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflRows.h"
 #include "gui/styles/qafl/QaflType.h"
 #ifdef KPXC_FEATURE_NETWORK
-#include "cloud/BackupNames.h"
 #include "cloud/CloudSyncManager.h"
 #include "gui/qafl/vault/QaflOpenFromCloud.h"
 #endif
 
 #include <QCoreApplication>
-#include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QHBoxLayout>
@@ -213,14 +211,13 @@ namespace Qafl::SettingsPages::detail
     // Copies the backup beside itself and opens the copy, so that neither the vault nor the backup changes.
     void SettingsController::openBackupCopy(const QString& backup)
     {
-#ifdef KPXC_FEATURE_NETWORK
-        const auto copy = Cloud::BackupNames::restoredCopyPath(backup);
         // Off the main thread: a backup on a slow or synced drive can take a while.
-        auto* watcher = new QFutureWatcher<bool>(this);
-        connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, copy] {
+        auto* watcher = new QFutureWatcher<QString>(this);
+        connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher] {
             watcher->deleteLater();
             auto* window = qobject_cast<MainWindow*>(m_dialog->window());
-            if (!watcher->result()) {
+            const auto copy = watcher->result();
+            if (copy.isEmpty()) {
                 QMessageBox::warning(m_dialog,
                                      Text::tr("Open a copy"),
                                      Text::tr("Could not copy the backup. Check that the vault's folder "
@@ -230,10 +227,7 @@ namespace Qafl::SettingsPages::detail
                 window->openDatabase(copy);
             }
         });
-        watcher->setFuture(QtConcurrent::run([backup, copy] { return QFile::copy(backup, copy); }));
-#else
-        Q_UNUSED(backup)
-#endif
+        watcher->setFuture(QtConcurrent::run([backup] { return Backups::copyToWorkOn(backup); }));
     }
 
     void SettingsController::showBackups(const QVector<BackupFile>& backups)
@@ -271,7 +265,6 @@ namespace Qafl::SettingsPages::detail
             return;
         }
         none->setWords(Text::tr("No backups yet"), Text::tr("The first one is made with the next save."));
-#ifdef KPXC_FEATURE_NETWORK
         const auto pattern = config()->get(Config::BackupFilePathPattern).toString();
         auto* watcher = new QFutureWatcher<QVector<BackupFile>>(this);
         connect(watcher, &QFutureWatcher<QVector<BackupFile>>::finished, this, [this, watcher, generation] {
@@ -282,13 +275,10 @@ namespace Qafl::SettingsPages::detail
         });
         watcher->setFuture(QtConcurrent::run([vault, pattern] {
             QVector<BackupFile> newest;
-            const auto found =
-                Cloud::BackupNames::findBackups(vault, Tools::substituteBackupFilePath(pattern, vault));
-            for (const auto& file : found.mid(0, MostBackups)) {
+            for (const auto& file : Backups::find(vault, pattern).mid(0, MostBackups)) {
                 newest.append({file.absoluteFilePath(), file.lastModified(), file.size()});
             }
             return newest;
         }));
-#endif
     }
 } // namespace Qafl::SettingsPages::detail

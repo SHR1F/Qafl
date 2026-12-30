@@ -167,10 +167,12 @@ set(gui_SOURCES
         gui/qafl/home/QaflPaste.cpp # QAFL-HOOK: a pasted message sorted into fields
         gui/qafl/onboarding/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/onboarding/QaflOnboardingWelcome.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
+        gui/qafl/onboarding/QaflDoorTrouble.cpp # QAFL-HOOK: a vault whose file is away or damaged
         gui/qafl/onboarding/QaflOnboardingUnlock.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/onboarding/QaflVaultSign.cpp # QAFL-HOOK: the color and icon of a vault on its door
         gui/qafl/onboarding/QaflOnboardingEmptyState.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/vault/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups
+        gui/qafl/vault/QaflBackups.cpp # QAFL-HOOK: finding and trying the backups of a vault
         gui/qafl/vault/QaflNewVaultPlace.cpp # QAFL-HOOK: where a new vault is kept
         gui/qafl/vault/QaflNewPassword.cpp # QAFL-HOOK: a new master password, typed twice
         gui/qafl/vault/QaflVaultReady.cpp # QAFL-HOOK: what is worth doing with a new vault

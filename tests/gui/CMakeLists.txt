@@ -143,6 +143,7 @@ add_unit_test(NAME testqaflpaste SOURCES TestQaflPaste.cpp LIBS ${TEST_LIBRARIES
 
 # Qafl: taking a delete back.
 add_unit_test(NAME testqaflundo SOURCES TestQaflUndo.cpp LIBS ${TEST_LIBRARIES})
+add_unit_test(NAME testqafldoortrouble SOURCES TestQaflDoorTrouble.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: a vault whose file is away or damaged
 
 # Qafl: design capture tool for the desktop audits. Skips unless QAFL_SCREENS_OUT is set.
 add_unit_test(NAME testqaflscreens SOURCES TestQaflScreens.cpp LIBS ${TEST_LIBRARIES})

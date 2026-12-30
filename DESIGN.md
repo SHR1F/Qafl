@@ -614,6 +614,15 @@ Two questions, then it is there: **what is it called and where is it kept**, and
 - **An empty vault is not a blank list:** "Bring my passwords" or "Add one" (`Qafl::EmptyPlace`), and in every folder what to do there.
 - Both wizards (new vault, import) are built from `vault/QaflWizardParts`: the door beside the page, the step line, tiles, and the buttons in one order.
 
+### 17.6 When the file is the trouble (v2.0)
+
+A door that stays shut for a reason that is not the password says so in the password's place, with the way out first (`Qafl::DoorTrouble`). The lock over it does not move.
+
+- **The file is not where it was:** where it was, and whether its folder is there or its drive is away. "Look for it" takes what Qafl knows about the vault along to the new place, "Forget this vault" takes it off the list. When the file comes back, the door works again by itself.
+- **The file cannot be read:** Qafl looks for backups and tries the newest ones with the key that was just given, and says from when the first one that opens is and that later changes are not in it. "Open the backup" puts a copy of it in the vault's place. **Nothing is deleted:** the damaged file stays beside it under a new name, and the backup stays a backup. One that cannot be tried opens as a copy of its own.
+- **Not its business:** a wrong password, a missing hardware key, a file that another app holds, a vault from a newer or much older app. Those keep their own words.
+- Windows Hello keeps its key when the file is the trouble.
+
 ## 18. Identity C: "Mashrabiya + Warm night" (chosen by the owner 2026-12-01)
 
 Goal: Qafl must not look like any other password manager. The identity comes from two things the owner chose:

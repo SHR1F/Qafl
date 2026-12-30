@@ -46,6 +46,8 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/DatabaseOpenWidget.cpp` | `#include "gui/styles/qafl/QaflIcons.h"`, `watchPublicUnlockIcon` after UI setup | refresh the public database icon on the unlock screen |
 | `src/gui/DatabaseOpenWidget.cpp` | `QaflOnboarding.h` and `QaflPalette.h` includes, `installUnlock` at the end of construction, `setUnlockTitle` in `load`, and `showUnlockFailure` after the existing error banner | restyle and arrange the original unlock controls, display public vault information, and mark the failure visually |
 | `src/gui/DatabaseOpenWidget.cpp` | `!Qafl::isActive()` beside the test for a public color in `refreshPublicHeaders` | a vault's own color is on the sign over its name, not a frame around the page |
+| `src/gui/DatabaseOpenWidget.cpp` | `isFileTrouble` and `showFileTrouble` first thing after a failed opening | when the file is away or damaged the door says that instead of blaming the key, and Windows Hello keeps its key (DESIGN.md 17.6) |
+| `src/gui/DatabaseTabWidget.cpp` | `isAway` in `addDatabaseTab` | a vault whose file is away gets its door, which opens once the file is back, instead of a message |
 | `src/keeshare/SettingsWidgetKeeShare.cpp` | `setChecked` for `quietSuccessCheckBox` in `loadSettings` | the choice was saved but never read back |
 | `src/keeshare/SettingsWidgetKeeShare.cpp` | `setVerificationExporter` no longer writes the name back | the cursor jumped to the end at every letter |
 | `src/gui/DatabaseWidget.cpp` | `Qafl::Shell::keepNothingChosen` in `search` when it refreshes the list | the Today page stays open when the browser saves a login behind it |
