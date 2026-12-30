@@ -171,10 +171,10 @@ namespace Qafl
 
     RowList::RowList(QWidget* parent)
         : RowGroup(parent)
+        , m_lines(new QVBoxLayout(this))
     {
-        auto* layout = new QVBoxLayout(this);
-        layout->setContentsMargins(0, 0, 0, 0);
-        layout->setSpacing(0);
+        m_lines->setContentsMargins(0, 0, 0, 0);
+        m_lines->setSpacing(0);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         setVisible(false);
     }
@@ -188,9 +188,8 @@ namespace Qafl
     {
         index = qBound<qsizetype>(0, index, m_rows.size());
         auto* gap = new RowGap(this);
-        auto* lines = static_cast<QVBoxLayout*>(layout());
-        lines->insertWidget(int(index) * 2, row);
-        lines->insertWidget(int(index) * 2, gap);
+        m_lines->insertWidget(int(index) * 2, row);
+        m_lines->insertWidget(int(index) * 2, gap);
         m_gaps.insert(index, gap);
         m_rows.insert(index, row);
         row->installEventFilter(this);
