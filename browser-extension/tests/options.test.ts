@@ -24,8 +24,11 @@ async function open(settings: Partial<typeof SETTINGS> = {}, session = unlockedS
 
 const saved = (patch: object) => vi.waitFor(() =>
   expect(fake.calls('setSettings')).toContainEqual({ type: 'setSettings', patch }));
-const sentence = () => [...document.querySelector('.sentence')!.childNodes]
-  .map(node => (node instanceof HTMLElement ? node.querySelector('.choice-words')!.textContent : node.textContent)).join('');
+const sentence = () => {
+  const copy = document.querySelector('.sentence')!.cloneNode(true) as HTMLElement;
+  for (const select of copy.querySelectorAll('select')) select.remove();
+  return copy.textContent;
+};
 const choose = (id: string, value: string) => {
   const select = document.querySelector<HTMLSelectElement>('#' + id)!;
   select.focus();

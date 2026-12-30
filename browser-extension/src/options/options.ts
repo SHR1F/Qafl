@@ -168,8 +168,15 @@ function sentence(): HTMLElement {
       now.offerToSave ? 'yes' : 'no', value => void patch(() => ({ offerToSave: value === 'yes' }))),
   };
   const words = el('p', 'sentence');
-  for (const piece of t('sentence').split(/(\{\w+\})/)) {
-    words.append(parts[piece.slice(1, -1)] ?? piece);
+  // A choice keeps the comma after it, and in Arabic the "and" that is written joined to it.
+  for (const piece of t('sentence').split(/(و?\{\w+\}[،,.]?)/)) {
+    const [, and, name, stop] = /^(و?)\{(\w+)\}([،,.]?)$/.exec(piece) ?? [];
+    if (!name) {
+      words.append(piece);
+      continue;
+    }
+    if (and) parts[name]!.querySelector('.choice-words')!.prepend(and);
+    words.append(el('span', 'clause', parts[name]!, stop ?? ''));
   }
   return el('section', 'opening', words, el('p', 'fine', t(now.autoSignIn ? 'signInLimits' : 'signInOffNote')));
 }
