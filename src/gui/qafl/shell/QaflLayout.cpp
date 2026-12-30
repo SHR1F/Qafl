@@ -726,7 +726,10 @@ namespace Qafl::Layout
     {
         if (isActive()) {
             Home::insertInFocusOrder(sequence, entryView);
-            auto pane = entryView->parentWidget(); // the list and its head
+            const auto* pane = entryView->parentWidget(); // the list and its head
+            if (!pane) {
+                return;
+            }
             for (const auto* name : {"qaflTypeFilter", "qaflCardSort", "qaflSelectSeveral"}) {
                 const auto index = sequence.indexOf(entryView);
                 if (index >= 0) {

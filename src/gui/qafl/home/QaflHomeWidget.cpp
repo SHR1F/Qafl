@@ -347,8 +347,10 @@ namespace Qafl::Home
     {
         QWidget::resizeEvent(event);
         const bool narrow = width() < Metrics::s(520);
-        auto* page = m_greeting->parentWidget()->layout();
-        page->setContentsMargins(narrow ? Metrics::margins(22, 26) : Metrics::margins(40, 40));
+        const auto* pageWidget = m_greeting->parentWidget();
+        if (auto* page = pageWidget ? pageWidget->layout() : nullptr) {
+            page->setContentsMargins(narrow ? Metrics::margins(22, 26) : Metrics::margins(40, 40));
+        }
         placeTiles();
     }
 
@@ -583,7 +585,13 @@ namespace Qafl::Home
         m_sentence->setText(any     ? Text::tr("Your vault is open. One thing is worth a minute today.")
                             : found ? Text::tr("Your vault is open. Nothing needs you today.")
                                     : Text::tr("Your vault is open."));
+        refreshDates(open ? found : nullptr, open, told);
+    }
 
+    // The rows under the note: what expires next, what else waits in Safety, and the newest backup. "told" is how
+    // many items the note already speaks for, so Safety's row counts only the rest.
+    void Widget::refreshDates(const Watchtower::Report* found, bool open, int told)
+    {
         m_dates->clearRows();
         if (!open) {
             return;
@@ -612,7 +620,8 @@ namespace Qafl::Home
             if (soonest) {
                 const auto days = static_cast<int>(
                     Clock::currentDateTime().date().daysTo(soonest->entry->timeInfo().expiryTime().toLocalTime().date()));
-                const QString title = name(*soonest);
+                const QString title =
+                    isolateBidi(readSafeDisplay(soonest->entry.data(), this, Metrics::s(TilePictureSide)).title);
                 auto* row = addRow("qaflHomeExpiry",
                                    QStringLiteral("clock"),
                                    days < 0    ? Text::tr("%1 has expired").arg(title)
@@ -633,7 +642,7 @@ namespace Qafl::Home
                                    QStringLiteral("health"),
                                    told > 0 ? Text::tr("%n more item(s) to look at in Safety", nullptr, rest)
                                             : Text::tr("%n item(s) to look at in Safety", nullptr, rest));
-                connect(row, &QAbstractButton::clicked, this, toSafety);
+                connect(row, &QAbstractButton::clicked, this, [this] { emit safetyCheckRequested(); });
             }
         }
         if (backupsOn() && !m_lastBackup.isEmpty()) {

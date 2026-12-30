@@ -1400,6 +1400,61 @@ namespace Qafl::Cards
                 updateHeaderTitle();
             }
 
+            void addSortMenu(QToolButton* button)
+            {
+                // D1: icon-only ghost sort button; the current sort is in its
+                // "Sort: Title (A–Z)" tooltip/accessible name.
+                // The menu is opened by hand so Qt's own menu indicator never appears.
+                auto menu = new QMenu(button);
+                auto actions = new QActionGroup(menu);
+                const auto addChoice = [menu, actions](const QString& text, CardSort sort) {
+                    auto action = menu->addAction(text);
+                    action->setCheckable(true);
+                    action->setData(int(sort));
+                    actions->addAction(action);
+                };
+                addChoice(EntryView::tr("Title (A–Z)"),
+                          CardSort::Title);
+                addChoice(EntryView::tr("Last modified"),
+                          CardSort::Modified);
+                addChoice(EntryView::tr("Date created"),
+                          CardSort::Created);
+                addChoice(EntryView::tr("Recently used"),
+                          CardSort::Used);
+                const auto refreshIcons = [button, this] {
+                    button->setIcon(icons()->icon(QStringLiteral("arrow-up-down"), true, QColor(current().textSecondary)));
+                    refreshSelectButton();
+                    rebuildFilterChips();
+                };
+                refreshIcons();
+                const auto updateButton = [button, actions] {
+                    const int sort = int(Settings::cardSort());
+                    for (auto action : actions->actions()) {
+                        action->setChecked(action->data().toInt() == sort);
+                        if (action->isChecked()) {
+                            const auto accessible = EntryView::tr("Sort") + QStringLiteral(": ") + action->text();
+                            button->setAccessibleName(accessible);
+                            button->setToolTip(accessible);
+                        }
+                    }
+                };
+                updateButton();
+                m_sortBar->installEventFilter(this);
+                m_refreshSortIcons = refreshIcons;
+                connect(actions, &QActionGroup::triggered, this, [](QAction* action) {
+                    Settings::setCardSort(CardSort(action->data().toInt()));
+                });
+                connect(&Settings::changes(), &Settings::Changes::cardSortChanged, button, updateButton);
+                connect(button, &QToolButton::clicked, button, [menu, updateButton, button] {
+                    updateButton();
+                    auto anchor = button->rect().bottomLeft();
+                    if (button->isRightToLeft()) {
+                        anchor = button->rect().bottomRight() - QPoint(menu->sizeHint().width(), 0);
+                    }
+                    menu->popup(button->mapToGlobal(anchor));
+                });
+            }
+
             // The list's own head stands above the list only, so the item's sheet starts at the top of the page.
             void addHead(QSplitter* splitter)
             {
@@ -1457,57 +1512,7 @@ namespace Qafl::Cards
                     m_typeFilterMenu->popup(m_titleButton->mapToGlobal(anchor));
                 });
 
-                // D1: icon-only ghost sort button; the current sort is in its
-                // "Sort: Title (A–Z)" tooltip/accessible name.
-                // The menu is opened by hand so Qt's own menu indicator never appears.
-                auto menu = new QMenu(button);
-                auto actions = new QActionGroup(menu);
-                const auto addChoice = [menu, actions](const QString& text, CardSort sort) {
-                    auto action = menu->addAction(text);
-                    action->setCheckable(true);
-                    action->setData(int(sort));
-                    actions->addAction(action);
-                };
-                addChoice(EntryView::tr("Title (A–Z)"),
-                          CardSort::Title);
-                addChoice(EntryView::tr("Last modified"),
-                          CardSort::Modified);
-                addChoice(EntryView::tr("Date created"),
-                          CardSort::Created);
-                addChoice(EntryView::tr("Recently used"),
-                          CardSort::Used);
-                const auto refreshIcons = [button, this] {
-                    button->setIcon(icons()->icon(QStringLiteral("arrow-up-down"), true, QColor(current().textSecondary)));
-                    refreshSelectButton();
-                    rebuildFilterChips();
-                };
-                refreshIcons();
-                const auto updateButton = [button, actions] {
-                    const int sort = int(Settings::cardSort());
-                    for (auto action : actions->actions()) {
-                        action->setChecked(action->data().toInt() == sort);
-                        if (action->isChecked()) {
-                            const auto accessible = EntryView::tr("Sort") + QStringLiteral(": ") + action->text();
-                            button->setAccessibleName(accessible);
-                            button->setToolTip(accessible);
-                        }
-                    }
-                };
-                updateButton();
-                m_sortBar->installEventFilter(this);
-                m_refreshSortIcons = refreshIcons;
-                connect(actions, &QActionGroup::triggered, this, [](QAction* action) {
-                    Settings::setCardSort(CardSort(action->data().toInt()));
-                });
-                connect(&Settings::changes(), &Settings::Changes::cardSortChanged, button, updateButton);
-                connect(button, &QToolButton::clicked, button, [menu, updateButton, button] {
-                    updateButton();
-                    auto anchor = button->rect().bottomLeft();
-                    if (button->isRightToLeft()) {
-                        anchor = button->rect().bottomRight() - QPoint(menu->sizeHint().width(), 0);
-                    }
-                    menu->popup(button->mapToGlobal(anchor));
-                });
+                addSortMenu(button);
                 m_selectButton = new QToolButton(m_sortBar);
                 m_selectButton->setObjectName(QStringLiteral("qaflSelectSeveral"));
                 m_selectButton->setAutoRaise(true);
@@ -1546,37 +1551,44 @@ namespace Qafl::Cards
                     connect(model, &QAbstractItemModel::dataChanged, this, schedule);
                 }
 
-                if (m_database) {
-                    connect(m_database, &DatabaseWidget::groupChanged, this, [this] {
-                        if (m_lastWasSearch || m_database->currentGroup() != m_lastGroup.data()) {
-                            setFilters({});
-                        }
-                        syncHeader();
-                    });
-                    connect(m_database, &DatabaseWidget::listModeActivated, this, [this] {
-                        if (m_lastWasSearch) {
-                            setFilters({});
-                        }
-                        syncHeader();
-                    }, Qt::QueuedConnection);
-                    connect(m_database, &DatabaseWidget::searchModeActivated, this, [this] {
-                        const QString query = m_database->getCurrentSearch();
-                        if (!m_lastWasSearch || query != m_lastSearch) {
-                            setFilters({});
-                        }
-                        syncHeader();
-                    });
-                    connect(m_database, &DatabaseWidget::databaseLocked, this, [this] {
-                        setFilters({});
-                        syncHeader();
-                    });
-                    connect(m_database, &DatabaseWidget::databaseReplaced, this, [this] {
-                        setFilters({});
-                        syncHeader();
-                    });
-                    connect(m_database, &DatabaseWidget::currentModeChanged, this, &CardList::syncHeader);
-                }
+                followVault();
                 syncHeader();
+            }
+
+            // A folder, a search or a lock starts the list afresh: the chips go and the title follows.
+            void followVault()
+            {
+                if (!m_database) {
+                    return;
+                }
+                connect(m_database, &DatabaseWidget::groupChanged, this, [this] {
+                    if (m_lastWasSearch || m_database->currentGroup() != m_lastGroup.data()) {
+                        setFilters({});
+                    }
+                    syncHeader();
+                });
+                connect(m_database, &DatabaseWidget::listModeActivated, this, [this] {
+                    if (m_lastWasSearch) {
+                        setFilters({});
+                    }
+                    syncHeader();
+                }, Qt::QueuedConnection);
+                connect(m_database, &DatabaseWidget::searchModeActivated, this, [this] {
+                    const QString query = m_database->getCurrentSearch();
+                    if (!m_lastWasSearch || query != m_lastSearch) {
+                        setFilters({});
+                    }
+                    syncHeader();
+                });
+                connect(m_database, &DatabaseWidget::databaseLocked, this, [this] {
+                    setFilters({});
+                    syncHeader();
+                });
+                connect(m_database, &DatabaseWidget::databaseReplaced, this, [this] {
+                    setFilters({});
+                    syncHeader();
+                });
+                connect(m_database, &DatabaseWidget::currentModeChanged, this, &CardList::syncHeader);
             }
 
             QByteArray columnState() const
