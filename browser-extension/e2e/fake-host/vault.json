@@ -29,7 +29,8 @@
       "name": "Accounts work",
       "host": "accounts.qafl.test",
       "login": "shefo.work@qafl.test",
-      "password": "e2e-accounts-work-1"
+      "password": "e2e-accounts-work-1",
+      "passkey": true
     },
     {
       "uuid": "55555555-5555-4555-8555-555555555555",

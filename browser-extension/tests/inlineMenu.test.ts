@@ -210,6 +210,28 @@ describe('inline menu host', () => {
     expect(document.querySelector('iframe')).toBeNull();
   });
 
+  it('"Use a passkey" passes the same gate: a real press, 300 ms in view', () => {
+    const realNow = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(realNow);
+    const onPasskey = vi.fn();
+    const open = () => {
+      openInlineMenu(anchor(), 'username', 'https://example.com/', { onPasskey });
+      const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
+      return { iframe, token: tokenOf(iframe) };
+    };
+    const first = open();
+    expect(new URLSearchParams(first.iframe.src.split('#')[1]).get('passkey')).toBe('1');
+    messageToMenu(first.iframe, { type: 'qafl:menu-passkey', token: first.token, isTrusted: true });
+    vi.spyOn(Date, 'now').mockReturnValue(realNow + 400);
+    messageToMenu(first.iframe, { type: 'qafl:menu-passkey', token: first.token, isTrusted: false });
+    expect(onPasskey).not.toHaveBeenCalled();
+    const second = open();
+    vi.spyOn(Date, 'now').mockReturnValue(realNow + 800);
+    messageToMenu(second.iframe, { type: 'qafl:menu-passkey', token: second.token, isTrusted: true });
+    expect(onPasskey).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
   it('ignores untrusted selection and closes the menu', () => {
     const realNow = Date.now();
     vi.spyOn(Date, 'now').mockReturnValue(realNow + 1000);

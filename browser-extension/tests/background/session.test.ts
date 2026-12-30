@@ -412,6 +412,17 @@ describe('vault data operations', () => {
     expect(session.offeredUrls('u1')).toEqual(['https://second.example/sign-in']);
   });
 
+  it('counts the passkeys saved for a page\'s site, and no others', async () => {
+    const items = [
+      { ...summary, uuid: 'p1', hasPasskey: true }, { ...summary, uuid: 'p2', hasPasskey: true, url: 'https://accounts.site.example/' },
+      { ...summary, uuid: 'p3' }, { ...summary, uuid: 'p4', hasPasskey: true, url: 'https://other.example/' },
+    ];
+    const { session } = makeSession(unlockedFake({ 'qafl-search': () => ({ entries: items }) }), pairing);
+    await session.init();
+    expect(await session.passkeyCount('https://www.site.example/login')).toBe(2);
+    expect(await session.passkeyCount('https://nothing.example/')).toBe(0);
+  });
+
   describe('an address that dresses up as a saved one', () => {
     const lumen = { ...summary, uuid: 'u9', title: 'Lumen Bank', url: 'https://online.lumen.example/login' };
     const vault = (own: object[], items: object[] = [summary, lumen]) => unlockedFake({

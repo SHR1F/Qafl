@@ -31,7 +31,7 @@ import type { ScanSnapshot } from './detect/scanner';
 import { GestureTracker, fillFields, liveInput, refillRedrawn, verifyFill } from './fill';
 import { executePress, planSubmit, waitUntilReady } from './autoSubmit';
 import type { FillTarget } from './fill';
-import { startPasskeyRelay } from './passkeyRelay';
+import { startPasskeyRelay, type PasskeyRelay } from './passkeyRelay';
 import {
   attachFieldIcon, closeInlineMenu, closeSavePrompt, isInlineMenuOpen, openInlineMenu, setFieldIconsLocked, showSavePrompt,
 } from './ui/index';
@@ -93,6 +93,7 @@ function start() {
   let sentAccount: string | undefined;
   // Set when the page triggers an active WebAuthn passkey prompt.
   let passkeyPromptActive = false;
+  let passkeys: PasskeyRelay | undefined;
   // The field the user opened the inline menu from, pinned when they choose
   // an item so the fill lands there even if focus moved or the page
   // re-rendered the field in the meantime.
@@ -136,6 +137,7 @@ function start() {
       crossOrigin,
       account: accountFor(input, kind),
       change: changesPassword(input, kind),
+      onPasskey: passkeys?.offered() && (kind === 'username' || kind === 'password') ? () => void passkeys?.use() : undefined,
       onSelect: anchor => {
         pinnedField = { input: anchor, until: Date.now() + 15_000 };
         quietMenu(2000);
@@ -145,7 +147,7 @@ function start() {
 
   if (window === window.top) {
     // A passkey prompt is open while its request is pending: no auto press then.
-    startPasskeyRelay(active => {
+    passkeys = startPasskeyRelay(active => {
       passkeyPromptActive = active;
     });
   }

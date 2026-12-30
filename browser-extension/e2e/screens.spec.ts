@@ -311,6 +311,16 @@ for (const look of LOOKS) {
     await page.keyboard.press('ArrowDown');
     await menuShot(page, `menu-focus-${look}`);
 
+    // A page that waits for a passkey picked from its field.
+    await page.goto(siteUrl('accounts.qafl.test', '/accounts-step1.html'));
+    await page.evaluate(() => {
+      const publicKey = { challenge: new Uint8Array(32), rpId: location.hostname };
+      void navigator.credentials.get({ mediation: 'conditional', publicKey } as CredentialRequestOptions).catch(() => {});
+    });
+    await page.waitForTimeout(300);
+    await clickFieldIcon(page, page.locator('#identifier'));
+    await expect((await menuFrame(page)).locator('.use-passkey')).toBeVisible({ timeout: 10_000 });
+    await menuShot(page, `menu-passkey-${look}`);
     // Two-step sign-in with two saved accounts: only the typed one.
     for (const [account, name] of [['shefo.home@qafl.test', 'account'], ['new.person@qafl.test', 'no-account']]) {
       await page.goto(siteUrl('accounts.qafl.test', '/accounts-step1.html'));

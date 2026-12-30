@@ -28,6 +28,52 @@ function install() {
   };
   window.addEventListener('message', onOffer);
 
+  /**
+   * The page lets the person pick a passkey from the sign-in field (conditional mediation). The
+   * browser's own list keeps working; choosing "Use a passkey" in Qafl's menu can answer instead,
+   * and whichever answers first ends the other.
+   */
+  function offer(
+    native: (options?: CredentialRequestOptions) => Promise<Credential | null>, receiver: CredentialsContainer,
+    options: CredentialRequestOptions, key: PublicKeyCredentialRequestOptions, payload: JsonObject,
+  ): Promise<Credential | null> {
+    const own = new AbortController();
+    const signal = options.signal;
+    const stop = () => own.abort(signal?.reason);
+    signal?.addEventListener('abort', stop, { once: true });
+    const id = base64url(randomNonce());
+    const browser: Promise<Credential | null> = Reflect.apply(native, receiver, [{ ...options, signal: own.signal }]);
+    return new Promise((resolve, reject) => {
+      let over = false;
+      const end = () => {
+        over = true;
+        pending.delete(id);
+        signal?.removeEventListener('abort', stop);
+        channel?.port.postMessage({ nonce: channel.nonce, id, op: 'withdraw' });
+      };
+      browser.then(
+        value => { if (!over) { end(); resolve(value); } },
+        error => { if (!over) { end(); reject(error); } },
+      );
+      void offered.then(() => {
+        if (over || !channel) return;
+        pending.set(id, value => {
+          if (over || !value) return;
+          void credentialFromReply(value, String(payload.challenge), location.origin, key.rpId ?? location.hostname, false,
+            key.userVerification).then(response => {
+            const allowed = payload.allowCredentials;
+            if (over || (Array.isArray(allowed) && allowed.length
+              && !allowed.some(descriptor => isObject(descriptor) && descriptor.id === response.id))) return;
+            end();
+            own.abort();
+            resolve(response);
+          }, () => {});
+        });
+        channel.port.postMessage({ nonce: channel.nonce, id, op: 'offer', publicKey: payload });
+      });
+    });
+  }
+
   async function invoke<O extends CredentialCreationOptions | CredentialRequestOptions>(
     native: (options?: O) => Promise<Credential | null>, receiver: CredentialsContainer,
     options: O | undefined, create: boolean,
@@ -36,8 +82,9 @@ function install() {
     const key = options?.publicKey;
     const signal = options?.signal;
     const mediation = options && 'mediation' in options ? options.mediation : undefined;
-    if (!key || receiver !== credentials || busy || signal?.aborted
-      || mediation === 'conditional' || mediation === 'silent') return fallback();
+    const conditional = mediation === 'conditional' && !create;
+    if (!key || receiver !== credentials || (busy && !conditional) || signal?.aborted
+      || (mediation === 'conditional' && create) || mediation === 'silent') return fallback();
 
     let payload: JsonObject;
     try {
@@ -45,6 +92,10 @@ function install() {
       if (JSON.stringify(payload).length > 65_536) return fallback();
     } catch {
       return fallback();
+    }
+    if (conditional) {
+      return offer(native as typeof nativeGet, receiver, options as CredentialRequestOptions,
+        key as PublicKeyCredentialRequestOptions, payload);
     }
 
     busy = true;

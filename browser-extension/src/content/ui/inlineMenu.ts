@@ -54,6 +54,8 @@ export interface InlineMenuHooks {
   account?: string;
   /** The form also asks for the current password: the new one replaces it. */
   change?: boolean;
+  /** Set while the page waits for a passkey picked from the field: "Use a passkey" was chosen. */
+  onPasskey?: () => void;
 }
 
 interface OpenMenu extends MenuGate {
@@ -110,6 +112,7 @@ export function openInlineMenu(
     params.xtop = hooks.crossOrigin.top;
   }
   if (hooks.change) params.change = '1';
+  if (hooks.onPasskey) params.passkey = '1';
   iframe.src = extensionUrl('menu.html', params);
   iframe.style.cssText = [
     'position: fixed !important',
@@ -326,7 +329,7 @@ function onMessage(event: MessageEvent): void {
     closeInlineMenu();
     return;
   }
-  if (data.type === 'qafl:menu-select' || data.type === 'qafl:menu-generated') {
+  if (data.type === 'qafl:menu-select' || data.type === 'qafl:menu-generated' || data.type === 'qafl:menu-passkey') {
     const isTrusted = data.isTrusted === true;
     const decision = authorizeMenuClick(
       {
@@ -337,6 +340,11 @@ function onMessage(event: MessageEvent): void {
     );
     if (!decision.allowed) {
       if (decision.closeMenu) closeInlineMenu();
+      return;
+    }
+    if (data.type === 'qafl:menu-passkey') {
+      closeInlineMenu();
+      menu.hooks.onPasskey?.();
       return;
     }
     const confirmed = data.confirmed === true;

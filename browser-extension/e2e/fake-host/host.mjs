@@ -295,7 +295,7 @@ function handle(packet) {
         entries: matched.slice(0, limit).map(entry => ({
           uuid: entry.uuid, title: entry.name, username: entry.login,
           url: 'https://' + entry.host + '/', group: 'Browser', database: vault.name ?? 'vault',
-          hasTotp: !!entry.totpSecret, hasPasskey: false, favorite: false, expired: false,
+          hasTotp: !!entry.totpSecret, hasPasskey: !!entry.passkey, favorite: false, expired: false,
         })),
       };
       break;
