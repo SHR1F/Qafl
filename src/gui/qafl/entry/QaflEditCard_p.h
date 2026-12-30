@@ -160,6 +160,8 @@ namespace Qafl::Edit::detail
         void buildBar(QVBoxLayout* page);
         bool hasTotpConfigured() const;
         void addTotpSection(QVBoxLayout* into);
+        bool takeOtpText(const QString& raw);
+        void scanOtp();
         void refreshTotpStatus();
         void addRecoverySection(QVBoxLayout* into);
         QString recoveryRaw() const;
@@ -186,6 +188,9 @@ namespace Qafl::Edit::detail
         void addPlaceFold();
         void addExtrasFold();
         void addFillingFold();
+#ifdef KPXC_FEATURE_BROWSER
+        void addBrowserFilling(QWidget* body);
+#endif
         void addFieldMenu(QVBoxLayout* into);
         void addWindowLine(const AutoTypeAssociations::Association& association);
         void refreshFolds();

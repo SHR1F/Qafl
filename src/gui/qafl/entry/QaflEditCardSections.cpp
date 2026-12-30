@@ -90,51 +90,8 @@ namespace Qafl::Edit::detail
         pasteRow->addWidget(m_otpPaste, 1);
         col->addLayout(pasteRow);
 
-        const auto applyOtpString = [this](const QString& raw) -> bool {
-            const QString trimmed = raw.trimmed();
-            if (trimmed.isEmpty()) {
-                return false;
-            }
-            QSharedPointer<Totp::Settings> settings;
-            if (trimmed.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
-                settings = Totp::parseSettings(trimmed);
-            } else if (trimmed.size() >= 16) {
-                settings = Totp::createSettings(trimmed);
-            }
-            if (settings && Totp::checkValidSettings(settings).isEmpty()) {
-                if (!m_totpDraft) {
-                    m_totpDraft = std::make_unique<Entry>();
-                }
-                m_totpDraft->setTotp(settings);
-                {
-                    const QSignalBlocker b(m_otpPaste);
-                    m_otpPaste->clear();
-                }
-                refreshTotpStatus();
-                return true;
-            }
-            return false;
-        };
-        connect(m_otpPaste, &QLineEdit::textEdited, this, [applyOtpString](const QString& raw) {
-            applyOtpString(raw);
-        });
-        connect(scanBtn, &QToolButton::clicked, this, [this, applyOtpString] {
-            if (auto* top = window()) {
-                if (auto* scanAction = top->findChild<QAction*>(QStringLiteral("qaflActionScanQr"))) {
-                    scanAction->setProperty("qaflOtpTarget", QVariant::fromValue(static_cast<QObject*>(m_otpPaste)));
-                    scanAction->trigger();
-                    return;
-                }
-            }
-            if (const auto* clip = QApplication::clipboard()) {
-                const QString clipText = clip->text().trimmed();
-                if (clipText.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)
-                    && applyOtpString(clipText)) {
-                    return;
-                }
-            }
-            openTotp();
-        });
+        connect(m_otpPaste, &QLineEdit::textEdited, this, &Card::takeOtpText);
+        connect(scanBtn, &QToolButton::clicked, this, &Card::scanOtp);
 
         m_totpStepLink = new QLabel(
             QStringLiteral("<a href=\"setup\">%1</a>").arg(tr("Set up step by step").toHtmlEscaped()), host);
@@ -169,6 +126,53 @@ namespace Qafl::Edit::detail
 
         into->addWidget(host);
         refreshTotpStatus();
+    }
+
+    // A setup key or an otpauth:// link becomes the item's code as soon as it is whole. Anything else stays as typed.
+    bool Card::takeOtpText(const QString& raw)
+    {
+        const QString trimmed = raw.trimmed();
+        if (trimmed.isEmpty()) {
+            return false;
+        }
+        QSharedPointer<Totp::Settings> settings;
+        if (trimmed.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
+            settings = Totp::parseSettings(trimmed);
+        } else if (trimmed.size() >= 16) {
+            settings = Totp::createSettings(trimmed);
+        }
+        if (!settings || !Totp::checkValidSettings(settings).isEmpty()) {
+            return false;
+        }
+        if (!m_totpDraft) {
+            m_totpDraft = std::make_unique<Entry>();
+        }
+        m_totpDraft->setTotp(settings);
+        {
+            const QSignalBlocker b(m_otpPaste);
+            m_otpPaste->clear();
+        }
+        refreshTotpStatus();
+        return true;
+    }
+
+    // From the screen where the window can scan, else from a copied link, else step by step.
+    void Card::scanOtp()
+    {
+        if (auto* top = window()) {
+            if (auto* scanAction = top->findChild<QAction*>(QStringLiteral("qaflActionScanQr"))) {
+                scanAction->setProperty("qaflOtpTarget", QVariant::fromValue(static_cast<QObject*>(m_otpPaste)));
+                scanAction->trigger();
+                return;
+            }
+        }
+        if (const auto* clip = QApplication::clipboard()) {
+            const QString clipText = clip->text().trimmed();
+            if (clipText.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive) && takeOtpText(clipText)) {
+                return;
+            }
+        }
+        openTotp();
     }
 
     void Card::refreshTotpStatus()
