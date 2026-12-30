@@ -17433,10 +17433,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
 <context>
     <name>Qafl::Edit::Card</name>
     <message>
-        <source>Save with %1</source>
-        <translation>احفظ باستخدام %1</translation>
-    </message>
-    <message>
         <source>Edit item</source>
         <translation>تحرير العنصر</translation>
     </message>
@@ -17481,10 +17477,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>الوسوم</translation>
     </message>
     <message>
-        <source>+ Add tag</source>
-        <translation>+ إضافة وسم</translation>
-    </message>
-    <message>
         <source>Add a field</source>
         <translation>إضافة حقل</translation>
     </message>
@@ -17513,28 +17505,12 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>تاريخ</translation>
     </message>
     <message>
-        <source>One-time code (2FA)</source>
-        <translation>رمز لمرة واحدة (مصادقة ثنائية)</translation>
-    </message>
-    <message>
         <source>Attach a file</source>
         <translation>إرفاق ملف</translation>
     </message>
     <message>
-        <source>More: Auto-Type, attachments, history, expiry</source>
-        <translation>المزيد: الكتابة التلقائية والمرفقات والسجل وانتهاء الصلاحية</translation>
-    </message>
-    <message>
         <source>Unsaved changes</source>
         <translation>تغييرات غير محفوظة</translation>
-    </message>
-    <message>
-        <source>Save changes to this item?</source>
-        <translation>هل تريد حفظ تغييرات هذا العنصر؟</translation>
-    </message>
-    <message>
-        <source>Save changes to %1?</source>
-        <translation>هل تريد حفظ تغييرات «%1»؟</translation>
     </message>
     <message>
         <source>Show</source>
@@ -17565,20 +17541,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>قيمة الحقل</translation>
     </message>
     <message>
-        <source>Remove field</source>
-        <translation>إزالة الحقل</translation>
-    </message>
-    <message>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
-    </message>
-    <message>
-        <source>Enter a unique field name.</source>
-        <translation>أدخل اسمًا غير مستخدم لحقل آخر.</translation>
-    </message>
-    <message>
-        <source>Attachments will be saved with this item.</source>
-        <translation>ستُحفظ المرفقات عند حفظ هذا العنصر.</translation>
     </message>
     <message>
         <source>Show password</source>
@@ -17617,16 +17581,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>إضافة وسم</translation>
     </message>
     <message>
-        <source>Choose whether to save your edits before leaving.</source>
-        <translation>اختر ما إذا كنت تريد حفظ تعديلاتك قبل المغادرة.</translation>
-    </message>
-    <message>
         <source>Keep editing</source>
         <translation>متابعة التعديل</translation>
-    </message>
-    <message>
-        <source>Don't save</source>
-        <translation>عدم الحفظ</translation>
     </message>
     <message>
         <source>&amp;Website:</source>
@@ -17699,18 +17655,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Paste otpauth:// link</source>
         <translation>الصق رابط otpauth://</translation>
-    </message>
-    <message>
-        <source>Paste otpauth:// link or setup key</source>
-        <translation>الصق رابط otpauth:// أو مفتاح الإعداد</translation>
-    </message>
-    <message>
-        <source>2FA code configured</source>
-        <translation>تم إعداد رمز المصادقة الثنائية</translation>
-    </message>
-    <message>
-        <source>No 2FA code set up</source>
-        <translation>لم يتم إعداد رمز مصادقة ثنائية</translation>
     </message>
     <message>
         <source>One backup/recovery code per line</source>
@@ -17817,23 +17761,11 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>الإصدار</translation>
     </message>
     <message>
-        <source>Scan QR…</source>
-        <translation>مسح QR…</translation>
-    </message>
-    <message>
         <source>Open</source>
         <translation>مفتوحة</translation>
     </message>    <message>
         <source>Save (%1)</source>
         <translation>حفظ (%1)</translation>
-    </message>
-    <message>
-        <source>More options</source>
-        <translation>خيارات إضافية</translation>
-    </message>
-    <message>
-        <source>Advanced: Auto-Type, history, expiry</source>
-        <translation>متقدم: الكتابة التلقائية، السجلّ، الانتهاء</translation>
     </message>
     <message>
         <source>Paste a setup key or otpauth:// link</source>
@@ -17853,12 +17785,400 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     </message>
 
     <message>
-        <source>Show more options</source>
-        <translation>عرض خيارات أكثر</translation>
-    </message>
-    <message>
         <source>One-time code</source>
         <translation>رمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>In the browser&apos;s own sign-in window</source>
+        <translation>في نافذة الدخول الخاصة بالمتصفح</translation>
+    </message>
+    <message>
+        <source>Only in the browser&apos;s sign-in window</source>
+        <translation>في نافذة دخول المتصفح فقط</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n extra field(s)</source>
+        <translation>
+            <numerusform>بلا حقول إضافية</numerusform>
+            <numerusform>حقل إضافي واحد</numerusform>
+            <numerusform>حقلان إضافيان</numerusform>
+            <numerusform>%n حقول إضافية</numerusform>
+            <numerusform>%n حقلًا إضافيًا</numerusform>
+            <numerusform>%n حقل إضافي</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>بلا ملفات</numerusform>
+            <numerusform>ملف واحد</numerusform>
+            <numerusform>ملفان</numerusform>
+            <numerusform>%n ملفات</numerusform>
+            <numerusform>%n ملفًا</numerusform>
+            <numerusform>%n ملف</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n recovery code(s)</source>
+        <translation>
+            <numerusform>بلا رموز استرداد</numerusform>
+            <numerusform>رمز استرداد واحد</numerusform>
+            <numerusform>رمزا استرداد</numerusform>
+            <numerusform>%n رموز استرداد</numerusform>
+            <numerusform>%n رمز استرداد</numerusform>
+            <numerusform>%n رمز استرداد</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n window(s) named</source>
+        <translation>
+            <numerusform>بلا نوافذ مسماة</numerusform>
+            <numerusform>نافذة مسماة واحدة</numerusform>
+            <numerusform>نافذتان مسماتان</numerusform>
+            <numerusform>%n نوافذ مسماة</numerusform>
+            <numerusform>%n نافذة مسماة</numerusform>
+            <numerusform>%n نافذة مسماة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Add a file</source>
+        <translation>إضافة ملف</translation>
+    </message>
+    <message>
+        <source>Add a window</source>
+        <translation>إضافة نافذة</translation>
+    </message>
+    <message>
+        <source>Add another website</source>
+        <translation>إضافة موقع آخر</translation>
+    </message>
+    <message>
+        <source>Also in windows named</source>
+        <translation>وأيضًا في النوافذ المسماة</translation>
+    </message>
+    <message>
+        <source>Always show it</source>
+        <translation>إظهاره دائمًا</translation>
+    </message>
+    <message>
+        <source>Another field is already called %1. Give this one its own name.</source>
+        <translation>يوجد حقل آخر باسم %1. أعطِ هذا الحقل اسمًا خاصًا به.</translation>
+    </message>
+    <message>
+        <source>Another website</source>
+        <translation>موقع آخر</translation>
+    </message>
+    <message>
+        <source>Change picture</source>
+        <translation>تغيير الصورة</translation>
+    </message>
+    <message>
+        <source>Drop it</source>
+        <translation>تجاهله</translation>
+    </message>
+    <message>
+        <source>Drop them</source>
+        <translation>تجاهلها</translation>
+    </message>
+    <message>
+        <source>Expires on %1</source>
+        <translation>ينتهي في %1</translation>
+    </message>
+    <message>
+        <source>Expires</source>
+        <translation>ينتهي</translation>
+    </message>
+    <message>
+        <source>Expires: %1</source>
+        <translation>ينتهي: %1</translation>
+    </message>
+    <message>
+        <source>Expiry, files, extra fields</source>
+        <translation>الانتهاء والملفات والحقول الإضافية</translation>
+    </message>
+    <message>
+        <source>Files</source>
+        <translation>الملفات</translation>
+    </message>
+    <message>
+        <source>Fill only there</source>
+        <translation>املأ هناك فقط</translation>
+    </message>
+    <message>
+        <source>Fill there too</source>
+        <translation>املأ هناك أيضًا</translation>
+    </message>
+    <message>
+        <source>Fills without signing in</source>
+        <translation>يملأ دون تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>Folder and tags</source>
+        <translation>المجلد والوسوم</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>المجلد</translation>
+    </message>
+    <message>
+        <source>Give this field a name.</source>
+        <translation>أعطِ هذا الحقل اسمًا.</translation>
+    </message>
+    <message>
+        <source>History, colors, SSH key</source>
+        <translation>السجل والألوان ومفتاح SSH</translation>
+    </message>
+    <message>
+        <source>How it fills</source>
+        <translation>طريقة الملء</translation>
+    </message>
+    <message>
+        <source>In 2 years</source>
+        <translation>بعد سنتين</translation>
+    </message>
+    <message>
+        <source>In 3 months</source>
+        <translation>بعد 3 أشهر</translation>
+    </message>
+    <message>
+        <source>In 6 months</source>
+        <translation>بعد 6 أشهر</translation>
+    </message>
+    <message>
+        <source>In a month</source>
+        <translation>بعد شهر</translation>
+    </message>
+    <message>
+        <source>In a year</source>
+        <translation>بعد سنة</translation>
+    </message>
+    <message>
+        <source>In other apps, by typing</source>
+        <translation>في التطبيقات الأخرى، بالكتابة</translation>
+    </message>
+    <message>
+        <source>In the browser</source>
+        <translation>في المتصفح</translation>
+    </message>
+    <message>
+        <source>It is not saved yet.</source>
+        <translation>لم يُحفظ بعد.</translation>
+    </message>
+    <message>
+        <source>Keep it hidden</source>
+        <translation>إبقاؤه مخفيًا</translation>
+    </message>
+    <message>
+        <source>Keep the changes to %1?</source>
+        <translation>هل تحتفظ بتغييرات %1؟</translation>
+    </message>
+    <message>
+        <source>Keep the changes to this item?</source>
+        <translation>هل تحتفظ بتغييرات هذا العنصر؟</translation>
+    </message>
+    <message>
+        <source>Keep the new item?</source>
+        <translation>هل تحتفظ بالعنصر الجديد؟</translation>
+    </message>
+    <message>
+        <source>Leave out of Safety</source>
+        <translation>استثناء من فحص الأمان</translation>
+    </message>
+    <message>
+        <source>Left out of Safety</source>
+        <translation>مستثنى من فحص الأمان</translation>
+    </message>
+    <message>
+        <source>More for %1</source>
+        <translation>المزيد لـ %1</translation>
+    </message>
+    <message>
+        <source>My own order</source>
+        <translation>ترتيب خاص بي</translation>
+    </message>
+    <message>
+        <source>Never fill there</source>
+        <translation>لا تملأ هناك أبدًا</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>أبدًا</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>لا يوجد</translation>
+    </message>
+    <message>
+        <source>Not offered in the browser</source>
+        <translation>لا يُعرض في المتصفح</translation>
+    </message>
+    <message>
+        <source>Not typed into apps</source>
+        <translation>لا يُكتب في التطبيقات</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>متوقف</translation>
+    </message>
+    <message>
+        <source>Offer this item</source>
+        <translation>عرض هذا العنصر</translation>
+    </message>
+    <message>
+        <source>On a date</source>
+        <translation>في تاريخ محدد</translation>
+    </message>
+    <message>
+        <source>On a page of their own</source>
+        <translation>في صفحة خاصة بها</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>مفعّل</translation>
+    </message>
+    <message>
+        <source>Picture</source>
+        <translation>الصورة</translation>
+    </message>
+    <message>
+        <source>Remove this website</source>
+        <translation>إزالة هذا الموقع</translation>
+    </message>
+    <message>
+        <source>Remove this window</source>
+        <translation>إزالة هذه النافذة</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>إزالة</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>إعادة التسمية</translation>
+    </message>
+    <message>
+        <source>Safety</source>
+        <translation>الأمان</translation>
+    </message>
+    <message>
+        <source>Sign in after filling</source>
+        <translation>تسجيل الدخول بعد الملء</translation>
+    </message>
+    <message>
+        <source>The folder decides what is grey here.</source>
+        <translation>المجلد هو من يحدد ما يظهر هنا باللون الرمادي.</translation>
+    </message>
+    <message>
+        <source>The six digits a site asks for after the password.</source>
+        <translation>الأرقام الستة التي يطلبها الموقع بعد كلمة المرور.</translation>
+    </message>
+    <message>
+        <source>The typing order has a mistake: %1 Save again to keep it anyway.</source>
+        <translation>في ترتيب الكتابة خطأ: %1 احفظ مرة أخرى للإبقاء عليه كما هو.</translation>
+    </message>
+    <message>
+        <source>The usual order</source>
+        <translation>الترتيب المعتاد</translation>
+    </message>
+    <message>
+        <source>The usual way</source>
+        <translation>كالمعتاد</translation>
+    </message>
+    <message>
+        <source>Type this item into apps</source>
+        <translation>كتابة هذا العنصر في التطبيقات</translation>
+    </message>
+    <message>
+        <source>Types in your own order</source>
+        <translation>يكتب بترتيبك الخاص</translation>
+    </message>
+    <message>
+        <source>Use it</source>
+        <translation>استخدمها</translation>
+    </message>
+    <message>
+        <source>What it types there</source>
+        <translation>ما يكتبه هناك</translation>
+    </message>
+    <message>
+        <source>What it types</source>
+        <translation>ما يكتبه</translation>
+    </message>
+    <message>
+        <source>What the folder says</source>
+        <translation>كما يحدد المجلد</translation>
+    </message>
+    <message>
+        <source>Window name</source>
+        <translation>اسم النافذة</translation>
+    </message>
+    <message>
+        <source>Window name, * stands for anything</source>
+        <translation>اسم النافذة، وعلامة * تعني أي شيء</translation>
+    </message>
+    <message>
+        <source>You changed: %1.</source>
+        <translation>غيّرت: %1.</translation>
+    </message>
+    <message>
+        <source>expiry</source>
+        <translation>الانتهاء</translation>
+    </message>
+    <message>
+        <source>fields</source>
+        <translation>الحقول</translation>
+    </message>
+    <message>
+        <source>files</source>
+        <translation>الملفات</translation>
+    </message>
+    <message>
+        <source>folder</source>
+        <translation>المجلد</translation>
+    </message>
+    <message>
+        <source>how it fills</source>
+        <translation>طريقة الملء</translation>
+    </message>
+    <message>
+        <source>notes</source>
+        <translation>الملاحظات</translation>
+    </message>
+    <message>
+        <source>one-time code</source>
+        <translation>الرمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>password</source>
+        <translation>كلمة المرور</translation>
+    </message>
+    <message>
+        <source>picture</source>
+        <translation>الصورة</translation>
+    </message>
+    <message>
+        <source>recovery codes</source>
+        <translation>رموز الاسترداد</translation>
+    </message>
+    <message>
+        <source>tags</source>
+        <translation>الوسوم</translation>
+    </message>
+    <message>
+        <source>this field</source>
+        <translation>هذا الحقل</translation>
+    </message>
+    <message>
+        <source>title</source>
+        <translation>العنوان</translation>
+    </message>
+    <message>
+        <source>username</source>
+        <translation>اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>website</source>
+        <translation>الموقع</translation>
     </message>
 </context>
 <context>

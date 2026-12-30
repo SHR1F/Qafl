@@ -2216,9 +2216,9 @@ private slots:
         auto* draftCard = database->findChild<QWidget*>("qaflEditCard");
         QVERIFY(draftCard);
         draftCard->findChild<QLineEdit*>("qaflEditTitle")->setText(QStringLiteral("Travel Passport"));
-        auto* moreLink = draftCard->findChild<QLabel*>("qaflEditMore");
-        QVERIFY(moreLink && moreLink->isVisible());
-        QMetaObject::invokeMethod(moreLink, "linkActivated", Q_ARG(QString, QStringLiteral("editor")));
+        auto* moreRow = draftCard->findChild<QAbstractButton*>("qaflEditMore");
+        QVERIFY(moreRow && moreRow->isVisible());
+        moreRow->click();
         QTRY_VERIFY(legacyEditorWidget() && legacyEditorWidget()->isVisible());
         auto* legacyEditor = legacyEditorWidget();
         QCOMPARE(legacyEditor->currentEntry()->title(), QStringLiteral("Travel Passport"));
@@ -4175,9 +4175,9 @@ private slots:
         auto* card = database->findChild<QWidget*>("qaflEditCard");
         QVERIFY(card && card->isVisible());
         QVERIFY(card->findChildren<QWidget*>("qaflEditAttributeValue").isEmpty());
-        auto* more = card->findChild<QLabel*>("qaflEditMore");
+        auto* more = card->findChild<QAbstractButton*>("qaflEditMore");
         QVERIFY(more);
-        emit more->linkActivated(QStringLiteral("editor"));
+        more->click();
         auto* editor = database->findChild<EditEntryWidget*>("editEntryWidget");
         QVERIFY(editor && editor->isVisible());
         auto* fields = editor->findChild<QListView*>("attributesView");

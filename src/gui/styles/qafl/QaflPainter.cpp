@@ -33,6 +33,7 @@
 #include <QHash>
 #include <QLineEdit>
 #include <QList>
+#include <QListView>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -936,6 +937,21 @@ namespace Qafl::Painter
                 drawSidebarPill(option, p, sidebar, selected, hover);
                 return true;
             }
+            // Pictures and days stand in a grid, where a bar on the first one's edge says nothing: a tile.
+            const auto* list = qobject_cast<const QListView*>(widget);
+            if ((list && list->isWrapping())
+                || (widget && widget->objectName() == QLatin1String("qt_calendar_calendarview"))) {
+                if (selected || hover) {
+                    p->save();
+                    p->setRenderHint(QPainter::Antialiasing);
+                    p->setPen(selected ? QPen(c(t.accent), 1.5) : QPen(Qt::NoPen));
+                    p->setBrush(c(selected ? t.accentSelected : t.bgSurface2));
+                    const qreal radius = Metrics::s(Metrics::RadiusSmall);
+                    p->drawRoundedRect(QRectF(option->rect).adjusted(1, 1, -1, -1), radius, radius);
+                    p->restore();
+                }
+                return true;
+            }
             if (selected) {
                 // Highlight here is the view's selection color (qafl.qss: accent.selected).
                 p->fillRect(option->rect, option->palette.color(QPalette::Active, QPalette::Highlight));
@@ -1420,14 +1436,16 @@ namespace Qafl::Painter
 
             if (combo->subControls & QStyle::SC_ComboBoxFrame) {
                 if (combo->frame) {
-                    const QColor fill = combo->editable
+                    // On a tinted block a choice looks like the fields around it.
+                    const bool onTint = widget && widget->property("qaflOnTint").toBool() && enabled && !hover && !sunken;
+                    const QColor fill = combo->editable || onTint
                                             ? c(enabled ? t.bgSurface : t.bgWindow)
                                             : c(!enabled ? t.bgControl : (sunken ? t.borderSubtle : (hover ? t.bgControlHover : t.bgControl)));
                     fillRounded(p, QRectF(combo->rect), radius, fill);
                     if (focus) {
                         drawFocusRing(*p, QRectF(combo->rect), radius);
                     } else {
-                        const QColor restBorder = c(combo->editable ? t.borderInput : t.borderStrong);
+                        const QColor restBorder = c(combo->editable || onTint ? t.borderInput : t.borderStrong);
                         const QColor border = !enabled ? c(t.borderSubtle) : (hover ? c(t.textSecondary) : restBorder);
                         strokeRounded(p, combo->rect, radius, border, 1.0);
                     }

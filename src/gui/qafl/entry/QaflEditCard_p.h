@@ -7,15 +7,19 @@
 
 #include "gui/qafl/entry/QaflEditWidgets_p.h"
 
+#include "core/AutoTypeAssociations.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
+#include "gui/styles/qafl/QaflRows.h"
 
 #include <QComboBox>
+#include <QDateTime>
 #include <QList>
 #include <QPointer>
 #include <QStringList>
 #include <QTextEdit>
 #include <QTimer>
+#include <QUuid>
 #include <QWidget>
 
 #include <functional>
@@ -28,7 +32,7 @@ class Group;
 class PasswordGeneratorWidget;
 class TotpSetupDialog;
 
-class QComboBox;
+class QDateTimeEdit;
 class QLayout;
 class QLineEdit;
 class QPushButton;
@@ -41,6 +45,26 @@ namespace Qafl::Edit::detail
     inline constexpr auto CardProperty = "qaflEntryEditor";
     inline constexpr auto PreserveSearchProperty = "qaflPreserveSearchAfterEdit";
     extern DatabaseWidget* forwardingToFullEditor;
+
+    // What sits behind the rows under the form, as the person sees it. Two of these tell what changed.
+    struct Rare
+    {
+        QUuid group;
+        bool expires = false;
+        QDateTime expiry; // UTC and whole seconds, only while it expires
+        bool excluded = false;
+        bool autoType = true;
+        QString sequence;
+        QList<AutoTypeAssociations::Association> windows;
+        // No value where the folder decides, or where the browser is off.
+        std::optional<bool> hidden;
+        std::optional<bool> noSubmit;
+        std::optional<int> basicSignIn;
+        QUuid iconUuid;
+        int iconNumber = 0;
+
+        bool operator==(const Rare& other) const = default;
+    };
 
     class Card : public QWidget
     {
@@ -65,18 +89,43 @@ namespace Qafl::Edit::detail
 
     protected:
         void changeEvent(QEvent* event) override;
+        void resizeEvent(QResizeEvent* event) override;
         bool eventFilter(QObject* watched, QEvent* event) override;
 
     private:
+        // One of the rows under the form and what it opens.
+        struct Fold
+        {
+            ListRow* row = nullptr;
+            QWidget* body = nullptr;
+            QVBoxLayout* layout = nullptr;
+        };
+
+        struct WebsiteLine
+        {
+            QWidget* widget;
+            QString key;
+            QLineEdit* edit;
+        };
+
+        struct WindowLine
+        {
+            QWidget* widget;
+            QComboBox* window;
+            QLineEdit* sequence;
+        };
+
         struct AttributeRow
         {
             QWidget* widget;
+            QVBoxLayout* host;
             QString key;
             QLineEdit* name;
             QLineEdit* lineValue;
             QTextEdit* textValue;
             QComboBox* comboValue;
             bool protectedValue;
+            QString atStart; // what a choice stood on before anyone touched it
 
             QString nameValue() const
             {
@@ -107,12 +156,12 @@ namespace Qafl::Edit::detail
         static QString translatedFieldLabel(const QString& key);
         static QVBoxLayout* field(const QString& text, QWidget* value, QLayout* row);
         QHBoxLayout* rowFor(QLineEdit* edit, const QString& key, const QString& label);
-        QLineEdit* standardField(const QString& label, const char* name, const QString& key, bool ltr = false);
+        void buildPasswordField(const QString& label);
+        void buildBar(QVBoxLayout* page);
         bool hasTotpConfigured() const;
-        void addTotpSection();
+        void addTotpSection(QVBoxLayout* into);
         void refreshTotpStatus();
-        void setMoreOptionsOpen(bool open);
-        void addRecoverySection();
+        void addRecoverySection(QVBoxLayout* into);
         QString recoveryRaw() const;
         bool recoveryCodesModified() const;
         static GhostButton* addInlineReveal(QLineEdit* edit,
@@ -125,17 +174,46 @@ namespace Qafl::Edit::detail
         QString notes() const;
         void addAttribute(const QString& key, const QString& value, bool protect, bool newField, bool useSecurityCombo = false);
         void addNewAttribute(const QString& label, bool protect);
+        void removeAttribute(QWidget* widget);
+        void openFieldActions(QWidget* widget, QWidget* anchor);
+        void addWebsiteLine(const QString& key, const QString& address);
+        bool websitesChanged() const;
+
+        // QaflEditCardRare.cpp: the rows under the form.
+        Fold addFold(const char* name, const QString& glyph, const QString& title);
+        void setFoldOpen(const Fold& fold, bool open);
+        void openFoldOf(const QWidget* widget);
+        void addPlaceFold();
+        void addExtrasFold();
+        void addFillingFold();
+        void addFieldMenu(QVBoxLayout* into);
+        void addWindowLine(const AutoTypeAssociations::Association& association);
+        void refreshFolds();
+        void refreshFiles();
+        void refreshExpiry(int months);
+        void refreshFolderRules();
+        Group* chosenGroup() const;
+        Rare rare() const;
+        void writeRare(Entry* entry, const Rare& wanted) const;
+        bool checkSequences();
+        QStringList changedNames() const;
+        void openPicture();
+        void refreshPicture();
+        void fitPage();
+        void showProblem(const QString& text);
         bool nameAvailable(const QString& key) const;
         bool attributesChanged() const;
         bool collectAttributes(EntryAttributes& attributes);
         bool writeFormToEntry(bool commitUpdate);
         bool saveAndClose();
+        static void moveTo(DatabaseWidget* database, Entry* entry, Group* folder);
         void updateStrength();
         void updateSiteHint();
         void openGenerator();
         void openTotp();
         void addAttachment();
         void closePopups();
+        void openFull();
         void rebuildTabOrder();
         void collectTabWidgets(QLayout* layout, QList<QWidget*>& order) const;
         void focusNextField(QWidget* current);
@@ -159,8 +237,36 @@ namespace Qafl::Edit::detail
         QPointer<TotpSetupDialog> m_totpDialog;
         QPointer<QWidget> m_lastEditorFocus;
         QList<AttributeRow> m_rows;
+        QList<WebsiteLine> m_websites;
+        QList<WindowLine> m_windows;
+        Rare m_rareBefore;
+        QUuid m_iconUuid;
+        int m_iconNumber = 0;
+        QString m_sequencesToldOff;
+        PictureButton* m_picture = nullptr;
+        QLabel* m_problem = nullptr;
+        RowList* m_folds = nullptr;
+        Fold m_codeFold;
+        Fold m_placeFold;
+        Fold m_extrasFold;
+        Fold m_fillingFold;
+        QComboBox* m_folder = nullptr;
+        QComboBox* m_expires = nullptr;
+        QDateTimeEdit* m_expiryDate = nullptr;
+        QCheckBox* m_excluded = nullptr;
+        QCheckBox* m_offer = nullptr;
+        QCheckBox* m_submit = nullptr;
+        QComboBox* m_basicSignIn = nullptr;
+        QLabel* m_folderDecides = nullptr;
+        QCheckBox* m_autoType = nullptr;
+        QComboBox* m_order = nullptr;
+        QLineEdit* m_sequence = nullptr;
+        QVBoxLayout* m_windowLines = nullptr;
+        QVBoxLayout* m_fileLines = nullptr;
+        QVBoxLayout* m_websiteLines = nullptr;
+        QWidget* m_extrasHost = nullptr;
+        QVBoxLayout* m_extras = nullptr;
         QWidget* m_bar = nullptr;
-        QWidget* m_barDivider = nullptr;
         QScrollArea* m_scroll = nullptr;
         QWidget* m_bodyWidget = nullptr;
         QVBoxLayout* m_body = nullptr;
@@ -175,9 +281,6 @@ namespace Qafl::Edit::detail
         QLineEdit* m_otpPaste = nullptr;
         QTextEdit* m_recoveryEdit = nullptr;
         QWidget* m_recoveryHost = nullptr;
-        MoreOptionsButton* m_moreOptions = nullptr;
-        QWidget* m_moreOptionsBody = nullptr;
-        QVBoxLayout* m_moreOptionsLayout = nullptr;
         QWidget* m_attributesHost = nullptr;
         QVBoxLayout* m_attributes = nullptr;
         QLineEdit* m_title = nullptr;
@@ -189,7 +292,6 @@ namespace Qafl::Edit::detail
         StrengthBar* m_strength = nullptr;
         QLabel* m_strengthLabel = nullptr;
         QLabel* m_siteHint = nullptr;
-        QLabel* m_pendingAttachments = nullptr;
         QTimer m_strengthTimer;
         bool m_typingStrengthDebounce = false;
         bool m_prompt = false;
@@ -197,5 +299,6 @@ namespace Qafl::Edit::detail
         bool m_committing = false;
         bool m_pickingAttachment = false;
         bool m_autoTitle = false;
+        bool m_ready = false; // the page is built, so its rows and picture can follow the fields
     };
 } // namespace Qafl::Edit::detail

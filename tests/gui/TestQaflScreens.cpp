@@ -57,6 +57,7 @@
 #include <QDialog>
 #include <QDir>
 #include <QAbstractItemView>
+#include <QDateTimeEdit>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
@@ -571,6 +572,102 @@ private slots:
         shot(window.get(), QStringLiteral("item-narrow"));
     }
 
+    void editPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("edit.kdbx"));
+        {
+            auto db = makeSampleVault(arabic);
+            for (auto* entry : db->rootGroup()->entriesRecursive()) {
+                if (entry->url() == QStringLiteral("https://lumen.example") && entry->hasTotp()) {
+                    fillEverything(entry, arabic);
+                    entry->setExpires(true);
+                    entry->setExpiryTime(QDateTime(QDate(2027, 6, 30), QTime(12, 0), Qt::UTC));
+                    AutoTypeAssociations windows;
+                    windows.add({QStringLiteral("Lumen*"), QString()});
+                    entry->autoTypeAssociations()->copyDataFrom(&windows);
+                }
+            }
+            QVERIFY(writeVault(db, path));
+        }
+        config()->set(Config::Browser_Enabled, true);
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(800);
+        auto* database = window->findChild<DatabaseWidget*>();
+        auto* view = window->findChild<EntryView*>();
+        QVERIFY(database && view);
+        const auto card = [&] { return window->findChild<QWidget*>(QStringLiteral("qaflEditCard")); };
+        const auto press = [&](const QString& name) {
+            auto* button = card() ? card()->findChild<QAbstractButton*>(name) : nullptr;
+            if (button) {
+                button->click();
+                settle(150);
+            }
+            return button != nullptr;
+        };
+        const auto edit = [&](const QString& english, const QString& inArabic) {
+            for (auto* entry : database->database()->rootGroup()->entriesRecursive()) {
+                if (entry->title() == (arabic ? inArabic : english)) {
+                    view->setCurrentEntry(entry);
+                    settle(150);
+                    database->switchToEntryEdit();
+                    settle(250);
+                    return;
+                }
+            }
+        };
+        struct Page
+        {
+            const char *name, *en, *ar;
+        };
+        static const Page pages[] = {{"login", "Noor Mail", "بريد النور"},
+                                     {"card", "Lumen debit card", "بطاقة بنك لومن"},
+                                     {"wifi", "Home Wi-Fi", "واي فاي البيت"},
+                                     {"note", "Aswan trip notes", "ملاحظات رحلة أسوان"}};
+        for (const auto& page : pages) {
+            edit(QString::fromUtf8(page.en), QString::fromUtf8(page.ar));
+            QVERIFY(card());
+            shot(window.get(), QStringLiteral("edit-") + QLatin1String(page.name));
+            press(QStringLiteral("qaflEditCancel"));
+        }
+        edit(QStringLiteral("Lumen Bank"), QStringLiteral("بنك لومن"));
+        QVERIFY(card());
+        shot(window.get(), QStringLiteral("edit-everything"));
+        const auto folds = {"qaflEditCodeRow", "qaflEditPlaceRow", "qaflEditExtrasRow", "qaflEditFillingRow"};
+        for (const auto* fold : folds) {
+            press(QString::fromLatin1(fold));
+            shot(window.get(), QStringLiteral("edit-") + QString::fromLatin1(fold).mid(8).chopped(3).toLower());
+            if (auto* date = card()->findChild<QDateTimeEdit*>(QStringLiteral("qaflEditExpiryDate"));
+                date && date->isVisible()) {
+                QTest::mouseClick(date, Qt::LeftButton, {}, QPoint(date->width() - 12, date->height() / 2));
+                settle(150);
+                shotOver(window.get(), QStringLiteral("edit-calendar"));
+            }
+            press(QString::fromLatin1(fold));
+        }
+        if (auto* title = card()->findChild<QLineEdit*>(QStringLiteral("qaflEditUsername"))) {
+            title->setText(QStringLiteral("sara.k"));
+        }
+        QTimer::singleShot(400, [&] {
+            shotOver(window.get(), QStringLiteral("edit-unsaved"));
+            if (auto* sheet = QApplication::activeModalWidget()) {
+                sheet->close();
+            }
+        });
+        press(QStringLiteral("qaflEditCancel"));
+        press(QStringLiteral("qaflEditPicture"));
+        settle(200);
+        shotOver(window.get(), QStringLiteral("edit-picture"));
+        if (auto* sheet = QApplication::activeModalWidget()) {
+            sheet->close();
+        }
+        settle(100);
+        window->resize(820, windowSize().height());
+        settle(300);
+        shot(window.get(), QStringLiteral("edit-narrow"));
+    }
+
     void settingsPages()
     {
         auto window = newWindow();
@@ -704,7 +801,8 @@ private:
     // The window with the small window that is open over it, and closes that one.
     void shotOver(QWidget* window, const QString& name)
     {
-        auto* over = QApplication::activeModalWidget();
+        auto* over = QApplication::activePopupWidget() ? QApplication::activePopupWidget()
+                                                       : QApplication::activeModalWidget();
         if (!over) {
             qWarning("no small window is open for %s", qPrintable(name));
             return;

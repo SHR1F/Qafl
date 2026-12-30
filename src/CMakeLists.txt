@@ -114,6 +114,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflRows.cpp # QAFL-HOOK: groups of rows
         gui/styles/qafl/QaflFieldRow.cpp # QAFL-HOOK: a saved value whose row copies it
         gui/styles/qafl/QaflCode.cpp # QAFL-HOOK: the one-time code and the time it has left
+        gui/styles/qafl/QaflDateBox.cpp # QAFL-HOOK: one date and time box
         gui/styles/qafl/QaflSmallWindow.cpp # QAFL-HOOK: the one shape of small windows
         gui/styles/qafl/QaflNote.cpp # QAFL-HOOK: a tinted note with a sentence and a button
         gui/qafl/shell/QaflLayout.cpp # QAFL-HOOK: Qafl layout
@@ -128,6 +129,7 @@ set(gui_SOURCES
         gui/qafl/shell/QaflLargeType.cpp # QAFL-HOOK: a secret one character at a time
         gui/qafl/entry/QaflEdit.cpp # QAFL-HOOK: Qafl in-place editor
         gui/qafl/entry/QaflEditCard.cpp # QAFL-HOOK: Qafl in-place editor card
+        gui/qafl/entry/QaflEditCardRare.cpp # QAFL-HOOK: Qafl in-place editor card, the rows under the form
         gui/qafl/entry/QaflEditCardSections.cpp # QAFL-HOOK: Qafl in-place editor card sections
         gui/qafl/entry/QaflEditCardSave.cpp # QAFL-HOOK: Qafl in-place editor card saving
         gui/qafl/shell/QaflShell.cpp # QAFL-HOOK: Qafl main window shell

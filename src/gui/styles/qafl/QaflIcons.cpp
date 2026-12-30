@@ -811,51 +811,64 @@ namespace Qafl::IconTheme
         letterTiles().clear();
     }
 
+    namespace
+    {
+        QUrl originOf(const QString& address);
+    }
+
     QUrl normalizedOrigin(const Entry* entry)
     {
         if (!entry || !entry->database() || entry->database()->metadata()->protectUrl()
             || entry->attributes()->isProtected(EntryAttributes::URLKey)) {
             return {};
         }
-        const auto raw = entry->url().trimmed();
-        if (raw.isEmpty() || raw.contains(QLatin1Char('{')) || raw.contains(QLatin1Char('}'))) {
-            return {};
-        }
-
-        QUrl parsed(raw);
-        auto scheme = parsed.scheme();
-        if (scheme != QLatin1String("http") && scheme != QLatin1String("https")) {
-            if (raw.startsWith(scheme + QStringLiteral("://"), Qt::CaseInsensitive)
-                || std::any_of(raw.cbegin(), raw.cend(), [](QChar ch) { return ch.isSpace(); })) {
-                return {};
-            }
-            // Check the authority before fromUserInput, which also guesses local paths and FTP.
-            const QUrl authority(QStringLiteral("https://") + raw, QUrl::StrictMode);
-            const auto host = authority.host();
-            if (!authority.isValid() || !authority.userInfo().isEmpty() || host.startsWith(QLatin1Char('.'))
-                || (!host.contains(QLatin1Char('.')) && host != QLatin1String("localhost"))) {
-                return {};
-            }
-            parsed = QUrl::fromUserInput(raw);
-            if (parsed.host() != host || parsed.port() != authority.port()) {
-                parsed = authority;
-            }
-            scheme = QStringLiteral("https");
-        }
-        if (!parsed.isValid() || parsed.host().isEmpty()) {
-            return {};
-        }
-
-        QUrl origin;
-        origin.setScheme(scheme);
-        origin.setHost(parsed.host());
-        const int port = parsed.port();
-        if (port != (scheme == QLatin1String("https") ? 443 : 80)) {
-            origin.setPort(port);
-        }
-        origin.setPath(QStringLiteral("/"));
-        return origin;
+        return originOf(entry->url());
     }
+
+    namespace
+    {
+        QUrl originOf(const QString& address)
+        {
+            const auto raw = address.trimmed();
+            if (raw.isEmpty() || raw.contains(QLatin1Char('{')) || raw.contains(QLatin1Char('}'))) {
+                return {};
+            }
+
+            QUrl parsed(raw);
+            auto scheme = parsed.scheme();
+            if (scheme != QLatin1String("http") && scheme != QLatin1String("https")) {
+                if (raw.startsWith(scheme + QStringLiteral("://"), Qt::CaseInsensitive)
+                    || std::any_of(raw.cbegin(), raw.cend(), [](QChar ch) { return ch.isSpace(); })) {
+                    return {};
+                }
+                // Check the authority before fromUserInput, which also guesses local paths and FTP.
+                const QUrl authority(QStringLiteral("https://") + raw, QUrl::StrictMode);
+                const auto host = authority.host();
+                if (!authority.isValid() || !authority.userInfo().isEmpty() || host.startsWith(QLatin1Char('.'))
+                    || (!host.contains(QLatin1Char('.')) && host != QLatin1String("localhost"))) {
+                    return {};
+                }
+                parsed = QUrl::fromUserInput(raw);
+                if (parsed.host() != host || parsed.port() != authority.port()) {
+                    parsed = authority;
+                }
+                scheme = QStringLiteral("https");
+            }
+            if (!parsed.isValid() || parsed.host().isEmpty()) {
+                return {};
+            }
+
+            QUrl origin;
+            origin.setScheme(scheme);
+            origin.setHost(parsed.host());
+            const int port = parsed.port();
+            if (port != (scheme == QLatin1String("https") ? 443 : 80)) {
+                origin.setPort(port);
+            }
+            origin.setPath(QStringLiteral("/"));
+            return origin;
+        }
+    } // namespace
 
     bool hasBuiltInBrand(const QUrl& origin)
     {
@@ -869,6 +882,22 @@ namespace Qafl::IconTheme
             QPixmap pixmap;
             bool isTile = false;
         };
+
+        EntryIcon iconByName(const QString& title, const QUrl& origin, int number, IconSize size, int tileSize, qreal scale)
+        {
+            const auto mode = Settings::letterTiles();
+            if (mode == Settings::LetterTiles::Never || (mode == Settings::LetterTiles::Default && number != 0)) {
+                return {databaseIcons()->icon(number, size)};
+            }
+            if (number == 0 && origin.isValid()) {
+                if (const auto pixmap = brandIcon(origin, tileSize, scale); !pixmap.isNull()) {
+                    return {pixmap, true};
+                }
+            }
+            const auto text = letters(title);
+            return text.isEmpty() ? EntryIcon{databaseIcons()->icon(0, size)}
+                                  : EntryIcon{letterTile(text, letterTileHue(title), tileSize, scale), true};
+        }
 
         EntryIcon resolveEntryIcon(const Entry* entry, IconSize size, const QWidget* widget, int tileSize)
         {
@@ -890,32 +919,28 @@ namespace Qafl::IconTheme
                 }
             }
 
-            const auto mode = Settings::letterTiles();
             const auto origin = normalizedOrigin(entry);
             if (entry->iconNumber() == 0 && !origin.isValid()) {
                 return {withBadge(typeTile(NewItem::detectType(entry), tileSize, scale)), true};
             }
-            if (mode == Settings::LetterTiles::Never
-                || (mode == Settings::LetterTiles::Default && entry->iconNumber() != 0)) {
-                return {withBadge(databaseIcons()->icon(entry->iconNumber(), size))};
-            }
-            if (entry->iconNumber() == 0 && origin.isValid()) {
-                if (const auto pixmap = brandIcon(origin, tileSize, scale); !pixmap.isNull()) {
-                    return {withBadge(pixmap), true};
-                }
-            }
-
-            const auto title = entry->title();
-            const auto text = letters(title);
-            auto pixmap = text.isEmpty() ? databaseIcons()->icon(0, size)
-                                         : letterTile(text, letterTileHue(title), tileSize, scale);
-            return {withBadge(pixmap), !text.isEmpty()};
+            const auto icon = iconByName(entry->title(), origin, entry->iconNumber(), size, tileSize, scale);
+            return {withBadge(icon.pixmap), icon.isTile};
         }
     } // namespace
 
     QPixmap entryIconPixmap(const Entry* entry, IconSize size, const QWidget* widget, int tileSize)
     {
         return resolveEntryIcon(entry, size, widget, tileSize).pixmap;
+    }
+
+    QPixmap draftIconPixmap(const QString& title, const QString& address, int number, IconSize size, const QWidget* widget, int tileSize)
+    {
+        const auto scale = widget ? widget->devicePixelRatioF() : qGuiApp->devicePixelRatio();
+        const auto origin = originOf(address);
+        if (number == 0 && !origin.isValid()) {
+            return typeTile(NewItem::detectType(nullptr), tileSize, scale);
+        }
+        return iconByName(title, origin, number, size, tileSize, scale).pixmap;
     }
 
     QVariant entryListIcon(const Entry* entry, const QObject* modelParent)

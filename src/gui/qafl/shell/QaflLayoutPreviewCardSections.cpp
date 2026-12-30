@@ -59,17 +59,6 @@ namespace Qafl::Layout
             }
             }
 
-            QString fileSize(qint64 bytes)
-            {
-                constexpr qint64 Kilo = 1024;
-                if (bytes < Kilo) {
-                    return EntryPreviewWidget::tr("%n bytes", nullptr, int(bytes));
-                }
-                return bytes < Kilo * Kilo
-                           ? EntryPreviewWidget::tr("%1 KB").arg(qRound(bytes / double(Kilo)))
-                           : EntryPreviewWidget::tr("%1 MB").arg(bytes / double(Kilo * Kilo), 0, 'f', 1);
-            }
-
             // The rows stay and get new values, so moving through the list builds nothing.
             void fillRows(RowList* list,
                           QList<QPointer<ValueRow>>& rows,
@@ -409,7 +398,7 @@ namespace Qafl::Layout
                 row->setObjectName(QStringLiteral("qaflAttachmentRow"));
                 row->setGlyph(QStringLiteral("paperclip"));
                 row->setLeftToRight(!hasRtl(name), false);
-                row->setWords(name, fileSize(files->value(name).size()));
+                row->setWords(name, formatFileSize(files->value(name).size()));
                 auto* save = new QToolButton(row);
                 save->setObjectName(QStringLiteral("qaflAttachmentSave"));
                 save->setAutoRaise(true);
