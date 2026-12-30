@@ -12,11 +12,11 @@ Every surface is taken in `light`, `dark`, `ar` (Arabic, right to left) and `ar-
 
 | Surface | Files |
 | --- | --- |
-| Popup, small | `popup-home`, `popup-focus`, `popup-copied`, `popup-accounts`, `popup-none`, `popup-off-site`, `popup-empty`, `popup-site`, `popup-new`, `popup-generator` |
+| Popup, small | `popup-home`, `popup-focus`, `popup-copied`, `popup-accounts`, `popup-none`, `popup-look-alike`, `popup-off-site`, `popup-empty`, `popup-site`, `popup-new`, `popup-generator` |
 | Popup, wide | `popup-item`, `popup-search`, `popup-nothing` |
 | Popup, the door | `popup-locked`, `popup-waiting`, `popup-disconnected`, `popup-unassociated` |
 | Settings | `options-none`, `options`, `options-narrow`, `logo-options`, `logo-popup` |
-| Inline menu | `menu-logins`, `menu-generated`, `menu-code`, `menu-cross-site`, `menu-account`, `menu-no-account`, `menu-focus`, `menu-search`, `menu-other-site`, `menu-nothing-saved`, `menu-locked`, `menu-not-running`, `menu-not-paired` |
+| Inline menu | `menu-logins`, `menu-generated`, `menu-code`, `menu-cross-site`, `menu-account`, `menu-no-account`, `menu-focus`, `menu-search`, `menu-other-site`, `menu-nothing-saved`, `menu-look-alike`, `menu-is-right`, `menu-locked`, `menu-not-running`, `menu-not-paired` |
 | Save card | `save-card`, `save-which`, `save-update`, `save-done` |
 
 The not connected, not paired and empty popups are drawn by rewriting the

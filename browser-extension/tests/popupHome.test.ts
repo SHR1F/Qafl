@@ -108,3 +108,30 @@ describe('the small popup elsewhere', () => {
     expect(document.querySelector<HTMLElement>('#search-row')?.hidden).toBe(true);
   });
 });
+
+describe('the popup over an address that dresses up as a saved one', () => {
+  it('warns in place of "Nothing saved", leads to the real site, and takes "This is right" for an answer', async () => {
+    vi.resetModules();
+    mountPopupDom();
+    const background = fakeBackground({
+      session: () => unlockedSession(), home: { site: 'lumen-support.help', forSite: [], favorites: [], recent: [favourite] },
+    });
+    const answer = background.sendMessage.getMockImplementation()!;
+    background.sendMessage.mockImplementation(async (message: { type: string }) => (message.type === 'lookAlike'
+      ? { ok: true, value: { uuid: 'uuid-lumen', title: 'Lumen Bank', site: 'lumen.example' } } : answer(message)));
+    installChrome(background);
+    await import('../src/popup/popup');
+    await vi.waitFor(() => expect(document.querySelector('.look-alike')).not.toBeNull());
+    const alarm = document.querySelector('.look-alike')!;
+    expect(alarm.querySelector('.note-title')?.textContent).toBe('This is not Lumen Bank');
+    expect(alarm.querySelector('p')?.textContent)
+      .toBe('This page is lumen-support.help. Your login is for lumen.example, so Qafl does not offer it here.');
+    expect(document.querySelectorAll('#popup-shell button.primary')).toHaveLength(1);
+    document.querySelector<HTMLButtonElement>('#open-real')!.click();
+    expect(background.calls('openAndFill')).toEqual([{ type: 'openAndFill', uuid: 'uuid-lumen' }]);
+    document.querySelector<HTMLButtonElement>('#site-is-right')!.click();
+    expect(background.calls('siteIsRight')).toHaveLength(1);
+    expect(document.querySelector('.look-alike')).toBeNull();
+    expect(document.querySelector('#add-login')).not.toBeNull();
+  });
+});

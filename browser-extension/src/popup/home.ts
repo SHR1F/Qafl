@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import type { EntrySummary, PopupHome } from '../shared/contract';
+import type { EntrySummary, PopupHome, LookAlike } from '../shared/contract';
 import {
   copyBadge, displayHost, el, icon, lineRow, nameOf, showCopied, siteTile, type CopyField, type PopupEnv,
 } from './kit';
@@ -21,6 +21,8 @@ import { mountRows, type MountedRows, type RowHandlers } from './results';
 import { watchCode } from './totp';
 
 export interface HomeHandlers extends RowHandlers {
+  onOpenReal?(uuid: string): void;
+  onSiteIsRight?(): void;
   onSaveLogin(): void;
   onBrowse(): void;
   onSiteOptions?(): void;
@@ -197,6 +199,8 @@ export interface HomeView {
   /** Qafl offers to save a login after a sign-in on this site. */
   offersToSave: boolean;
   selected: number;
+  /** The saved site that this page's address passes itself off as. */
+  lookAlike?: LookAlike;
 }
 
 /** The small popup: this page's login first, then the few things a person comes here for. */
@@ -212,6 +216,21 @@ export function renderHome(
   if (card) {
     card.setSelected(selected === 0);
     container.append(card.element);
+  } else if (home.site && view.lookAlike) {
+    const real = view.lookAlike;
+    const alarm = note('note-danger', 'warn', env.t('lookAlikeTitle', { title: real.title || real.site }),
+      env.t('lookAlikeBody', { here: home.site, site: real.site }));
+    alarm.setAttribute('role', 'alert');
+    alarm.classList.add('look-alike');
+    const open = el('button', 'primary', env.t('goToReal'));
+    open.id = 'open-real';
+    open.addEventListener('click', () => handlers.onOpenReal?.(real.uuid));
+    const right = el('button', 'ghost', env.t('thisIsRight'));
+    right.id = 'site-is-right';
+    right.addEventListener('click', () => handlers.onSiteIsRight?.());
+    for (const button of [open, right]) button.type = 'button';
+    alarm.querySelector('.note-text')!.append(el('div', 'note-actions', open, right));
+    container.append(alarm);
   } else if (home.site) {
     const account = home.account?.mode === 'none' ? home.account.identifier : undefined;
     const title = account ? env.t('noPasswordTitle', { account }) : env.t('noLoginsTitle', { site: home.site });

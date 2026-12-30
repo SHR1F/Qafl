@@ -136,7 +136,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2',
       '-keyout', keyPath, '-out', certPath, '-subj', '/CN=login.qafl.test',
       '-addext', 'subjectAltName=DNS:login.qafl.test,DNS:shop.qafl.test,DNS:idp.qafl-auth.test,'
-        + 'DNS:*.qafl.test,DNS:*.apple.qafl.test,DNS:*.qafl-auth.test',
+        + 'DNS:*.qafl.test,DNS:*.apple.qafl.test,DNS:*.qafl-auth.test,DNS:*.qafl-login.test',
     ], { encoding: 'utf8' });
     if (cert.status !== 0) throw new Error('Certificate generation failed: ' + (cert.stderr || ''));
 

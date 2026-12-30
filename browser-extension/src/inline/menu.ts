@@ -16,8 +16,7 @@
 import { otherLayout } from '../shared/keyboardLayout';
 import { request } from '../shared/contract';
 import type {
-  AccountMatch, BackgroundEvent, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState, Settings,
-} from '../shared/contract';
+  AccountMatch, BackgroundEvent, EntrySecrets, EntrySummary, FieldKind, GeneratorOptions, SessionState, Settings, LookAlike } from '../shared/contract';
 import { avatar, icon, liveMark, node } from '../shared/ui';
 import type { IconName, LiveMarkState } from '../shared/ui';
 import { codeCells, digitsMoment, refusedMoment, waitingMoment } from '../shared/motion';
@@ -763,13 +762,66 @@ async function turnOffHere(): Promise<void> {
   reportHeight();
 }
 
+/**
+ * Nothing is saved here, but the address passes itself off as a site that is. Both answers are
+ * drawn from the start, one over the other: the menu is as tall either way, so the page cannot
+ * read off its height that another site is saved in the vault.
+ */
+function warnOfLookAlike(seq: number, calm: HTMLElement, siteEntries: EntrySummary[]): void {
+  const here = plainHost(pageHost());
+  const own = selectables.slice();
+  const title = node('strong');
+  const isHere = node('span', 'one-line');
+  const isTheirs = node('span', 'one-line');
+  let saved: LookAlike | null = null;
+  const leave = action('primary', t(language, 'goToReal'), () => {
+    if (saved) void chrome.tabs?.create({ url: `https://${saved.site}/` }).then(closeMenu, closeMenu);
+  });
+  const right = action('ghost', t(language, 'thisIsRight'), isTrusted => {
+    if (!isTrusted) return;
+    show(null);
+    void request('siteIsRight', { token }).catch(() => {});
+  });
+  const alarm = stateBlock('look-alike', 'open', title, '', [leave, right]).root;
+  alarm.querySelector('.state-head .live-mark')?.replaceWith(node('span', 'state-warn', icon('warn', 24)));
+  alarm.querySelector('.state-body')!.append(isHere, isTheirs);
+  const alarmed = selectables.filter(item => !own.includes(item));
+  const stack = node('div', 'either');
+  calm.replaceWith(stack);
+  stack.append(calm, alarm);
+  const show = (found: LookAlike | null) => {
+    saved = found;
+    for (const line of [title, isHere, isTheirs]) line.replaceChildren();
+    withHosts(title, t(language, 'lookAlikeTitle', { title: found?.title || found?.site || here }), found ? [found.site] : [here]);
+    withHosts(isHere, t(language, 'lookAlikeHere', { site: here }), [here]);
+    withHosts(isTheirs, t(language, 'lookAlikeTheirs', { site: found?.site ?? here }), [found?.site ?? here]);
+    for (const [element, on] of [[calm, !found], [alarm, !!found]] as const) {
+      element.toggleAttribute('inert', !on);
+      element.setAttribute('aria-hidden', String(!on));
+    }
+    alarm.setAttribute('role', found ? 'alert' : 'presentation');
+    const rest = selectables.filter(item => !own.includes(item) && !alarmed.includes(item));
+    selectables = [...(found ? alarmed : own), ...rest];
+    selected = -1;
+    paintSelection();
+  };
+  openSearch = () => showSearch(siteEntries);
+  show(null);
+  void request('lookAlike', { token }).then(found => {
+    if (seq === loadSeq && found && stack.isConnected) show(found);
+  }, () => {});
+}
+
 function renderNothingSaved(siteEntries: EntrySummary[]): void {
   const site = plainHost(pageHost());
   const actions = [action('quiet', t(language, 'searchVault'), () => showSearch(siteEntries))];
   if (!crossFrame) actions.push(action('ghost', t(language, 'notOnThisSite'), () => void turnOffHere()));
-  entriesEl.append(stateBlock('empty nothing-saved', 'open',
+  const calm = stateBlock('empty nothing-saved', 'open',
     withHosts(node('strong'), t(language, 'noLogins', { site }), [site]),
-    t(language, offersToSave() ? 'noLoginsBody' : 'noLoginsQuiet'), actions).root);
+    t(language, offersToSave() ? 'noLoginsBody' : 'noLoginsQuiet'), actions).root;
+  entriesEl.append(calm);
+  // A sign-in frame from another site has its own address for its own reasons.
+  if (!crossFrame) warnOfLookAlike(loadSeq, calm, siteEntries);
 }
 
 /**

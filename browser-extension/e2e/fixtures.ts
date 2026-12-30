@@ -67,7 +67,7 @@ export const test = base.extend<{}, E2EFixtures>({
         '--load-extension=' + state.extDir,
         '--ignore-certificate-errors',
         '--host-resolver-rules=MAP login.qafl.test 127.0.0.1,MAP shop.qafl.test 127.0.0.1,MAP idp.qafl-auth.test 127.0.0.1,'
-          + 'MAP *.qafl.test 127.0.0.1,MAP *.qafl-auth.test 127.0.0.1',
+          + 'MAP *.qafl.test 127.0.0.1,MAP *.qafl-auth.test 127.0.0.1,MAP *.qafl-login.test 127.0.0.1',
         '--no-first-run',
         '--no-default-browser-check',
       ],

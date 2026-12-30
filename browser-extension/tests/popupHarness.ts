@@ -102,6 +102,8 @@ export function fakeBackground(handlers: {
         const { uuid, fields } = message as unknown as { uuid: string; fields: string[] };
         return reply(handlers.secrets ? handlers.secrets(uuid, fields) : { uuid });
       }
+      case 'lookAlike':
+        return reply(null);
       case 'copy':
         return reply({ clearsInSeconds: 30 });
       case 'armClipboardClear':

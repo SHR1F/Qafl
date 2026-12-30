@@ -18,6 +18,7 @@ import {
   type BackgroundEvent,
   type EntrySummary,
   type GeneratorOptions,
+  type LookAlike,
   type PopupHome,
   type SessionState,
   type Settings,
@@ -98,6 +99,7 @@ let session: SessionState | null = null;
 let settings: Settings | null = null;
 let tabId = -1;
 let tabUrl = '';
+let lookAlike: { site: string; found: LookAlike } | undefined;
 let home: PopupHome | null = null;
 let homeError = false;
 /** Everything in the vault (at most LIST_LIMIT), once the wide popup asked for it. */
@@ -630,10 +632,18 @@ function renderList(): void {
     mounted = renderHome(listEl, listPaneEl, {
       home, selected,
       offersToSave: (settings?.offerToSave ?? true) && !settings?.neverSaveSites.some(site => names.includes(site)),
+      lookAlike: lookAlike && lookAlike.site === home?.site ? lookAlike.found : undefined,
     }, env, {
       ...rowHandlers,
       onSaveLogin: () => env.openSaveForm(),
       onBrowse: () => openItem(undefined),
+      onOpenReal: uuid => void env.openAndFill({ uuid }),
+      onSiteIsRight: () => {
+        lookAlike = undefined;
+        void request('siteIsRight', { tabId }).catch(() => {});
+        render();
+        focusDefault();
+      },
       onSiteOptions: settings ? () => {
         show('site');
         focusDefault();
@@ -667,10 +677,21 @@ function focusDefault(): void {
   }
 }
 
+/** Nothing is saved for this page: is its address dressed up as a site that is? */
+async function checkAddress(): Promise<void> {
+  const site = home?.site;
+  if (!site || home!.forSite.length || home!.otherAccounts?.length || session?.protocol === 1) return;
+  const found = await request('lookAlike', { tabId }).catch(() => null);
+  if (home?.site !== site || (!found && !lookAlike)) return;
+  lookAlike = found ? { site, found } : undefined;
+  render();
+}
+
 async function refreshHome(): Promise<void> {
   try {
     home = await request('popupHome', { tabId });
     homeError = false;
+    void checkAddress();
   } catch {
     homeError = true;
   }
