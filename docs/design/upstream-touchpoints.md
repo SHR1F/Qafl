@@ -125,8 +125,10 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `tests/gui/CMakeLists.txt` | `testqaflwelcome` and its translation dependency | exercise onboarding, classic, and Arabic screenshots |
 | `share/translations/keepassxc_ar.ts` | `Qafl::QaflCommandPalette` context | localize palette commands, labels, hints, and feedback |
 | `share/translations/keepassxc_ar.ts` | `Qafl::WelcomePage`, `Qafl::UnlockCard`, and `Qafl::EmptyState` contexts | localize the Qafl welcome, unlock title, and empty states |
-| `src/CMakeLists.txt` | `gui/qafl/vault/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups` | build the Qafl new-vault flow |
-| `src/gui/wizard/NewDatabaseWizard.cpp` | `QaflNewVault.h` and `QaflPalette.h` includes; `if (Qafl::isActive()) Qafl::NewVault::install(this); // QAFL-HOOK: present the pages as three calm steps with automatic backups` | Qafl replaces the page headers with a three-step indicator, styles the pages, adds the master password note, and adds an "Automatic backups" section to the password page that only reads and writes `Config::BackupBeforeSave` (on accept). Page order, ids and navigation are untouched |
+| `src/CMakeLists.txt` | `gui/qafl/vault/` `QaflNewVault.cpp`, `QaflNewVaultPlace.cpp`, `QaflVaultReady.cpp`, `QaflNewPassword.cpp`, `QaflCloudAccount.cpp`, `QaflKeyRows.cpp`, `QaflWizardParts.cpp` | build the Qafl new-vault flow and the parts it shares |
+| `src/gui/wizard/NewDatabaseWizard.cpp` | `install`, `begin`, `mayLeave` and `finish` of `Qafl::NewVault` | Two steps instead of three pages (DESIGN.md 17.5). KeePassXC's pages and controls stay behind them and make the key; `begin` sets the values of the encryption page that is left out, `mayLeave` says what is missing beside the field, `finish` sets the time to open and writes the vault to its place. All four do nothing in the classic look |
+| `src/gui/DatabaseTabWidget.cpp`, `.h` | `Qafl::NewVault::follow`, `keep` and `showReady`, `Qafl::Shell::arrive` | A new vault is written where the person chose, opens on the whole of it, and a sheet says that it is ready. The classic look still asks for a file |
+| `src/gui/PasswordWidget.cpp` | one line in the check of the second field | a field whose line of words says it (`qaflSaysItself`) shows no sign inside as well |
 | `src/gui/styles/qafl/QaflPalette.cpp`, `qafl.qss` | `banner.info` token and `QFrame[qaflNote="info"]` rules | calm information note |
 | `tests/gui/CMakeLists.txt` | `testqaflnewvault` and its translation dependency | exercise the Qafl new-vault flow, backup checkbox, secret handling, classic fallback, and Arabic screenshots |
 | `share/translations/keepassxc_ar.ts` | `Qafl::NewVault` context | localize the Qafl new-vault steps |
@@ -269,7 +271,7 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 | `src/gui/MainWindow.cpp` | `updateTrayIcon` | Keep Lock available for a single open vault in the Qafl tray menu. |
 | `src/gui/MainWindow.cpp` | `keyPressEvent` | Focus the Qafl sidebar with F6 when visible. |
 | `src/gui/MainWindow.cpp` | `ActionCollection::setDefaultShortcut` | Give Close vault Ctrl+F4 and use Ctrl+, and Ctrl+Q for Qafl on Windows. |
-| `src/gui/DatabaseWidget.cpp` | `QaflMotion.h` include and `deleteEntries` | Offer eight-second Undo for entries successfully moved to the recycle bin. Invalidate the undo on vault lock, replacement or close. Permanent deletion still follows the upstream confirmation and reference handling path. |
+| `src/gui/DatabaseWidget.cpp` | `QaflUndo.h` include, `deleteEntries` and `deleteGroup` | Offer ten seconds of Undo (in the logo's strip and with Ctrl+Z) for entries and folders moved to the recycle bin. Locking, replacing, closing or leaving the vault ends it. Permanent deletion still follows the upstream confirmation and reference handling path. |
 | `src/gui/DatabaseWidget.cpp` | `restoreSelectedEntries` | Route Qafl restores to the original surviving folder, with fallback to the vault root. |
 | `src/gui/entry/EditEntryWidget.cpp` | `loadEntry` and tag serialization | Hide Favorites in the Qafl tag editor and its suggestions. Preserve the saved tag on edit. |
 | `src/gui/tag/TagView.cpp` | `QaflLayout.h` include and `contextMenuRequested` | Rename or remove Qafl tags and saved searches. Keep Favorites reserved and check that the vault is still current before applying an edit. |
@@ -308,3 +310,16 @@ breaks in the multiline TS entries and preserve the bidi isolates in the About c
 | `src/CMakeLists.txt`, `tests/gui/CMakeLists.txt` | `gui/qafl/entry/QaflEnrollTotp.cpp`, `testqaflenrolltotp` under `if(KPXC_FEATURE_BROWSER)` | Build and test the 6-state browser TOTP enrollment dialog, secret wipe, and encrypted IPC error cases. |
 | `src/browser/NativeMessageInstaller.{h,cpp}` | `getReal*Path(...)` + `redirect*ForTests(...)` (`// QAFL-HOOK: tests never rewrite the real browser registrations`) | With `QAFL_NATIVE_MESSAGING_TEST_ROOT` set, registry keys go under `HKCU\Software\QaflTests\` and manifests under that folder; unset, behaviour is upstream's. |
 | `tests/CMakeLists.txt` | `QAFL_NATIVE_MESSAGING_TEST_ROOT` in `add_unit_test`'s test environment | every ctest run keeps browser registrations in the test build tree |
+
+### Small windows (Windows step 10 of the v3 design)
+| Upstream file | Hook | Purpose |
+| --- | --- | --- |
+| `src/gui/Application.cpp` | `Qafl::Windows::install()` after the theme is on | Dress every dialog of the app from outside. Dialogs in guarded folders need no hook of their own. |
+| `src/gui/AboutDialog.cpp`, `src/gui/DatabaseOpenDialog.cpp`, `src/gui/PasswordGeneratorWidget.cpp`, `src/gui/TotpExportSettingsDialog.cpp` | `Qafl::Sheet::dress(...)` | These choose their own window flags, or are not dialogs, so they ask for the shape themselves. |
+| `src/gui/MessageBox.cpp` | `setProperty("qaflAnswer", ...)` on each button | Tell which answer a button stands for, whatever its words are. |
+| `src/gui/ShortcutSettingsPage.cpp`, `src/gui/dbsettings/DatabaseSettingsWidgetBrowser.cpp`, `src/gui/group/EditGroupWidget.cpp` | A window title | A window without a name cannot say what it is. |
+| `src/gui/entry/EditEntryWidget.cpp` | "Remove Spaces in Password?" goes through `tr()`, and a yes changes what is saved | The question had no Arabic, and the spaces were saved anyway. |
+| `src/gui/tag/TagView.cpp` | Reuse the title "Confirm Remove Tag" | One name for one question. |
+| `src/gui/DatabaseWidget.cpp` | `Qafl::Folder::edit(...)` in `switchToGroupEdit` | A folder is edited in one small window. The classic look keeps `EditGroupWidget`. |
+| `src/gui/MainWindow.cpp` | `Qafl::Tray::makeMenu(this)` in `updateTrayIcon` | Qafl's own tray menu. The classic look keeps upstream's. |
+| `src/CMakeLists.txt`, `tests/gui/CMakeLists.txt` | `gui/styles/qafl/QaflSheet.cpp`, `gui/qafl/windows/*`, `gui/qafl/entry/QaflFolder.cpp`, `gui/qafl/entry/QaflPasskeys.cpp`, `gui/qafl/shell/QaflTray.cpp`, `gui/qafl/shell/QaflUndo.cpp`, `gui/qafl/home/QaflNewItemPicker.cpp`, `gui/qafl/home/QaflPaste.cpp`; `testqaflwindows`, `testqaflfolder`, `testqaflundo`, `testqaflpaste` | Build and test them. `gui/qafl/settings/QaflBrowserHub.cpp` is gone: the browser page of the settings does its work. |

@@ -225,13 +225,7 @@ namespace Qafl::Layout
                     m_bar->setUsed(split);
                     Cards::setSplit(m_view, split);
                     if (auto* list = m_splitter->parentWidget()) {
-                        list->setProperty("qaflNoSheet", split);
-                        for (auto* parent = list->parentWidget(); parent; parent = parent->parentWidget()) {
-                            if (parent->objectName() == QLatin1String("qaflSheet")) {
-                                parent->update();
-                                break;
-                            }
-                        }
+                        list->setProperty("qaflNoSheet", split); // the page's own sheet goes by this
                     }
                     m_page->update();
                 }

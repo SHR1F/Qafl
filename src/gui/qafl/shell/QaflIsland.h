@@ -66,6 +66,7 @@ namespace Qafl::Shell
             Merged,
             Offline,
             Syncing,
+            Undo,
             Copied,
             Locking
         };
@@ -115,15 +116,20 @@ namespace Qafl::Shell
 
     private:
         void slideTo(qreal target);
+        void changeFrom(qreal width);
         int stripWidth() const;
+        qreal shownWidth() const;
         int markBox() const;
 
         MarkButton* const m_mark;
         QToolButton* m_name = nullptr;
         Message m_message;
         QPointer<QVariantAnimation> m_slide;
+        QPointer<QVariantAnimation> m_change;
         QTimer* const m_leave;
         qreal m_reveal = 0.0;
+        qreal m_changed = 1.0;
+        qreal m_widthBefore = 0.0;
         bool m_leaving = false;
         bool m_onDoor = false;
         int m_secondsLeft = 0;

@@ -18,8 +18,8 @@
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 
-#include "gui/styles/qafl/QaflPalette.h"
-#include "gui/styles/qafl/QaflTokens.h"
+#include "gui/styles/qafl/QaflNote.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "browser/BrowserService.h"
 #include "core/Database.h"
@@ -27,11 +27,11 @@
 #include "core/Group.h"
 #include "core/Metadata.h"
 #include "gui/DatabaseWidget.h"
+#include "gui/qafl/windows/QaflWindowForm.h"
 
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QJsonObject>
 #include <QLabel>
@@ -337,9 +337,7 @@ namespace Qafl::EnrollTotp
         , m_rawUri(rawUri)
     {
         setObjectName(QStringLiteral("qaflEnrollTotpDialog"));
-        setWindowTitle(tr("Save one-time code"));
         setModal(true);
-        setMinimumWidth(Metrics::s(460));
 
         for (Entry* entry : matchedEntries) {
             if (entry) {
@@ -378,8 +376,6 @@ namespace Qafl::EnrollTotp
             }
         }
 
-        Qafl::installThemeRefresh(this, [this]() { applyTheme(); });
-        applyTheme();
     }
 
     Dialog::~Dialog()
@@ -507,7 +503,7 @@ namespace Qafl::EnrollTotp
                                                                                   m_parsed->settings->algorithm);
 
         Entry* target = m_targetEntry.data();
-        if (m_createNew || !target) {
+        if (!target || m_createNew) {
             auto* root = m_db->rootGroup();
             if (!root) {
                 return false;
@@ -524,7 +520,7 @@ namespace Qafl::EnrollTotp
             target->setGroup(root);
         }
 
-        target->setTotp(freshSettings);
+        target->setTotp(freshSettings); // the code it had stays among the item's old versions
 
         m_enrolledUuid = target->uuid();
         m_targetEntry = target;
@@ -562,37 +558,18 @@ namespace Qafl::EnrollTotp
 
     void Dialog::buildUi()
     {
-        auto* root = new QVBoxLayout(this);
-        root->setContentsMargins(Metrics::margins(20, 20));
-        root->setSpacing(Metrics::s(Metrics::Space3));
-
-        m_titleLabel = new QLabel(tr("Save one-time code to your vault"), this);
-        m_titleLabel->setWordWrap(true);
-        Qafl::Type::apply(m_titleLabel, Qafl::Type::title);
-        root->addWidget(m_titleLabel);
-
-        m_stateLabel = new QLabel(this);
+        Windows::Form form(this);
+        m_stateLabel = form.say({});
         m_stateLabel->setObjectName(QStringLiteral("qaflEnrollTotpStateLabel"));
-        m_stateLabel->setWordWrap(true);
-        root->addWidget(m_stateLabel);
 
-        m_accountLabel = new QLabel(this);
-        m_accountLabel->setWordWrap(true);
-        root->addWidget(m_accountLabel);
-
-        m_errorBanner = new QFrame(this);
-        m_errorBanner->setFrameShape(QFrame::NoFrame);
-        auto* errLayout = new QVBoxLayout(m_errorBanner);
-        errLayout->setContentsMargins(Metrics::margins(12, 10));
-        m_errorLabel = new QLabel(m_errorBanner);
-        m_errorLabel->setWordWrap(true);
-        errLayout->addWidget(m_errorLabel);
-        root->addWidget(m_errorBanner);
+        m_warning = new Note(this);
+        m_warning->setObjectName(QStringLiteral("qaflEnrollTotpWarning"));
+        form.add(m_warning);
 
         m_entryList = new QListWidget(this);
         m_entryList->setObjectName(QStringLiteral("qaflEnrollTotpEntryList"));
+        m_entryList->setAccessibleName(tr("Items"));
         m_entryList->setSelectionMode(QAbstractItemView::SingleSelection);
-        m_entryList->setMaximumHeight(Metrics::s(160));
         connect(m_entryList, &QListWidget::currentRowChanged, this, [this](int row) {
             if (row >= 0 && row < m_candidateEntries.size()) {
                 m_targetEntry = m_candidateEntries.at(row);
@@ -602,72 +579,62 @@ namespace Qafl::EnrollTotp
                 }
             }
         });
-        root->addWidget(m_entryList);
+        form.add(m_entryList);
 
-        m_createRadio = new QRadioButton(tr("Create a new login item for this account"), this);
+        m_createRadio = new QRadioButton(tr("Make a new item for it"), this);
         m_createRadio->setObjectName(QStringLiteral("qaflEnrollTotpCreateRadio"));
         connect(m_createRadio, &QRadioButton::toggled, this, [this](bool checked) {
             if (checked) {
                 selectCreateNew();
             }
         });
-        root->addWidget(m_createRadio);
+        form.add(m_createRadio);
 
-        m_replaceWarning = new QFrame(this);
-        m_replaceWarning->setObjectName(QStringLiteral("qaflEnrollTotpReplaceWarning"));
-        m_replaceWarning->setFrameShape(QFrame::NoFrame);
-        auto* warnLayout = new QVBoxLayout(m_replaceWarning);
-        warnLayout->setContentsMargins(Metrics::margins(12, 10));
-        m_replaceWarningLabel = new QLabel(
-            tr("This login already has a one-time code saved. Continuing will replace the existing secret."),
-            m_replaceWarning);
-        m_replaceWarningLabel->setWordWrap(true);
-        warnLayout->addWidget(m_replaceWarningLabel);
-        root->addWidget(m_replaceWarning);
-
-        m_mismatchBanner = new QFrame(this);
-        m_mismatchBanner->setObjectName(QStringLiteral("qaflEnrollTotpMismatchBanner"));
-        m_mismatchBanner->setFrameShape(QFrame::NoFrame);
-        auto* mismatchLayout = new QVBoxLayout(m_mismatchBanner);
-        mismatchLayout->setContentsMargins(Metrics::margins(12, 10));
-        m_mismatchLabel = new QLabel(m_mismatchBanner);
-        m_mismatchLabel->setWordWrap(true);
-        mismatchLayout->addWidget(m_mismatchLabel);
-        root->addWidget(m_mismatchBanner);
-
-        m_previewCard = new QFrame(this);
-        m_previewCard->setFrameShape(QFrame::NoFrame);
-        auto* previewLayout = new QVBoxLayout(m_previewCard);
+        m_previewCard = new RowGroup(this);
+        auto* previewLayout = new QHBoxLayout(m_previewCard);
         previewLayout->setContentsMargins(Metrics::margins(14, 12));
-        previewLayout->setSpacing(Metrics::s(Metrics::Space1));
-        auto* previewHeading = new QLabel(tr("Live verification code preview"), m_previewCard);
-        previewLayout->addWidget(previewHeading);
+        previewLayout->setSpacing(Metrics::s(Metrics::Space3));
         m_previewCodeLabel = new QLabel(m_previewCard);
         m_previewCodeLabel->setObjectName(QStringLiteral("qaflEnrollTotpPreviewCode"));
         m_previewCodeLabel->setLayoutDirection(Qt::LeftToRight);
-        Qafl::Type::apply(m_previewCodeLabel, Qafl::Type::verificationCode);
+        Type::apply(m_previewCodeLabel, Type::verificationCode);
+        Windows::setQuiet(m_previewCodeLabel, false);
         previewLayout->addWidget(m_previewCodeLabel);
+        previewLayout->addStretch(1);
         m_previewCountdownLabel = new QLabel(m_previewCard);
+        Type::apply(m_previewCountdownLabel, Type::listSecondary);
+        Windows::setQuiet(m_previewCountdownLabel);
         previewLayout->addWidget(m_previewCountdownLabel);
-        root->addWidget(m_previewCard);
+        form.add(m_previewCard);
 
-        auto* buttons = new QHBoxLayout();
-        buttons->addStretch(1);
         m_cancelButton = new QPushButton(tr("Cancel"), this);
         m_cancelButton->setObjectName(QStringLiteral("qaflEnrollTotpCancelButton"));
         connect(m_cancelButton, &QPushButton::clicked, this, &QDialog::reject);
-        buttons->addWidget(m_cancelButton);
-
-        m_confirmButton = new QPushButton(tr("Continue"), this);
+        m_confirmButton = new QPushButton(this);
         m_confirmButton->setObjectName(QStringLiteral("qaflEnrollTotpConfirmButton"));
-        m_confirmButton->setDefault(true);
         connect(m_confirmButton, &QPushButton::clicked, this, &Dialog::advance);
-        buttons->addWidget(m_confirmButton);
-        root->addLayout(buttons);
+        form.endWith(m_confirmButton, {}, m_cancelButton);
+        m_buttons = form.lastLine();
 
         m_previewTimer = new QTimer(this);
         m_previewTimer->setInterval(1000);
         connect(m_previewTimer, &QTimer::timeout, this, &Dialog::updatePreview);
+    }
+
+    // The one that is safe to press comes first and is green.
+    void Dialog::setButtons(const QString& confirm, bool leaveIsSafer)
+    {
+        m_confirmButton->setText(confirm);
+        m_confirmButton->setVisible(!confirm.isEmpty());
+        m_confirmButton->setEnabled(!confirm.isEmpty());
+        auto* first = leaveIsSafer ? m_cancelButton : m_confirmButton;
+        auto* second = leaveIsSafer ? m_confirmButton : m_cancelButton;
+        Windows::setLook(first, Windows::Look::Main);
+        Windows::setLook(second, Windows::Look::Words);
+        first->setDefault(true);
+        m_buttons->removeWidget(first);
+        m_buttons->insertWidget(0, first);
+        setTabOrder(first, second);
     }
 
     void Dialog::populateCandidateEntries()
@@ -680,12 +647,16 @@ namespace Qafl::EnrollTotp
                 return;
             }
             m_candidateEntries.append(entry);
-            QString text = entry->title();
+            QStringList more;
             if (!entry->username().isEmpty()) {
-                text += QStringLiteral(" — ") + entry->username();
+                more.append(SettingsPages::ltrIsolate(entry->username()));
             }
             if (entry->hasValidTotp()) {
-                text += QStringLiteral(" ") + tr("(has a one-time code)");
+                more.append(tr("has a one-time code"));
+            }
+            auto text = entry->title();
+            if (!more.isEmpty()) {
+                text += QLatin1Char('\n') + more.join(QStringLiteral(" · "));
             }
             auto* item = new QListWidgetItem(text, m_entryList);
             item->setData(Qt::UserRole, entry->uuid().toString());
@@ -707,6 +678,11 @@ namespace Qafl::EnrollTotp
             }
         }
 
+        Windows::RowsDelegate::Options options;
+        options.ticks = 0;
+        options.split = [](const QString& text) { return text.split(QLatin1Char('\n')); };
+        Windows::RowsDelegate::install(m_entryList, options);
+
         // An item that has nothing to do with this code is never chosen for the person.
         if (matched) {
             m_entryList->setCurrentRow(0);
@@ -718,104 +694,84 @@ namespace Qafl::EnrollTotp
         }
     }
 
+    QString Dialog::accountLine() const
+    {
+        if (!m_parsed) {
+            return {};
+        }
+        const auto issuer = SettingsPages::ltrIsolate(m_parsed->issuer.isEmpty() ? m_origin : m_parsed->issuer);
+        if (m_parsed->account.isEmpty()) {
+            return m_parsed->issuer.isEmpty() && m_origin.isEmpty() ? QString() : tr("The code is for %1.").arg(issuer);
+        }
+        const auto account = SettingsPages::ltrIsolate(m_parsed->account);
+        return m_parsed->issuer.isEmpty() && m_origin.isEmpty() ? tr("The code is for %1.").arg(account)
+                                                                : tr("The code is for %1 at %2.").arg(account, issuer);
+    }
+
     void Dialog::setState(State state)
     {
         m_state = state;
-
-        if (m_parsed) {
-            const QString issuer = m_parsed->issuer.isEmpty() ? m_origin : m_parsed->issuer;
-            const QString acct = m_parsed->account;
-            if (!issuer.isEmpty() && !acct.isEmpty()) {
-                m_accountLabel->setText(tr("Account: %1 (%2)").arg(acct, issuer));
-            } else if (!acct.isEmpty()) {
-                m_accountLabel->setText(tr("Account: %1").arg(acct));
-            } else if (!issuer.isEmpty()) {
-                m_accountLabel->setText(tr("Site: %1").arg(issuer));
-            } else {
-                m_accountLabel->clear();
-            }
-        } else {
-            m_accountLabel->clear();
-        }
-        m_accountLabel->setVisible(!m_accountLabel->text().isEmpty());
-
-        m_errorBanner->setVisible(state == State::InvalidUri);
-        m_mismatchBanner->setVisible(state == State::OriginMismatch);
         m_entryList->setVisible(state == State::ChooseOrCreate && !m_candidateEntries.isEmpty());
         m_createRadio->setVisible(state == State::ChooseOrCreate);
-        m_replaceWarning->setVisible(state == State::ReplaceWarning);
         m_previewCard->setVisible(state == State::ConfirmPreview);
+        m_warning->setVisible(state == State::InvalidUri || state == State::OriginMismatch
+                              || state == State::ReplaceWarning);
+        if (state != State::ConfirmPreview) {
+            m_previewTimer->stop();
+        }
+        const bool known = m_targetEntry && !m_createNew;
+        const auto name = known ? m_targetEntry->title() : m_parsed ? deriveTitle(*m_parsed, m_origin) : QString();
+        QString more = accountLine();
 
         switch (state) {
         case State::InvalidUri:
-            m_stateLabel->setText(tr("Can't save this one-time code setup."));
-            m_errorLabel->setText(m_validationError);
-            m_confirmButton->setEnabled(false);
-            m_confirmButton->setText(tr("Save one-time code"));
-            if (m_previewTimer) {
-                m_previewTimer->stop();
-            }
+            setWindowTitle(tr("This one-time code cannot be saved"));
+            m_warning->set(Note::Kind::Warning, QStringLiteral("dialog-warning"), m_validationError);
+            m_cancelButton->setText(tr("Close"));
+            setButtons({}, true);
             break;
         case State::OriginMismatch: {
-            const QString tabHost = extractHost(m_origin);
-            const QString qrIssuer = m_parsed ? m_parsed->issuer : QString();
-            m_stateLabel->setText(tr("Site address does not match this QR code."));
-            m_mismatchLabel->setText(
-                tr("Warning: This page (%1) does not match the issuer inside the QR code (%2). "
-                   "This can happen on lookalike or phishing sites. Verify the address carefully before continuing.")
-                    .arg(tabHost.isEmpty() ? m_origin : tabHost, qrIssuer));
-            m_confirmButton->setEnabled(true);
-            m_confirmButton->setDefault(false);
-            m_cancelButton->setDefault(true);
-            m_confirmButton->setText(tr("Continue anyway"));
-            if (m_previewTimer) {
-                m_previewTimer->stop();
-            }
+            const auto host = extractHost(m_origin);
+            const auto page = SettingsPages::ltrIsolate(host.isEmpty() ? m_origin : host);
+            setWindowTitle(tr("Is this the site you wanted?"));
+            m_warning->set(Note::Kind::Danger,
+                           QStringLiteral("dialog-warning"),
+                           tr("The page is %1, the code is from %2").arg(page, m_parsed ? m_parsed->issuer : QString()),
+                           tr("Fake pages do this. Read the address once more before you go on."));
+            more.clear();
+            m_cancelButton->setText(tr("Stop here"));
+            setButtons(tr("Go on"), true);
             break;
         }
-        case State::MatchedEntry: {
-            const QString targetName = m_targetEntry ? m_targetEntry->title() : deriveTitle(*m_parsed, m_origin);
-            m_stateLabel->setText(tr("Matched login item: %1").arg(targetName));
-            m_confirmButton->setEnabled(true);
-            m_confirmButton->setText(tr("Continue"));
+        case State::MatchedEntry:
+            setWindowTitle(tr("Save this one-time code in %1?").arg(name));
+            setButtons(tr("Go on"));
             break;
-        }
         case State::ChooseOrCreate:
-            m_stateLabel->setText(tr("Choose which login item should store this one-time code, or create a new item."));
-            m_confirmButton->setEnabled(true);
-            m_confirmButton->setText(tr("Continue"));
+            setWindowTitle(tr("Which item gets this one-time code?"));
+            setButtons(tr("Go on"));
             break;
-        case State::ReplaceWarning: {
-            const QString targetName = m_targetEntry ? m_targetEntry->title() : tr("selected item");
-            m_stateLabel->setText(tr("Replace existing one-time code on \"%1\"?").arg(targetName));
-            m_confirmButton->setEnabled(true);
-            m_confirmButton->setText(tr("Continue anyway"));
+        case State::ReplaceWarning:
+            setWindowTitle(tr("Save this one-time code in %1?").arg(name));
+            m_warning->set(Note::Kind::Warning,
+                           QStringLiteral("dialog-warning"),
+                           tr("It has a one-time code already"),
+                           tr("The new one takes its place. The old one stays in the item's old versions."));
+            setButtons(tr("Replace it"));
             break;
-        }
-        case State::ConfirmPreview: {
-            const QString targetName =
-                m_createNew ? deriveTitle(*m_parsed, m_origin)
-                            : (m_targetEntry ? m_targetEntry->title() : deriveTitle(*m_parsed, m_origin));
-            m_stateLabel->setText(
-                m_createNew
-                    ? tr("Confirm the live code below to save it into a new login item \"%1\".").arg(targetName)
-                    : tr("Confirm the live code below to save it to \"%1\".").arg(targetName));
-            m_confirmButton->setEnabled(true);
-            m_confirmButton->setText(tr("Save one-time code"));
+        case State::ConfirmPreview:
+            setWindowTitle(m_createNew ? tr("Save it in a new item, %1?").arg(name) : tr("Save it in %1?").arg(name));
+            more = tr("Sites often ask for the first code right away. This is it.");
+            setButtons(tr("Save"));
             updatePreview();
-            if (m_previewTimer && !m_previewTimer->isActive()) {
-                m_previewTimer->start();
-            }
+            m_previewTimer->start();
             break;
-        }
         case State::Enrolled:
-            m_stateLabel->setText(tr("One-time code saved."));
             m_confirmButton->setEnabled(false);
-            if (m_previewTimer) {
-                m_previewTimer->stop();
-            }
             break;
         }
+        m_stateLabel->setText(more);
+        m_stateLabel->setVisible(!more.isEmpty());
     }
 
     QString Dialog::formattedCodeForDisplay(const QString& code) const
@@ -834,7 +790,7 @@ namespace Qafl::EnrollTotp
             const qint64 nowSec = QDateTime::currentSecsSinceEpoch();
             const qint64 period = static_cast<qint64>(m_parsed->period);
             const qint64 remaining = period - (nowSec % period);
-            m_previewCountdownLabel->setText(tr("Refreshes in %1 s").arg(remaining));
+            m_previewCountdownLabel->setText(tr("A new one in %1 s").arg(remaining));
         } else {
             m_previewCountdownLabel->clear();
         }
@@ -848,61 +804,6 @@ namespace Qafl::EnrollTotp
         }
         m_parsed.reset();
         m_secretsWiped = true;
-    }
-
-    void Dialog::applyTheme()
-    {
-        const Tokens tok = Qafl::current();
-        QPalette pal = palette();
-        pal.setColor(QPalette::Window, QColor(tok.bgWindow));
-        pal.setColor(QPalette::WindowText, QColor(tok.textPrimary));
-        pal.setColor(QPalette::Base, QColor(tok.bgSurface));
-        pal.setColor(QPalette::Text, QColor(tok.textPrimary));
-        setPalette(pal);
-
-        if (m_stateLabel) {
-            QPalette p = m_stateLabel->palette();
-            p.setColor(QPalette::WindowText, QColor(tok.textSecondary));
-            m_stateLabel->setPalette(p);
-        }
-        if (m_accountLabel) {
-            QPalette p = m_accountLabel->palette();
-            p.setColor(QPalette::WindowText, QColor(tok.textSecondary));
-            m_accountLabel->setPalette(p);
-        }
-        if (m_errorBanner) {
-            m_errorBanner->setAutoFillBackground(true);
-            QPalette p = m_errorBanner->palette();
-            p.setColor(QPalette::Window, QColor(tok.bannerDanger));
-            p.setColor(QPalette::WindowText, QColor(tok.textPrimary));
-            m_errorBanner->setPalette(p);
-        }
-        if (m_replaceWarning) {
-            m_replaceWarning->setAutoFillBackground(true);
-            QPalette p = m_replaceWarning->palette();
-            p.setColor(QPalette::Window, QColor(tok.bannerWarning));
-            p.setColor(QPalette::WindowText, QColor(tok.textPrimary));
-            m_replaceWarning->setPalette(p);
-        }
-        if (m_mismatchBanner) {
-            m_mismatchBanner->setAutoFillBackground(true);
-            QPalette p = m_mismatchBanner->palette();
-            p.setColor(QPalette::Window, QColor(tok.bannerDanger));
-            p.setColor(QPalette::WindowText, QColor(tok.textPrimary));
-            m_mismatchBanner->setPalette(p);
-        }
-        if (m_previewCard) {
-            m_previewCard->setAutoFillBackground(true);
-            QPalette p = m_previewCard->palette();
-            p.setColor(QPalette::Window, QColor(tok.bgSurface));
-            p.setColor(QPalette::WindowText, QColor(tok.textPrimary));
-            m_previewCard->setPalette(p);
-        }
-        if (m_previewCodeLabel) {
-            QPalette p = m_previewCodeLabel->palette();
-            p.setColor(QPalette::WindowText, QColor(tok.accent));
-            m_previewCodeLabel->setPalette(p);
-        }
     }
 
     void install()

@@ -284,7 +284,7 @@ private slots:
             rtlParent.setLayoutDirection(Qt::RightToLeft);
             auto dialog = Sheet::showDialog(&rtlParent, facts);
             QVERIFY(QTest::qWaitForWindowExposed(dialog));
-            QCOMPARE(dialog->findChild<QLabel*>("qaflEmergencyHeading")->text(), QString::fromUtf8("ورقة الطوارئ"));
+            QCOMPARE(dialog->windowTitle(), QString::fromUtf8("ورقة الطوارئ"));
             QCOMPARE(dialog->findChild<QPushButton*>("qaflEmergencySave")->text(), QString::fromUtf8("حفظ بصيغة PDF…"));
             QVERIFY(takeShot(dialog, "sheet-dialog-rtl.png"));
             dialog->close();

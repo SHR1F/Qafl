@@ -22,7 +22,7 @@
 
 #include "core/Global.h"
 #include "core/Group.h"
-#include "gui/qafl/vault/QaflNewVault.h" // QAFL-HOOK: three-step Qafl wizard
+#include "gui/qafl/vault/QaflNewVault.h" // QAFL-HOOK: two-step Qafl wizard
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
 
 #include <QFrame>
@@ -63,14 +63,20 @@ NewDatabaseWizard::NewDatabaseWizard(QWidget* parent)
     framePalette.setBrush(QPalette::Window, windowColor.lighter(120));
     framePalette.setBrush(QPalette::Base, baseColor.lighter(120));
     pageFrame->setPalette(framePalette);
-    if (Qafl::isActive()) Qafl::NewVault::install(this); // QAFL-HOOK: present the pages as three calm steps with automatic backups
+    if (Qafl::isActive()) Qafl::NewVault::install(this); // QAFL-HOOK: name and place, then the password
 }
 
 NewDatabaseWizard::~NewDatabaseWizard() = default;
 
 bool NewDatabaseWizard::validateCurrentPage()
 {
-    return m_pages[currentId()]->validatePage();
+    const int page = currentId();
+    if (!Qafl::NewVault::mayLeave(this, page)) return false; // QAFL-HOOK: says what is missing beside the field
+    if (!m_pages[page]->validatePage()) {
+        return false;
+    }
+    Qafl::NewVault::finish(this, page, m_db); // QAFL-HOOK: the time to open, and the file in its place
+    return true;
 }
 
 /**
@@ -94,6 +100,7 @@ void NewDatabaseWizard::initializePage(int id)
         m_db->setKey({});
     }
 
+    Qafl::NewVault::begin(this, id, m_db); // QAFL-HOOK: the encryption page's own values, without the page
     m_pages[id]->setDatabase(m_db);
     m_pages[id]->initializePage();
 }

@@ -50,6 +50,8 @@ namespace Qafl::Shell
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView);
     bool isHomeVisible(const DatabaseWidget* database);
     void showList(DatabaseWidget* database);
+    // Like a vault that was just unlocked, for one that never had to be.
+    void arrive(DatabaseWidget* database);
     // Selects the item in the list as it stands, and changes the list only when the item isn't in it.
     bool reveal(DatabaseWidget* database, Entry* entry);
     // True while the vault is being listed with nothing chosen, so its first item must not open.
@@ -67,8 +69,6 @@ namespace Qafl::Shell
     // instead of being cut inside a word. The full line goes in the tooltip.
     QString compactStatus(const QString& full, const QFontMetrics& metrics, int width);
     void setCloudSyncStatus(DatabaseWidget* database, const QString& subtitle, int statusKind = 0);
-    void setBrowserHubWidget(DatabaseWidget* database, QWidget* hubWidget);
-    void showBrowserHub(DatabaseWidget* database);
 }
 
 #endif // QAFL_SHELL_H

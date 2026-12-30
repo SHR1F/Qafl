@@ -182,6 +182,7 @@ private:
         auto action = index.data(Qt::UserRole).value<QAction*>();
 
         KeySequenceDialog dialog(this);
+        dialog.setWindowTitle(index.data().toString()); // QAFL-HOOK: one shape for every small window
         int ret = dialog.exec();
 
         QKeySequence change;

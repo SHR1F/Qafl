@@ -26,7 +26,6 @@
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_NETWORK
 #include "cloud/CloudSyncManager.h"
-#include "gui/qafl/vault/QaflNewVault.h"
 #endif
 #include "core/Merger.h"
 #include "core/Metadata.h"
@@ -41,7 +40,9 @@
 #include "gui/FileDialog.h"
 #include "gui/MessageBox.h"
 #include "gui/export/ExportDialog.h"
+#include "gui/qafl/shell/QaflShell.h" // QAFL-HOOK: a new vault opens on the whole of it
 #include "gui/qafl/vault/QaflImport.h"
+#include "gui/qafl/vault/QaflNewVault.h" // QAFL-HOOK: where a new vault is kept
 #ifdef Q_OS_MACOS
 #include "gui/osutils/macutils/MacUtils.h"
 #endif
@@ -103,24 +104,15 @@ void DatabaseTabWidget::toggleTabbar()
  *
  * @return pointer to the configured new database, nullptr on failure
  */
-#ifdef KPXC_FEATURE_NETWORK
-QSharedPointer<Database> DatabaseTabWidget::execNewDatabaseWizard(Qafl::NewVault::CreationIntent* intentOut)
-#else
-QSharedPointer<Database> DatabaseTabWidget::execNewDatabaseWizard()
-#endif
+QSharedPointer<Database> DatabaseTabWidget::execNewDatabaseWizard(Qafl::NewVault::CreationIntent* intent)
 {
     // use QScopedPointer to ensure deletion after scope ends, but still parent
     // it to this to make it modal and allow easier access in unit tests
     QScopedPointer<NewDatabaseWizard> wizard(new NewDatabaseWizard(this));
+    Qafl::NewVault::follow(wizard.data(), intent); // QAFL-HOOK: where the vault is kept
     if (!wizard->exec()) {
         return {};
     }
-
-#ifdef KPXC_FEATURE_NETWORK
-    if (intentOut) {
-        *intentOut = Qafl::NewVault::extractCreationIntent(wizard.data());
-    }
-#endif
 
     auto db = wizard->takeDatabase();
     if (!db) {
@@ -141,116 +133,38 @@ QSharedPointer<Database> DatabaseTabWidget::execNewDatabaseWizard()
     return db;
 }
 
-#ifdef KPXC_FEATURE_NETWORK
 DatabaseWidget* DatabaseTabWidget::finalizeNewDatabase(const QSharedPointer<Database>& db,
-                                                       const Qafl::NewVault::CreationIntent* intent)
-#else
-DatabaseWidget* DatabaseTabWidget::finalizeNewDatabase(const QSharedPointer<Database>& db)
-#endif
+                                                       Qafl::NewVault::CreationIntent& intent)
 {
-#ifdef KPXC_FEATURE_NETWORK
-    if (intent && intent->isCloudBacked()) {
-        auto* mgr = Qafl::Cloud::CloudSyncManager::instance();
-        const QString profileId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-        QString vaultName = db->metadata() ? db->metadata()->name().trimmed() : QString();
-        if (vaultName.isEmpty()) {
-            vaultName = tr("Passwords");
-        }
-
-        QString targetLocalPath;
-        if (intent->storageMode == Qafl::Cloud::StorageMode::CloudOnly) {
-            targetLocalPath = mgr->cloudCachePathForProfile(profileId);
-        } else {
-            targetLocalPath = Qafl::NewVault::buildUniqueVaultPath(intent->localDirectory, vaultName);
-        }
-
-        const bool dirReady = QDir().mkpath(QFileInfo(targetLocalPath).absolutePath());
-        QString saveErr;
-        const Database::SaveAction action =
-            config()->get(Config::UseAtomicSaves).toBool()
-                ? Database::Atomic
-                : (config()->get(Config::UseDirectWriteSaves).toBool() ? Database::DirectWrite : Database::TempFile);
-
-        if (dirReady && db->saveAs(targetLocalPath, action, {}, &saveErr)) {
-            Qafl::Cloud::SyncProfile profile;
-            profile.profileId = profileId;
-            profile.vaultUuid = db->uuid().toString(QUuid::WithoutBraces);
-            profile.vaultDisplayName = vaultName;
-            profile.localFilePath = targetLocalPath;
-            profile.provider = intent->provider;
-            profile.storageMode = intent->storageMode;
-            profile.displayProvider = intent->displayProvider;
-            profile.customClientId = intent->customClientId;
-            profile.remoteUrl = intent->remoteUrl;
-            profile.username = intent->username;
-            profile.allowInsecureLanHttp = intent->allowInsecureLanHttp;
-            if (intent->provider == Qafl::Cloud::ProviderType::SyncedFolder) {
-                profile.remotePath = targetLocalPath;
-            } else {
-                QString safeBase = vaultName;
-                for (const QChar bad : QStringLiteral("/\\:*?\"<>|")) {
-                    safeBase.replace(bad, QLatin1Char('_'));
-                }
-                while (safeBase.endsWith(QLatin1Char('.')) || safeBase.endsWith(QLatin1Char(' '))) {
-                    safeBase.chop(1);
-                }
-                if (safeBase.isEmpty()) {
-                    safeBase = QStringLiteral("Passwords");
-                }
-                if (safeBase.endsWith(QLatin1String(".kdbx"), Qt::CaseInsensitive)) {
-                    safeBase.chop(5);
-                }
-                const QString shortId = profileId.left(8).toLower();
-                const QString uniqueRemoteName = QStringLiteral("%1-%2.kdbx").arg(safeBase, shortId);
-                profile.remotePath = (intent->provider == Qafl::Cloud::ProviderType::WebDav)
-                                         ? uniqueRemoteName
-                                         : (QStringLiteral("Qafl/") + uniqueRemoteName);
-            }
-            profile.enabled = true;
-
-            QString cloudErr;
-            bool tokensOk = true;
-            if (intent->hasTokens && intent->provider != Qafl::Cloud::ProviderType::SyncedFolder) {
-                tokensOk = mgr->tokenStore()->saveTokens(profile.profileId, intent->tokens, &cloudErr);
-            }
-            if (!tokensOk || !mgr->upsertProfile(profile, &cloudErr)) {
-                emit messageGlobal(tr("Cloud sync setup failed: %1").arg(cloudErr), MessageWidget::Warning);
-            }
-
-            auto* dbWidget = new DatabaseWidget(db, this);
-            addDatabaseTab(dbWidget);
-            updateLastDatabases(db);
-            return dbWidget;
-        }
-
-        emit messageGlobal(
-            tr("Could not save vault automatically: %1").arg(saveErr.isEmpty() ? tr("Invalid destination folder.") : saveErr),
-            MessageWidget::Warning);
+    // QAFL-HOOK: written where the person chose, or asked for when it is saved
+    if (!intent.keepAtOnce) {
+        Qafl::NewVault::keep(db, intent);
     }
-#endif
-
     auto* dbWidget = new DatabaseWidget(db, this);
     addDatabaseTab(dbWidget);
-    db->markAsModified();
+    Qafl::Shell::arrive(dbWidget); // QAFL-HOOK: the whole vault, as after unlocking
+    if (intent.kept) {
+        updateLastDatabases(db);
+    } else {
+        db->markAsModified();
+    }
+    if (!intent.problem.isEmpty()) {
+        emit messageGlobal(intent.problem, MessageWidget::Warning);
+    }
     return dbWidget;
 }
 
 DatabaseWidget* DatabaseTabWidget::newDatabase()
 {
-#ifdef KPXC_FEATURE_NETWORK
     Qafl::NewVault::CreationIntent intent;
+    intent.keepAtOnce = true;
     auto db = execNewDatabaseWizard(&intent);
     if (!db) {
         return nullptr;
     }
-    return finalizeNewDatabase(db, &intent);
-#else
-    auto db = execNewDatabaseWizard();
-    if (!db) {
-        return nullptr;
-    }
-    return finalizeNewDatabase(db);
-#endif
+    auto* dbWidget = finalizeNewDatabase(db, intent);
+    Qafl::NewVault::showReady(dbWidget, intent); // QAFL-HOOK: what is worth doing now
+    return dbWidget;
 }
 
 void DatabaseTabWidget::openDatabase()
@@ -439,12 +353,8 @@ void DatabaseTabWidget::importFile()
         }
         default: {
             // Start the new database wizard with the imported database
-#ifdef KPXC_FEATURE_NETWORK
             Qafl::NewVault::CreationIntent intent;
             auto newDb = execNewDatabaseWizard(&intent);
-#else
-            auto newDb = execNewDatabaseWizard();
-#endif
             if (newDb) {
                 // Merge the imported db into the new one
                 Merger merger(db.data(), newDb.data());
@@ -453,12 +363,7 @@ void DatabaseTabWidget::importFile()
                 // Transfer the root group data
                 newDb->rootGroup()->setName(db->rootGroup()->name());
                 newDb->rootGroup()->setNotes(db->rootGroup()->notes());
-                // Save directly if cloud/synced mode was chosen, otherwise open as new local vault
-#ifdef KPXC_FEATURE_NETWORK
-                finalizeNewDatabase(newDb, &intent);
-#else
-                finalizeNewDatabase(newDb);
-#endif
+                finalizeNewDatabase(newDb, intent);
                 Qafl::Import::discardExport(m_importWizard);
                 return;
             }

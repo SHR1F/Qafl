@@ -287,6 +287,10 @@ namespace Qafl::Edit::detail
         });
         connect(entry, &QObject::destroyed, this, [this] {
             m_createFinished = true;
+            // The app closes with a new item open: the vault's page is going too, and has nothing to show again.
+            if (m_database && !m_database->database()) {
+                m_database = nullptr;
+            }
             retire();
         });
         qApp->installEventFilter(this);

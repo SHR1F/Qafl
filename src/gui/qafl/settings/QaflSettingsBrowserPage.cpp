@@ -26,6 +26,7 @@
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
+#include "gui/qafl/entry/QaflPasskeys.h"
 #include "gui/qafl/entry/QaflSiteLogos.h"
 #include "gui/styles/qafl/QaflType.h"
 
@@ -68,6 +69,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QEvent>
@@ -198,6 +200,13 @@ namespace Qafl::SettingsPages::detail
                   enable,
                   Text::tr("Fill in my browsers"),
                   Text::tr("The Qafl extension can find, fill and save your logins while the vault is open."));
+        auto* get = addActionRow(page, filling, "qaflSettingsGetExtension", {}, Text::tr("Get the extension"),
+                                 Text::tr("For Chrome, Edge and Brave. Download it from the page of the latest release."));
+        get->setEnd(ListRow::End::Outside);
+        connect(get, &ListRow::clicked, this, [] {
+            QDesktopServices::openUrl(QUrl(QString::fromLatin1(qaflRepo) + QStringLiteral("/releases/latest")));
+        });
+        addPasskeysRow(page, filling);
         finalizeSection(filling);
 
         const std::array<Section, 4> rest{addBrowserList(page, browserWidget),
@@ -222,6 +231,34 @@ namespace Qafl::SettingsPages::detail
 
         browserWidget->hide();
         recordTabOrder(page.tabOrder);
+    }
+
+    // They belong to the open vault, so without one there is nothing to show.
+    void SettingsController::addPasskeysRow(CalmPage& page, Section& section)
+    {
+#ifdef KPXC_FEATURE_BROWSER
+        auto* row = addActionRow(page, section, "qaflSettingsPasskeys", {}, Text::tr("Passkeys"), {});
+        auto* window = qobject_cast<MainWindow*>(m_dialog->window());
+        auto* tabs = window ? window->findChild<DatabaseTabWidget*>(QStringLiteral("tabWidget")) : nullptr;
+        const auto read = [row, tabs] {
+            const auto* vault = tabs ? tabs->currentDatabaseWidget() : nullptr;
+            const bool open = vault && !vault->isLocked();
+            const int saved = open ? int(Passkeys::all(vault->database().data()).size()) : 0;
+            row->setEnabled(open);
+            row->setWords(Text::tr("Passkeys"),
+                          !open       ? Text::tr("Open a vault to see its passkeys.")
+                          : saved > 0 ? Text::tr("%n saved. Copy one to a file, or bring one in.", nullptr, saved)
+                                      : Text::tr("None yet. When a website offers one, Qafl can keep it for you."));
+        };
+        read();
+        connect(m_dialog, &ApplicationSettingsWidget::settingsLoaded, row, read);
+        if (tabs) {
+            connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, row, read);
+            connect(tabs, &DatabaseTabWidget::databaseLocked, row, read);
+            connect(tabs, &DatabaseTabWidget::databaseUnlocked, row, read);
+            connect(row, &ListRow::clicked, this, [tabs] { Passkeys::open(tabs->currentDatabaseWidget()); });
+        }
+#endif
     }
 
     Section SettingsController::addBrowserList(CalmPage& page, QWidget* browserWidget)

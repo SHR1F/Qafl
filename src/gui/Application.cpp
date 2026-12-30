@@ -27,6 +27,7 @@
 #include "gui/osutils/OSUtils.h"
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: Qafl theme state
 #include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: theme-apply trace scope
+#include "gui/qafl/windows/QaflWindows.h" // QAFL-HOOK: one shape for every small window and question
 #include "gui/qafl/settings/QaflSettings.h" // QAFL-HOOK: Qafl neutrals state
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/vault/QaflSettingsImport.h" // QAFL-HOOK: first-run settings import
@@ -251,6 +252,7 @@ void Application::applyTheme()
     if (Qafl::isActive()) { // QAFL-HOOK: reuse the Qafl style across palette changes
         m_darkTheme = Qafl::isDark();
         Qafl::applyApplicationStyle();
+        Qafl::Windows::install(); // QAFL-HOOK: one shape for every small window and question
         hasQaflStyle = true;
     } else {
         // Classic mode, don't check for dark theme on Windows

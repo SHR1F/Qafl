@@ -160,7 +160,8 @@ namespace Qafl::Cards
             if (date == today.addDays(-1)) {
                 return EntryView::tr("Yesterday");
             }
-            const int daysSinceWeekStart = (today.dayOfWeek() - int(locale.firstDayOfWeek()) + 7) % 7;
+            const auto weekStart = locale.language() == QLocale::Arabic ? Qt::Saturday : locale.firstDayOfWeek();
+            const int daysSinceWeekStart = (today.dayOfWeek() - int(weekStart) + 7) % 7;
             if (date >= today.addDays(-daysSinceWeekStart)) {
                 return EntryView::tr("This week");
             }

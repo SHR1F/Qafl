@@ -23,6 +23,7 @@
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflCards.h"
+#include "gui/styles/qafl/QaflEmptyPlace.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #ifdef KPXC_FEATURE_NETWORK
@@ -50,7 +51,9 @@
 
 #include <QAbstractNativeEventFilter>
 #include <QAction>
+#include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFileInfo>
 #include <QFrame>
 #include <QGridLayout>
@@ -67,6 +70,7 @@
 #include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
 #endif
@@ -109,31 +113,18 @@ namespace Qafl
                 setObjectName("qaflEmptyState");
                 hide();
                 auto layout = new QVBoxLayout(this);
-                layout->setContentsMargins(Metrics::margins(16, 6));
-                layout->setSpacing(Metrics::s(Metrics::Space2));
-                layout->addStretch();
-                m_icon = new QLabel(this);
-                m_icon->setPixmap(icons()->icon("document-new").pixmap(Metrics::size(32, 32), devicePixelRatioF()));
-                layout->addWidget(m_icon, 0, Qt::AlignHCenter);
-                m_title = plainLabel(tr("Your vault is empty"), true);
-                m_title->setObjectName("qaflEmptyTitle");
-                m_title->setAlignment(Qt::AlignCenter);
-                Type::apply(m_title, Type::title);
-                layout->addWidget(m_title);
-                m_message = plainLabel({}, true);
-                m_message->setObjectName("qaflEmptyMessage");
-                m_message->setAlignment(Qt::AlignCenter);
-                m_message->setProperty("qaflSecondary", true);
-                layout->addWidget(m_message, 0, Qt::AlignHCenter);
-                m_create = addAction(layout, tr("Add your first login"), "qaflEmptyCreate", "actionEntryNew");
-                m_create->setDefault(true);
-                m_import = addAction(layout, tr("Import from another app"), "qaflEmptyImport", "actionImport");
-                m_import->setProperty("qaflLinkButton", true);
-                QWidget::setTabOrder(m_create, m_import);
-                m_clear = new PageButton(QCoreApplication::translate("TagModel", "Clear Search"), this);
-                m_clear->setObjectName("qaflEmptyClearSearch");
-                m_clear->setMinimumHeight(Metrics::s(40));
-                layout->addWidget(m_clear, 0, Qt::AlignHCenter);
+                layout->setContentsMargins(0, 0, 0, 0);
+                m_place = new EmptyPlace(this);
+                m_place->findChild<QLabel*>("qaflEmptyPlaceSentence")->setObjectName("qaflEmptyMessage");
+                layout->addWidget(m_place);
+                m_import = m_place->addMainButton(tr("Bring my passwords"));
+                m_create = m_place->addButton(tr("Add one"));
+                m_add = m_place->addButton(tr("Add an item"));
+                m_clear = m_place->addButton(QCoreApplication::translate("TagModel", "Clear Search"));
+                prepare(m_import, "qaflEmptyImport", "actionImport");
+                prepare(m_create, "qaflEmptyCreate", "actionEntryNew");
+                prepare(m_add, "qaflEmptyAdd", "actionEntryNew");
+                prepare(m_clear, "qaflEmptyClearSearch", nullptr);
                 connect(m_clear, &QPushButton::clicked, this, [this] {
                     if (auto search = window()->findChild<SearchWidget*>()) {
                         search->clearSearch();
@@ -141,7 +132,6 @@ namespace Qafl
                         search->focusSearch();
                     }
                 });
-                layout->addStretch();
 
                 m_refresh.setSingleShot(true);
                 connect(&m_refresh, &QTimer::timeout, this, &EmptyState::refresh);
@@ -160,14 +150,6 @@ namespace Qafl
             }
 
         protected:
-            void changeEvent(QEvent* event) override
-            {
-                QWidget::changeEvent(event);
-                if (m_icon && (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange)) {
-                    m_icon->setPixmap(icons()->icon("document-new").pixmap(Metrics::size(32, 32), devicePixelRatioF()));
-                }
-            }
-
             bool eventFilter(QObject* watched, QEvent* event) override
             {
                 if (event->type() == QEvent::Resize || event->type() == QEvent::Show) {
@@ -178,19 +160,18 @@ namespace Qafl
             }
 
         private:
-            PageButton* addAction(QVBoxLayout* layout, const QString& title, const char* name, const char* actionName)
+            void prepare(QPushButton* button, const char* name, const char* actionName)
             {
-                auto button = new PageButton(title, this);
                 button->setObjectName(name);
-                button->setMinimumHeight(Metrics::s(40));
                 button->setCursor(Qt::PointingHandCursor);
-                connect(button, &QPushButton::clicked, this, [this, actionName] {
-                    if (auto action = window()->findChild<QAction*>(actionName)) {
-                        action->trigger();
-                    }
-                });
-                layout->addWidget(button, 0, Qt::AlignHCenter);
-                return button;
+                button->setAutoDefault(true); // Enter presses the one that the keyboard is on
+                if (actionName) {
+                    connect(button, &QPushButton::clicked, this, [this, actionName] {
+                        if (auto action = window()->findChild<QAction*>(actionName)) {
+                            action->trigger();
+                        }
+                    });
+                }
             }
 
             void refresh()
@@ -220,49 +201,48 @@ namespace Qafl
                 const auto group = m_database->currentGroup();
                 const bool firstRun = filtered.isEmpty() && (!search || query == u"*") && group && !group->isRecycled()
                     && !hasVaultEntries(database->rootGroup(), database->metadata()->recycleBin());
-                m_icon->setVisible(firstRun);
-                m_title->setVisible(firstRun);
+                const bool folder = filtered.isEmpty() && sidebarMessage.isEmpty() && !search && !firstRun;
+                const bool deleted = folder && group && (group->isRecycled() || group == database->metadata()->recycleBin());
                 m_create->setVisible(firstRun);
                 m_import->setVisible(firstRun);
+                m_add->setVisible(folder && !deleted);
                 m_clear->setVisible(noMatches);
                 if (!filtered.isEmpty()) {
                     m_searchBanner->hide();
-                    m_message->setText(filtered);
+                    say(filtered);
                 } else if (!sidebarMessage.isEmpty()) {
-                    m_message->setText(sidebarMessage);
-                } else if (search && !sidebarSearch) {
+                    say(sidebarMessage);
+                } else if (noMatches) {
                     m_searchBanner->hide();
-                    m_message->setText(tr("No matches for “%1”").arg(query));
+                    m_place->set(tr("No matches for “%1”").arg(query), {});
                 } else if (firstRun) {
-                    m_message->setText(tr("Add your first login. It stays encrypted on this computer."));
+                    m_place->set(tr("Nothing in the vault yet"),
+                                 tr("Bring what you already have, or add your first login. The browser extension can save "
+                                    "them for you as you sign in."));
+                } else if (deleted) {
+                    m_place->set(tr("Nothing in Deleted"), tr("What you delete waits here until you empty the list."));
                 } else {
-                    m_message->setText(tr("No items in this group"));
+                    m_place->set(tr("This folder is empty"), tr("Drag items here, or add one."));
                 }
                 setGeometry(m_view->viewport()->rect());
-                fitMessage();
                 show();
             }
 
-            // Keep longer messages to a readable line length, wrapped and fully shown, instead of
-            // one line across the whole list.
-            void fitMessage()
+            // The first sentence is what is so, the rest what to do about it.
+            void say(const QString& words)
             {
-                const auto margins = layout()->contentsMargins();
-                const int available = (std::max)(Metrics::s(120), width() - margins.left() - margins.right());
-                const int width = (std::min)(available, Metrics::s(440));
-                m_message->setFixedWidth(width);
-                m_message->setFixedHeight(m_message->heightForWidth(width));
+                const auto end = words.indexOf(QLatin1String(". "));
+                m_place->set(end < 0 ? words : words.left(end), end < 0 ? QString() : words.mid(end + 2));
             }
 
             DatabaseWidget* const m_database;
             EntryView* const m_view;
             QLabel* const m_searchBanner;
-            QLabel* m_icon = nullptr;
-            QLabel* m_title;
-            QLabel* m_message;
-            PageButton* m_create;
-            PageButton* m_import;
-            PageButton* m_clear;
+            EmptyPlace* m_place = nullptr;
+            QPushButton* m_import = nullptr;
+            QPushButton* m_create = nullptr;
+            QPushButton* m_add = nullptr; // to a folder
+            QPushButton* m_clear = nullptr;
             QPointer<Database> m_observed;
             QMetaObject::Connection m_databaseChanged;
             QTimer m_refresh;

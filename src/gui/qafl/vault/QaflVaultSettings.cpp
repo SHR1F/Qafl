@@ -38,10 +38,11 @@
 #include "gui/dbsettings/DatabaseSettingsWidgetDatabaseKey.h"
 #include "gui/dbsettings/DatabaseSettingsWidgetEncryption.h"
 
-#include <QCoreApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDialogButtonBox>
+#include <QEvent>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -172,9 +173,7 @@ namespace Qafl::VaultSettings
             case QEvent::Show:
                 buildPages();
                 readOpeningTime();
-                for (int i = 0; i < m_credentials.size(); ++i) {
-                    showCredential(i);
-                }
+                m_keys->refresh();
                 listConnections();
                 m_before = choices();
                 break;
