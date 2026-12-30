@@ -143,6 +143,7 @@ data class QaflMetrics(
 
     // The pins of Safety: the height of their part of the door, the bolt across it, a pin at home
     val pinsHeight: Dp = 216.dp,
+    val pinsHeightLow: Dp = 156.dp,
     val pinsBoltBottom: Dp = 60.dp,
     val pinsBolt: Dp = 46.dp,
     val pinWidth: Dp = 26.dp,

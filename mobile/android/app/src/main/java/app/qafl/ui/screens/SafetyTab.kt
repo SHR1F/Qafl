@@ -55,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -64,6 +65,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -230,6 +232,7 @@ private fun checkWords(check: SafetyCheck, count: Int): String =
     checkName(check) + ", " + if (count == 0) stringResource(R.string.pin_home) else pluralStringResource(R.plurals.items_count, count, count)
 
 /** The five pins over the bolt. Level with it, a pin is home; above it, its check found something. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Pins(state: SafetyTabState, onCheck: (SafetyCheck) -> Unit) {
     val door = Qafl.door
@@ -238,12 +241,14 @@ private fun Pins(state: SafetyTabState, onCheck: (SafetyCheck) -> Unit) {
     // The bolt slides over the pins when the last one is home, and only then: not on every visit.
     val bolt = remember { Animatable(if (state.clean && !state.nothingToCheck) 1f else 0f) }
     val shut = state.clean && !state.nothingToCheck
+    // A phone on its side is low: shorter pins leave room for what they found.
+    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < LOW_WINDOW
     LaunchedEffect(shut) {
         val to = if (shut) 1f else 0f
         if (still || !shut) bolt.snapTo(to) else bolt.animateTo(to, tween(BOLT_MS, delayMillis = LockMotion.PIN_FALL, easing = LockMotion.settle))
     }
     val lift = if (state.checking && !still) pinsAtWork() else null
-    Box(Modifier.fillMaxWidth().height(m.pinsHeight).lattice(door.text.copy(alpha = 0.05f))) {
+    Box(Modifier.fillMaxWidth().height(if (low) m.pinsHeightLow else m.pinsHeight).lattice(door.text.copy(alpha = 0.05f))) {
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -258,7 +263,7 @@ private fun Pins(state: SafetyTabState, onCheck: (SafetyCheck) -> Unit) {
         )
         Row(Modifier.fillMaxSize().padding(horizontal = m.space6)) {
             for ((i, check) in SafetyCheck.entries.withIndex()) {
-                PinColumn(check, state, homeOnBolt = { bolt.value }, lift = lift?.let { { it(i) } }, onCheck)
+                PinColumn(check, state, low, homeOnBolt = { bolt.value }, lift = lift?.let { { it(i) } }, onCheck)
             }
         }
     }
@@ -268,6 +273,7 @@ private fun Pins(state: SafetyTabState, onCheck: (SafetyCheck) -> Unit) {
 private fun RowScope.PinColumn(
     check: SafetyCheck,
     state: SafetyTabState,
+    low: Boolean,
     homeOnBolt: () -> Float,
     lift: (() -> Float)?,
     onCheck: (SafetyCheck) -> Unit,
@@ -282,7 +288,7 @@ private fun RowScope.PinColumn(
     val color = if (count > 0 && check.urgent) c.lamp else door.pin
     // Up to three problems lift a pin higher; it sinks when they are gone.
     val up by animateDpAsState(
-        if (count > 0) m.space18 + m.space14 * minOf(3, count) else 0.dp,
+        if (count == 0) 0.dp else if (low) m.space8 + m.space6 * minOf(3, count) else m.space18 + m.space14 * minOf(3, count),
         tween(if (Qafl.reducedMotion) 0 else LockMotion.PIN_FALL, easing = LockMotion.settle),
         label = "pin",
     )
@@ -306,7 +312,7 @@ private fun RowScope.PinColumn(
                 Modifier.size(m.pinWidth, m.pinHome + up).drawBehind {
                     // Under the closed bolt a pin is a small round end, in the colour of the door.
                     val shut = homeOnBolt()
-                    val raise = (lift?.invoke() ?: 0f) * m.space18.toPx()
+                    val raise = (lift?.invoke() ?: 0f) * (if (low) m.space10 else m.space18).toPx()
                     val end = m.space20.toPx()
                     val w = lerp(size.width, end, shut)
                     val h = lerp(size.height + raise, end, shut)
@@ -500,6 +506,9 @@ private fun WhereItRuns(modifier: Modifier) {
 }
 
 private const val BOLT_MS = 420
+
+/** Lower than any phone held upright. */
+private val LOW_WINDOW = 480.dp
 private const val WORK_MS = 1000
 private const val WORK_UP_MS = 240f
 
