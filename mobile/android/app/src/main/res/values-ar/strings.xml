@@ -170,7 +170,7 @@
     <string name="theme_light">فاتحة</string>
     <string name="theme_dark">داكنة</string>
     <string name="settings_accent">لون التمييز</string>
-    <string name="accent_teal">أزرق مخضر</string>
+    <string name="accent_teal">فيروزي</string>
     <string name="accent_blue">أزرق</string>
     <string name="accent_indigo">نيلي</string>
     <string name="accent_violet">بنفسجي</string>
@@ -208,7 +208,7 @@
     <string name="type_identity">هوية</string>
     <string name="type_api_key">مفتاح API</string>
     <string name="type_wifi">واي فاي</string>
-    <string name="type_bank">حساب بنكي</string>
+    <string name="type_bank">حساب مصرفي</string>
     <string name="type_passport">جواز سفر</string>
     <string name="type_server">خادم</string>
     <string name="type_licence">ترخيص برنامج</string>
@@ -230,14 +230,14 @@
     <string name="field_birth">تاريخ الميلاد</string>
     <string name="field_key_id">معرّف المفتاح</string>
     <string name="field_network">اسم الشبكة</string>
-    <string name="field_security_type">نوع الحماية</string>
+    <string name="field_security_type">نوع الأمان</string>
     <string name="field_account_holder">صاحب الحساب</string>
     <string name="field_account_number">رقم الحساب</string>
     <string name="field_iban">رقم IBAN</string>
     <string name="field_swift">رمز SWIFT/BIC</string>
     <string name="field_full_name">الاسم الكامل</string>
-    <string name="field_passport_number">رقم الجواز</string>
-    <string name="field_country">البلد</string>
+    <string name="field_passport_number">رقم جواز السفر</string>
+    <string name="field_country">الدولة</string>
     <string name="field_issue_date">تاريخ الإصدار</string>
     <string name="field_hostname">اسم المضيف</string>
     <string name="field_port">المنفذ</string>
