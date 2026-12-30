@@ -43,9 +43,9 @@ namespace Qafl::Metrics
     constexpr int ListIconTileComfortable = 34;
     constexpr int ListIconTileBalanced = 32;
     constexpr int ListIconTileCompact = 26;
-    constexpr int DetailFieldMinHeightComfortable = 52;
-    constexpr int DetailFieldMinHeightBalanced = 48;
-    constexpr int DetailFieldMinHeightCompact = 44;
+    constexpr int DetailFieldMinHeightComfortable = 62;
+    constexpr int DetailFieldMinHeightBalanced = 56;
+    constexpr int DetailFieldMinHeightCompact = 50;
     constexpr int SettingsRowMinHeightComfortable = 56;
     constexpr int SettingsRowMinHeightBalanced = 50;
     constexpr int SettingsRowMinHeightCompact = 44;
@@ -175,6 +175,12 @@ namespace Qafl::Metrics
     inline int detailFieldMinHeight()
     {
         return d(DetailFieldMinHeightComfortable, DetailFieldMinHeightBalanced, DetailFieldMinHeightCompact);
+    }
+
+    // The line at the top of a group that has a name and buttons of its own.
+    inline int groupHeadMinHeight()
+    {
+        return d(48, 46, 42);
     }
 
     inline int settingsRowMinHeight()

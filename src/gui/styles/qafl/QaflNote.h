@@ -26,6 +26,8 @@ namespace Qafl
     // else is amber or red.
     class Note : public QFrame
     {
+        Q_OBJECT
+
     public:
         enum class Kind
         {

@@ -21,6 +21,8 @@
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 
+#include "gui/styles/qafl/QaflCode.h"
+#include "gui/styles/qafl/QaflFieldRow.h"
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLayout.h"
@@ -2099,6 +2101,11 @@ namespace Qafl::Cards
         }
     } // namespace
 
+    namespace
+    {
+        constexpr int NextCodeSeconds = 10;
+    }
+
     TotpPreview::TotpPreview(EntryPreviewWidget* preview, TotpControls controls, const bool& locked)
         : QObject(preview)
         , m_preview(preview)
@@ -2106,9 +2113,9 @@ namespace Qafl::Cards
         , m_locked(locked)
         , m_parking(std::make_unique<QWidget>())
         , m_displayContainer(m_controls.display->parentWidget())
-        , m_value(new QLabel(m_controls.cardsRow ? m_controls.cardsRow : m_controls.header->parentWidget()))
-        , m_nextValue(new QLabel(m_controls.cardsRow ? m_controls.cardsRow : m_controls.header->parentWidget()))
-        , m_copy(new QToolButton(m_controls.cardsRow ? m_controls.cardsRow : m_controls.header->parentWidget()))
+        , m_value(new CodeLabel(m_controls.header->parentWidget()))
+        , m_nextValue(new QLabel(m_controls.header->parentWidget()))
+        , m_copy(new CopyWord(m_controls.header->parentWidget()))
         , m_progressMin(m_controls.progress->minimumSize())
         , m_progressMax(m_controls.progress->maximumSize())
         , m_eyeMin(m_controls.eye->minimumSize())
@@ -2118,28 +2125,26 @@ namespace Qafl::Cards
     {
         m_parking->setAttribute(Qt::WA_DontShowOnScreen);
         m_value->setObjectName(QStringLiteral("qaflTotpValue"));
-        m_value->setTextFormat(Qt::PlainText);
         m_value->setLayoutDirection(Qt::LeftToRight);
-        Type::applyMono(m_value);
         SecretDots::install(m_value, 6, true);
         m_nextValue->setObjectName(QStringLiteral("qaflTotpNext"));
         m_nextValue->setTextFormat(Qt::PlainText);
-        Type::apply(m_nextValue, Type::caption);
+        Type::apply(m_nextValue, Type::fieldLabel);
         m_copy->setObjectName(QStringLiteral("qaflCopyTotp"));
-        m_copy->setAutoRaise(true);
-        m_copy->setFocusPolicy(Qt::TabFocus);
-        m_copy->setFixedSize(Metrics::s(28), Metrics::s(28));
-        m_copy->setIconSize(Metrics::size(16, 16));
-        Type::apply(m_copy, Type::controlLabel);
 
-        if (m_controls.cardsRow && m_controls.cardsValueSlot) {
-            m_controls.cardsValueSlot->addWidget(m_value);
-            m_controls.cardsValueSlot->addWidget(m_nextValue);
-            m_controls.cardsRow->hide();
+        if (m_controls.row) {
+            m_controls.rowName->insertWidget(1, m_nextValue); // beside the name, before its stretch
+            m_controls.rowValue->addWidget(m_value);
+            m_controls.rowEnd->insertWidget(0, m_copy, 0, Qt::AlignVCenter);
+            m_controls.row->setCopyButton(m_copy);
+            m_controls.row->hide();
+            Type::apply(m_value, Type::verificationCode);
         } else {
             auto header = m_controls.header;
             header->insertWidget(header->indexOf(m_displayContainer), m_value);
             header->insertWidget(header->indexOf(m_controls.eye) + 1, m_copy);
+            m_copy->setIconOnly(true);
+            Type::applyMono(m_value);
         }
         m_value->hide();
         m_nextValue->hide();
@@ -2153,22 +2158,6 @@ namespace Qafl::Cards
                 m_controls.progress->update();
             }
         });
-        connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, [this] {
-            if (!m_active) {
-                return;
-            }
-            if (m_controls.cardsRow && m_controls.cardsActionsSlot) {
-                const int ringSide = Metrics::s(34);
-                m_controls.progress->setFixedSize(ringSide, ringSide);
-                const int btnH = Metrics::buttonHeightSmall();
-                m_controls.eye->setFixedSize(btnH, btnH);
-                m_copy->setFixedHeight(btnH);
-                const int iconSide = Metrics::iconSizeSmall();
-                m_controls.eye->setIconSize({iconSide, iconSide});
-                m_copy->setIconSize({iconSide, iconSide});
-            }
-            m_controls.progress->update();
-        });
         connect(m_controls.eye, &QToolButton::toggled, this, [this] { sync(); });
         connect(m_controls.progress, &QProgressBar::valueChanged, this, [this] {
             if (m_active && m_controls.eye->isChecked()) {
@@ -2179,25 +2168,17 @@ namespace Qafl::Cards
             // Use the same preview signal as double-clicking the revealed code.
             if (m_active && !m_locked && m_entry && m_entry->hasTotp()) {
                 emit m_preview->copyTextRequested(m_entry->totp());
-                const auto colors = current();
-                m_copy->setProperty("qaflCopiedFeedback", true);
-                m_copy->setIcon(icons()->icon(QStringLiteral("dialog-ok"), true, QColor(colors.accent)));
-                if (m_controls.cardsRow) {
-                    m_copy->setText(QCoreApplication::translate("Qafl::Cards", "Copied"));
-                }
-                QPointer<QToolButton> copyBtn(m_copy);
-                QPointer<TotpPreview> self(this);
-                QTimer::singleShot(1400, this, [copyBtn, self] {
-                    if (copyBtn && self) {
-                        copyBtn->setProperty("qaflCopiedFeedback", false);
-                        self->sync();
-                    }
-                });
+                m_copy->showCopied();
             }
         });
     }
 
     TotpPreview::~TotpPreview() = default;
+
+    bool TotpPreview::hidesCodes() const
+    {
+        return config()->get(Config::Security_HideTotpPreviewPanel).toBool();
+    }
 
     void TotpPreview::setActive(bool active)
     {
@@ -2211,29 +2192,11 @@ namespace Qafl::Cards
         eye->setAutoRaise(active || m_eyeAutoRaise);
         eye->setProperty("qaflGhostToggle", active);
         if (active) {
-            if (m_controls.cardsRow && m_controls.cardsActionsSlot) {
-                m_controls.header->removeWidget(m_displayContainer);
+            if (m_controls.row) {
                 m_controls.header->removeWidget(eye);
-                if (auto* rowLayout = qobject_cast<QBoxLayout*>(m_controls.cardsRow->layout())) {
-                    rowLayout->insertWidget(0, m_displayContainer, 0, Qt::AlignVCenter);
-                } else {
-                    m_controls.cardsActionsSlot->addWidget(m_displayContainer, 0, Qt::AlignVCenter);
-                }
-                m_controls.cardsActionsSlot->addWidget(eye, 0, Qt::AlignVCenter);
-                m_controls.cardsActionsSlot->addWidget(m_copy, 0, Qt::AlignVCenter);
-                const int btnH = Metrics::buttonHeightSmall();
-                const int iconSide = Metrics::iconSizeSmall();
-                eye->setFixedSize(btnH, btnH);
-                eye->setIconSize({iconSide, iconSide});
-                m_copy->setAutoRaise(false);
-                m_copy->setProperty("qaflQuietButton", true);
-                m_copy->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-                m_copy->setMinimumSize(0, btnH);
-                m_copy->setMaximumSize(QWIDGETSIZE_MAX, btnH);
-                m_copy->setIconSize({iconSide, iconSide});
-                Type::apply(m_value, Type::verificationCode);
-                const int ringSide = Metrics::s(34);
-                progress->setFixedSize(ringSide, ringSide);
+                m_controls.rowEnd->addWidget(eye, 0, Qt::AlignVCenter);
+                eye->setFixedSize(Metrics::size(30, 30));
+                eye->setIconSize(Metrics::size(18, 18));
             } else {
                 progress->setFixedSize(Metrics::s(16), Metrics::s(16));
             }
@@ -2243,28 +2206,15 @@ namespace Qafl::Cards
             code->setParent(m_parking.get());
             code->clear();
         } else {
-            if (m_controls.cardsRow && m_controls.cardsActionsSlot) {
-                if (auto* rowLayout = qobject_cast<QBoxLayout*>(m_controls.cardsRow->layout())) {
-                    rowLayout->removeWidget(m_displayContainer);
-                }
-                m_controls.cardsActionsSlot->removeWidget(m_displayContainer);
-                m_controls.cardsActionsSlot->removeWidget(eye);
-                m_controls.cardsActionsSlot->removeWidget(m_copy);
-                m_copy->setAutoRaise(true);
-                m_copy->setProperty("qaflQuietButton", false);
-                m_copy->setToolButtonStyle(Qt::ToolButtonIconOnly);
-                m_copy->setFixedSize(Metrics::s(28), Metrics::s(28));
-                m_copy->setText({});
-                m_copy->hide();
+            if (m_controls.row) {
+                m_controls.rowEnd->removeWidget(eye);
+                m_controls.header->insertWidget(m_controls.header->indexOf(m_displayContainer) + 1, eye);
+                m_controls.rowBar->setPeriod(0);
+                m_controls.row->hide();
                 m_nextValue->clear();
-                m_nextValue->hide();
-                m_controls.cardsRow->hide();
-                m_controls.header->insertWidget(1, m_displayContainer);
-                m_controls.header->insertWidget(2, eye);
                 eye->setMinimumSize(m_eyeMin);
                 eye->setMaximumSize(m_eyeMax);
                 eye->setIconSize(m_eyeIconSize);
-                Type::apply(m_value, Type::mono);
             }
             m_controls.display->insertWidget(0, code);
             code->show();
@@ -2274,6 +2224,7 @@ namespace Qafl::Cards
             eye->setToolTip(EntryPreviewWidget::tr("Display current TOTP value"));
             eye->setAccessibleName({});
             if (m_entry && m_entry->hasTotp() && !m_locked) {
+                eye->show();
                 QMetaObject::invokeMethod(m_preview, "updateTotpLabel", Qt::DirectConnection);
                 m_displayContainer->setVisible(eye->isChecked());
             }
@@ -2287,8 +2238,13 @@ namespace Qafl::Cards
         const bool reset = hasTotp && (m_entry != entry || !m_hadTotp);
         m_entry = entry;
         m_hadTotp = hasTotp;
+        if (reset) {
+            // The first code of an item is simply there; only the ones that follow arrive.
+            m_value->clear();
+            m_copy->reset();
+        }
         if (m_active && reset) {
-            m_controls.eye->setChecked(!config()->get(Config::Security_HideTotpPreviewPanel).toBool());
+            m_controls.eye->setChecked(!hidesCodes());
         }
         sync();
     }
@@ -2298,45 +2254,49 @@ namespace Qafl::Cards
         const auto eye = m_controls.eye;
         const bool hasTotp = m_active && !m_locked && m_entry && m_entry->hasTotp();
         const bool revealed = hasTotp && eye->isChecked();
-        if (m_controls.cardsRow) {
-            m_controls.cardsRow->setVisible(hasTotp);
-            if (m_controls.onVisibilityChanged) {
-                m_controls.onVisibilityChanged(hasTotp);
-            }
+        if (m_controls.row) {
+            const auto settings = hasTotp ? m_entry->totpSettings() : QSharedPointer<Totp::Settings>();
+            m_controls.rowBar->setPeriod(revealed && settings ? int(settings->step) : 0);
+            m_controls.rowBar->setVisible(revealed);
+            m_controls.row->setVisible(hasTotp);
         }
         m_value->setVisible(hasTotp);
         updateCode();
-        m_copy->setVisible(hasTotp);
+        if (m_controls.row) {
+            m_copy->setProperty("qaflCopyHasValue", hasTotp);
+            m_controls.row->syncCopyVisibility();
+        } else {
+            m_copy->setVisible(hasTotp);
+        }
         if (m_active) {
-            m_displayContainer->setVisible(revealed);
+            m_displayContainer->setVisible(revealed && !m_controls.row);
         }
         if (!hasTotp) {
             return;
         }
+        if (m_controls.row) {
+            // Codes are open unless the person asked for them to be hidden; an eye that is never needed is only noise.
+            eye->setVisible(hidesCodes() || !revealed);
+        }
 
         const auto colors = current();
-        const auto align = QStyle::visualAlignment(m_preview->layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter);
-        m_value->setAlignment(align);
-        m_nextValue->setAlignment(align);
+        m_value->setAlignment(Qt::AlignVCenter | Qt::AlignAbsolute
+                              | (m_preview->isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft));
+        m_nextValue->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         auto palette = m_value->palette();
         palette.setColor(QPalette::All, QPalette::WindowText, QColor(revealed ? colors.textPrimary : colors.textSecondary));
         m_value->setPalette(palette);
         auto nextPalette = m_nextValue->palette();
         nextPalette.setColor(QPalette::All, QPalette::WindowText, QColor(colors.textSecondary));
         m_nextValue->setPalette(nextPalette);
-        m_value->setTextInteractionFlags(revealed ? m_controls.code->textInteractionFlags() : Qt::NoTextInteraction);
-        m_value->setToolTip(revealed ? m_controls.code->toolTip() : QString());
+        m_value->setTextInteractionFlags(revealed && !m_controls.row ? m_controls.code->textInteractionFlags()
+                                                                     : Qt::NoTextInteraction);
+        m_value->setToolTip(revealed && !m_controls.row ? m_controls.code->toolTip() : QString());
         eye->setIcon(icons()->onOffIcon(QStringLiteral("password-show"), revealed));
         const auto eyeText = revealed ? EntryPreviewWidget::tr("Hide one-time code")
                                       : EntryPreviewWidget::tr("Show one-time code");
         eye->setToolTip(eyeText);
         eye->setAccessibleName(eyeText);
-        if (!m_copy->property("qaflCopiedFeedback").toBool()) {
-            m_copy->setIcon(icons()->icon(QStringLiteral("attributes-copy"), true, QColor(colors.textSecondary)));
-            if (m_controls.cardsRow) {
-                m_copy->setText(QCoreApplication::translate("Qafl::Cards", "Copy code"));
-            }
-        }
         const auto copyText = EntryPreviewWidget::tr("Copy one-time code");
         m_copy->setToolTip(copyText);
         m_copy->setAccessibleName(copyText);
@@ -2350,44 +2310,38 @@ namespace Qafl::Cards
                                    && m_preview->isVisibleTo(topWindow)
                                    && m_value->isVisibleTo(m_preview);
         const bool visible = m_value->isVisible() || shownInWindow;
+        m_nextValue->clear();
+        m_nextValue->hide();
         if (!m_active || !visible || m_locked || !m_entry || !m_entry->hasTotp()) {
             SecretDots::setMasked(m_value, false);
             m_value->clear();
-            m_nextValue->clear();
-            m_nextValue->hide();
             return;
         }
         if (!m_controls.eye->isChecked()) {
             m_value->setText(QStringLiteral("••• •••"));
             SecretDots::setMasked(m_value, true);
-            m_nextValue->clear();
-            m_nextValue->hide();
             return;
         }
+        const bool wasMasked = SecretDots::isMasked(m_value);
         SecretDots::setMasked(m_value, false);
         bool valid = false;
         auto code = m_entry->totp(&valid);
         if (valid) {
             code.insert(code.size() / 2, QLatin1Char(' '));
         }
-        m_value->setText(code);
+        m_value->setCode(code, valid && !wasMasked && !m_value->text().isEmpty());
 
+        // The next code matters only when this one is about to run out.
         const auto settings = m_entry->totpSettings();
-        bool nextValid = false;
-        if (valid && settings && settings->step > 0) {
-            auto nextCode = Totp::generateTotp(settings, &nextValid, Clock::currentSecondsSinceEpoch() + settings->step);
-            if (nextValid && !nextCode.isEmpty()) {
-                nextCode.insert(nextCode.size() / 2, QLatin1Char(' '));
-                m_nextValue->setText(
-                    QCoreApplication::translate("Qafl::Cards", "Next: %1").arg(isolateLtr(nextCode)));
-                m_nextValue->setVisible(m_controls.cardsRow != nullptr);
-            } else {
-                m_nextValue->clear();
-                m_nextValue->hide();
-            }
-        } else {
-            m_nextValue->clear();
-            m_nextValue->hide();
+        if (!m_controls.row || !valid || !settings || settings->step == 0
+            || settings->step - Clock::currentSecondsSinceEpoch() % settings->step > NextCodeSeconds) {
+            return;
+        }
+        auto next = Totp::generateTotp(settings, &valid, Clock::currentSecondsSinceEpoch() + settings->step);
+        if (valid && !next.isEmpty()) {
+            next.insert(next.size() / 2, QLatin1Char(' '));
+            m_nextValue->setText(QCoreApplication::translate("Qafl::Cards", "Next: %1").arg(isolateLtr(next)));
+            m_nextValue->show();
         }
     }
 
@@ -2416,32 +2370,26 @@ namespace Qafl::Cards
                 m_nextValue->hide();
             } else if (event->type() == QEvent::Show || event->type() == QEvent::ShowToParent) {
                 updateCode();
-            } else if (event->type() == QEvent::MouseButtonDblClick && m_controls.eye->isChecked()) {
+            } else if (event->type() == QEvent::MouseButtonDblClick && m_controls.eye->isChecked() && !m_controls.row) {
                 m_copy->click();
                 m_value->clearFocus();
                 return true;
             }
         } else if (event->type() == QEvent::Paint) {
+            // The list layout has no room for the bar and keeps a small ring.
             const auto bar = m_controls.progress;
             const auto colors = current();
             QPainter painter(bar);
             painter.setRenderHint(QPainter::Antialiasing);
-            const bool large = bar->width() >= 28;
-            const qreal inset = large ? 3.0 : (bar->width() >= 20 ? 3.0 : 2.0);
-            const qreal stroke = large ? 2.6 : (bar->width() >= 20 ? 2.4 : 2.0);
-            const auto circle = QRectF(bar->rect()).adjusted(inset, inset, -inset, -inset);
-            painter.setPen(QPen(QColor(colors.borderSubtle), stroke));
+            const auto circle = QRectF(bar->rect()).adjusted(2.0, 2.0, -2.0, -2.0);
+            painter.setPen(QPen(QColor(colors.borderSubtle), 2.0));
             painter.drawEllipse(circle);
             const auto span = 360.0 * bar->value() / (std::max)(1, bar->maximum());
-            const bool urgent = bar->value() <= 5;
-            painter.setPen(
-                QPen(QColor(urgent ? colors.warningIcon : colors.accent), stroke, Qt::SolidLine, Qt::RoundCap));
+            painter.setPen(QPen(QColor(bar->value() <= TimeBar::UrgentSeconds ? colors.warningIcon : colors.accent),
+                                2.0,
+                                Qt::SolidLine,
+                                Qt::RoundCap));
             painter.drawArc(circle, 90 * 16, -qRound(span * 16));
-            if (large) {
-                painter.setFont(Type::badge());
-                painter.setPen(QColor(urgent ? colors.warning : colors.textSecondary));
-                painter.drawText(bar->rect(), Qt::AlignCenter, QString::number(bar->value()));
-            }
             return true;
         }
         return false;

@@ -10,9 +10,11 @@ DatabaseWidget #groupView:disabled, DatabaseWidget #tagView:disabled {
     background-color: palette(window);
 }
 
+/* The item's values stand on the page's own ground, not on the window's. */
+EntryPreviewWidget *[blendIn="true"],
 EntryPreviewWidget *:!active[blendIn="true"],
 EntryPreviewWidget *:disabled[blendIn="true"] {
-    background-color: palette(window);
+    background-color: transparent;
 }
 
 /* ${bolt-corners}: nearly square where the button starts, round where it ends (QaflPalette.cpp). */

@@ -294,18 +294,23 @@ namespace Qafl::Type
 
     QFont fieldLabel()
     {
-        return scaledPxFont(12.0, QFont::Normal);
+        return scaledPxFont(12.5, QFont::Normal);
     }
 
     QFont fieldValue()
     {
-        return scaledPxFont(14.5, QFont::Normal);
+        return scaledPxFont(15.5, QFont::Medium);
+    }
+
+    QFont noteText()
+    {
+        return scaledPxFont(14.0, QFont::Normal);
     }
 
     QFont fieldValueMono()
     {
         auto font = mono();
-        font.setPointSizeF(qMax<qreal>(8.0, 14.5 * baseSize(QApplication::font()) / 12.0));
+        font.setPointSizeF(qMax<qreal>(8.0, 15.5 * baseSize(QApplication::font()) / 12.0));
         font.setLetterSpacing(QFont::AbsoluteSpacing, 0.5);
         return font;
     }
@@ -379,7 +384,7 @@ namespace Qafl::Type
     QFont largeTypeChar()
     {
         auto font = mono();
-        font.setPointSizeF(qMax<qreal>(14.0, 22.0 * baseSize(QApplication::font()) / 12.0));
+        font.setPointSizeF(qMax<qreal>(14.0, 28.0 * baseSize(QApplication::font()) / 12.0));
         font.setWeight(QFont::DemiBold);
         return font;
     }

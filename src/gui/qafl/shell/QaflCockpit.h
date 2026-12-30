@@ -36,35 +36,8 @@ namespace Qafl::Cockpit
     QString formatSyntaxPasswordHtml(const QString& password);
     void applySyntaxPassword(QLabel* label, const QString& password);
 
-    // Modal numbered character grid for transcribing secrets; auto-wiped and closed on lock.
+    // A secret one character at a time, numbered, for typing it somewhere else. Wiped when it closes or the vault locks.
     QDialog* showLargeType(QWidget* parent, const QString& title, const QString& secret, DatabaseWidget* db = nullptr);
-
-    // Live clipboard-wipe countdown pill ("Copied · 15s · Clear") wired to Clipboard::instance().
-    class ClipboardCountdownButton final : public QToolButton
-    {
-        Q_OBJECT
-
-    public:
-        explicit ClipboardCountdownButton(QWidget* parent = nullptr);
-
-        void setActive(bool active);
-        void clearCountdown();
-
-        QSize sizeHint() const override;
-        QSize minimumSizeHint() const override;
-
-    protected:
-        void keyPressEvent(QKeyEvent* event) override;
-        void paintEvent(QPaintEvent* event) override;
-        void changeEvent(QEvent* event) override;
-
-    private:
-        void onCountdown(int percentage, const QString& message);
-        void refreshText();
-
-        bool m_active = false;
-        int m_seconds = 0;
-    };
 
     // Inline 3-step Guided Password Rotation bar pinned inside the credential cockpit.
     class GuidedRotationBar final : public QFrame

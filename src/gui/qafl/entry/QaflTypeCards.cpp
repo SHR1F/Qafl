@@ -18,49 +18,58 @@
 #include "gui/qafl/entry/QaflTypeCards.h"
 #include "gui/qafl/entry/QaflTypeCards_p.h"
 
-#include "gui/qafl/shell/QaflCockpit.h"
-#include "gui/qafl/home/QaflNewItem.h"
-#include "gui/styles/qafl/QaflPalette.h"
-#include "gui/qafl/settings/QaflSettings.h"
-#include "gui/styles/qafl/QaflType.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
-#include "core/TimeInfo.h"
-#include "gui/Clipboard.h"
 #include "gui/DatabaseWidget.h"
-#include "gui/Icons.h"
-#include "gui/SquareSvgWidget.h"
+#include "gui/qafl/home/QaflNewItem.h"
+#include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSmallWindow.h"
 #include "qrcode/QrCode.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
-#include <QDateTime>
-#include <QDialog>
-#include <QDialogButtonBox>
-#include <QEvent>
-#include <QFrame>
-#include <QGridLayout>
-#include <QHBoxLayout>
 #include <QLabel>
-#include <QLinearGradient>
-#include <QLocale>
 #include <QPainter>
-#include <QPainterPath>
-#include <QRadialGradient>
-#include <QSignalBlocker>
-#include <QStackedWidget>
-#include <QStyle>
+#include <QPushButton>
 #include <QSvgRenderer>
-#include <QTimer>
-#include <QToolButton>
+#include <QSvgWidget>
 #include <QVBoxLayout>
-
-#include <algorithm>
-#include <array>
-#include <functional>
 
 namespace Qafl::TypeCards
 {
+    using namespace detail;
+
+    namespace
+    {
+        struct Text
+        {
+            Q_DECLARE_TR_FUNCTIONS(Qafl::TypeCards)
+        };
+
+        QString typeIdOf(const Entry* entry)
+        {
+            return entry ? QString::fromLatin1(NewItem::detectType(entry).id) : QString();
+        }
+
+        // A phone camera reads a dark code on a light plate, also in the dark theme.
+        class CodePlate final : public QWidget
+        {
+        public:
+            using QWidget::QWidget;
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(Qt::white);
+                painter.drawRoundedRect(rect(), Metrics::sf(16.0), Metrics::sf(16.0));
+            }
+        };
+    } // namespace
+
     QString formatCardNumber(const QString& raw, bool revealed)
     {
         const auto trimmed = raw.trimmed();
@@ -242,7 +251,7 @@ namespace Qafl::TypeCards
         if (!entry) {
             return {};
         }
-        const QString typeId = QString::fromLatin1(NewItem::detectType(entry).id);
+        const auto typeId = typeIdOf(entry);
         if (typeId == QLatin1String("card")) {
             return keysFromSpecs(CardFields);
         }
@@ -270,12 +279,132 @@ namespace Qafl::TypeCards
         return {};
     }
 
-    bool handlesPassword(const Entry* entry)
+    QList<ValueRow::Value> valuesOf(const Entry* entry, bool afterPassword)
+    {
+        QList<ValueRow::Value> values;
+        const auto type = typeIdOf(entry);
+        if (type.isEmpty()) {
+            return values;
+        }
+        const auto* attributes = entry->attributes();
+        const auto add = [&](const TemplateFieldSpec& spec) {
+            const auto text = resolvedAttribute(entry, spec.key);
+            if (text.isEmpty()) {
+                return;
+            }
+            ValueRow::Value value;
+            // The saved name is the key; the words on screen are the editor's.
+            value.name = QCoreApplication::translate("Qafl::Edit::Card", spec.key);
+            value.text = text;
+            value.mono = spec.look == Look::Code;
+            value.leftToRight = spec.look != Look::Words;
+            value.secret = spec.protect || (attributes && attributes->isProtected(QString::fromLatin1(spec.key)));
+            value.objectName = QStringLiteral("qaflField") + QString::fromLatin1(spec.key).remove(QLatin1Char(' '));
+            if (type == QLatin1String("card") && QLatin1String(spec.key) == QLatin1String("Card number")) {
+                // The last four digits tell cards apart and give nothing away.
+                value.display = [](const QString& number, bool revealed) { return formatCardNumber(number, revealed); };
+                value.copied = [](const QString& number) { return stripCardSpacesIfNumeric(number); };
+            }
+            values.append(value);
+        };
+        const auto addAll = [&](const auto& specs) {
+            for (const auto& spec : specs) {
+                add(spec);
+            }
+        };
+        if (afterPassword) {
+            if (type == QLatin1String("wifi")) {
+                add(WifiFields[1]);
+            } else if (type == QLatin1String("api-key") && !entry->password().isEmpty()) {
+                ValueRow::Value line;
+                line.name = Text::tr("Line for an .env file");
+                line.text = entry->resolveMultiplePlaceholders(entry->password());
+                line.mono = true;
+                line.objectName = QStringLiteral("qaflFieldEnvLine");
+                const auto title = entry->resolveMultiplePlaceholders(entry->title());
+                line.display = [title](const QString&, bool) { return buildEnvSnippet(title, {}, true); };
+                line.copied = [title](const QString& secret) { return buildEnvSnippet(title, secret); };
+                values.append(line);
+            }
+            return values;
+        }
+        if (type == QLatin1String("card")) {
+            addAll(CardFields);
+        } else if (type == QLatin1String("wifi")) {
+            add(WifiFields[0]);
+        } else if (type == QLatin1String("api-key")) {
+            addAll(ApiKeyFields);
+        } else if (type == QLatin1String("identity")) {
+            addAll(IdentityFields);
+        } else if (type == QLatin1String("bank-account")) {
+            addAll(BankAccountFields);
+        } else if (type == QLatin1String("passport")) {
+            addAll(PassportFields);
+        } else if (type == QLatin1String("server")) {
+            addAll(ServerFields);
+        } else if (type == QLatin1String("software-licence")) {
+            addAll(SoftwareLicenceFields);
+        }
+        return values;
+    }
+
+    QString kindLine(const Entry* entry)
     {
         if (!entry) {
-            return false;
+            return {};
         }
-        const QString typeId = QString::fromLatin1(NewItem::detectType(entry).id);
-        return typeId == QLatin1String("wifi") || typeId == QLatin1String("api-key");
+        const auto& type = NewItem::detectType(entry);
+        const auto name = NewItem::typeName(type);
+        if (QLatin1String(type.id) == QLatin1String("card")) {
+            // The network is printed on the card, so it is no secret.
+            const auto network = detectCardNetwork(
+                resolvedAttribute(entry, "Card number"), true, entry->resolveMultiplePlaceholders(entry->title()));
+            if (network != QLatin1String("CARD")) {
+                return name + QStringLiteral(" · ") + network;
+            }
+        }
+        return name;
+    }
+
+    bool isWifi(const Entry* entry)
+    {
+        return typeIdOf(entry) == QLatin1String("wifi");
+    }
+
+    QDialog* showWifiCode(QWidget* parent, const Entry* entry, DatabaseWidget* database)
+    {
+        if (!isWifi(entry)) {
+            return nullptr;
+        }
+        auto network = resolvedAttribute(entry, "Network name");
+        if (network.isEmpty()) {
+            network = entry->resolveMultiplePlaceholders(entry->title());
+        }
+        const auto svg = generateWifiQrSvg(buildWifiQrPayload(network,
+                                                              entry->resolveMultiplePlaceholders(entry->password()),
+                                                              resolvedAttribute(entry, "Security type")));
+        if (network.isEmpty() || svg.isEmpty()) {
+            return nullptr;
+        }
+        auto* window =
+            new SmallWindow(parent, Text::tr("Point a phone camera here"), SmallWindow::Width::Narrow);
+        window->setObjectName(QStringLiteral("qaflWifiCode"));
+        window->setAttribute(Qt::WA_DeleteOnClose);
+        auto* plate = new CodePlate(window);
+        auto* inside = new QVBoxLayout(plate);
+        inside->setContentsMargins(Metrics::margins(10, 10));
+        auto* picture = new QSvgWidget(plate);
+        picture->setObjectName(QStringLiteral("qaflWifiCodePicture"));
+        picture->setFixedSize(Metrics::size(240, 240));
+        picture->load(svg);
+        picture->renderer()->setAspectRatioMode(Qt::KeepAspectRatio);
+        inside->addWidget(picture, 0, Qt::AlignHCenter);
+        window->body()->addWidget(plate);
+        window->addText(
+            Text::tr("Joins %1. The code holds the network password.").arg(QChar(0x2068) + network + QChar(0x2069)));
+        QObject::connect(window->addButton(Text::tr("Close")), &QPushButton::clicked, window, &QDialog::reject);
+        window->closeWith(database);
+        window->open();
+        return window;
     }
 } // namespace Qafl::TypeCards

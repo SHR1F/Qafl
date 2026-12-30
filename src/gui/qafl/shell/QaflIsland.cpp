@@ -204,6 +204,11 @@ namespace Qafl::Shell
         return m_onDoor;
     }
 
+    QString Island::actionText() const
+    {
+        return isTalking() ? m_message.actionText : QString();
+    }
+
     bool Island::isTalking() const
     {
         return m_message.kind != Kind::None;
@@ -389,7 +394,8 @@ namespace Qafl::Shell
             const int width = painter.fontMetrics().horizontalAdvance(m_message.actionText);
             painter.drawText(mirrored(QRect(end - width, 0, width + 1, nameRect.height())), alignment, m_message.actionText);
             end -= width + Metrics::s(12);
-        } else if (m_message.kind == Kind::Copied && m_countdownTotal > 0) {
+        }
+        if (m_message.kind == Kind::Copied && m_countdownTotal > 0) {
             painter.setFont(countFont());
             const int width = painter.fontMetrics().horizontalAdvance(QStringLiteral("00"));
             painter.drawText(mirrored(QRect(end - width, 0, width + 1, nameRect.height())),

@@ -497,8 +497,9 @@ namespace Qafl::SafetySummary
             const auto expiry = time.expires() ? time.expiryTime() : QDateTime();
             if (expiry.isValid() && expiry <= now) {
                 result.problems.append({Tone::Bad,
-                                        Text::tr("Expired"),
-                                        Text::tr("This item expired on %1.").arg(shortDate(expiry)),
+                                        Text::tr("This item has expired"),
+                                        Text::tr("It expired on %1. Change the password, or move the date.")
+                                            .arg(shortDate(expiry)),
                                         QStringLiteral("entry-expire"),
                                         Action::RotatePassword});
             }
@@ -506,8 +507,8 @@ namespace Qafl::SafetySummary
                 const int others = otherCount ? *otherCount : otherUsers(entry, password);
                 if (others > 0) {
                     result.problems.append({Tone::Bad,
-                                            Watchtower::reuseText(others + 1),
-                                            Text::tr("Use a different password for each item."),
+                                            Text::tr("This password is used in %n items", nullptr, others + 1),
+                                            Text::tr("If one of them leaks, the others are open too."),
                                             QStringLiteral("entry-clone"),
                                             Action::RotatePassword});
                 }
@@ -517,24 +518,25 @@ namespace Qafl::SafetySummary
                 const bool isFair = result.strength.tone == Tone::Attention;
                 result.problems.append({isFair ? Tone::Attention : Tone::Bad,
                                         strength == Watchtower::Strength::VeryWeak
-                                            ? Text::tr("Very weak password")
-                                            : (isFair ? Text::tr("Fair password") : Text::tr("Weak password")),
-                                        Text::tr("Replace this password with a stronger one."),
+                                            ? Text::tr("This password is very easy to guess")
+                                            : (isFair ? Text::tr("This password could be stronger")
+                                                      : Text::tr("This password is easy to guess")),
+                                        Text::tr("A longer one is safer."),
                                         QStringLiteral("shield-alert"),
                                         Action::RotatePassword});
             }
             if (expiry.isValid() && expiry > now && expiry <= now.addDays(Watchtower::ExpiringWithinDays)) {
                 result.problems.append({Tone::Attention,
-                                        Text::tr("Expires soon"),
-                                        Text::tr("This item expires on %1.").arg(shortDate(expiry)),
+                                        Text::tr("This item expires soon"),
+                                        Text::tr("It expires on %1.").arg(shortDate(expiry)),
                                         QStringLiteral("entry-expire"),
                                         Action::None});
             }
             if (entry->attributes() && !entry->attributes()->isProtected(EntryAttributes::NotesKey)
                 && detectNoteSecret(entry->notes(), false).found) {
                 result.problems.append({Tone::Bad,
-                                        Text::tr("Secret found in plaintext notes"),
-                                        Text::tr("Move this secret into a protected custom field."),
+                                        Text::tr("There is a secret in the notes"),
+                                        Text::tr("In a field of its own it stays hidden until you ask for it."),
                                         QStringLiteral("password-show-off"),
                                         Action::MoveNoteSecret});
             }
@@ -565,154 +567,31 @@ namespace Qafl::SafetySummary
 
     namespace
     {
-        void setProblemIcon(QLabel* label, const Problem& problem, QRgb color)
-        {
-            const auto key = QStringLiteral("qaflDetails:%1:%2:%3:%4")
-                                 .arg(problem.icon, QColor(color).name())
-                                 .arg(label->width())
-                                 .arg(label->devicePixelRatioF());
-            QPixmap pixmap;
-            if (!QPixmapCache::find(key, &pixmap)) {
-                pixmap = icons()->icon(problem.icon, true, QColor(color)).pixmap(label->size(), label->devicePixelRatioF());
-                QPixmapCache::insert(key, pixmap);
-            }
-            if (label->pixmap().cacheKey() != pixmap.cacheKey()) {
-                label->setPixmap(pixmap);
-            }
-        }
         QString actionLabel(Action action)
         {
             switch (action) {
-            case Action::RotatePassword: return Text::tr("Change password");
+            case Action::RotatePassword: return Text::tr("Change it");
             case Action::SetupTotp: return Text::tr("Add one-time code");
-            case Action::MoveNoteSecret: return Text::tr("Move to protected field");
+            case Action::MoveNoteSecret: return Text::tr("Move it");
             case Action::None: return {};
             }
             return {};
         }
     } // namespace
 
-
-    class Dot : public QWidget
-    {
-    public:
-        explicit Dot(QWidget* parent)
-            : QWidget(parent)
-        {
-            setFixedSize(Metrics::s(DotCell), Metrics::s(DotCell));
-            setAttribute(Qt::WA_TransparentForMouseEvents);
-        }
-
-        void setColor(const QColor& color)
-        {
-            m_color = color;
-            update();
-        }
-
-        // Spec 1.6: strength reads as a small ring that fills with the strength (a quarter for
-        // weak, half for fair, full for strong), drawn from 12 o'clock.
-        void setFraction(qreal fraction)
-        {
-            m_fraction = qBound<qreal>(0.0, fraction, 1.0);
-            update();
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override
-        {
-            QPainter painter(this);
-            painter.setRenderHint(QPainter::Antialiasing);
-            const qreal stroke = Metrics::sf(RingStroke);
-            const qreal side = Metrics::sf(RingSize);
-            const QRectF ring = QRectF((width() - side) / 2.0, (height() - side) / 2.0, side, side)
-                                    .adjusted(stroke / 2, stroke / 2, -stroke / 2, -stroke / 2);
-            painter.setBrush(Qt::NoBrush);
-            painter.setPen(QPen(QColor(current().borderSubtle), stroke));
-            painter.drawEllipse(ring);
-            painter.setPen(QPen(m_color, stroke, Qt::SolidLine, Qt::FlatCap));
-            if (m_fraction >= 1.0) {
-                painter.drawEllipse(ring);
-            } else {
-                painter.drawArc(ring, 90 * 16, -qRound(m_fraction * 360.0 * 16.0));
-            }
-        }
-
-    private:
-        QColor m_color;
-        qreal m_fraction = 1.0;
-    };
-
-
-    class Section::Badge final : public QWidget
-    {
-    public:
-        explicit Badge(QWidget* parent)
-            : QWidget(parent)
-            , m_dot(new Dot(this))
-            , m_label(new QLabel(this))
-        {
-            setObjectName(QStringLiteral("qaflStrengthIndicator"));
-            auto* layout = new QHBoxLayout(this);
-            layout->setContentsMargins(0, 0, 0, 0);
-            layout->setSpacing(Metrics::s(6));
-            m_dot->setObjectName(QStringLiteral("qaflStrengthDot"));
-            m_label->setObjectName(QStringLiteral("qaflStrengthBadge"));
-            m_label->setTextFormat(Qt::PlainText);
-            m_label->setAlignment(Qt::AlignVCenter | Qt::AlignLeading);
-            Type::apply(m_label, Type::caption);
-            layout->addWidget(m_dot, 0, Qt::AlignVCenter);
-            layout->addWidget(m_label);
-            hide();
-        }
-
-        void showStrength(const Row& strength, const Tokens& colors)
-        {
-            const bool visible = !strength.text.isEmpty();
-            m_label->setText(strength.text);
-            setTextColor(m_label, colors.textSecondary);
-            m_dot->setColor(dotColor(strength.tone, colors));
-            m_dot->setFraction(strength.tone == Tone::Bad         ? 0.25
-                               : strength.tone == Tone::Attention ? 0.5
-                               : strength.tone == Tone::Good      ? 1.0
-                                                                  : 0.75);
-            setVisible(visible);
-        }
-
-    private:
-        Dot* const m_dot;
-        QLabel* const m_label;
-    };
-
-
-    Section::Section(QWidget* parent, QHBoxLayout* passwordRow)
-        : QWidget(parent)
-        , m_passwordRow(passwordRow)
-        , m_badge(new Badge(parent))
-        , m_icon(new QLabel(this))
-        , m_text(new QLabel(this))
-        , m_actionButton(new QPushButton(this))
+    Section::Section(QWidget* parent)
+        : Note(parent)
+        , m_strength(new QLabel(parent))
     {
         setObjectName(QStringLiteral("qaflSafetySummary"));
-        setMinimumHeight(Metrics::detailFieldMinHeight());
-        auto* layout = new QHBoxLayout(this);
-        layout->setContentsMargins(Metrics::margins(Metrics::Space4, Metrics::Space3));
-        layout->setSpacing(Metrics::s(Metrics::Space2));
-        m_icon->setObjectName(QStringLiteral("qaflSafetyIcon"));
-        m_icon->setFixedSize(Metrics::s(16), Metrics::s(16));
-        layout->addWidget(m_icon, 0, Qt::AlignVCenter);
-        m_text->setObjectName(QStringLiteral("qaflSafetyText"));
-        m_text->setTextFormat(Qt::PlainText);
-        m_text->setWordWrap(true);
-        m_text->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(m_text, Type::caption);
-        layout->addWidget(m_text, 1);
-        m_actionButton->setObjectName(QStringLiteral("qaflSafetyAction"));
-        m_actionButton->setProperty("qaflLinkButton", true);
-        m_actionButton->setAutoDefault(false);
-        m_actionButton->setFocusPolicy(Qt::TabFocus);
-        m_actionButton->setCursor(Qt::PointingHandCursor);
-        Type::apply(m_actionButton, Type::captionStrong);
-        connect(m_actionButton, &QPushButton::clicked, this, [this] {
+        m_strength->setObjectName(QStringLiteral("qaflStrengthBadge"));
+        m_strength->setTextFormat(Qt::PlainText);
+        Type::apply(m_strength, Type::captionStrong);
+        m_strength->hide();
+        setMainButtonFilled(false);
+        mainButton()->setObjectName(QStringLiteral("qaflSafetyAction"));
+        mainButton()->setFocusPolicy(Qt::TabFocus); // a click keeps the item list's keyboard
+        connect(mainButton(), &QPushButton::clicked, this, [this] {
             if (m_action == Action::RotatePassword) {
                 emit rotatePasswordRequested();
             } else if (m_action == Action::SetupTotp) {
@@ -721,20 +600,13 @@ namespace Qafl::SafetySummary
                 emit moveNoteSecretRequested();
             }
         });
-        m_actionButton->hide();
-        layout->addWidget(m_actionButton, 0, Qt::AlignVCenter);
-        connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this,
-                [this] { setMinimumHeight(Metrics::detailFieldMinHeight()); });
-        connect(&Settings::changes(), &Settings::Changes::densityChanged, this,
-                [this] { setMinimumHeight(Metrics::detailFieldMinHeight()); });
-        applyColors();
-        installThemeRefresh(this, [this] { applyColors(); });
+        installThemeRefresh(this, [this] { refresh(); });
         hide();
     }
 
-    QWidget* Section::attention() const
+    void Section::setStrengthSlot(QHBoxLayout* slot)
     {
-        return const_cast<Section*>(this);
+        m_strengthSlot = slot;
     }
 
     void Section::setAvailable(bool available)
@@ -743,11 +615,11 @@ namespace Qafl::SafetySummary
             return;
         }
         m_available = available;
-        if (available) {
-            m_passwordRow->insertWidget(0, m_badge, 0, Qt::AlignVCenter);
-        } else {
-            m_passwordRow->removeWidget(m_badge);
-            m_badge->hide();
+        if (available && m_strengthSlot) {
+            // After the field's name, before the empty rest of the line.
+            m_strengthSlot->insertWidget(m_strengthSlot->count() - 1, m_strength, 0, Qt::AlignVCenter);
+        } else if (m_strengthSlot) {
+            m_strengthSlot->removeWidget(m_strength);
         }
         rebuild();
     }
@@ -765,11 +637,9 @@ namespace Qafl::SafetySummary
 
     void Section::changeEvent(QEvent* event)
     {
-        QWidget::changeEvent(event);
+        Note::changeEvent(event);
         if (event->type() == QEvent::LanguageChange) {
             rebuild();
-        } else if (event->type() == QEvent::StyleChange || event->type() == QEvent::PaletteChange) {
-            applyColors();
         }
     }
 
@@ -802,38 +672,25 @@ namespace Qafl::SafetySummary
         } else {
             m_summary = entry ? summarize(entry) : Summary();
         }
-        applyColors();
-        setVisible(m_available && entry && !m_summary.problems.isEmpty());
+        refresh();
     }
 
-    void Section::applyColors()
+    void Section::refresh()
     {
         const auto colors = current();
-        m_badge->showStrength(m_summary.strength, colors);
+        m_strength->setText(m_summary.strength.text);
+        setTextColor(m_strength, m_summary.strength.tone == Tone::Good ? colors.accentSubtleText : colors.warning);
+        m_strength->setVisible(m_available && !m_summary.strength.text.isEmpty());
         if (m_summary.problems.isEmpty()) {
             m_action = Action::None;
-            m_text->clear();
-            m_actionButton->hide();
+            hide();
             return;
         }
+        // One thing at a time, and always amber: it is the person's to look at, nothing is lost yet.
         const auto& problem = m_summary.problems.first();
-        const QColor severity = dotColor(problem.tone, colors);
-        setProblemIcon(m_icon, problem, severity.rgba());
-        m_text->setText(problem.explanation);
-        setTextColor(m_text, colors.textPrimary);
-        setAccessibleName(problem.title);
-        setAccessibleDescription(problem.explanation);
         m_action = problem.action;
-        const QString label = actionLabel(problem.action);
-        if (!label.isEmpty()) {
-            m_actionButton->setText(label);
-            m_actionButton->setAccessibleName(label);
-            m_actionButton->show();
-        } else {
-            m_actionButton->hide();
-        }
-        if (m_available && m_entry && !m_summary.problems.isEmpty()) {
-            setVisible(true);
-        }
+        set(Kind::Warning, problem.icon, problem.title, problem.explanation);
+        setMainButton(actionLabel(problem.action));
+        setVisible(m_available && m_entry);
     }
 } // namespace Qafl::SafetySummary

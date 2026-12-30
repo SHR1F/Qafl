@@ -798,14 +798,12 @@ namespace Qafl::Layout
                             };
                             walkLayout(walkLayout, widget->layout());
                         };
-                        // The header actions keep their established order (Favorite, then Fill and the
-                        // other actions); every other visible control follows in layout order.
-                        for (const char* name : {"qaflClipboardCountdown",
-                                                 "qaflFavoriteButton",
-                                                 "qaflFillButton",
+                        // The buttons at the name come first, in reading order; the rest follows in layout order.
+                        for (const char* name : {"qaflRestoreButton",
                                                  "qaflOpenSiteButton",
+                                                 "qaflFillButton",
                                                  "qaflEditButton",
-                                                 "qaflRestoreButton",
+                                                 "qaflFavoriteButton",
                                                  "qaflItemMoreButton"}) {
                             auto* w = preview->findChild<QWidget*>(QLatin1String(name));
                             if (w && !w->isHidden() && (w->focusPolicy() & Qt::TabFocus) != 0 && !sequence.contains(w)) {

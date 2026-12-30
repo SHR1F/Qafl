@@ -41,6 +41,14 @@ class QToolButton;
 class QVariant;
 class QWidget;
 
+namespace Qafl
+{
+    class CodeLabel;
+    class CopyWord;
+    class FieldRow;
+    class TimeBar;
+} // namespace Qafl
+
 namespace Qafl::NewItem
 {
     struct TypeInfo;
@@ -55,10 +63,12 @@ namespace Qafl::Cards
         QLabel* code;
         QProgressBar* progress;
         QToolButton* eye;
-        QWidget* cardsRow = nullptr;
-        QBoxLayout* cardsValueSlot = nullptr;
-        QBoxLayout* cardsActionsSlot = nullptr;
-        std::function<void(bool)> onVisibilityChanged = {};
+        // The item page's own row. The code goes under the row's name, the next one beside it.
+        FieldRow* row = nullptr;
+        QBoxLayout* rowName = nullptr;
+        QBoxLayout* rowValue = nullptr;
+        QBoxLayout* rowEnd = nullptr;
+        TimeBar* rowBar = nullptr;
     };
 
     class TotpPreview final : public QObject
@@ -75,15 +85,16 @@ namespace Qafl::Cards
     private:
         void sync();
         void updateCode();
+        bool hidesCodes() const;
 
         EntryPreviewWidget* const m_preview;
         const TotpControls m_controls;
         const bool& m_locked;
         const std::unique_ptr<QWidget> m_parking;
         QWidget* const m_displayContainer;
-        QLabel* const m_value;
+        CodeLabel* const m_value;
         QLabel* const m_nextValue;
-        QToolButton* const m_copy;
+        CopyWord* const m_copy;
         QPointer<const Entry> m_entry;
         QSize m_progressMin;
         QSize m_progressMax;

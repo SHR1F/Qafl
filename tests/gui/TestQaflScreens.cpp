@@ -43,7 +43,9 @@
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
+#include "gui/EntryPreviewWidget.h"
 #include "gui/MainWindow.h"
+#include "gui/entry/EntryView.h"
 #include "gui/qafl/quick/QaflQuickAccess.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "keys/CompositeKey.h"
@@ -60,7 +62,9 @@
 #include <QMenu>
 #include <QRandomGenerator>
 #include <QScreen>
+#include <QPainter>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QScrollArea>
@@ -291,6 +295,9 @@ namespace
                 entry->attributes()->set(QStringLiteral("PIN"), QStringLiteral("2046"), true);
             } else if (type == u"wifi") {
                 entry->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("wifi"));
+                entry->attributes()->set(QStringLiteral("Network name"), user);
+                entry->attributes()->set(QStringLiteral("Security type"), QStringLiteral("WPA2"));
+                entry->setUsername({});
                 entry->setPassword(QStringLiteral("blue-lantern-42-river"));
             } else if (type == u"note") {
                 entry->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("secure-note"));
@@ -301,11 +308,20 @@ namespace
                 entry->attributes()->set(QStringLiteral("First name"), QStringLiteral("Sara"));
                 entry->attributes()->set(QStringLiteral("Last name"), QStringLiteral("Khalid"));
                 entry->attributes()->set(QStringLiteral("Email"), user);
+                entry->attributes()->set(QStringLiteral("Phone"), QStringLiteral("0100 555 0142"));
+                entry->attributes()->set(QStringLiteral("Address"),
+                                         arabic ? QStringLiteral("12 شارع اللوتس، شقة 7، القاهرة")
+                                                : QStringLiteral("12 Lotus Street, Flat 7, Cairo"));
+                entry->setUsername({});
             } else {
                 QString password;
                 static const char alphabet[] = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-!#%";
                 for (int i = 0; i < 19; ++i) {
                     password.append(QChar::fromLatin1(alphabet[rng.bounded(int(sizeof(alphabet) - 1))]));
+                }
+                if (type == u"key") {
+                    entry->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("api-key"));
+                    entry->attributes()->set(QStringLiteral("Key ID"), QStringLiteral("KST-77120"));
                 }
                 entry->setPassword(flags.contains(u'r')   ? QStringLiteral("Orchard-Lamp-7719")
                                    : flags.contains(u'w') ? QStringLiteral("travel2019")
@@ -345,6 +361,24 @@ namespace
             ++index;
         }
         return db;
+    }
+
+    // One item with something in every place an item can have.
+    void fillEverything(Entry* entry, bool arabic)
+    {
+        entry->setUrl(QStringLiteral("http://lumen.example/login"));
+        entry->setNotes(arabic ? QStringLiteral("أول مدرسة: الأورمان.\nأول حيوان أليف: مشمش.\nرقم الفرع 0217.")
+                               : QStringLiteral("First school: Orman.\nFirst pet: Mishmish.\nThe branch number is 0217."));
+        entry->setTags(arabic ? QStringLiteral("مشترك,سنوي") : QStringLiteral("shared,yearly"));
+        auto* attributes = entry->attributes();
+        attributes->set(arabic ? QStringLiteral("رقم العميل") : QStringLiteral("Customer number"), QStringLiteral("88 2041 7"));
+        attributes->set(arabic ? QStringLiteral("كلمة الهاتف") : QStringLiteral("Phone password"),
+                        QStringLiteral("mango-river-19"),
+                        true);
+        attributes->set(EntryAttributes::AdditionalUrlAttribute, QStringLiteral("https://app.lumen.example"));
+        attributes->set(QStringLiteral("Recovery Codes"), QStringLiteral("[x] 4821-7730\n[ ] 1190-5562\n[ ] 7043-2218"), true);
+        entry->attachments()->set(QStringLiteral("contract.pdf"), QByteArray(214000, 'q'));
+        entry->attachments()->set(QStringLiteral("recovery-codes.txt"), QByteArrayLiteral("made up"));
     }
 
     bool writeVault(const QSharedPointer<Database>& db, const QString& path)
@@ -453,6 +487,88 @@ private slots:
     void emptyVault()
     {
         vaultScreens(QStringLiteral("empty"));
+    }
+
+    // One picture of every kind of item, and of what its page can open.
+    void itemPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("items.kdbx"));
+        {
+            auto db = makeSampleVault(arabic);
+            for (auto* entry : db->rootGroup()->entriesRecursive()) {
+                if (entry->url() == QStringLiteral("https://lumen.example") && entry->hasTotp()) {
+                    fillEverything(entry, arabic);
+                }
+            }
+            QVERIFY(writeVault(db, path));
+        }
+        if (qEnvironmentVariable("QAFL_SCREENS_LIST") == QStringLiteral("columns")) {
+            Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Columns);
+        }
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(800);
+        auto* database = window->findChild<DatabaseWidget*>();
+        auto* view = window->findChild<EntryView*>();
+        auto* preview = window->findChild<EntryPreviewWidget*>();
+        QVERIFY(database && view && preview);
+        const auto find = [&](const QString& english, const QString& inArabic) -> Entry* {
+            for (auto* entry : database->database()->rootGroup()->entriesRecursive()) {
+                if (entry->title() == (arabic ? inArabic : english)) {
+                    return entry;
+                }
+            }
+            return nullptr;
+        };
+        const auto press = [&](const QString& name) {
+            auto* button = preview->findChild<QAbstractButton*>(name);
+            if (button) {
+                button->click();
+                settle(120);
+            }
+            return button != nullptr;
+        };
+        struct Page
+        {
+            const char *name, *en, *ar;
+        };
+        static const Page pages[] = {{"login", "Noor Mail", "بريد النور"},
+                                     {"everything", "Lumen Bank", "بنك لومن"},
+                                     {"weak", "Tide Airlines", "طيران المد"},
+                                     {"passkey", "Felucca Design", "فلوكة للتصميم"},
+                                     {"card", "Lumen debit card", "بطاقة بنك لومن"},
+                                     {"wifi", "Home Wi-Fi", "واي فاي البيت"},
+                                     {"api-key", "Kestrel API key", "مفتاح كيستريل البرمجي"},
+                                     {"identity", "Sara Khalid", "سارة خالد"},
+                                     {"note", "Aswan trip notes", "ملاحظات رحلة أسوان"}};
+        for (const auto& page : pages) {
+            view->setCurrentEntry(find(QString::fromUtf8(page.en), QString::fromUtf8(page.ar)));
+            settle(300);
+            shot(window.get(), QStringLiteral("item-") + QLatin1String(page.name));
+            if (QLatin1String(page.name) == QLatin1String("login")) {
+                press(QStringLiteral("togglePasswordButton"));
+                press(QStringLiteral("qaflCopyPassword"));
+                shot(window.get(), QStringLiteral("item-login-copied"));
+                if (auto* action = preview->findChild<QAction*>(QStringLiteral("qaflMoreLargeType"))) {
+                    action->trigger();
+                    settle(200);
+                    shotOver(window.get(), QStringLiteral("item-large-type"));
+                }
+            } else if (QLatin1String(page.name) == QLatin1String("wifi")) {
+                press(QStringLiteral("qaflWifiRow"));
+                shotOver(window.get(), QStringLiteral("item-wifi-code"));
+            }
+        }
+        view->setCurrentEntry(find(QStringLiteral("Lumen Bank"), QStringLiteral("بنك لومن")));
+        settle(200);
+        if (auto* scroll = preview->findChild<QScrollArea*>(QStringLiteral("entryGeneralWidgetScroll"))) {
+            scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+        }
+        shot(window.get(), QStringLiteral("item-everything-end"));
+        window->resize(820, windowSize().height());
+        settle(300);
+        shot(window.get(), QStringLiteral("item-narrow"));
     }
 
     void settingsPages()
@@ -583,6 +699,23 @@ private:
         shot(window.get(), vault + QStringLiteral("-columns"));
         Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
         settle(200);
+    }
+
+    // The window with the small window that is open over it, and closes that one.
+    void shotOver(QWidget* window, const QString& name)
+    {
+        auto* over = QApplication::activeModalWidget();
+        if (!over) {
+            qWarning("no small window is open for %s", qPrintable(name));
+            return;
+        }
+        auto picture = window->grab();
+        QPainter painter(&picture);
+        painter.drawPixmap(over->mapToGlobal(QPoint()) - window->mapToGlobal(QPoint()), over->grab());
+        painter.end();
+        picture.save(QDir(outDir()).filePath(prefix() + name + QStringLiteral(".png")));
+        over->close();
+        settle(100);
     }
 
     void shot(QWidget* widget, const QString& name)

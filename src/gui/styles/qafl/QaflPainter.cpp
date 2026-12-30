@@ -456,7 +456,9 @@ namespace Qafl::Painter
             const bool focus = enabled && shouldDrawFocusRing(option);
 
             // Rest, hover and pressed fills.
-            QColor rest = c(t.bgControl), hovered = c(t.bgControlHover);
+            // On a tinted note the quiet fill would look dirty; the card's own ground stands clear of it.
+            const bool onTint = widget && widget->property("qaflOnTint").toBool();
+            QColor rest = c(onTint ? t.bgSurface : t.bgControl), hovered = c(onTint ? t.bgControl : t.bgControlHover);
             QColor pressed = c(isHighContrast() ? t.bgControlHover : t.borderSubtle);
             // Filled shapes, no outlines: only high contrast and a pressed-in toggle draw a border.
             QColor border = isHighContrast() ? c(t.borderSubtle) : QColor(Qt::transparent);
@@ -1121,6 +1123,9 @@ namespace Qafl::Painter
         {
             for (auto w = widget ? widget->parentWidget() : nullptr; w; w = w->parentWidget()) {
                 if (auto area = qobject_cast<const QAbstractScrollArea*>(w)) {
+                    if (area->property("qaflOnSurface").toBool()) {
+                        return c(current().bgSurface);
+                    }
                     auto viewport = area->viewport();
                     if (viewport && viewport->autoFillBackground()) {
                         return viewport->palette().color(viewport->backgroundRole());

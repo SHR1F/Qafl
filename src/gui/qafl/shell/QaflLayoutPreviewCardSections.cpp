@@ -18,1116 +18,564 @@
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/qafl/shell/QaflLayout_p.h"
 
-#include "config-keepassx.h"
-#include "gui/styles/qafl/QaflCards.h"
-#include "gui/qafl/shell/QaflCockpit.h"
-#include "gui/qafl/entry/QaflEdit.h"
-#ifdef KPXC_FEATURE_BROWSER
-#include "gui/qafl/entry/QaflEnrollTotp.h"
-#endif
-#include "gui/qafl/home/QaflHome.h"
-#include "gui/styles/qafl/QaflIcons.h"
-#include "gui/qafl/shell/QaflLanguage.h"
-#include "gui/styles/qafl/QaflMetrics.h"
-#include "gui/styles/qafl/QaflMotion.h"
-#include "gui/qafl/home/QaflNewItem.h"
-#include "gui/styles/qafl/QaflPainter.h"
-#include "gui/styles/qafl/QaflPalette.h"
-#include "gui/qafl/entry/QaflQrScanner.h"
-#include "gui/qafl/safety/QaflSafetySummary.h"
-#include "gui/qafl/settings/QaflSettings.h"
-#include "gui/qafl/shell/QaflShell.h"
-#include "gui/qafl/entry/QaflSiteLogos.h"
-#include "gui/styles/qafl/QaflType.h"
-#include "gui/qafl/entry/QaflTypeCards.h"
-#include "gui/qafl/safety/QaflWatchtower.h"
-#include "core/Database.h"
-#include "core/Entry.h"
-#include "core/EntryAttributes.h"
-#include "core/EntrySearcher.h"
-#include "core/Group.h"
-#include "core/Metadata.h"
-#include "core/Totp.h"
-#include "gui/Clipboard.h"
-#include "gui/DatabaseWidget.h"
-#include "gui/EntryPreviewWidget.h"
-#include "gui/Icons.h"
-#include "gui/entry/EntryView.h"
-#include "gui/group/GroupModel.h"
-#include "gui/group/GroupView.h"
-#include "gui/tag/TagModel.h"
-#include "gui/tag/TagView.h"
-#include "ui_EntryPreviewWidget.h"
-
-#include <QAbstractItemModel>
-#include <QAbstractItemView>
-#include <QAction>
-#include <QApplication>
-#include <QCheckBox>
-#include <QDateTime>
-#include <QDialog>
-#include <QDialogButtonBox>
-#include <QEasingCurve>
-#include <QElapsedTimer>
-#include <QEvent>
-#include <QFile>
-#include <QFileDialog>
-#include <QFileInfo>
-#include <QFrame>
-#include <QGridLayout>
-#include <QHash>
-#include <QHeaderView>
-#include <QIconEngine>
-#include <QKeyEvent>
-#include <QLineEdit>
-#include <QListView>
-#include <QLocale>
-#include <QMenu>
-#include <QMouseEvent>
-#include <QMimeData>
-#include <QPainter>
-#include <QPushButton>
-#include <QRegularExpressionValidator>
-#include <QScreen>
-#include <QScopedValueRollback>
-#include <QSet>
-#include <QTimer>
-#include <QScrollArea>
-#include <QScrollBar>
-#include <QStyleOption>
-#include <QStyledItemDelegate>
-#include <QStackedWidget>
-#include <QTabBar>
-#include <QTabWidget>
+#include <QAbstractTextDocumentLayout>
+#include <QDesktopServices>
+#include <QSaveFile>
+#include <QTableView>
 #include <QTextBlock>
-#include <QTextBlockFormat>
 #include <QTextLayout>
-#include <QTextCursor>
-#include <QTextEdit>
-#include <QSplitter>
-#include <QToolButton>
-#include <QTreeView>
-
-#include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <array>
-#include <functional>
-#include <iterator>
-#include <memory>
-#include <vector>
-#include <utility>
 
 namespace Qafl::Layout
 {
     namespace detail
     {
-        void PreviewCard::updateFieldsCardVisibility()
+        namespace
         {
-            if (!m_fieldsCard || !m_fieldsLayout) {
-                return;
+            QString timeAgo(const QDateTime& modified)
+            {
+            const auto now = QDateTime::currentDateTime();
+            const auto start = modified.date();
+            const auto end = now.date();
+            int months = (end.year() - start.year()) * 12 + end.month() - start.month();
+            if (months > 0 && modified.addMonths(months) > now) {
+                --months;
             }
-            m_usernameRow->setVisible(m_showUsernameRow);
-            m_passwordRow->setVisible(m_showPasswordRow);
-            if (m_noPasswordRow) {
-                m_noPasswordRow->setVisible(m_showNoPasswordRow && !m_showPasswordRow);
-            }
-            m_websiteBlock->setVisible(m_showWebsiteRow);
-            if (m_totpRow) {
-                m_totpRow->setVisible(m_totpVisible);
-            }
-            if (m_noTotpRow) {
-                m_noTotpRow->setVisible(m_showNoTotpRow && !m_totpVisible);
-            }
-            m_passkeyRow->setVisible(m_passkeyVisible);
-            // The safety line explains the rows above it, so it never keeps the card open on its own
-            // (a Wi-Fi or API key card shows its secret, and its safety note, in the type card instead).
-            bool anyVisible = m_showUsernameRow || m_showPasswordRow || m_showNoPasswordRow || m_showWebsiteRow
-                              || m_totpVisible || m_passkeyVisible || (m_noTotpRow && !m_noTotpRow->isHidden())
-                              || !m_customRows.isEmpty() || !m_extraUrlRows.isEmpty();
-            m_fieldsCard->setVisible(anyVisible);
-            // Dividers follow each row's own shown/hidden state (isHidden), not isVisible(): the
-            // item pane is often refreshed while it is hidden, and then every row reads as invisible.
-            bool havePreviousRow = false;
-            QList<HairlineDivider*> pending;
-            for (int i = 0; i < m_fieldsLayout->count(); ++i) {
-                auto* widget = m_fieldsLayout->itemAt(i)->widget();
-                if (!widget) {
-                    continue;
-                }
-                if (auto* divider = dynamic_cast<HairlineDivider*>(widget)) {
-                    pending.append(divider);
-                    continue;
-                }
-                if (widget->isHidden()) {
-                    // A hidden row keeps the dividers around it pending for the next shown row.
-                    continue;
-                }
-                // Exactly one hairline between two shown rows: the one nearest the lower row.
-                for (qsizetype d = 0; d < pending.size(); ++d) {
-                    pending[d]->setVisible(havePreviousRow && d == pending.size() - 1);
-                }
-                pending.clear();
-                havePreviousRow = true;
-            }
-            for (auto* divider : pending) {
-                divider->setVisible(false);
-            }
-            if (m_verificationBlock) {
-                m_verificationBlock->hide();
-            }
-        }
-
-        void PreviewCard::refreshWebsiteLink(const Entry* entry)
-        {
-            if (!m_websiteLink) {
-                return;
-            }
-            if (m_useHttpsBtn) {
-                auto* database = databaseWidget(m_preview);
-                m_useHttpsBtn->setVisible(m_active && entry && !entry->isRecycled() && database
-                                          && canEditEntries(database) && Watchtower::usesPlainHttp(entry->url()));
-            }
-            const QString full = (m_active && entry) ? entry->displayUrl().trimmed() : QString();
-            if (full.isEmpty()) {
-                m_websiteLink->setRawText({});
-                m_websiteLink->setToolTip({});
-                m_websiteLink->hide();
-                m_ui->entryUrlLabel->setVisible(!m_active);
-                syncWebsiteCopyVisibility();
-                return;
-            }
-            // The domain when the address has one; otherwise (a file path, cmd://, a bare word) the text as stored.
-            QString shown = subtitleDomain(entry);
-            if (shown.isEmpty()) {
-                shown = full;
-            }
-            m_websiteLink->setRawText(isolateLtr(shown));
-            m_websiteLink->setToolTip(full);
-            m_websiteLink->setAccessibleName(EntryPreviewWidget::tr("Open %1").arg(shown));
-            m_websiteLink->setAccessibleDescription(full);
-            m_ui->entryUrlLabel->hide();
-            m_websiteLink->show();
-            syncWebsiteCopyVisibility();
-        }
-
-        void PreviewCard::syncWebsiteCopyVisibility()
-        {
-            if (!m_copyUrl) {
-                return;
-            }
-            const bool shown = (m_websiteLink && m_websiteLink->isVisible()) || m_ui->entryUrlLabel->isVisible();
-            m_copyUrl->setProperty("qaflValueVisible", shown);
-            if (auto* hoverRow = hoverCopyRowFor(m_copyUrl)) {
-                hoverRow->syncCopyVisibility();
+            if (months >= 12) {
+                return QCoreApplication::translate("QaflMenus", "%n year(s) ago", nullptr, months / 12);
+            } else if (months > 0) {
+                return QCoreApplication::translate("QaflMenus", "%n month(s) ago", nullptr, months);
             } else {
-                m_copyUrl->setVisible(shown && m_copyUrl->property(CopyHasValueProperty).toBool());
+                const auto minutes = modified.secsTo(now) / 60;
+                if (minutes >= 24 * 60) {
+                    return
+                        QCoreApplication::translate("QaflMenus", "%n day(s) ago", nullptr, int(minutes / (24 * 60)));
+                } else if (minutes >= 60) {
+                    return QCoreApplication::translate("QaflMenus", "%n hour(s) ago", nullptr, int(minutes / 60));
+                } else if (minutes > 0) {
+                    return QCoreApplication::translate("QaflMenus", "%n minute(s) ago", nullptr, int(minutes));
+                } else {
+                    return QCoreApplication::translate("QaflMenus", "just now");
+                }
             }
+            }
+
+            QString fileSize(qint64 bytes)
+            {
+                constexpr qint64 Kilo = 1024;
+                if (bytes < Kilo) {
+                    return EntryPreviewWidget::tr("%n bytes", nullptr, int(bytes));
+                }
+                return bytes < Kilo * Kilo
+                           ? EntryPreviewWidget::tr("%1 KB").arg(qRound(bytes / double(Kilo)))
+                           : EntryPreviewWidget::tr("%1 MB").arg(bytes / double(Kilo * Kilo), 0, 'f', 1);
+            }
+
+            // The rows stay and get new values, so moving through the list builds nothing.
+            void fillRows(RowList* list,
+                          QList<QPointer<ValueRow>>& rows,
+                          const QList<ValueRow::Value>& values,
+                          QWidget* before)
+            {
+                while (rows.size() > values.size()) {
+                    list->removeRow(rows.takeLast());
+                }
+                for (qsizetype i = 0; i < values.size(); ++i) {
+                    if (i == rows.size()) {
+                        rows.append(new ValueRow(list));
+                        list->insertRow(list->rows().indexOf(before), rows.last());
+                    }
+                    rows.at(i)->setValue(values.at(i));
+                }
+            }
+
+            bool isTotpAttribute(const QString& key)
+            {
+                return key == Totp::ATTRIBUTE_OTP || key == Totp::ATTRIBUTE_SEED || key == Totp::ATTRIBUTE_SETTINGS
+                       || key == Totp::KP2_TOTP_SECRET || key == Totp::KP2_TOTP_ALGORITHM
+                       || key == Totp::KP2_TOTP_LENGTH || key == Totp::KP2_TOTP_PERIOD;
+            }
+        } // namespace
+
+        void PreviewCard::refreshSections(const Entry* entry)
+        {
+            // Never leave another item's codes or files on screen while the new ones are being made.
+            clearRecoveryState();
+            for (const auto& row : std::exchange(m_fileRows, {})) {
+                m_facts->removeRow(row);
+            }
+
+            m_usernameRow->setVisible(!entry->username().isEmpty());
+            m_passwordRow->setVisible(!entry->password().isEmpty());
+            refreshPassword();
+            refreshTypeRows(entry);
+            refreshPasskey(entry);
+            refreshCustomRows(entry);
+            m_notesExpanded = false;
+            if (!config()->get(Config::GUI_MonospaceNotes).toBool()) {
+                m_ui->entryNotesTextEdit->setFont(Type::noteText());
+            }
+            m_notesRow->setVisible(!entry->notes().isEmpty());
+            m_copyNotes->setProperty(CopyHasValueProperty, !entry->notes().isEmpty());
+            updateNotesHeight();
+            refreshFacts(entry);
+            refreshSiteLine(entry);
+
+            // Keep Latin values left to right inside Arabic.
+            m_ui->entryUsernameLabel->setLayoutDirection(
+                hasRtl(m_ui->entryUsernameLabel->text()) ? Qt::RightToLeft : Qt::LeftToRight);
+            m_ui->entryUrlLabel->setLayoutDirection(Qt::LeftToRight);
+            m_ui->entryTitleLabel->setLayoutDirection(hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
+
+            // Recovery codes and files make widgets. Someone running through the list does not wait for them.
+            QMetaObject::invokeMethod(
+                this,
+                [this, wanted = QPointer<const Entry>(entry)] {
+                    if (wanted && m_active && m_entry == wanted) {
+                        refreshRecoveryCodes(wanted);
+                        refreshFiles(wanted);
+                    }
+                },
+                Qt::QueuedConnection);
+        }
+
+        void PreviewCard::refreshTypeRows(const Entry* entry)
+        {
+            fillRows(m_fields, m_typeRows, TypeCards::valuesOf(entry), m_usernameRow);
+            fillRows(m_fields, m_laterTypeRows, TypeCards::valuesOf(entry, true), m_wifiRow);
+            const bool wifi = TypeCards::isWifi(entry);
+            if (wifi) {
+                m_wifiRow->setWords(EntryPreviewWidget::tr("Let a guest join"),
+                                    EntryPreviewWidget::tr("Shows a code for a phone camera."));
+            }
+            m_wifiRow->setVisible(wifi);
+        }
+
+        void PreviewCard::refreshPasskey(const Entry* entry)
+        {
+            if (!entry->hasPasskey()) {
+                m_passkeyRow->hide();
+                return;
+            }
+            const auto* attributes = entry->attributes();
+            const auto open = [attributes](const QString& key) {
+                return attributes->isProtected(key) ? QString() : attributes->value(key).trimmed();
+            };
+            const auto site = open(EntryAttributes::KPEX_PASSKEY_RELYING_PARTY);
+            auto user = open(EntryAttributes::KPEX_PASSKEY_USERNAME);
+            if (user.isEmpty()) {
+                user = open(EntryAttributes::KPXC_PASSKEY_USERNAME);
+            }
+            m_passkeyRow->setWords(EntryPreviewWidget::tr("Passkey"),
+                                   EntryPreviewWidget::tr("Signs you in to %1 without a password. Stays in this vault.")
+                                       .arg(site.isEmpty() ? m_title : isolateLtr(site)));
+            // The account is only worth saying when it is not the one shown above.
+            m_passkeyRow->setEndText(user == entry->username() ? QString() : user);
+            m_passkeyRow->show();
+        }
+
+        void PreviewCard::refreshCustomRows(const Entry* entry)
+        {
+            QList<ValueRow::Value> values;
+            const auto* attributes = entry->attributes();
+            auto shownElsewhere = TypeCards::handledCustomAttributes(entry);
+            shownElsewhere.append(QLatin1String(Watchtower::RecoveryCodesAttribute));
+            for (const auto& key : visibleCustomAttributes(attributes)) {
+                if (shownElsewhere.contains(key) || isTotpAttribute(key) || EntryAttributes::isPasskeyAttribute(key)
+                    || key.startsWith(EntryAttributes::AdditionalUrlAttribute)) {
+                    continue;
+                }
+                ValueRow::Value value;
+                value.name = key;
+                value.text = entry->resolveMultiplePlaceholders(attributes->value(key));
+                value.secret = value.mono = value.leftToRight = attributes->isProtected(key);
+                value.objectName = QStringLiteral("qaflCustomField");
+                if (!value.text.isEmpty()) {
+                    values.append(value);
+                }
+            }
+            fillRows(m_fields, m_customRows, values, m_notesRow);
         }
 
         void PreviewCard::clearDynamicRows()
         {
-            auto clearRows = [this](QList<QPointer<QWidget>>& rows) {
-                for (auto& row : rows) {
-                    if (row) {
-                        m_fieldsLayout->removeWidget(row.data());
-                        delete row.data();
-                    }
-                }
-                rows.clear();
-            };
-            clearRows(m_customRows);
-            clearRows(m_extraUrlRows);
-        }
-
-        void PreviewCard::rebuildCustomRows(const Entry* entry)
-        {
-            auto clearRows = [this](QList<QPointer<QWidget>>& rows) {
-                for (auto& row : rows) {
-                    if (row) {
-                        m_fieldsLayout->removeWidget(row.data());
-                        delete row.data();
-                    }
-                }
-                rows.clear();
-            };
-            clearRows(m_customRows);
-            if (!entry || !entry->attributes() || !m_active) {
-                m_extraRowsSignature.clear();
-                return;
+            for (auto* rows : {&m_typeRows, &m_laterTypeRows, &m_customRows}) {
+                fillRows(m_fields, *rows, {}, m_notesRow);
             }
-            const auto* attrs = entry->attributes();
-            const int addIndex = m_fieldsLayout->indexOf(m_dividerBeforeAddTotp);
-            int insertAt = addIndex;
-            for (const auto& key : visibleCustomAttributes(attrs)) {
-                const bool isTotp = key == Totp::ATTRIBUTE_OTP || key == Totp::ATTRIBUTE_SEED
-                                    || key == Totp::ATTRIBUTE_SETTINGS || key == Totp::KP2_TOTP_SECRET
-                                    || key == Totp::KP2_TOTP_ALGORITHM || key == Totp::KP2_TOTP_LENGTH
-                                    || key == Totp::KP2_TOTP_PERIOD;
-                if (m_handledAttributes.contains(key) || isTotp
-                    || key.startsWith(EntryAttributes::AdditionalUrlAttribute)
-                    || EntryAttributes::isPasskeyAttribute(key)) {
-                    continue;
+            m_wifiRow->hide();
+            for (auto* rows : {&m_addressRows, &m_fileRows}) {
+                for (const auto& row : std::exchange(*rows, {})) {
+                    m_facts->removeRow(row);
                 }
-                const QString value = entry->resolveMultiplePlaceholders(attrs->value(key));
-                if (value.isEmpty()) {
-                    continue;
-                }
-                const bool protect = attrs->isProtected(key);
-                auto* divider = new HairlineDivider(m_fieldsCard);
-                auto* row = new HoverCopyRow(m_fieldsCard);
-                row->setObjectName(QStringLiteral("qaflCustomFieldRow"));
-                row->setAccessibleName(key);
-                row->setMinimumHeight(Metrics::detailFieldMinHeight());
-                auto* rowLayout = new QHBoxLayout(row);
-                rowLayout->setContentsMargins(
-                    Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
-                rowLayout->setSpacing(Metrics::s(Metrics::Space3));
-                auto* col = new QVBoxLayout;
-                col->setContentsMargins(0, 0, 0, 0);
-                col->setSpacing(Metrics::s(2));
-                auto* label = new QLabel(key, row);
-                label->setTextFormat(Qt::PlainText);
-                label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(label, Type::caption);
-                setColor(label, &Tokens::textSecondary, {QPalette::WindowText});
-                auto* valueLabel = new QLabel(row);
-                valueLabel->setTextFormat(Qt::PlainText);
-                // The value keeps its own reading direction (Latin stays LTR) but sits on the UI's
-                // leading side, so rows mirror in Arabic.
-                valueLabel->setLayoutDirection(hasRtl(value) ? Qt::RightToLeft : Qt::LeftToRight);
-                valueLabel->setAlignment(Qt::AlignAbsolute | Qt::AlignVCenter
-                                         | (m_preview->layoutDirection() == Qt::RightToLeft ? Qt::AlignRight
-                                                                                              : Qt::AlignLeft));
-                Type::apply(valueLabel, protect ? Type::fieldValueMono : Type::fieldValue);
-                setColor(valueLabel, &Tokens::textPrimary, {QPalette::WindowText});
-                valueLabel->setText(protect ? QString(8, QChar(0x2022)) : value);
-                col->addWidget(label);
-                col->addWidget(valueLabel);
-                auto* actions = new QHBoxLayout;
-                actions->setContentsMargins(0, 0, 0, 0);
-                actions->setSpacing(Metrics::s(Metrics::Space1));
-                if (protect) {
-                    auto* eye = new QToolButton(row);
-                    eye->setObjectName(QStringLiteral("qaflCustomFieldReveal"));
-                    eye->setCheckable(true);
-                    eye->setAutoRaise(true);
-                    eye->setFocusPolicy(Qt::TabFocus);
-                    eye->setFixedSize(Metrics::s(28), Metrics::s(28));
-                    eye->setIconSize(Metrics::size(16, 16));
-                    eye->setIcon(icons()->icon(QStringLiteral("password-show-off"), true, QColor(current().textSecondary)));
-                    const auto masked = valueLabel->text();
-                    const auto revealedText = value;
-                    connect(eye, &QToolButton::toggled, this, [eye, valueLabel, masked, revealedText](bool checked) {
-                        valueLabel->setText(checked ? revealedText : masked);
-                        eye->setIcon(icons()->icon(checked ? QStringLiteral("password-show-on")
-                                                           : QStringLiteral("password-show-off"),
-                                                   true,
-                                                   QColor(current().textSecondary)));
-                    });
-                    actions->addWidget(eye, 0, Qt::AlignVCenter);
-                }
-                auto* copyBtn = new CopyActionButton(row);
-                copyBtn->setObjectName(QStringLiteral("qaflCustomFieldCopy"));
-                copyBtn->setQuietStyle(true);
-                copyBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
-                copyBtn->setFixedSize(Metrics::s(28), Metrics::s(28));
-                copyBtn->setIconSize(Metrics::size(16, 16));
-                copyBtn->setIcon(icons()->icon(QStringLiteral("attributes-copy"), true, QColor(current().textSecondary)));
-                copyBtn->setToolTip(EntryPreviewWidget::tr("Copy"));
-                copyBtn->setAccessibleName(EntryPreviewWidget::tr("Copy %1").arg(key));
-                copyBtn->setProperty(CopyHasValueProperty, true);
-                connect(copyBtn, &QToolButton::clicked, this, [this, copyBtn, value] {
-                    clipboard()->setText(value);
-                    copyBtn->setProperty("qaflCopied", true);
-                    copyBtn->setIcon(icons()->icon(QStringLiteral("dialog-ok"), true, QColor(current().success)));
-                    QPointer<CopyActionButton> guard(copyBtn);
-                    QTimer::singleShot(1400, this, [guard] {
-                        if (guard) {
-                            guard->setProperty("qaflCopied", false);
-                            guard->setIcon(icons()->icon(QStringLiteral("attributes-copy"),
-                                                         true,
-                                                         QColor(current().textSecondary)));
-                            guard->update();
-                        }
-                    });
-                });
-                actions->addWidget(copyBtn, 0, Qt::AlignVCenter);
-                row->setCopyButton(copyBtn);
-                rowLayout->addLayout(col, 1);
-                rowLayout->addLayout(actions);
-                m_fieldsLayout->insertWidget(insertAt++, divider);
-                m_customRows.append(divider);
-                m_fieldsLayout->insertWidget(insertAt++, row);
-                m_customRows.append(row);
-            }
-            updateFieldsCardVisibility();
-        }
-
-        void PreviewCard::rebuildExtraUrlRows(const Entry* entry)
-        {
-            auto clearRows = [this](QList<QPointer<QWidget>>& rows) {
-                for (auto& row : rows) {
-                    if (row) {
-                        m_fieldsLayout->removeWidget(row.data());
-                        delete row.data();
-                    }
-                }
-                rows.clear();
-            };
-            clearRows(m_extraUrlRows);
-            if (!entry || !m_active) {
-                m_extraRowsSignature.clear();
-                return;
-            }
-            const auto urls = entry->getAdditionalUrls();
-            if (urls.isEmpty()) {
-                return;
-            }
-            int insertAt = m_fieldsLayout->indexOf(m_dividerBeforePasskey);
-            const auto websiteTitle = m_ui->entryUrlTitleLabel->text();
-            for (const auto& url : urls) {
-                auto* divider = new HairlineDivider(m_fieldsCard);
-                auto* row = new HoverCopyRow(m_fieldsCard);
-                row->setObjectName(QStringLiteral("qaflExtraUrlRow"));
-                row->setAccessibleName(websiteTitle);
-                row->setMinimumHeight(Metrics::detailFieldMinHeight());
-                auto* rowLayout = new QHBoxLayout(row);
-                rowLayout->setContentsMargins(
-                    Metrics::s(Metrics::Space4), Metrics::s(7), Metrics::s(14), Metrics::s(7));
-                rowLayout->setSpacing(Metrics::s(Metrics::Space3));
-                auto* col = new QVBoxLayout;
-                col->setContentsMargins(0, 0, 0, 0);
-                col->setSpacing(Metrics::s(2));
-                auto* label = new QLabel(websiteTitle, row);
-                label->setTextFormat(Qt::PlainText);
-                label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(label, Type::caption);
-                setColor(label, &Tokens::textSecondary, {QPalette::WindowText});
-                auto* valueLabel = new QLabel(row);
-                valueLabel->setTextFormat(Qt::RichText);
-                valueLabel->setOpenExternalLinks(true);
-                valueLabel->setTextInteractionFlags(Qt::LinksAccessibleByMouse);
-                // Web addresses read LTR but sit on the UI's leading side.
-                valueLabel->setLayoutDirection(Qt::LeftToRight);
-                valueLabel->setAlignment(Qt::AlignAbsolute | Qt::AlignVCenter
-                                         | (m_preview->layoutDirection() == Qt::RightToLeft ? Qt::AlignRight
-                                                                                              : Qt::AlignLeft));
-                const QUrl linkUrl = QUrl::fromUserInput(url);
-                valueLabel->setText(QStringLiteral("<a href=\"%1\">%2</a>")
-                                        .arg(linkUrl.toString(QUrl::FullyEncoded).toHtmlEscaped(), url.toHtmlEscaped()));
-                Type::apply(valueLabel, Type::fieldValue);
-                setColor(valueLabel, &Tokens::textPrimary, {QPalette::WindowText});
-                col->addWidget(label);
-                col->addWidget(valueLabel);
-                auto* copyBtn = new CopyActionButton(row);
-                copyBtn->setObjectName(QStringLiteral("qaflExtraUrlCopy"));
-                copyBtn->setQuietStyle(true);
-                copyBtn->setToolButtonStyle(Qt::ToolButtonIconOnly);
-                copyBtn->setFixedSize(Metrics::s(28), Metrics::s(28));
-                copyBtn->setIconSize(Metrics::size(16, 16));
-                copyBtn->setIcon(icons()->icon(QStringLiteral("attributes-copy"), true, QColor(current().textSecondary)));
-                copyBtn->setToolTip(EntryPreviewWidget::tr("Copy URL"));
-                copyBtn->setAccessibleName(EntryPreviewWidget::tr("Copy URL"));
-                copyBtn->setProperty(CopyHasValueProperty, true);
-                connect(copyBtn, &QToolButton::clicked, this, [this, copyBtn, url] {
-                    clipboard()->setText(url);
-                    copyBtn->setProperty("qaflCopied", true);
-                    copyBtn->setIcon(icons()->icon(QStringLiteral("dialog-ok"), true, QColor(current().success)));
-                    QPointer<CopyActionButton> guard(copyBtn);
-                    QTimer::singleShot(1400, this, [guard] {
-                        if (guard) {
-                            guard->setProperty("qaflCopied", false);
-                            guard->setIcon(icons()->icon(QStringLiteral("attributes-copy"),
-                                                         true,
-                                                         QColor(current().textSecondary)));
-                            guard->update();
-                        }
-                    });
-                });
-                row->setCopyButton(copyBtn);
-                auto* actions = new QHBoxLayout;
-                actions->setContentsMargins(0, 0, 0, 0);
-                actions->setSpacing(Metrics::s(Metrics::Space1));
-                actions->addWidget(copyBtn, 0, Qt::AlignVCenter);
-                rowLayout->addLayout(col, 1);
-                rowLayout->addLayout(actions);
-                m_fieldsLayout->insertWidget(insertAt++, divider);
-                m_extraUrlRows.append(divider);
-                m_fieldsLayout->insertWidget(insertAt++, row);
-                m_extraUrlRows.append(row);
-            }
-            updateFieldsCardVisibility();
-        }
-
-        void PreviewCard::syncNotesCopyVisibility()
-        {
-            if (!m_notesCopyBtn || !m_notesCard) {
-                return;
-            }
-            auto* focus = QApplication::focusWidget();
-            const bool reveal = m_notesCard->underMouse() || (focus && m_notesCard->isAncestorOf(focus));
-            const bool want = reveal && m_active && m_entry && !m_entry->notes().isEmpty();
-            if (m_notesCopyBtn->isVisible() != want) {
-                m_notesCopyBtn->setVisible(want);
             }
         }
 
-        void PreviewCard::updateNotesCollapse()
+        void PreviewCard::updateNotesHeight()
         {
-            if (!m_notesShowMoreBtn) {
-                return;
-            }
-            m_notesShowMoreBtn->setText(m_notesExpanded ? EntryPreviewWidget::tr("Show less")
-                                                         : EntryPreviewWidget::tr("Show more"));
-            m_notesShowMoreBtn->setVisible(m_notesLong);
-        }
-
-        void PreviewCard::syncAttributesDeduplication()
-        {
-            auto* table = m_attributesTable.data();
-            if (!table || !m_attributesBlock) {
-                return;
-            }
+            constexpr int ClosedLines = 8;
+            constexpr int TallestNotes = 480;
+            auto* notes = m_ui->entryNotesTextEdit;
             if (!m_active) {
-                for (int row = 0; row < table->rowCount(); ++row) {
-                    table->setRowHidden(row, false);
-                }
+                notes->setMinimumHeight(0);
+                notes->setMaximumHeight(QWIDGETSIZE_MAX);
+                notes->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
                 return;
             }
-            for (int row = 0; row < table->rowCount(); ++row) {
-                const auto* keyItem = table->item(row, 0);
-                table->setRowHidden(row, !keyItem || m_handledAttributes.contains(keyItem->text()));
-            }
-            // The table is repopulated after the details refresh. Use the current entry's
-            // keys so leftover rows from the previous entry cannot expose an empty section.
-            const auto keys = m_entry ? visibleCustomAttributes(m_entry->attributes()) : QStringList{};
-            m_attributesBlock->setVisible(std::any_of(keys.cbegin(), keys.cend(), [this](const QString& key) {
-                return !m_handledAttributes.contains(key);
-            }));
-        }
-
-        void PreviewCard::refreshCardsSections(const Entry* entry)
-        {
-            // Below-the-fold cards (recovery codes, attachments, history) rebuild
-            // widgets on every selection. Defer them to the next event-loop turn;
-            // a rapid re-selection supersedes the pending entry. The synchronous
-            // section visibility below still reflects the new entry immediately.
-            // Never leave another entry's recovery codes, history or attachment rows on screen (or clickable)
-            // while the deferred rebuild is pending: clear them now; only the rebuild is deferred.
-            if (m_deferredShownEntry.data() != entry) {
-                m_deferredShownEntry.clear();
-                clearRecoveryState();
-                if (m_recoveryBlock) {
-                    m_recoveryBlock->hide();
-                }
-                if (m_historyCard) {
-                    m_historyCard->hide();
-                }
-                for (auto* rows : {m_historyListLayout, m_attachmentsRowsLayout}) {
-                    while (rows) {
-                        auto* item = rows->takeAt(0);
-                        if (!item) {
-                            break;
-                        }
-                        delete item->widget();
-                        delete item;
-                    }
-                }
-            }
-            m_deferredEntry = entry;
-            ++m_deferredGeneration;
-            const auto generation = m_deferredGeneration;
-            QPointer<PreviewCard> guard(this);
-            QMetaObject::invokeMethod(
-                m_preview,
-                [guard, generation] {
-                    if (!guard || guard->m_deferredGeneration != generation) {
-                        return;
-                    }
-                    const auto* deferred = guard->m_deferredEntry.data();
-                    if (deferred && guard->m_active && guard->m_entry.data() == deferred) {
-                        guard->refreshDeferredSections(deferred);
-                    }
-                },
-                Qt::QueuedConnection);
-            if (m_typeCards) {
-                m_typeCards->setEntry(entry, databaseWidget(m_preview));
-            }
-
-            const bool hasPasskey = entry && entry->hasPasskey();
-            m_passkeyVisible = hasPasskey;
-            refreshLinkedLoginPill(entry);
-            if (hasPasskey) {
-                const auto* attrs = entry->attributes();
-                QStringList parts;
-                const auto rp = attrs->isProtected(EntryAttributes::KPEX_PASSKEY_RELYING_PARTY)
-                                    ? QString()
-                                    : attrs->value(EntryAttributes::KPEX_PASSKEY_RELYING_PARTY).trimmed();
-                QString pkUser;
-                if (!attrs->isProtected(EntryAttributes::KPEX_PASSKEY_USERNAME)) {
-                    pkUser = attrs->value(EntryAttributes::KPEX_PASSKEY_USERNAME).trimmed();
-                }
-                if (pkUser.isEmpty() && !attrs->isProtected(EntryAttributes::KPXC_PASSKEY_USERNAME)) {
-                    pkUser = attrs->value(EntryAttributes::KPXC_PASSKEY_USERNAME).trimmed();
-                }
-                if (!rp.isEmpty()) {
-                    parts.append(isolateLtr(rp));
-                }
-                if (!pkUser.isEmpty()) {
-                    parts.append(isolateLtr(pkUser));
-                }
-                m_passkeyDetailLabel->setText(parts.isEmpty() ? EntryPreviewWidget::tr("Saved on this device")
-                                                              : parts.join(QStringLiteral(" · ")));
-                if (m_passkeySubtitleLabel) {
-                    const QString site = rp.isEmpty() ? m_title : isolateLtr(rp);
-                    m_passkeySubtitleLabel->setText(
-                        EntryPreviewWidget::tr("Signs you in to %1 without a password. Stays in this vault.")
-                            .arg(site));
-                    m_passkeySubtitleLabel->setVisible(!site.isEmpty());
-                }
-            } else {
-                m_passkeyDetailLabel->clear();
-                if (m_passkeySubtitleLabel) {
-                    m_passkeySubtitleLabel->clear();
-                    m_passkeySubtitleLabel->hide();
-                }
-            }
-
-            const auto& itemType = NewItem::detectType(entry);
-            const bool isLogin = QLatin1String(itemType.id) == QLatin1String("login");
-            // View mode shows only fields that have a value. A Login without a password gets one
-            // "Add password" link where it helps: not for passkey logins, the Recycle Bin or read-only vaults.
-            m_showUsernameRow = !entry->username().isEmpty();
-            m_showPasswordRow = !entry->password().isEmpty() && !TypeCards::handlesPassword(entry);
-            m_showNoPasswordRow = isLogin && entry->password().isEmpty() && !TypeCards::handlesPassword(entry)
-                                  && !m_passkeyVisible && !entry->isRecycled() && canEditEntry(m_preview, entry);
-            m_showWebsiteRow = !entry->url().isEmpty();
-            refreshWebsiteLink(entry);
-            m_showNoTotpRow = isLogin && !entry->hasTotp() && !entry->isRecycled();
-            if (m_noTotpSetupBtn) {
-                m_noTotpSetupBtn->setEnabled(canEditEntry(m_preview, entry));
-            }
-            rebuildContextChips(entry);
-            refreshSubtitle(entry);
-            updateFieldsCardVisibility();
-            const bool hasNotes = !entry->notes().isEmpty();
-            m_notesExpanded = false;
-            m_notesBlock->setVisible(hasNotes);
-            if (m_notesCard) {
-                m_notesCard->setVisible(hasNotes);
-                if (hasNotes) {
-                    m_notesCard->setExpanded(true);
-                }
-            }
-            updateEntryNotesHeight();
-            syncNotesCopyVisibility();
-            m_tagsBlock->setVisible(false);
-
-            const auto handled = TypeCards::handledCustomAttributes(entry);
-            m_handledAttributes = QSet<QString>(handled.cbegin(), handled.cend());
-            m_handledAttributes.insert(QLatin1String(Watchtower::RecoveryCodesAttribute));
-            const bool hasAttachments = !entry->attachments()->isEmpty();
-            const bool hasAutoType = !entry->defaultAutoTypeSequence().isEmpty()
-                                     || !entry->autoTypeAssociations()->getAll().isEmpty();
-            syncAttributesDeduplication();
-            // Rebuilding these rows tears down widgets. Do it only when the item, its last edit,
-            // the language direction, zoom or theme changed since they were built.
-            const QString extraRowsSignature =
-                QStringLiteral("%1|%2|%3|%4|%5|%6")
-                    .arg(entry->uuidToHex(),
-                         QString::number(entry->timeInfo().lastModificationTime().toMSecsSinceEpoch()),
-                         QString::number(int(m_preview->layoutDirection())),
-                         QString::number(Metrics::zoomFactor()),
-                         QString::number(int(isDark())),
-                         QString::number(m_handledAttributes.size()));
-            const bool rowsAlive = std::all_of(m_customRows.cbegin(), m_customRows.cend(), [](const auto& row) { return !row.isNull(); })
-                                   && std::all_of(m_extraUrlRows.cbegin(), m_extraUrlRows.cend(), [](const auto& row) { return !row.isNull(); });
-            // Values with placeholders can resolve through other items, so always rebuild those.
-            bool hasPlaceholders = false;
-            if (const auto* attrs = entry->attributes()) {
-                for (const auto& key : attrs->keys()) {
-                    if (!EntryAttributes::isDefaultAttribute(key) && attrs->value(key).contains(QLatin1Char('{'))) {
-                        hasPlaceholders = true;
-                        break;
-                    }
-                }
-            }
-            if (hasPlaceholders || !rowsAlive || extraRowsSignature != m_extraRowsSignature) {
-                rebuildExtraUrlRows(entry);
-                rebuildCustomRows(entry);
-                m_extraRowsSignature = extraRowsSignature;
-            }
-            m_attachmentsBlock->setVisible(hasAttachments);
-            if (m_attachmentsCard) {
-                // Card visibility is synchronous; only its rows are deferred.
-                m_attachmentsCard->setVisible(hasAttachments);
-                if (hasAttachments) {
-                    m_attachmentsCard->setCountText(QString::number(entry->attachments()->keys().size()));
-                }
-            }
-            m_autotypeBlock->setVisible(hasAutoType);
-            if (m_advancedCard) {
-                m_advancedCard->setVisible(false);
-                const bool editable = canEditEntry(m_preview, entry);
-                if (m_changeLogoBtn) {
-                    m_changeLogoBtn->setEnabled(editable);
-                }
-                if (m_openClassicBtn) {
-                    m_openClassicBtn->setEnabled(editable);
-                }
-            }
-
-            // Keep LTR values left-to-right inside RTL locales (equivalent to <bdi>).
-            m_ui->entryUsernameLabel->setLayoutDirection(
-                hasRtl(m_ui->entryUsernameLabel->text()) ? Qt::RightToLeft : Qt::LeftToRight);
-            m_ui->entryPasswordLabel->setLayoutDirection(Qt::LeftToRight);
-            m_ui->entryUrlLabel->setLayoutDirection(Qt::LeftToRight);
-            m_ui->entryTitleLabel->setLayoutDirection(hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
-
-            refreshTimestamps();
-            refreshFooterMeta(entry);
-        }
-
-        void PreviewCard::refreshDeferredSections(const Entry* entry)
-        {
-            m_deferredShownEntry = entry;
-            refreshRecoveryCard(entry);
-            refreshAttachmentsCard(entry);
-            refreshHistoryCard(entry);
-        }
-
-        void PreviewCard::refreshAttachmentsCard(const Entry* entry)
-        {
-            if (!m_attachmentsCard || !m_attachmentsRowsLayout) {
-                return;
-            }
-            const auto* attachments = entry ? entry->attachments() : nullptr;
-            const QStringList keys = attachments ? attachments->keys() : QStringList{};
-            if (keys.isEmpty()) {
-                if (m_attachmentsRowsLayout->count() > 0) {
-                    while (auto* item = m_attachmentsRowsLayout->takeAt(0)) {
-                        delete item->widget();
-                        delete item;
-                    }
-                }
-                if (!m_attachmentsCard->isHidden()) {
-                    m_attachmentsCard->hide();
-                }
-                return;
-            }
-            while (auto* item = m_attachmentsRowsLayout->takeAt(0)) {
-                delete item->widget();
-                delete item;
-            }
-            m_attachmentsCard->setCountText(QString::number(keys.size()));
-            m_attachmentsCard->show();
-            m_attachmentsCard->setExpanded(true);
-            if (m_addAttachmentBtn) {
-                m_addAttachmentBtn->setEnabled(canEditEntry(m_preview, entry));
-            }
-            const auto colors = current();
-            for (const QString& key : keys) {
-                const QByteArray data = attachments->value(key);
-                auto* row = new QWidget(m_attachmentsRowsHost);
-                auto* rowLayout = new QHBoxLayout(row);
-                rowLayout->setContentsMargins(Metrics::margins(0, 2));
-                rowLayout->setSpacing(Metrics::s(Metrics::Space2));
-                auto* iconLbl = new QLabel(row);
-                iconLbl->setFixedSize(Metrics::s(16), Metrics::s(16));
-                iconLbl->setPixmap(
-                    icons()->icon(QStringLiteral("paperclip"), true, QColor(colors.textSecondary))
-                        .pixmap({16, 16}, m_preview->devicePixelRatioF()));
-                auto* nameLbl = new QLabel(key, row);
-                nameLbl->setTextFormat(Qt::PlainText);
-                nameLbl->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(nameLbl, Type::body);
-                setColor(nameLbl, &Tokens::textPrimary, {QPalette::WindowText});
-                auto* sizeLbl = new QLabel(Settings::uiLocale().formattedDataSize(data.size()), row);
-                sizeLbl->setTextFormat(Qt::PlainText);
-                Type::apply(sizeLbl, Type::caption);
-                setColor(sizeLbl, &Tokens::textSecondary, {QPalette::WindowText});
-                auto* saveBtn = new QPushButton(EntryPreviewWidget::tr("Save as…"), row);
-                saveBtn->setProperty("qaflSecondaryButton", true);
-                saveBtn->setAutoDefault(false);
-                saveBtn->setFixedHeight(Metrics::buttonHeightSmall());
-                Type::apply(saveBtn, Type::captionStrong);
-                connect(saveBtn, &QPushButton::clicked, this, [this, key] {
-                    if (!m_entry || !m_entry->attachments()->hasKey(key)) {
-                        return;
-                    }
-                    const QString dest =
-                        QFileDialog::getSaveFileName(m_preview, EntryPreviewWidget::tr("Save attachment"), key);
-                    if (!dest.isEmpty()) {
-                        QFile out(dest);
-                        if (out.open(QIODevice::WriteOnly)) {
-                            out.write(m_entry->attachments()->value(key));
-                        }
-                    }
-                });
-                rowLayout->addWidget(iconLbl, 0, Qt::AlignVCenter);
-                rowLayout->addWidget(nameLbl, 1, Qt::AlignVCenter);
-                rowLayout->addWidget(sizeLbl, 0, Qt::AlignVCenter);
-                rowLayout->addWidget(saveBtn, 0, Qt::AlignVCenter);
-                m_attachmentsRowsLayout->addWidget(row);
-            }
-            // Keep upstream attachment widget hidden inside Cards mode since custom rows render cleanly.
-            m_ui->entryAttachmentsWidget->hide();
-            m_ui->attachmentsTitleLabel->hide();
-        }
-
-        void PreviewCard::refreshHistoryCard(const Entry* entry)
-        {
-            if (!m_historyCard || !m_historyListLayout) {
-                return;
-            }
-            const auto history = entry ? entry->historyItems() : QList<Entry*>{};
-            if (history.isEmpty()) {
-                if (m_historyListLayout->count() > 0) {
-                    while (auto* item = m_historyListLayout->takeAt(0)) {
-                        delete item->widget();
-                        delete item;
-                    }
-                }
-                if (!m_historyCard->isHidden()) {
-                    m_historyCard->hide();
-                }
-                return;
-            }
-            while (auto* item = m_historyListLayout->takeAt(0)) {
-                delete item->widget();
-                delete item;
-            }
-            m_historyCard->setCountText(QString::number(history.size()));
-            m_historyCard->hide();
-            const bool editable = canEditEntry(m_preview, entry);
-            // Show most recent history snapshots first (capped at 10 inline).
-            const int startIdx = static_cast<int>(history.size()) - 1;
-            const int minIdx = (std::max)(0, startIdx - 9);
-            for (int idx = startIdx; idx >= minIdx; --idx) {
-                const Entry* hist = history.at(idx);
-                if (!hist) {
-                    continue;
-                }
-                QStringList changes;
-                if (hist->password() != entry->password()) {
-                    changes.append(EntryPreviewWidget::tr("Password changed"));
-                }
-                if (hist->username() != entry->username()) {
-                    changes.append(EntryPreviewWidget::tr("Username changed"));
-                }
-                if (hist->url() != entry->url()) {
-                    changes.append(EntryPreviewWidget::tr("Website changed"));
-                }
-                if (hist->notes() != entry->notes()) {
-                    changes.append(EntryPreviewWidget::tr("Notes updated"));
-                }
-                if (changes.isEmpty()) {
-                    changes.append(EntryPreviewWidget::tr("Item updated"));
-                }
-                auto* row = new QWidget(m_historyListHost);
-                auto* rowLayout = new QHBoxLayout(row);
-                rowLayout->setContentsMargins(Metrics::margins(0, 2));
-                rowLayout->setSpacing(Metrics::s(10));
-                auto* textCol = new QVBoxLayout;
-                textCol->setContentsMargins(0, 0, 0, 0);
-                textCol->setSpacing(1);
-                auto* summaryLbl = new QLabel(changes.join(QStringLiteral(" · ")), row);
-                summaryLbl->setTextFormat(Qt::PlainText);
-                summaryLbl->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(summaryLbl, Type::body);
-                setColor(summaryLbl, &Tokens::textPrimary, {QPalette::WindowText});
-                auto* dateLbl = new QLabel(formatDateTime(hist->timeInfo().lastModificationTime()), row);
-                dateLbl->setTextFormat(Qt::PlainText);
-                dateLbl->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(dateLbl, Type::caption);
-                setColor(dateLbl, &Tokens::textSecondary, {QPalette::WindowText});
-                textCol->addWidget(summaryLbl);
-                textCol->addWidget(dateLbl);
-                rowLayout->addLayout(textCol, 1);
-
-                auto* restoreBtn = new QPushButton(EntryPreviewWidget::tr("Restore this version"), row);
-                restoreBtn->setObjectName(QStringLiteral("qaflHistoryRestoreBtn"));
-                restoreBtn->setProperty("qaflSecondaryButton", true);
-                restoreBtn->setAutoDefault(false);
-                restoreBtn->setFixedHeight(Metrics::buttonHeightSmall());
-                restoreBtn->setEnabled(editable);
-                Type::apply(restoreBtn, Type::captionStrong);
-                connect(restoreBtn, &QPushButton::clicked, this, [this, idx] {
-                    if (!m_entry || !canEditEntry(m_preview, m_entry)) {
-                        return;
-                    }
-                    auto* mutableEntry = const_cast<Entry*>(m_entry.data());
-                    const auto items = mutableEntry->historyItems();
-                    if (idx >= 0 && idx < items.size()) {
-                        mutableEntry->beginUpdate();
-                        mutableEntry->copyDataFrom(items.at(idx));
-                        mutableEntry->endUpdate();
-                        m_preview->refresh();
-                    }
-                });
-                rowLayout->addWidget(restoreBtn, 0, Qt::AlignVCenter);
-                m_historyListLayout->addWidget(row);
-            }
-        }
-
-        void PreviewCard::refreshFooterMeta(const Entry* entry)
-        {
-            if (!m_footerMetaLabel) {
-                return;
-            }
-            if (!entry || !m_active) {
-                m_footerMetaLabel->clear();
-                if (m_editedHost) {
-                    m_editedHost->hide();
-                }
-                return;
-            }
-            const auto modified = entry->timeInfo().lastModificationTime();
-            QString relative;
-            if (modified.isValid()) {
-                const auto now = QDateTime::currentDateTime();
-                const auto start = modified.date();
-                const auto end = now.date();
-                int months = (end.year() - start.year()) * 12 + end.month() - start.month();
-                if (months > 0 && modified.addMonths(months) > now) {
-                    --months;
-                }
-                if (months >= 12) {
-                    relative = QCoreApplication::translate("QaflMenus", "%n year(s) ago", nullptr, months / 12);
-                } else if (months > 0) {
-                    relative = QCoreApplication::translate("QaflMenus", "%n month(s) ago", nullptr, months);
-                } else {
-                    const auto minutes = modified.secsTo(now) / 60;
-                    if (minutes >= 24 * 60) {
-                        relative =
-                            QCoreApplication::translate("QaflMenus", "%n day(s) ago", nullptr, int(minutes / (24 * 60)));
-                    } else if (minutes >= 60) {
-                        relative = QCoreApplication::translate("QaflMenus", "%n hour(s) ago", nullptr, int(minutes / 60));
-                    } else if (minutes > 0) {
-                        relative = QCoreApplication::translate("QaflMenus", "%n minute(s) ago", nullptr, int(minutes));
-                    } else {
-                        relative = QCoreApplication::translate("QaflMenus", "just now");
-                    }
-                }
-            }
-            const QString metaText = EntryPreviewWidget::tr("Edited %1").arg(relative);
-            if (m_footerMetaLabel->text() != metaText) {
-                m_footerMetaLabel->setText(metaText);
-            }
-            if (m_historyLinkBtn) {
-                m_historyLinkBtn->setVisible(!entry->historyItems().isEmpty());
-            }
-            if (m_editedHost) {
-                // The relative line stays hidden; the "Last edited" line carries the date.
-                m_editedHost->hide();
-            }
-        }
-
-        void PreviewCard::refreshTimestamps()
-        {
-            if (!m_active || !m_entry) {
-                m_lastEditedToggle->setText({});
-                m_createdValueLabel->clear();
-                m_modifiedValueLabel->clear();
-                return;
-            }
-            const auto& time = m_entry->timeInfo();
-            const auto modifiedText = formatDateTime(time.lastModificationTime());
-            const auto toggleText = EntryPreviewWidget::tr("Last edited %1").arg(modifiedText);
-            m_lastEditedToggle->setText(toggleText);
-            m_lastEditedToggle->setAccessibleName(toggleText);
-            if (time.expires()) {
-                m_ui->entryExpirationLabel->setText(formatDateTime(time.expiryTime()));
-            }
-            if (m_lastEditedToggle->isChecked()) {
-                m_createdValueLabel->setText(formatDateTime(time.creationTime()));
-                m_modifiedValueLabel->setText(modifiedText);
-            } else {
-                m_createdValueLabel->clear();
-                m_modifiedValueLabel->clear();
-            }
-        }
-
-        void PreviewCard::updateEntryNotesHeight()
-        {
-            constexpr int MinNotesHeight = 80;
-            constexpr int MaxNotesHeight = 480;
-            const auto notes = m_ui->entryNotesTextEdit;
-            if (!m_active) {
-                if (notes->minimumHeight() != 0) {
-                    notes->setMinimumHeight(0);
-                }
-                if (notes->maximumHeight() != QWIDGETSIZE_MAX) {
-                    notes->setMaximumHeight(QWIDGETSIZE_MAX);
-                }
-                if (notes->verticalScrollBarPolicy() != Qt::ScrollBarAsNeeded) {
-                    notes->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-                }
-                return;
-            }
-            auto* doc = notes->document();
-            if (doc->isEmpty()) {
-                m_notesLong = false;
-                updateNotesCollapse();
-                if (notes->minimumHeight() != 0) {
-                    notes->setMinimumHeight(0);
-                }
-                if (notes->maximumHeight() != 0) {
-                    notes->setMaximumHeight(0);
-                }
-                if (notes->verticalScrollBarPolicy() != Qt::ScrollBarAlwaysOff) {
-                    notes->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-                }
-                return;
-            }
+            auto* document = notes->document();
             {
                 const QSignalBlocker blockEdit(notes);
-                const QSignalBlocker blockDoc(doc);
-                if (qFuzzyCompare(doc->documentMargin(), 4.0) == false) {
-                    doc->setDocumentMargin(Metrics::sf(4.0));
+                const QSignalBlocker blockDocument(document);
+                if (document->documentMargin() > 0.0) {
+                    document->setDocumentMargin(0.0);
                 }
-                QTextCursor cursor(doc);
+                QTextCursor cursor(document);
                 cursor.select(QTextCursor::Document);
-                QTextBlockFormat fmt = cursor.blockFormat();
-                if (fmt.lineHeightType() != QTextBlockFormat::ProportionalHeight
-                    || std::abs(fmt.lineHeight() - 145.0) > 0.5) {
-                    fmt.setLineHeight(145.0, QTextBlockFormat::ProportionalHeight);
-                    cursor.mergeBlockFormat(fmt);
+                auto format = cursor.blockFormat();
+                if (format.lineHeightType() != QTextBlockFormat::ProportionalHeight
+                    || std::abs(format.lineHeight() - 145.0) > 0.5) {
+                    format.setLineHeight(145.0, QTextBlockFormat::ProportionalHeight);
+                    cursor.mergeBlockFormat(format);
                 }
             }
-            const int availW = notes->viewport()->width() > 60
-                                   ? notes->viewport()->width()
-                                   : (m_notesCard && m_notesCard->width() > 60 ? m_notesCard->width() - 36 : 360);
-            if (qAbs(doc->textWidth() - availW) > 0.5) {
-                doc->setTextWidth(static_cast<qreal>(availW));
+            const int width = notes->viewport()->width();
+            if (width > 60 && qAbs(document->textWidth() - width) > 0.5) {
+                document->setTextWidth(width);
             }
-            const int docH = static_cast<int>(std::ceil(doc->size().height())) + Metrics::s(14);
-            int totalLines = 0;
-            for (auto block = doc->begin(); block.isValid(); block = block.next()) {
+            int lines = 0;
+            qreal closed = 0.0;
+            for (auto block = document->begin(); block.isValid(); block = block.next()) {
                 const auto* layout = block.layout();
-                if (layout) {
-                    totalLines += layout->lineCount();
+                for (int i = 0; layout && i < layout->lineCount(); ++i) {
+                    if (++lines == ClosedLines) {
+                        closed = document->documentLayout()->blockBoundingRect(block).top() + layout->lineAt(i).y()
+                                 + layout->lineAt(i).height();
+                    }
                 }
             }
-            const qreal lineHeight = notes->fontMetrics().lineSpacing() > 0
-                                         ? static_cast<qreal>(notes->fontMetrics().lineSpacing()) * 1.45
-                                         : 0;
-            const int collapsedH =
-                static_cast<int>(std::ceil(qMin(totalLines, 8) * lineHeight)) + Metrics::s(14);
-            m_notesLong = totalLines > 8;
-            updateNotesCollapse();
-            const int wantedH = (!m_notesExpanded && m_notesLong) ? collapsedH : docH;
-            const int targetH = std::clamp(wantedH, Metrics::s(MinNotesHeight), Metrics::s(MaxNotesHeight));
-            if (notes->minimumHeight() != targetH) {
-                notes->setMinimumHeight(targetH);
+            // The last line's own spacing would only be a hole at the end of the row.
+            const int whole = lines == 0 ? 0 : qCeil(document->size().height() - notes->fontMetrics().height() * 0.4);
+            m_notesLong = lines > ClosedLines;
+            const int wanted = m_notesLong && !m_notesExpanded ? qCeil(closed) + 2 : whole;
+            const int height = document->isEmpty() ? 0 : qMin(wanted, Metrics::s(TallestNotes));
+            notes->setFixedHeight(height);
+            notes->setVerticalScrollBarPolicy(m_notesExpanded && whole > height ? Qt::ScrollBarAsNeeded
+                                                                               : Qt::ScrollBarAlwaysOff);
+            m_notesMore->setText(m_notesExpanded ? EntryPreviewWidget::tr("Show less")
+                                                 : EntryPreviewWidget::tr("Show more"));
+            m_notesMore->setVisible(m_notesLong);
+        }
+
+        void PreviewCard::refreshFacts(const Entry* entry)
+        {
+            for (const auto& row : std::exchange(m_addressRows, {})) {
+                m_facts->removeRow(row);
             }
-            if (notes->maximumHeight() != targetH) {
-                notes->setMaximumHeight(targetH);
+            if (!entry) {
+                m_linkedTargetUuid = QUuid();
+                for (auto* row : {m_websiteRow, m_httpsRow, m_linkedRow, m_folderRow, m_expiryRow, m_historyRow,
+                                  m_addPasswordRow, m_addTotpRow}) {
+                    row->setWords({});
+                    row->hide();
+                }
+                return;
             }
-            const auto policy = (m_notesExpanded && docH > Metrics::s(MaxNotesHeight)) ? Qt::ScrollBarAsNeeded
-                                                                                         : Qt::ScrollBarAlwaysOff;
-            if (notes->verticalScrollBarPolicy() != policy) {
-                notes->setVerticalScrollBarPolicy(policy);
+            const bool recycled = entry->isRecycled();
+            const bool editable = !recycled && canEditEntry(m_preview, entry);
+            const bool login = QLatin1String(NewItem::detectType(entry).id) == QLatin1String("login");
+
+            const auto address = entry->displayUrl().trimmed();
+            if (!address.isEmpty()) {
+                // A file, a command or a bare word has no domain and is shown as it was saved.
+                const auto site = subtitleDomain(entry);
+                m_websiteRow->setWords(site.isEmpty() ? address : site, EntryPreviewWidget::tr("Website"));
+                m_websiteRow->setToolTip(address);
+                m_websiteRow->setPressable(!recycled);
+            }
+            m_websiteRow->setVisible(!address.isEmpty());
+            m_httpsRow->setWords(EntryPreviewWidget::tr("Use https"),
+                                 EntryPreviewWidget::tr("This website is saved with http, which others on the network can read."));
+            m_httpsRow->setVisible(editable && Watchtower::usesPlainHttp(entry->url()));
+
+            for (const auto& url : entry->getAdditionalUrls()) {
+                // A passkey brings its own site along, which is usually the one above.
+                const QUrl parsed = QUrl::fromUserInput(url);
+                if (parsed.path().size() <= 1 && parsed.host() == QUrl::fromUserInput(address).host()) {
+                    continue;
+                }
+                auto* row = new ListRow(m_facts);
+                row->setObjectName(QStringLiteral("qaflExtraUrlRow"));
+                row->setGlyph(QStringLiteral("web"));
+                row->setLeftToRight(true, false);
+                row->setWords(url, EntryPreviewWidget::tr("Another website"));
+                row->setEnd(ListRow::End::Outside);
+                row->setPressable(!recycled);
+                auto* copy = new CopyWord(row);
+                copy->setObjectName(QStringLiteral("qaflExtraUrlCopy"));
+                copy->setIconOnly(true);
+                copy->setToolTip(EntryPreviewWidget::tr("Copy URL"));
+                copy->setAccessibleName(EntryPreviewWidget::tr("Copy URL"));
+                row->setHoverControl(copy);
+                connect(row, &QAbstractButton::clicked, this, [url] {
+                    QDesktopServices::openUrl(QUrl::fromUserInput(url));
+                });
+                connect(copy, &QToolButton::clicked, copy, [copy, url] {
+                    clipboard()->setText(url);
+                    copy->showCopied();
+                });
+                m_facts->insertRow(m_facts->rows().indexOf(m_linkedRow), row);
+                m_addressRows.append(row);
+            }
+
+            refreshLinkedLogin(entry);
+
+            const auto folder = leafFolderName(entry);
+            const auto tags = previewTags(entry);
+            QStringList tagWords;
+            for (const auto& tag : tags) {
+                tagWords.append(isolateBidi(tag));
+            }
+            const auto tagLine = tagWords.isEmpty()
+                                     ? QString()
+                                     : EntryPreviewWidget::tr("Tags: %1").arg(tagWords.join(m_preview->isRightToLeft() ? QStringLiteral("\u060C ") : QStringLiteral(", ")));
+            m_folderRow->setGlyph(folder.isEmpty() ? QStringLiteral("tag") : QStringLiteral("folder"));
+            m_folderRow->setWords(folder.isEmpty() ? tagLine : EntryPreviewWidget::tr("In %1").arg(isolateBidi(folder)),
+                                  folder.isEmpty() ? QString() : tagLine);
+            m_folderRow->setToolTip(m_path);
+            m_folderRow->setPressable(!folder.isEmpty() && !recycled);
+            m_folderRow->setVisible(!folder.isEmpty() || !tagLine.isEmpty());
+
+            refreshDates(entry);
+
+            m_addPasswordRow->setWords(EntryPreviewWidget::tr("Add password"));
+            m_addPasswordRow->setVisible(login && editable && entry->password().isEmpty() && !entry->hasPasskey());
+            m_addTotpRow->setWords(EntryPreviewWidget::tr("Add one-time code"),
+                                   EntryPreviewWidget::tr("The six digits a site asks for after the password."));
+            m_addTotpRow->setVisible(login && editable && !entry->hasTotp());
+        }
+
+        void PreviewCard::refreshDates(const Entry* entry)
+        {
+            const auto& time = entry->timeInfo();
+            if (time.expires()) {
+                const auto date = formatDate(time.expiryTime());
+                m_expiryRow->setWords((entry->isExpired() ? EntryPreviewWidget::tr("Expired on %1")
+                                                          : EntryPreviewWidget::tr("Expires on %1"))
+                                          .arg(date));
+            }
+            m_expiryRow->setVisible(time.expires());
+
+            const auto earlier = int(entry->historyItems().size());
+            QStringList detail{EntryPreviewWidget::tr("Added on %1.").arg(formatDate(time.creationTime()))};
+            if (earlier > 0) {
+                detail.append(EntryPreviewWidget::tr("%n earlier version(s) kept.", nullptr, earlier));
+            }
+            m_historyRow->setWords(EntryPreviewWidget::tr("Edited %1").arg(timeAgo(time.lastModificationTime())),
+                                   detail.join(QLatin1Char(' ')));
+            m_historyRow->setToolTip(formatDateTime(time.lastModificationTime()));
+            m_historyRow->setPressable(earlier > 0 && canEditEntry(m_preview, entry));
+            m_historyRow->show();
+        }
+
+        void PreviewCard::refreshLinkedLogin(const Entry* entry)
+        {
+            m_linkedTargetUuid = QUuid();
+            m_linkedRow->hide();
+            QUuid targetUuid;
+            for (const auto& key : {EntryAttributes::PasswordKey, EntryAttributes::UserNameKey}) {
+                if (targetUuid.isNull() && entry->attributes()->isReference(key)) {
+                    targetUuid = entry->attributes()->referenceUuid(key);
+                }
+            }
+            if (targetUuid.isNull() || targetUuid == entry->uuid() || !entry->database()) {
+                return;
+            }
+            const Entry* target = entry->database()->rootGroup()->findEntryByUuid(targetUuid);
+            if (!target || target->title().isEmpty()) {
+                return;
+            }
+            m_linkedTargetUuid = targetUuid;
+            m_linkedRow->setWords(EntryPreviewWidget::tr("Sign in with %1").arg(isolateBidi(target->title())),
+                                  EntryPreviewWidget::tr("This item uses that login."));
+            m_linkedRow->show();
+        }
+
+        void PreviewCard::refreshFiles(const Entry* entry)
+        {
+            for (const auto& row : std::exchange(m_fileRows, {})) {
+                m_facts->removeRow(row);
+            }
+            const auto* files = entry->attachments();
+            for (const auto& name : files->keys()) {
+                auto* row = new ListRow(m_facts);
+                row->setObjectName(QStringLiteral("qaflAttachmentRow"));
+                row->setGlyph(QStringLiteral("paperclip"));
+                row->setLeftToRight(!hasRtl(name), false);
+                row->setWords(name, fileSize(files->value(name).size()));
+                auto* save = new QToolButton(row);
+                save->setObjectName(QStringLiteral("qaflAttachmentSave"));
+                save->setAutoRaise(true);
+                save->setFocusPolicy(Qt::TabFocus);
+                save->setFixedSize(Metrics::size(32, 32));
+                save->setIconSize(Metrics::size(18, 18));
+                save->setProperty("qaflGhostToggle", true);
+                const auto paint = [save] {
+                    save->setIcon(icons()->icon(QStringLiteral("document-save-as"), true, QColor(current().textSecondary)));
+                };
+                paint();
+                installThemeRefresh(save, paint);
+                const auto label = EntryPreviewWidget::tr("Save a copy of %1").arg(name);
+                save->setToolTip(label);
+                save->setAccessibleName(label);
+                row->setControl(save);
+                connect(row, &QAbstractButton::clicked, this, [this, name] { openFile(name); });
+                connect(save, &QToolButton::clicked, this, [this, name] { saveFile(name); });
+                m_facts->insertRow(m_facts->rows().indexOf(m_linkedRow), row);
+                m_fileRows.append(row);
             }
         }
 
-        void PreviewCard::alignText()
+        void PreviewCard::openFile(const QString& name)
         {
-            const auto leading = QStyle::visualAlignment(m_preview->layoutDirection(), Qt::AlignLeading);
-            for (auto it = m_labelAlignments.cbegin(); it != m_labelAlignments.cend(); ++it) {
-                it.key()->setAlignment(m_active ? (it.value() & Qt::AlignVertical_Mask) | leading : it.value());
+            // The original page's own list knows how to show, open and save a file.
+            auto* view = m_ui->entryAttachmentsWidget->findChild<QTableView*>();
+            auto* model = view ? view->model() : nullptr;
+            for (int row = 0; model && row < model->rowCount(); ++row) {
+                if (model->index(row, 0).data().toString() == name) {
+                    view->setCurrentIndex(model->index(row, 0));
+                    view->selectRow(row);
+                    QMetaObject::invokeMethod(m_ui->entryAttachmentsWidget, "previewSelectedAttachment");
+                    return;
+                }
             }
-            const auto userLeading = (m_usernameAlignment & Qt::AlignVertical_Mask) | leading;
-            m_ui->entryUsernameLabel->setAlignment(m_active ? userLeading : m_usernameAlignment);
-            if (m_active) {
-                // Username and domain hold Latin text in an LTR isolate. Align them by the UI's
-                // direction with an absolute side, or QLabel would align by the text's own direction.
-                const auto absoluteLeading =
-                    Qt::AlignAbsolute
-                    | (m_preview->layoutDirection() == Qt::RightToLeft ? Qt::AlignRight : Qt::AlignLeft);
-                if (m_subtitleUsername) {
-                    m_subtitleUsername->setAlignment(Qt::AlignVCenter | absoluteLeading);
-                }
-                if (m_subtitleDomain) {
-                    m_subtitleDomain->setAlignment(Qt::AlignVCenter | absoluteLeading);
-                }
-                if (m_subtitleFolder) {
-                    m_subtitleFolder->setAlignment(Qt::AlignVCenter | leading);
-                }
-                m_totpTitleLabel->setAlignment(Qt::AlignVCenter | leading);
-                m_passkeyTitleLabel->setAlignment(Qt::AlignVCenter | leading);
-                m_passkeyDetailLabel->setAlignment(Qt::AlignVCenter | leading);
-                if (m_passkeySubtitleLabel) {
-                    m_passkeySubtitleLabel->setAlignment(Qt::AlignVCenter | leading);
-                }
-                if (m_recoveryTitleLabel) {
-                    m_recoveryTitleLabel->setAlignment(Qt::AlignVCenter | leading);
-                }
-                if (m_footerMetaLabel) {
-                    m_footerMetaLabel->setAlignment(Qt::AlignVCenter | leading);
-                }
-                m_createdTitleLabel->setAlignment(Qt::AlignVCenter | leading);
-                m_createdValueLabel->setAlignment(Qt::AlignVCenter | leading);
-                m_modifiedTitleLabel->setAlignment(Qt::AlignVCenter | leading);
-                m_modifiedValueLabel->setAlignment(Qt::AlignVCenter | leading);
-                m_ui->entryPasswordLabel->setLayoutDirection(Qt::LeftToRight);
-                m_ui->entryUrlLabel->setLayoutDirection(Qt::LeftToRight);
-                m_ui->entryTitleLabel->setLayoutDirection(hasRtl(m_title) ? Qt::RightToLeft : Qt::LeftToRight);
-                if (auto* totpValue = m_totpRow->findChild<QLabel*>(QStringLiteral("qaflTotpValue"))) {
-                    // The code reads LTR but sits on the UI's leading side.
-                    totpValue->setAlignment(Qt::AlignVCenter | Qt::AlignAbsolute
-                                            | (m_preview->layoutDirection() == Qt::RightToLeft ? Qt::AlignRight
-                                                                                                 : Qt::AlignLeft));
-                }
-            } else {
-                m_ui->entryUsernameLabel->unsetLayoutDirection();
-                m_ui->entryPasswordLabel->unsetLayoutDirection();
-                m_ui->entryUrlLabel->unsetLayoutDirection();
-                m_ui->entryTitleLabel->unsetLayoutDirection();
-            }
-            for (auto notes : {m_ui->entryNotesTextEdit, m_ui->groupNotesTextEdit}) {
-                auto option = notes->document()->defaultTextOption();
-                option.setAlignment(m_active ? leading : Qt::AlignLeft);
-                notes->document()->setDefaultTextOption(option);
-            }
-            auto tags = m_ui->entryTagsList;
-            tags->setProperty(CardTagsProperty, m_active && m_preview->isRightToLeft());
-            tags->tags(tags->tags());
         }
 
-        void PreviewCard::repositionValue(QHBoxLayout* row, QWidget* value, bool cards)
+        void PreviewCard::saveFile(const QString& name)
         {
-            auto item = row->takeAt(row->indexOf(value));
-            row->insertItem(cards ? 0 : 1, item);
+            if (!m_entry || !m_entry->attachments()->hasKey(name)) {
+                return;
+            }
+            const auto data = m_entry->attachments()->value(name);
+            const auto path =
+                QFileDialog::getSaveFileName(m_preview, EntryPreviewWidget::tr("Save attachment"), name);
+            if (path.isEmpty()) {
+                return;
+            }
+            QSaveFile file(path);
+            const bool saved = file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
+            Motion::showToast(m_preview->window(),
+                              saved ? EntryPreviewWidget::tr("A copy was saved")
+                                    : EntryPreviewWidget::tr("The copy could not be saved. %1").arg(file.errorString()));
         }
 
-        void PreviewCard::setScrollable(QVBoxLayout* layout, QWidget* contents, QScrollArea*& scroll, bool cards)
+        void PreviewCard::openEditor(EditEntryWidget::Page page)
         {
-            if (cards) {
-                if (!scroll) {
-                    scroll = new QScrollArea(layout->parentWidget());
-                    scroll->setObjectName(contents->objectName() + QStringLiteral("Scroll"));
-                    scroll->setFrameShape(QFrame::NoFrame);
-                    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-                    scroll->setWidgetResizable(true);
-                    scroll->setFocusPolicy(Qt::NoFocus); // Clicks in the details card keep focus in the item list.
-                    scroll->viewport()->setAutoFillBackground(false);
-                    setColor(scroll, &Tokens::bgSurface, {QPalette::Window, QPalette::Base});
-                    scroll->setStyleSheet(QStringLiteral("*[blendIn=\"true\"] { background-color: transparent; }"));
+            if (auto* database = databaseWidget(m_preview); database && m_entry && canEditEntry(m_preview, m_entry)) {
+                Edit::openFullEditor(database, page);
+            }
+        }
+
+        void PreviewCard::useHttps()
+        {
+            auto* database = databaseWidget(m_preview);
+            if (!database || !m_entry || m_entry->isRecycled() || !canEditEntries(database)
+                || database->currentSelectedEntry() != m_entry) {
+                return;
+            }
+            const auto secure = Watchtower::httpsVersion(m_entry->url());
+            if (secure.isEmpty()) {
+                return;
+            }
+            // A normal update, so the old address stays in the item's history.
+            m_entry->beginUpdate();
+            m_entry->setUrl(secure);
+            m_entry->endUpdate();
+            Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("Website now uses https"));
+        }
+
+        void PreviewCard::addOneTimeCode()
+        {
+            auto* database = databaseWidget(m_preview);
+            if (!database || !m_entry || !canEditEntries(database) || database->currentSelectedEntry() != m_entry) {
+                return;
+            }
+            const QPointer<Entry> target = m_entry;
+            const auto applyScannedPayload = [this, database, target](const QString& payload) {
+                if (payload.trimmed().isEmpty() || !database || database->isLocked() || !target) {
+                    return;
                 }
-                layout->removeWidget(contents);
-                scroll->setWidget(contents);
-                contents->setAutoFillBackground(false);
-                layout->addWidget(scroll);
-                scroll->show();
-            } else {
-                layout->removeWidget(scroll);
-                scroll->hide();
-                scroll->takeWidget();
-                contents->setAutoFillBackground(false);
-                layout->addWidget(contents);
-                contents->show();
+#ifdef KPXC_FEATURE_BROWSER
+                if (EnrollTotp::enrollFromUri(m_preview, database, payload, {}, target)) {
+                    Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("One-time code saved"));
+                    if (m_entry) {
+                        setEntry(m_entry);
+                    }
+                }
+#else
+                if (Entry* editable = database->currentSelectedEntry(); editable && editable == m_entry) {
+                    const auto parsed = Totp::parseSettings(payload);
+                    if (parsed && !parsed->key.isEmpty()) {
+                        editable->setTotp(parsed);
+                        Motion::showToast(m_preview->window(), EntryPreviewWidget::tr("One-time code saved"));
+                        setEntry(m_entry);
+                        return;
+                    }
+                }
+                database->setupTotp();
+#endif
+            };
+
+            QMenu menu(m_addTotpRow);
+            menu.setObjectName(QStringLiteral("qaflNoTotpSetupMenu"));
+            const bool canDecode = QrScanner::isDecoderAvailable();
+            auto* screenAct = menu.addAction(icons()->icon(QStringLiteral("monitor")),
+                                             EntryPreviewWidget::tr("Scan QR from screen"));
+            auto* clipAct = menu.addAction(icons()->icon(QStringLiteral("clipboard-text")),
+                                           EntryPreviewWidget::tr("Read QR from clipboard"));
+            auto* fileAct = menu.addAction(icons()->icon(QStringLiteral("document-open")),
+                                           EntryPreviewWidget::tr("Import QR image…"));
+            menu.addSeparator();
+            auto* manualAct = menu.addAction(icons()->icon(QStringLiteral("totp-edit")),
+                                             EntryPreviewWidget::tr("Enter setup key manually"));
+            screenAct->setEnabled(canDecode);
+            clipAct->setEnabled(canDecode);
+            fileAct->setEnabled(canDecode);
+
+            const QPoint anchor = m_addTotpRow->isRightToLeft()
+                                      ? m_addTotpRow->mapToGlobal(m_addTotpRow->rect().bottomRight())
+                                      : m_addTotpRow->mapToGlobal(m_addTotpRow->rect().bottomLeft());
+            QAction* chosen = menu.exec(anchor);
+            if (!chosen) {
+                return;
+            }
+            if (chosen == manualAct) {
+                database->setupTotp();
+            } else if (chosen == screenAct) {
+                auto* overlay = new QrScanner::ScreenSnipOverlay();
+                connect(overlay, &QrScanner::ScreenSnipOverlay::qrDecoded, this,
+                        [overlay, applyScannedPayload](const QString& payload) {
+                            applyScannedPayload(payload);
+                            overlay->deleteLater();
+                        });
+                connect(overlay, &QrScanner::ScreenSnipOverlay::scanFailed, this,
+                        [this, overlay](const QString& err) {
+                            Motion::showToast(m_preview->window(), err);
+                            overlay->deleteLater();
+                        });
+                connect(overlay, &QrScanner::ScreenSnipOverlay::canceled, overlay, &QObject::deleteLater);
+                overlay->startCapture();
+            } else if (chosen == clipAct) {
+                const auto res = QrScanner::scanFromClipboard();
+                if (res.ok) {
+                    applyScannedPayload(res.payload);
+                } else if (!res.error.isEmpty()) {
+                    Motion::showToast(m_preview->window(), res.error);
+                }
+            } else if (chosen == fileAct) {
+                const auto res = QrScanner::scanFromFile(m_preview);
+                if (res.ok) {
+                    applyScannedPayload(res.payload);
+                } else if (!res.error.isEmpty()) {
+                    Motion::showToast(m_preview->window(), res.error);
+                }
             }
         }
     } // namespace detail

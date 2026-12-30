@@ -27,6 +27,8 @@ namespace Qafl
     // straight into the group's layout. Hidden gaps are ignored, so showing and hiding rows just works.
     class RowGroup : public QFrame
     {
+        Q_OBJECT
+
     public:
         explicit RowGroup(QWidget* parent = nullptr);
 
@@ -39,6 +41,8 @@ namespace Qafl
 
     class RowGap : public QWidget
     {
+        Q_OBJECT
+
     public:
         explicit RowGap(QWidget* parent = nullptr);
     };
@@ -46,11 +50,16 @@ namespace Qafl
     // A row group that puts the gaps in itself, also while rows come and go. Hidden while it has no rows.
     class RowList : public RowGroup
     {
+        Q_OBJECT
+
     public:
         explicit RowList(QWidget* parent = nullptr);
 
         // The list owns the row from here on.
         void addRow(QWidget* row);
+        void insertRow(qsizetype index, QWidget* row);
+        // Deletes the row.
+        void removeRow(QWidget* row);
         void clearRows();
         QList<QWidget*> rows() const;
 
@@ -68,6 +77,8 @@ namespace Qafl
     // end an arrow, a word or a control of its own.
     class ListRow : public QAbstractButton
     {
+        Q_OBJECT
+
     public:
         enum class End
         {
@@ -89,6 +100,8 @@ namespace Qafl
         // A switch, a choice or a button at the row's end. The row owns it.
         void setControl(QWidget* control);
         QWidget* control() const;
+        // A small button that only shows while the pointer or the keyboard is on the row, before the arrow.
+        void setHoverControl(QWidget* control);
         void setDanger(bool danger);
         // A row that only tells something is not a button: no hover, no focus.
         void setPressable(bool pressable);
@@ -100,15 +113,21 @@ namespace Qafl
         QSize minimumSizeHint() const override;
 
     protected:
+        bool hitButton(const QPoint& position) const override;
         void paintEvent(QPaintEvent* event) override;
         void keyPressEvent(QKeyEvent* event) override;
         void resizeEvent(QResizeEvent* event) override;
         void changeEvent(QEvent* event) override;
+        bool event(QEvent* event) override;
+        void focusInEvent(QFocusEvent* event) override;
+        void focusOutEvent(QFocusEvent* event) override;
 
     private:
+        int arrowWidth() const;
         int endWidth() const;
         QRect wordsRect(int width) const;
         void placeControl();
+        void syncHoverControl();
 
         QString m_glyph;
         QPixmap m_picture;
@@ -116,6 +135,7 @@ namespace Qafl
         QString m_endText;
         End m_end = End::Nothing;
         QPointer<QWidget> m_control;
+        bool m_controlOnHover = false;
         bool m_titleLtr = false;
         bool m_detailLtr = false;
         bool m_danger = false;

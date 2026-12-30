@@ -1811,7 +1811,8 @@ void MainWindow::updateTrayIcon()
 
 void MainWindow::updateProgressBar(int percentage, QString message)
 {
-    if (percentage < 0) {
+    // QAFL-HOOK: the logo counts the copied secret down; the bar stays for syncing
+    if (percentage < 0 || (Qafl::isActive() && sender() == clipboard())) {
         m_progressBar->setVisible(false);
         m_progressBarLabel->setVisible(false);
     } else {

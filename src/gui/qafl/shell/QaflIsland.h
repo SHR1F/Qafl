@@ -97,6 +97,7 @@ namespace Qafl::Shell
 
         Kind kind() const;
         QString text() const;
+        QString actionText() const;
         bool isTalking() const;
 
         // For the name button: 0 shows the name, 1 the message.

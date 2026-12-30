@@ -34,6 +34,7 @@
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 #include "QaflScreenshotFont.h"
@@ -132,9 +133,8 @@ private slots:
         }
     }
 
-    // "Last edited 2026-12-11 12:…": the disclosure asked for exactly the rounded text width, and
-    // eliding compares fractional widths, so a label that fits was cut by a pixel.
-    void testLastEditedIsNotCut()
+    // When an item changed is one row that opens its history, and says how long ago in words.
+    void testHistoryRow()
     {
         auto* all = m_vault->findChild<QToolButton*>(QStringLiteral("qaflAllItems"));
         QVERIFY(all);
@@ -142,15 +142,12 @@ private slots:
         QCoreApplication::processEvents();
         m_vault->entryView()->setCurrentIndex(m_vault->entryView()->model()->index(0, 0));
         QCoreApplication::processEvents();
-        auto* toggle = m_vault->findChild<QToolButton*>(QStringLiteral("qaflLastEditedToggle"));
-        QVERIFY(toggle && toggle->isVisible());
-        QVERIFY(toggle->text().startsWith(QStringLiteral("Last edited")));
-        // The label area is the button minus the chevron (26 px) and the trailing pad (8 px).
-        const qreal labelWidth = toggle->width() - 34;
-        const QFontMetricsF metrics(toggle->font());
-        QVERIFY2(metrics.horizontalAdvance(toggle->text()) <= labelWidth,
-                 qPrintable(QStringLiteral("text %1 px, room %2 px").arg(metrics.horizontalAdvance(toggle->text())).arg(labelWidth)));
-        QCOMPARE(QFontMetrics(toggle->font()).elidedText(toggle->text(), Qt::ElideRight, int(labelWidth)), toggle->text());
+        auto* row = m_vault->findChild<Qafl::ListRow*>(QStringLiteral("qaflHistoryRow"));
+        QVERIFY(row && row->isVisible());
+        QVERIFY2(row->text().startsWith(QStringLiteral("Edited")), qPrintable(row->text()));
+        QVERIFY2(row->detail().startsWith(QStringLiteral("Added on ")), qPrintable(row->detail()));
+        // Its words wrap instead of being cut in a narrow page.
+        QVERIFY(row->heightForWidth(120) > row->heightForWidth(600));
     }
 
     // Today's tiles stand in full rows of one height, and none runs past the page.

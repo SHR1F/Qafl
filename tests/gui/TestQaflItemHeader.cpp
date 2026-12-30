@@ -133,7 +133,7 @@ private slots:
             QVERIFY(card && card->isVisible());
             QWidget* gap = nullptr;
             for (auto* child : card->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
-                if (child->isVisible() && dynamic_cast<Qafl::RowGap*>(child)) {
+                if (child->isVisible() && qobject_cast<Qafl::RowGap*>(child)) {
                     gap = child;
                     break;
                 }
@@ -150,47 +150,47 @@ private slots:
         }
     }
 
-    // The primary Fill button used the 12px body font next to 13.5px Open site and Edit.
-    void testFillMatchesTheButtonsBesideIt()
+    // The buttons beside the name read as one set: one filled button, and quiet squares of one size.
+    void testHeaderButtonsMatch()
     {
-        auto* fill = m_vault->findChild<QPushButton*>(QStringLiteral("qaflFillButton"));
-        auto* openSite = m_vault->findChild<QPushButton*>(QStringLiteral("qaflOpenSiteButton"));
-        QVERIFY(fill && openSite);
-        QCOMPARE(fill->font().pixelSize(), openSite->font().pixelSize());
-        QCOMPARE(fill->font().pointSizeF(), openSite->font().pointSizeF());
-        QVERIFY(fill->font().weight() >= openSite->font().weight());
-        QCOMPARE(fill->font().family(), openSite->font().family());
+        auto* open = m_vault->findChild<QPushButton*>(QStringLiteral("qaflOpenSiteButton"));
+        QVERIFY(open && open->isVisible());
+        QVERIFY(open->property("qaflPrimaryButton").toBool());
+        QList<QWidget*> squares;
+        for (const char* name : {"qaflEditButton", "qaflFavoriteButton", "qaflItemMoreButton"}) {
+            auto* button = m_vault->findChild<QAbstractButton*>(QLatin1String(name));
+            QVERIFY2(button && button->isVisible(), name);
+            QVERIFY2(!button->property("qaflPrimaryButton").toBool(), name);
+            QVERIFY2(!button->toolTip().isEmpty() && !button->accessibleName().isEmpty(), name);
+            QCOMPARE(button->width(), button->height());
+            QCOMPARE(button->height(), open->height());
+            squares.append(button);
+        }
+        const auto centre = [this](QWidget* widget) {
+            return widget->mapTo(m_vault, widget->rect().center()).y();
+        };
+        for (auto* square : squares) {
+            QVERIFY(qAbs(centre(square) - centre(open)) <= 1);
+        }
     }
 
-    // "alex.morgan  · cedar.example": the username label keeps 3px of slack after its text,
-    // so the space before the dot was wider than after it.
-    void testSubtitleDotIsCentered()
+    // The name, the line under it and the fields all start on one edge, in both directions.
+    void testPageHasOneEdge()
     {
         for (const auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
             m_window->setLayoutDirection(direction);
             QCoreApplication::processEvents();
-            auto* user = m_vault->findChild<QLabel*>(QStringLiteral("qaflSubtitleUsername"));
-            auto* dot = m_vault->findChild<QLabel*>(QStringLiteral("qaflSubtitleSeparator"));
-            auto* domain = m_vault->findChild<QLabel*>(QStringLiteral("qaflSubtitleDomain"));
-            QVERIFY(user && dot && domain);
-            QTRY_VERIFY(user->isVisible() && dot->isVisible() && domain->isVisible());
-            const int userText = QFontMetrics(user->font()).horizontalAdvance(QStringLiteral("alex.morgan"));
-            const int dotText = QFontMetrics(dot->font()).horizontalAdvance(dot->text());
-            int before = 0;
-            int after = 0;
-            if (direction == Qt::LeftToRight) {
-                before = dot->x() - (user->x() + userText);
-                after = domain->x() - (dot->x() + dotText);
-            } else {
-                // Right to left: the username's text hugs its right edge, the dot's text its right edge too.
-                before = (user->x() + user->width() - userText) - (dot->x() + dot->width());
-                after = (dot->x() + dot->width() - dotText) - (domain->x() + domain->width());
-            }
-            QVERIFY2(qAbs(before - after) <= 1,
-                     qPrintable(QStringLiteral("%1: %2px before the dot, %3px after")
-                                    .arg(direction == Qt::LeftToRight ? "LTR" : "RTL")
-                                    .arg(before)
-                                    .arg(after)));
+            const auto start = [&](const char* name) {
+                auto* widget = m_vault->findChild<QWidget*>(QLatin1String(name));
+                if (!widget || !widget->isVisible()) {
+                    return -1;
+                }
+                const int left = widget->mapTo(m_vault, QPoint(0, 0)).x();
+                return direction == Qt::LeftToRight ? left : m_vault->width() - left - widget->width();
+            };
+            QCOMPARE(start("qaflFieldsCard"), start("qaflItemFacts"));
+            QCOMPARE(start("entryIcon"), start("qaflFieldsCard"));
+            QVERIFY(qAbs(start("entryTitleLabel") - start("qaflSubtitleDomain")) <= 1);
         }
         m_window->setLayoutDirection(Qt::LeftToRight);
     }

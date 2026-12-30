@@ -28,9 +28,10 @@
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
 #include "gui/MainWindow.h"
-#include "gui/SquareSvgWidget.h"
 #include "gui/qafl/home/QaflNewItem.h"
+#include "gui/styles/qafl/QaflFieldRow.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/entry/QaflTypeCards.h"
 #include "keys/CompositeKey.h"
@@ -39,16 +40,18 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
+#include <QDialog>
 #include <QLabel>
+#include <QPointer>
 #include <QScopeGuard>
 #include <QSvgRenderer>
-#include <QTableWidget>
+#include <QSvgWidget>
 #include <QTemporaryDir>
 #include <QTest>
-#include <QTextDocument>
 #include <QToolButton>
 #include <QUuid>
 
+#include <algorithm>
 #include <memory>
 
 namespace
@@ -77,6 +80,102 @@ namespace
         entry->setGroup(group);
         return entry;
     }
+
+    QToolButton* eye(Qafl::ValueRow* row)
+    {
+        for (auto* button : row->findChildren<QToolButton*>()) {
+            if (button->objectName().endsWith(QLatin1String("Eye"))) {
+                return button;
+            }
+        }
+        return nullptr;
+    }
+
+    // An item page in a real vault window.
+    struct Page
+    {
+        explicit Page(const QSharedPointer<Database>& database)
+            : widget(database)
+        {
+            widget.resize(1100, 900);
+            widget.show();
+            QCoreApplication::processEvents();
+            preview = widget.findChild<EntryPreviewWidget*>();
+            Q_ASSERT(preview);
+        }
+
+        void show(Entry* entry)
+        {
+            preview->setEntry(entry);
+            QCoreApplication::processEvents();
+        }
+
+        void lock()
+        {
+            preview->clear();
+            QCoreApplication::processEvents();
+        }
+
+        QWidget* part(const char* objectName) const
+        {
+            auto* found = preview->findChild<QWidget*>(QLatin1String(objectName));
+            if (!found) {
+                qFatal("no %s", objectName);
+            }
+            return found;
+        }
+
+        // The type's own fields and the extra ones, from top to bottom.
+        QList<Qafl::ValueRow*> rows() const
+        {
+            QList<Qafl::ValueRow*> found;
+            for (auto* row : preview->findChildren<Qafl::ValueRow*>()) {
+                if (!row->isHidden() && !row->name().isEmpty()) {
+                    found.append(row);
+                }
+            }
+            std::sort(found.begin(), found.end(), [](const auto* a, const auto* b) { return a->y() < b->y(); });
+            return found;
+        }
+
+        QStringList names() const
+        {
+            QStringList found;
+            for (const auto* row : rows()) {
+                found.append(row->name());
+            }
+            return found;
+        }
+
+        Qafl::ValueRow* row(const char* name) const
+        {
+            for (auto* row : rows()) {
+                if (row->name() == QLatin1String(name)) {
+                    return row;
+                }
+            }
+            return nullptr;
+        }
+
+        // Whether any widget of the page still keeps this text.
+        bool holds(const QString& text) const
+        {
+            for (const auto* value : preview->findChildren<Qafl::ValueText*>()) {
+                if (value->text().contains(text)) {
+                    return true;
+                }
+            }
+            for (const auto* label : preview->findChildren<QLabel*>()) {
+                if (label->text().contains(text)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        DatabaseWidget widget;
+        EntryPreviewWidget* preview = nullptr;
+    };
 } // namespace
 
 class TestQaflTypeCards : public QObject
@@ -170,10 +269,11 @@ private slots:
         QVERIFY(!html.contains(QStringLiteral("font-weight"), Qt::CaseInsensitive));
     }
 
-    void testPaymentCardPreviewAndLock()
+    // A card shows its own fields in the order people read them, and nothing of a login.
+    void testPaymentCardAndLock()
     {
         auto db = makeDatabase();
-        auto* card = makeEntry(db->rootGroup(), QStringLiteral("Sapphire Travel Visa"), "card");
+        auto* card = makeEntry(db->rootGroup(), QStringLiteral("Sapphire Travel"), "card");
         card->attributes()->set(QStringLiteral("Cardholder name"), QStringLiteral("Alex Morgan"), false);
         card->attributes()->set(QStringLiteral("Card number"), QStringLiteral("4111 2222 3333 4242"), true);
         card->attributes()->set(QStringLiteral("Expiry date"), QStringLiteral("08/29"), false);
@@ -181,108 +281,66 @@ private slots:
         card->attributes()->set(QStringLiteral("PIN"), QStringLiteral("1357"), true);
         card->attributes()->set(QStringLiteral("Billing ZIP"), QStringLiteral("94107"), false);
 
-        auto* cardNoExtra = makeEntry(db->rootGroup(), QStringLiteral("Minimal Card"), "card");
-        cardNoExtra->attributes()->set(QStringLiteral("Cardholder name"), QStringLiteral("Sam Lee"), false);
-        cardNoExtra->attributes()->set(QStringLiteral("Card number"), QStringLiteral("5200 1111 2222 8899"), true);
-        cardNoExtra->attributes()->set(QStringLiteral("Expiry date"), QStringLiteral("11/28"), false);
-        cardNoExtra->attributes()->set(QStringLiteral("Security code"), QStringLiteral("321"), true);
-        cardNoExtra->attributes()->set(QStringLiteral("PIN"), QString(), true);
+        auto* other = makeEntry(db->rootGroup(), QStringLiteral("Minimal Card"), "card");
+        other->attributes()->set(QStringLiteral("Cardholder name"), QStringLiteral("Sam Lee"), false);
+        other->attributes()->set(QStringLiteral("Card number"), QStringLiteral("5200 1111 2222 8899"), true);
+        other->attributes()->set(QStringLiteral("Expiry date"), QStringLiteral("11/28"), false);
+        other->attributes()->set(QStringLiteral("Security code"), QStringLiteral("321"), true);
+        other->attributes()->set(QStringLiteral("PIN"), QString(), true);
 
-        DatabaseWidget widget(db);
-        widget.resize(1100, 720);
-        widget.show();
-        QCoreApplication::processEvents();
+        Page page(db);
+        page.show(card);
+        QVERIFY(page.part("qaflUsernameRow")->isHidden());
+        QVERIFY(page.part("qaflPasswordRow")->isHidden());
+        QVERIFY(page.part("qaflOpenSiteButton")->isHidden());
+        QCOMPARE(page.names(),
+                 QStringList({QStringLiteral("Card number"),
+                              QStringLiteral("Expiry date"),
+                              QStringLiteral("Security code"),
+                              QStringLiteral("Cardholder name"),
+                              QStringLiteral("PIN"),
+                              QStringLiteral("Billing ZIP")}));
+        // The kind and the network stand under the name.
+        QCOMPARE(page.preview->findChild<QLabel*>(QStringLiteral("qaflItemKind"))->text(), QStringLiteral("Card · VISA"));
 
-        auto* preview = widget.findChild<EntryPreviewWidget*>();
-        QVERIFY(preview);
-        preview->setEntry(card);
-        QCoreApplication::processEvents();
+        // Secrets start as dots; a card number keeps its last four digits.
+        auto* number = page.row("Card number");
+        auto* code = page.row("Security code");
+        QCOMPARE(number->shownText(),
+                 QStringLiteral("\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 4242"));
+        QVERIFY(!code->shownText().contains(QStringLiteral("987")));
+        QVERIFY(!page.row("PIN")->shownText().contains(QStringLiteral("1357")));
+        QCOMPARE(page.row("Expiry date")->shownText(), QStringLiteral("08/29"));
 
-        // Empty Login rows are hidden on Payment Card; the field card itself
-        // stays for the unhandled Billing ZIP custom field row.
-        auto* fieldsCard = preview->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
-        auto* userRow = preview->findChild<QWidget*>(QStringLiteral("qaflUsernameRow"));
-        auto* passRow = preview->findChild<QWidget*>(QStringLiteral("qaflPasswordRow"));
-        QVERIFY(fieldsCard);
-        QVERIFY(userRow);
-        QVERIFY(passRow);
-        QVERIFY(userRow->isHidden());
-        QVERIFY(passRow->isHidden());
-        QVERIFY(!fieldsCard->isHidden());
-        QCOMPARE(preview->findChildren<QWidget*>(QStringLiteral("qaflCustomFieldRow")).size(), 1);
+        eye(number)->click();
+        QCOMPARE(number->shownText(), QStringLiteral("4111 2222 3333 4242"));
+        QVERIFY(!code->isRevealed());
+        eye(code)->click();
+        QCOMPARE(code->shownText(), QStringLiteral("987"));
 
-        auto* host = preview->findChild<TypeCards::VisualHost*>(QStringLiteral("qaflTypeCardsHost"));
-        QVERIFY(host);
-        QVERIFY(!host->isHidden());
-        QCOMPARE(host->currentTypeId(), QStringLiteral("card"));
-
-        // Card number & CVV & PIN are masked by default
-        auto* numValue = host->findChild<QLabel*>(QStringLiteral("qaflCardNumberValue"));
-        auto* numToggle = host->findChild<QToolButton*>(QStringLiteral("qaflCardNumberToggle"));
-        auto* numCopy = host->findChild<QToolButton*>(QStringLiteral("qaflCardNumberCopy"));
-        auto* cvvValue = host->findChild<QLabel*>(QStringLiteral("qaflCardCvvValue"));
-        auto* cvvToggle = host->findChild<QToolButton*>(QStringLiteral("qaflCardCvvToggle"));
-        auto* pinRow = host->findChild<QWidget*>(QStringLiteral("qaflCardPinRow"));
-        auto* pinValue = host->findChild<QLabel*>(QStringLiteral("qaflCardPinValue"));
-        QVERIFY(numValue && numToggle && numCopy && cvvValue && cvvToggle && pinRow && pinValue);
-        QVERIFY(!pinRow->isHidden());
-
-        QCOMPARE(numValue->text(), QStringLiteral("\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 4242"));
-        QVERIFY(!numValue->text().contains(QStringLiteral("4111")));
-        QCOMPARE(cvvValue->text(), QStringLiteral("\u2022\u2022\u2022"));
-        QVERIFY(!cvvValue->text().contains(QStringLiteral("987")));
-        QCOMPARE(pinValue->text(), QStringLiteral("\u2022\u2022\u2022\u2022"));
-        QVERIFY(!pinValue->text().contains(QStringLiteral("1357")));
-
-        // Reveal card number & CVV cleanly
-        numToggle->click();
-        QCOMPARE(numValue->text(), QStringLiteral("4111 2222 3333 4242"));
-        cvvToggle->click();
-        QCOMPARE(cvvValue->text(), QStringLiteral("987"));
-        if (const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR"); !shotDir.isEmpty()) {
-            QCoreApplication::processEvents();
-            QVERIFY(widget.grab().save(QDir(shotDir).filePath(QStringLiteral("card-payment-light.png"))));
-        }
-
-        // 1-click Copy goes through Clipboard::instance()->setText(...)
-        numCopy->click();
+        // The row is the button, and forms want the number without spaces.
+        QTest::mouseClick(number, Qt::LeftButton, {}, QPoint(number->width() / 2, number->height() - 6));
         QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("4111222233334242"));
 
-        // Deduplication: extra attribute "Billing ZIP" stays visible as a field-card
-        // row (the Advanced attributes block is no longer a panel section), and
-        // handled card attributes are hidden in the upstream table.
-        auto* attrBlock = preview->findChild<QWidget*>(QStringLiteral("qaflAttributesBlock"));
-        auto* attrTable = preview->findChild<QTableWidget*>(QStringLiteral("entryAttributesTable"));
-        QVERIFY(attrBlock && attrTable);
-        QVERIFY(!attrBlock->isVisible());
-        const auto customRows = preview->findChildren<QWidget*>(QStringLiteral("qaflCustomFieldRow"));
-        QCOMPARE(customRows.size(), 1);
-        QCOMPARE(customRows.first()->accessibleName(), QStringLiteral("Billing ZIP"));
-        // The upstream table stays unpopulated while its (now off-panel) host is hidden;
-        // the field-card row above carries the one unhandled attribute.
+        // Another card starts covered, and has no row for an empty PIN.
+        page.show(other);
+        QCOMPARE(page.names(),
+                 QStringList({QStringLiteral("Card number"),
+                              QStringLiteral("Expiry date"),
+                              QStringLiteral("Security code"),
+                              QStringLiteral("Cardholder name")}));
+        number = page.row("Card number");
+        QVERIFY(!number->isRevealed());
+        QVERIFY(!number->shownText().contains(QStringLiteral("5200")));
 
-        // Switching to a card with no extra attributes hides the custom row and empty PIN row
-        preview->setEntry(cardNoExtra);
-        QCoreApplication::processEvents();
-        QVERIFY(attrBlock->isHidden());
-        QVERIFY(pinRow->isHidden());
-        QVERIFY(!numToggle->isChecked());
-        QVERIFY(!cvvToggle->isChecked());
-        QVERIFY(!numValue->text().contains(QStringLiteral("5200")));
-
-        // Reveal then simulate vault lock (preview->clear()) -> all secrets cleared immediately
-        numToggle->click();
-        cvvToggle->click();
-        QVERIFY(numValue->text().contains(QStringLiteral("5200")));
-        preview->clear();
-        QCoreApplication::processEvents();
-        QVERIFY(numValue->text().isEmpty());
-        QVERIFY(cvvValue->text().isEmpty());
-        QVERIFY(!numToggle->isChecked());
-        QVERIFY(!cvvToggle->isChecked());
+        eye(number)->click();
+        QVERIFY(number->shownText().contains(QStringLiteral("5200")));
+        page.lock();
+        QVERIFY(!page.holds(QStringLiteral("5200")));
+        QVERIFY(page.names().isEmpty());
     }
 
-    void testWifiCardQrAndLock()
+    void testWifiAndGuestCode()
     {
         auto db = makeDatabase();
         auto* wifi = makeEntry(db->rootGroup(), QStringLiteral("Studio Guest"), "wifi");
@@ -290,76 +348,44 @@ private slots:
         wifi->attributes()->set(QStringLiteral("Security type"), QStringLiteral("WPA3"), false);
         wifi->setPassword(QStringLiteral("Pass\\w;ord\"9!"));
 
-        DatabaseWidget widget(db);
-        widget.resize(1100, 720);
-        widget.show();
-        QCoreApplication::processEvents();
+        Page page(db);
+        page.show(wifi);
+        QVERIFY(page.part("qaflUsernameRow")->isHidden());
+        QVERIFY(!page.part("qaflPasswordRow")->isHidden());
+        QCOMPARE(page.names(), QStringList({QStringLiteral("Network name"), QStringLiteral("Security type")}));
+        QCOMPARE(page.row("Network name")->shownText(), QStringLiteral("Home;Net:5G"));
 
-        auto* preview = widget.findChild<EntryPreviewWidget*>();
-        QVERIFY(preview);
-        preview->setEntry(wifi);
-        QCoreApplication::processEvents();
-
-        // Built-in login fields card hidden (username empty, password handled by VisualHost)
-        auto* fieldsCard = preview->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
-        auto* attrBlock = preview->findChild<QWidget*>(QStringLiteral("qaflAttributesBlock"));
-        QVERIFY(fieldsCard && fieldsCard->isHidden());
-        QVERIFY(attrBlock && attrBlock->isHidden());
-
-        auto* host = preview->findChild<TypeCards::VisualHost*>(QStringLiteral("qaflTypeCardsHost"));
-        QVERIFY(host && !host->isHidden());
-        QCOMPARE(host->currentTypeId(), QStringLiteral("wifi"));
-
-        auto* ssidValue = host->findChild<QLabel*>(QStringLiteral("qaflWifiSsidValue"));
-        auto* secBadge = host->findChild<QLabel*>(QStringLiteral("qaflWifiSecurityBadge"));
-        auto* passValue = host->findChild<QLabel*>(QStringLiteral("qaflWifiPasswordValue"));
-        auto* revealBtn = host->findChild<QToolButton*>(QStringLiteral("qaflWifiRevealButton"));
-        auto* copyBtn = host->findChild<QToolButton*>(QStringLiteral("qaflWifiCopyButton"));
-        auto* qrToggle = host->findChild<QToolButton*>(QStringLiteral("qaflWifiQrToggleButton"));
-        auto* qrWidget = host->findChild<QSvgWidget*>(QStringLiteral("qaflWifiQrWidget"));
-        QVERIFY(ssidValue && secBadge && passValue && revealBtn && copyBtn && qrToggle && qrWidget);
-
-        QCOMPARE(ssidValue->text(), QStringLiteral("Home;Net:5G"));
-        QCOMPARE(secBadge->text(), QStringLiteral("WPA3"));
-
-        // Passphrase masked and QR unloaded/hidden by default
-        QVERIFY(!passValue->text().contains(QStringLiteral("Pass")));
-        QVERIFY(!host->isWifiQrVisible());
-        QVERIFY(!host->hasLoadedWifiQr());
-        QVERIFY(!qrWidget->renderer()->isValid());
-
-        // User clicks "Show QR code" -> generates non-empty offline SVG
-        qrToggle->click();
-        QCoreApplication::processEvents();
-        QVERIFY(host->isWifiQrVisible());
-        QVERIFY(host->hasLoadedWifiQr());
-        QVERIFY(qrWidget->renderer()->isValid());
-
-        // Reveal passphrase & copy via Clipboard
-        revealBtn->click();
-        QCOMPARE(passValue->textFormat(), Qt::RichText);
-        QTextDocument doc;
-        doc.setHtml(passValue->text());
-        QCOMPARE(doc.toPlainText(), QStringLiteral("Pass\\w;ord\"9!"));
-        if (const auto shotDir = qEnvironmentVariable("QAFL_SHOT_DIR"); !shotDir.isEmpty()) {
-            QCoreApplication::processEvents();
-            QVERIFY(widget.grab().save(QDir(shotDir).filePath(QStringLiteral("card-wifi-qr-light.png"))));
-        }
-        copyBtn->click();
+        // The password is a password like any other: covered, and one press away.
+        auto* password = page.preview->findChild<Qafl::ValueText*>(QStringLiteral("qaflPasswordValue"));
+        QVERIFY(password);
+        QVERIFY(password->isMasked());
+        QVERIFY(page.preview->findChild<Qafl::FieldRow*>(QStringLiteral("qaflPasswordRow"))->copy());
         QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("Pass\\w;ord\"9!"));
 
-        // Lock clears SVG and secrets immediately
-        preview->clear();
-        QCoreApplication::processEvents();
-        QVERIFY(!host->isWifiQrVisible());
-        QVERIFY(!host->hasLoadedWifiQr());
-        QVERIFY(!qrWidget->renderer()->isValid());
-        QVERIFY(passValue->text().isEmpty());
-        QVERIFY(!qrToggle->isChecked());
-        QVERIFY(!revealBtn->isChecked());
+        auto* join = page.preview->findChild<Qafl::ListRow*>(QStringLiteral("qaflWifiRow"));
+        QVERIFY(join && !join->isHidden());
+        QVERIFY(!page.widget.findChild<QDialog*>(QStringLiteral("qaflWifiCode")));
+        join->click();
+        QPointer<QDialog> window = page.widget.window()->findChild<QDialog*>(QStringLiteral("qaflWifiCode"));
+        QVERIFY(window);
+        QVERIFY(window->isVisible());
+        auto* picture = window->findChild<QSvgWidget*>(QStringLiteral("qaflWifiCodePicture"));
+        QVERIFY(picture && picture->renderer()->isValid());
+        QCOMPARE(picture->width(), picture->height());
+        // Cameras need dark on light, whatever the app's theme is.
+        const auto shot = window->grab().toImage();
+        const auto corner = QPointF(picture->mapTo(window.data(), QPoint(1, 1))) * window->devicePixelRatioF();
+        QVERIFY(qGray(shot.pixel(corner.toPoint())) > 240);
+
+        // The code holds the password, so it goes when the vault locks.
+        emit page.widget.databaseLockRequested();
+        QTRY_VERIFY(!window || !window->isVisible());
+        page.lock();
+        QVERIFY(join->isHidden());
+        QVERIFY(!page.holds(QStringLiteral("Pass\\w")));
     }
 
-    void testApiKeyCardEnvSnippetAndLock()
+    void testApiKeyAndEnvLine()
     {
         auto db = makeDatabase();
         auto* api = makeEntry(db->rootGroup(), QStringLiteral("Qafl Staging Token"), "api-key");
@@ -370,55 +396,27 @@ private slots:
         timeInfo.setExpiryTime(QDateTime::currentDateTimeUtc().addDays(14));
         api->setTimeInfo(timeInfo);
 
-        DatabaseWidget widget(db);
-        widget.resize(1100, 720);
-        widget.show();
-        QCoreApplication::processEvents();
+        Page page(db);
+        page.show(api);
+        QCOMPARE(page.names(), QStringList({QStringLiteral("Key ID"), QStringLiteral("Line for an .env file")}));
+        QCOMPARE(page.row("Key ID")->shownText(), QStringLiteral("kid_live_42"));
+        QVERIFY(!page.part("qaflExpiryRow")->isHidden());
 
-        auto* preview = widget.findChild<EntryPreviewWidget*>();
-        QVERIFY(preview);
-        preview->setEntry(api);
-        QCoreApplication::processEvents();
-
-        auto* fieldsCard = preview->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
-        auto* attrBlock = preview->findChild<QWidget*>(QStringLiteral("qaflAttributesBlock"));
-        QVERIFY(fieldsCard && fieldsCard->isHidden());
-        QVERIFY(attrBlock && attrBlock->isHidden());
-
-        auto* host = preview->findChild<TypeCards::VisualHost*>(QStringLiteral("qaflTypeCardsHost"));
-        QVERIFY(host && !host->isHidden());
-        QCOMPARE(host->currentTypeId(), QStringLiteral("api-key"));
-
-        auto* keyIdValue = host->findChild<QLabel*>(QStringLiteral("qaflApiKeyIdValue"));
-        auto* expiryBadge = host->findChild<QLabel*>(QStringLiteral("qaflApiExpiryBadge"));
-        auto* secretValue = host->findChild<QLabel*>(QStringLiteral("qaflApiSecretValue"));
-        auto* envPreview = host->findChild<QLabel*>(QStringLiteral("qaflApiEnvPreview"));
-        auto* envCopy = host->findChild<QToolButton*>(QStringLiteral("qaflApiEnvCopy"));
-        QVERIFY(keyIdValue && expiryBadge && secretValue && envPreview && envCopy);
-
-        QCOMPARE(keyIdValue->text(), QStringLiteral("kid_live_42"));
-        QVERIFY(!expiryBadge->isHidden());
-        QVERIFY(!secretValue->text().contains(QStringLiteral("sk_secret_987654")));
-
-        // .env preview NEVER exposes the raw secret
-        QCOMPARE(envPreview->text(), QStringLiteral("QAFL_STAGING_TOKEN=\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\""));
-        QVERIFY(!envPreview->text().contains(QStringLiteral("sk_secret_987654")));
-
-        // Clicking Copy .env copies the real assignment via Clipboard::instance()->setText(...)
-        envCopy->click();
+        // The line never shows the key, and copies the real one.
+        auto* line = page.row("Line for an .env file");
+        QCOMPARE(line->shownText(),
+                 QStringLiteral("QAFL_STAGING_TOKEN=\"\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\""));
+        QVERIFY(line->copy());
         QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("QAFL_STAGING_TOKEN=\"sk_secret_987654\""));
 
-        // Lock clears all secrets
-        preview->clear();
-        QCoreApplication::processEvents();
-        QVERIFY(secretValue->text().isEmpty());
-        QVERIFY(envPreview->text().isEmpty());
+        page.lock();
+        QVERIFY(!page.holds(QStringLiteral("sk_secret")));
     }
 
-    void testSecureNoteAndTemplates()
+    void testSecureNoteBankAndLogin()
     {
         auto db = makeDatabase();
-        auto* note = makeEntry(db->rootGroup(), QStringLiteral("Recovery Codes"), "secure-note");
+        auto* note = makeEntry(db->rootGroup(), QStringLiteral("Safe place"), "secure-note");
         note->setNotes(QStringLiteral("Keep offline in a safe place."));
 
         auto* bank = makeEntry(db->rootGroup(), QStringLiteral("Checking Account"), "bank-account");
@@ -430,43 +428,61 @@ private slots:
         login->setUsername(QStringLiteral("alex@example.com"));
         login->setPassword(QStringLiteral("StrongPass!99"));
 
-        DatabaseWidget widget(db);
-        widget.resize(1100, 720);
-        widget.show();
-        QCoreApplication::processEvents();
+        Page page(db);
+        // A note is its text. Nothing asks for a password it never had.
+        page.show(note);
+        QVERIFY(!page.part("qaflNotesRow")->isHidden());
+        QVERIFY(page.part("qaflUsernameRow")->isHidden());
+        QVERIFY(page.part("qaflPasswordRow")->isHidden());
+        QVERIFY(page.part("qaflNoPasswordRow")->isHidden());
+        QVERIFY(page.part("qaflNoTotpRow")->isHidden());
+        QVERIFY(page.names().isEmpty());
 
-        auto* preview = widget.findChild<EntryPreviewWidget*>();
-        QVERIFY(preview);
+        page.show(bank);
+        QVERIFY(page.part("qaflNotesRow")->isHidden());
+        QVERIFY(page.part("qaflPasswordRow")->isHidden());
+        QVERIFY(!page.row("Account number")->shownText().contains(QStringLiteral("00192837465")));
+        QCOMPARE(page.row("IBAN")->shownText(), QStringLiteral("DE89370400440532013000"));
 
-        auto* fieldsCard = preview->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
-        auto* notesBlock = preview->findChild<QWidget*>(QStringLiteral("qaflNotesBlock"));
-        auto* attrBlock = preview->findChild<QWidget*>(QStringLiteral("qaflAttributesBlock"));
-        auto* host = preview->findChild<TypeCards::VisualHost*>(QStringLiteral("qaflTypeCardsHost"));
-        QVERIFY(fieldsCard && notesBlock && attrBlock && host);
+        page.show(login);
+        QVERIFY(!page.part("qaflUsernameRow")->isHidden());
+        QVERIFY(!page.part("qaflPasswordRow")->isHidden());
+        QVERIFY(page.names().isEmpty());
+        QVERIFY(page.part("qaflWifiRow")->isHidden());
+    }
 
-        // Secure Note hides empty Login fields completely and shows Notes
-        preview->setEntry(note);
-        QCoreApplication::processEvents();
-        QVERIFY(fieldsCard->isHidden());
-        QVERIFY(host->isHidden());
-        QVERIFY(!notesBlock->isHidden());
-
-        // Bank Account renders clean template rows without showing empty Login chrome or duplicate attributes
-        preview->setEntry(bank);
-        QCoreApplication::processEvents();
-        QVERIFY(fieldsCard->isHidden());
-        QVERIFY(!host->isHidden());
-        QCOMPARE(host->currentTypeId(), QStringLiteral("bank-account"));
-        QVERIFY(attrBlock->isHidden());
-        for (const auto* label : host->findChildren<QLabel*>()) {
-            QVERIFY(!label->text().contains(QStringLiteral("00192837465")));
+    // Every field a new item of any kind starts with has a row once it holds something, and only one.
+    void testEveryKindShowsEveryField_data()
+    {
+        QTest::addColumn<QString>("type");
+        for (const char* type :
+             {"card", "wifi", "api-key", "identity", "bank-account", "passport", "server", "software-licence"}) {
+            QTest::newRow(type) << QString::fromLatin1(type);
         }
+    }
 
-        // Standard Login keeps Login fields visible and hides VisualHost
-        preview->setEntry(login);
-        QCoreApplication::processEvents();
-        QVERIFY(host->isHidden());
-        QVERIFY(!fieldsCard->isHidden());
+    void testEveryKindShowsEveryField()
+    {
+        QFETCH(QString, type);
+        auto db = makeDatabase();
+        auto* entry = makeEntry(db->rootGroup(), QStringLiteral("Everything"), type.toLatin1().constData());
+        const auto keys = TypeCards::handledCustomAttributes(entry);
+        QVERIFY(!keys.isEmpty());
+        for (const auto& key : keys) {
+            entry->attributes()->set(key, QStringLiteral("value of ") + key, false);
+        }
+        entry->attributes()->set(QStringLiteral("My own field"), QStringLiteral("mine"), false);
+
+        Page page(db);
+        page.show(entry);
+        const auto names = page.names();
+        for (const auto& key : keys) {
+            QCOMPARE(names.count(key), 1);
+            auto* row = page.row(key.toLatin1().constData());
+            row->setRevealed(true);
+            QCOMPARE(row->shownText(), QStringLiteral("value of ") + key);
+        }
+        QCOMPARE(names.count(QStringLiteral("My own field")), 1);
     }
 
     void cleanupTestCase()

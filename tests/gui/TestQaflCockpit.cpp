@@ -34,8 +34,12 @@
 #include "gui/PasswordGeneratorWidget.h"
 #include "gui/entry/EntryView.h"
 #include "gui/qafl/shell/QaflCockpit.h"
+#include "gui/qafl/shell/QaflIsland.h"
 #include "gui/qafl/entry/QaflEdit.h"
+#include "gui/styles/qafl/QaflCode.h"
+#include "gui/styles/qafl/QaflFieldRow.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "keys/CompositeKey.h"
@@ -50,11 +54,13 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSpinBox>
+#include <QStatusBar>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -155,17 +161,19 @@ private slots:
         auto* preview = widget.findChild<EntryPreviewWidget*>();
         preview->setEntry(entry);
 
-        auto* label = preview->findChild<QLabel*>("entryPasswordLabel");
+        auto* value = preview->findChild<Qafl::ValueText*>("qaflPasswordValue");
         auto* eye = preview->findChild<QToolButton*>("togglePasswordButton");
-        QVERIFY(label && eye);
-        QCOMPARE(label->text(), QString(QChar(0x25cf)).repeated(6));
+        QVERIFY(value && eye);
+        QVERIFY(value->isMasked());
         eye->click();
-        QCOMPARE(label->textFormat(), Qt::RichText);
-        QVERIFY(label->text().contains(QColor(colors.pwDigit).name()));
-        QVERIFY(label->text().contains(QColor(colors.pwSymbol).name()));
+        QVERIFY(!value->isMasked());
+        QCOMPARE(value->text(), QStringLiteral("Ab7#"));
+        const auto shown = value->grab().toImage();
+        QVERIFY(imageHasColor(shown, colors.pwDigit));
+        QVERIFY(imageHasColor(shown, colors.pwSymbol));
 
         preview->clear();
-        QVERIFY(label->text().isEmpty());
+        QVERIFY(value->text().isEmpty());
     }
 
     void largeTypeModalAndLockWipe()
@@ -178,17 +186,13 @@ private slots:
         widget.resize(1100, 700);
         widget.show();
         auto* preview = widget.findChild<EntryPreviewWidget*>();
-        auto* largeBtn = preview->findChild<QToolButton*>("qaflLargeTypePassword");
-        QVERIFY(largeBtn);
-
-        preview->setEntry(noPw);
-        QVERIFY(!largeBtn->isVisible());
-
-        preview->setEntry(withPw);
-        QVERIFY(!largeBtn->isVisible());
-
         auto* largeAction = preview->findChild<QAction*>("qaflMoreLargeType");
         QVERIFY(largeAction);
+        preview->setEntry(noPw);
+        largeAction->trigger();
+        QVERIFY(!QApplication::activeModalWidget());
+
+        preview->setEntry(withPw);
         largeAction->trigger();
         QPointer<QDialog> dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
         QVERIFY(dialog && dialog->objectName() == QStringLiteral("qaflLargeTypeDialog"));
@@ -215,8 +219,10 @@ private slots:
         }
     }
 
-    void liveClipboardCountdownPill()
+    // A copied password counts down beside the logo, in one place, and goes when asked or when the vault locks.
+    void clipboardCountdownAndClear()
     {
+        using Island = Qafl::Shell::Island;
         const auto oldClear = config()->get(Config::Security_ClearClipboard);
         const auto oldTimeout = config()->get(Config::Security_ClearClipboardTimeout);
         const auto restore = qScopeGuard([&] {
@@ -229,48 +235,47 @@ private slots:
 
         auto db = makeDatabase();
         auto* entry = addEntry(db, QStringLiteral("Bank"), QStringLiteral("Zq7!vR2#mK9$"));
+        auto* tabs = m_window->findChild<DatabaseTabWidget*>();
+        auto widget = std::make_unique<DatabaseWidget>(db);
+        tabs->addDatabaseTab(widget.get());
+        const auto removeTab = qScopeGuard([&] {
+            tabs->removeTab(tabs->indexOf(widget.get()));
+            m_window->hide();
+        });
+        m_window->resize(1200, 800);
+        m_window->show();
+        widget->entryView()->setCurrentEntry(entry);
+        QCoreApplication::processEvents();
+        auto* preview = widget->findChild<EntryPreviewWidget*>();
+        auto* row = preview->findChild<Qafl::FieldRow*>("qaflPasswordRow");
+        auto* island = m_window->findChild<Island*>("qaflIsland");
+        QVERIFY(row && island);
 
-        DatabaseWidget widget(db);
-        widget.resize(1100, 700);
-        widget.show();
-        widget.entryView()->setCurrentEntry(entry);
-        auto* preview = widget.findChild<EntryPreviewWidget*>();
-        auto* copyPw = preview->findChild<QToolButton*>("qaflCopyPassword");
-        auto* pill = preview->findChild<QToolButton*>("qaflClipboardCountdown");
-        QVERIFY(copyPw && pill);
-        auto* passwordRow = preview->findChild<QWidget*>("qaflPasswordRow");
-        QVERIFY(passwordRow);
-        for (int i = 0; i < 100 && !copyPw->isVisible(); ++i) {
-            QTest::mouseMove(passwordRow, QPoint(8, 8));
-            passwordRow->setFocus();
-            QCoreApplication::processEvents();
-            QTest::qWait(20);
-        }
-        QVERIFY(copyPw->isVisible());
-        QVERIFY(!pill->isVisible());
-
-        copyPw->click();
-        QTRY_VERIFY(pill->isVisible());
-        QCOMPARE(pill->text(), QStringLiteral("Copied · 15s · Clear"));
+        QVERIFY(row->copy());
         QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("Zq7!vR2#mK9$"));
+        QTRY_COMPARE(island->kind(), Island::Kind::Copied);
+        QCOMPARE(island->actionText(), QStringLiteral("Clear"));
+        // Upstream's bar in the status line would say the same thing a second time.
+        for (auto* bar : m_window->statusBar()->findChildren<QProgressBar*>()) {
+            QVERIFY(!bar->isVisible());
+        }
 
-        pill->click();
-        QTRY_VERIFY(!pill->isVisible());
+        QVERIFY(island->handlePress());
         QVERIFY(QApplication::clipboard()->text().isEmpty());
-
-        copyPw->click();
-        QTRY_VERIFY(pill->isVisible());
-        emit widget.databaseLockRequested();
-        QTRY_VERIFY(!pill->isVisible());
+        QTRY_VERIFY(!island->isTalking());
     }
 
-    void totpNextCodeAndAmberRing()
+    void codeRunsOut()
     {
         auto db = makeDatabase();
         auto* entry = addEntry(db, QStringLiteral("GitHub"), QStringLiteral("Zq7!vR2#mK9$"), QStringLiteral("https://github.com"));
-        const auto settings = Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP"));
-        entry->setTotp(settings);
+        // A code of ten seconds is always about to run out, one of an hour (nearly) never is.
+        const auto quick = Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP"), 6, 10);
+        entry->setTotp(quick);
+        auto* slow = addEntry(db, QStringLiteral("Slow"), QStringLiteral("Zq7!vR2#mK9$"));
+        slow->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP"), 6, 86400));
         config()->set(Config::Security_HideTotpPreviewPanel, true);
+        const auto restore = qScopeGuard([] { config()->set(Config::Security_HideTotpPreviewPanel, true); });
 
         DatabaseWidget widget(db);
         widget.resize(1100, 700);
@@ -280,38 +285,49 @@ private slots:
 
         auto* eye = preview->findChild<QToolButton*>("entryTotpButton");
         auto* nextLabel = preview->findChild<QLabel*>("qaflTotpNext");
-        auto* progress = preview->findChild<QProgressBar*>("entryTotpProgress");
-        QVERIFY(eye && nextLabel && progress);
+        auto* bar = preview->findChild<Qafl::TimeBar*>("qaflTotpBar");
+        QVERIFY(eye && nextLabel && bar);
+        // The setting that hides codes hides the next one too, and brings the eye.
+        QVERIFY(eye->isVisible());
         QVERIFY(!nextLabel->isVisible());
         QVERIFY(nextLabel->text().isEmpty());
 
-        bool validBefore = false;
-        auto expectedBefore = Totp::generateTotp(settings, &validBefore, Clock::currentSecondsSinceEpoch() + settings->step);
-        QVERIFY(validBefore);
-        expectedBefore.insert(expectedBefore.size() / 2, QLatin1Char(' '));
+        const auto expected = [&quick] {
+            bool valid = false;
+            auto code = Totp::generateTotp(quick, &valid, Clock::currentSecondsSinceEpoch() + quick->step);
+            code.insert(code.size() / 2, QLatin1Char(' '));
+            return QStringLiteral("Next: \u2066%1\u2069").arg(code);
+        };
+        const auto before = expected();
         eye->click();
         QTRY_VERIFY(nextLabel->isVisible());
-        bool validAfter = false;
-        auto expectedAfter = Totp::generateTotp(settings, &validAfter, Clock::currentSecondsSinceEpoch() + settings->step);
-        QVERIFY(validAfter);
-        expectedAfter.insert(expectedAfter.size() / 2, QLatin1Char(' '));
-        QVERIFY(nextLabel->text() == QStringLiteral("Next: \u2066%1\u2069").arg(expectedBefore)
-                || nextLabel->text() == QStringLiteral("Next: \u2066%1\u2069").arg(expectedAfter));
-
-        // Verify amber ring when remaining seconds <= 6 and accent ring when > 6.
-        progress->setMaximum(30);
-        progress->setValue(5);
-        const QImage amberImg = progress->grab().toImage();
-        QVERIFY(imageHasColor(amberImg, Qafl::current().warningIcon));
-
-        progress->setValue(22);
-        const QImage accentImg = progress->grab().toImage();
-        QVERIFY(imageHasColor(accentImg, Qafl::current().accent));
-
-        // Masking immediately clears next code.
+        QVERIFY(nextLabel->text() == before || nextLabel->text() == expected());
+        QCOMPARE(bar->period(), 10);
+        QVERIFY(bar->secondsLeft() <= 10);
         eye->click();
         QVERIFY(!nextLabel->isVisible());
         QVERIFY(nextLabel->text().isEmpty());
+
+        // Without the setting the code is simply there, and there is nothing to uncover.
+        config()->set(Config::Security_HideTotpPreviewPanel, false);
+        preview->clear();
+        preview->setEntry(slow);
+        QTRY_VERIFY(!preview->findChild<QLabel*>("qaflTotpValue")->text().isEmpty());
+        QVERIFY(!eye->isVisible());
+        QVERIFY(!nextLabel->isVisible());
+        QCOMPARE(bar->period(), 86400);
+
+        // Amber for the last seconds, the accent before.
+        const auto drawn = [](bool urgent) {
+            QImage image(200, 6, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::white);
+            QPainter painter(&image);
+            Qafl::TimeBar::paint(painter, QRectF(0, 1, 200, 3), 0.5, urgent, false);
+            return image;
+        };
+        QVERIFY(imageHasColor(drawn(true), Qafl::current().warningIcon));
+        QVERIFY(!imageHasColor(drawn(true), Qafl::current().accent));
+        QVERIFY(imageHasColor(drawn(false), Qafl::current().accent));
     }
 
     void passkeyStrip()
@@ -328,19 +344,18 @@ private slots:
         widget.resize(1100, 700);
         widget.show();
         auto* preview = widget.findChild<EntryPreviewWidget*>();
-        auto* row = preview->findChild<QWidget*>("qaflPasskeyRow");
-        auto* detail = preview->findChild<QLabel*>("qaflPasskeyDetailLabel");
-        auto* badge = preview->findChild<QLabel*>("qaflPasskeyBadge");
-        QVERIFY(row && detail && badge);
+        auto* row = preview->findChild<Qafl::ListRow*>("qaflPasskeyRow");
+        QVERIFY(row);
 
         preview->setEntry(plain);
         QVERIFY(!row->isVisible());
 
         preview->setEntry(passkey);
         QTRY_VERIFY(row->isVisible());
-        QVERIFY(detail->text().contains(QStringLiteral("github.com")));
-        QVERIFY(detail->text().contains(QStringLiteral("octocat")));
-        QCOMPARE(badge->text(), QStringLiteral("Site-bound"));
+        QCOMPARE(row->text(), QStringLiteral("Passkey"));
+        QVERIFY(row->detail().contains(QStringLiteral("github.com")));
+        // Where the passkey works is told by the row, so the page does not repeat the same website.
+        QVERIFY(!row->focusPolicy());
     }
 
     void guidedRotationFromDetailCockpit()
@@ -357,20 +372,15 @@ private slots:
         auto* preview = widget.findChild<EntryPreviewWidget*>();
         QTRY_VERIFY(preview->isVisible());
 
-        // One safety row for the weak password; the "Last edited" line carries history,
-        // and the date is not repeated in a second footer line.
-        auto* footerMeta = preview->findChild<QLabel*>("qaflFooterMeta");
-        auto* lastEdited = preview->findChild<QToolButton*>("qaflLastEditedToggle");
-        auto* historyLink = preview->findChild<QPushButton*>("qaflHistoryLink");
+        // One note for the weak password, and one row that tells when the item changed.
+        auto* history = preview->findChild<Qafl::ListRow*>("qaflHistoryRow");
         auto* actionBtn = preview->findChild<QPushButton*>("qaflSafetyAction");
-        QVERIFY(footerMeta && !footerMeta->isVisible());
-        QVERIFY(lastEdited && lastEdited->isVisible());
-        QVERIFY(historyLink && historyLink->parentWidget() == lastEdited->parentWidget());
-        QVERIFY(historyLink && !historyLink->isVisible());
-        QCOMPARE(preview->findChild<QLabel*>("qaflSafetyText")->text(),
-                 QStringLiteral("Replace this password with a stronger one."));
+        QVERIFY(history && history->isVisible());
+        QVERIFY2(!history->detail().contains(QStringLiteral("earlier")), qPrintable(history->detail()));
+        QCOMPARE(preview->findChild<QLabel*>("qaflNoteTitle")->text(),
+                 QStringLiteral("This password is very easy to guess"));
         QVERIFY(actionBtn && actionBtn->isVisible());
-        QCOMPARE(actionBtn->text(), QStringLiteral("Change password"));
+        QCOMPARE(actionBtn->text(), QStringLiteral("Change it"));
 
         // Click Guided Rotate -> inline 3-step bar pinned above fields card.
         actionBtn->click();
@@ -427,7 +437,7 @@ private slots:
         QCOMPARE(weak->password(), copiedNew);
         QCOMPARE(weak->historyItems().size(), 1);
         QCOMPARE(weak->historyItems().constLast()->password(), originalPassword);
-        QTRY_VERIFY(historyLink->isVisible());
+        QTRY_VERIFY(history->detail().contains(QStringLiteral("1 earlier version kept.")));
     }
 
     void titleFirstEditorAndCalmGenerator()

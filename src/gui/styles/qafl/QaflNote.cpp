@@ -194,6 +194,10 @@ namespace Qafl
             sign = title = QColor(colors.danger);
             break;
         }
+        for (auto* button : {m_main, m_other}) {
+            button->setProperty("qaflOnTint", m_kind != Kind::Quiet);
+            button->update();
+        }
         const int side = Metrics::s(IconSide);
         m_icon->setPixmap(icons()->icon(m_iconName, true, sign).pixmap(QSize(side, side), devicePixelRatioF()));
         paint(m_title, title);
