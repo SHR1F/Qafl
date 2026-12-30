@@ -17,6 +17,7 @@
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTokens.h"
+#include "gui/styles/qafl/QaflType.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -27,6 +28,7 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QTimer>
+#include <QVBoxLayout>
 #include <QVariantAnimation>
 
 #include <algorithm>
@@ -169,7 +171,9 @@ namespace Qafl::Door
                 qApp->installEventFilter(this);
                 // The vault finishes laying itself out first. Its picture is taken once, before the clock
                 // starts, so that no frame waits for the list underneath.
-                QTimer::singleShot(0, this, &Fold::begin);
+                // A vault that was just made still has its side panes to place.
+                const bool made = m_last.area != QRectF(rect());
+                QTimer::singleShot(made ? 60 : 0, this, &Fold::begin);
             }
 
             void finish()
@@ -211,12 +215,12 @@ namespace Qafl::Door
             void paintEvent(QPaintEvent* event) override
             {
                 QPainter painter(this);
-                const QRectF whole(rect());
+                const QRectF whole(m_last.area);
                 const auto tone = colors();
                 const qreal fold = m_pose.fold;
                 const QRectF tile = between(whole, m_target, fold);
                 const qreal corner = std::min(tile.width(), tile.height()) * Mark::cornerShare() * std::min(1.0, fold * 4.0);
-                if (fold > 0.0) {
+                if (fold > 0.0 || whole != QRectF(rect())) {
                     // Only the part of the vault that the door has left.
                     const int inset = qCeil(corner) + 1;
                     const QRegion covered = QRegion(tile.toAlignedRect().adjusted(inset, 1, -inset, -1))
@@ -233,7 +237,8 @@ namespace Qafl::Door
                     painter.fillPath(shape, green);
                     painter.setClipPath(shape, Qt::IntersectClip);
                 } else {
-                    painter.fillRect(event->rect(), green);
+                    painter.fillRect(whole, green);
+                    painter.setClipRect(whole, Qt::IntersectClip);
                 }
                 const qreal words = 1.0 - m_ms / 100.0;
                 if (words > 0.0) {
@@ -280,7 +285,7 @@ namespace Qafl::Door
                 m_ms = ms;
                 m_pose = Motion::Lock::opening(ms, m_last.pose);
                 // The door only shrinks, so what it covered last time is all there is to draw.
-                update(between(QRectF(rect()), m_target, before.fold).toAlignedRect().adjusted(-1, -1, 1, 1));
+                update(between(m_last.area, m_target, before.fold).toAlignedRect().adjusted(-1, -1, 1, 1));
             }
 
             static constexpr qreal LogoSide = 32.0; // Shell::MarkButton draws the mark this large
@@ -408,24 +413,25 @@ namespace Qafl::Door
         showPose({Motion::Lock::Raised, Motion::Lock::Raised, 0.0, 0.0});
     }
 
-    void Surface::setPinHome(bool right, bool home)
+    void Surface::setPins(bool right, bool left)
     {
-        bool& now = m_home[right ? 0 : 1];
-        if (now == home) {
+        if (m_home[0] == right && m_home[1] == left) {
             return;
         }
-        now = home;
-        const Pose from = m_pose;
-        const auto next = [home](bool moving, bool isHome, qreal ms, qreal start) {
-            if (!moving) {
-                // The other pin finishes where it belongs if it was still on its way.
-                return isHome ? 0.0 : Motion::Lock::Raised;
-            }
-            return home ? Motion::Lock::fall(ms, 0, start) : Motion::Lock::rise(ms, 0, Motion::Lock::Raised, start);
-        };
-        run(Motion::Lock::PinFall, 1, [from, right, next, homes = std::array{m_home[0], m_home[1]}](qreal ms) {
-            return Pose{next(right, homes[0], ms, from.right), next(!right, homes[1], ms, from.left), 0.0, 0.0};
+        m_home[0] = right;
+        m_home[1] = left;
+        run(Motion::Lock::PinFall + Motion::Lock::PinStagger, 1, [from = m_pose, right, left](qreal ms) {
+            const auto pin = [ms](bool home, qreal start, qreal at) {
+                return home ? Motion::Lock::fall(ms, at, start)
+                            : Motion::Lock::rise(ms, at, Motion::Lock::Raised, start);
+            };
+            return Pose{pin(right, from.right, 0), pin(left, from.left, Motion::Lock::PinStagger), 0.0, 0.0};
         });
+    }
+
+    bool Surface::isPinHome(bool right) const
+    {
+        return m_home[right ? 0 : 1];
     }
 
     void Surface::write()
@@ -469,10 +475,13 @@ namespace Qafl::Door
     void Surface::remember()
     {
         m_last = {};
-        if (!isVisible() || !Motion::enabled()) {
+        if (!window()->isVisible() || size().isEmpty() || !Motion::enabled()) {
             return;
         }
         auto* top = window();
+        // The bars above and below a door that fills its page are green too.
+        const QRect here(mapTo(top, QPoint()), size());
+        m_last.area = here.width() == top->width() ? QRectF(top->rect()) : QRectF(here.x(), 0, here.width(), top->height());
         m_last.lock = lockBox().translated(mapTo(top, QPoint()));
         m_last.pose = m_pose;
         m_last.door = m_background;
@@ -564,6 +573,110 @@ namespace Qafl::Door
         }
         const auto tone = colors();
         drawLock(painter, box, QRectF(rect()), m_pose, tone, tone.door, m_ring, m_bowl, m_dots[0], m_dots[1]);
+    }
+
+    Side::Side(const QString& headline, const QString& sentence, QWidget* parent)
+        : QWidget(parent)
+        , m_surface(new Surface(this))
+        , m_lock(new QWidget(m_surface))
+        , m_words(new QWidget(m_surface))
+        , m_headline(new QLabel(headline, m_words))
+        , m_sentence(new QLabel(sentence, m_words))
+    {
+        auto* outer = new QVBoxLayout(this);
+        outer->setContentsMargins(0, 0, 0, 0);
+        outer->addWidget(m_surface);
+        m_lock->setAttribute(Qt::WA_TransparentForMouseEvents);
+        m_content = new QVBoxLayout(m_surface);
+        m_content->setSpacing(0);
+        m_content->addStretch(5);
+        m_content->addWidget(m_lock, 0, Qt::AlignHCenter);
+        auto* words = new QVBoxLayout(m_words);
+        words->setContentsMargins(0, 0, 0, 0);
+        words->setSpacing(0);
+        for (auto* label : {m_headline, m_sentence}) {
+            label->setTextFormat(Qt::PlainText);
+            label->setWordWrap(true);
+            label->setAlignment(Qt::AlignCenter);
+            words->addWidget(label);
+        }
+        m_content->addWidget(m_words);
+        m_content->addStretch(6);
+        m_headline->setObjectName(QStringLiteral("qaflDoorHeadline"));
+        m_sentence->setObjectName(QStringLiteral("qaflDoorSentence"));
+        Type::apply(m_headline, Type::title);
+        setInk(m_headline, Ink::Bright);
+        setInk(m_sentence, Ink::Soft);
+        m_surface->setLockSpace(m_lock);
+        m_surface->setWords(m_words);
+        m_band = true;
+        setBand(false);
+    }
+
+    Surface* Side::surface() const
+    {
+        return m_surface;
+    }
+
+    void Side::setText(const QString& headline, const QString& sentence)
+    {
+        m_headline->setText(headline);
+        m_sentence->setText(sentence);
+    }
+
+    void Side::standIn(QWidget* window, int width)
+    {
+        m_width = width;
+        // A wizard keeps its pages in a widget of its own, laid over the whole window.
+        if (!window->layout()) {
+            for (auto* child : window->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly)) {
+                if (child->layout()) {
+                    window = child;
+                    break;
+                }
+            }
+        }
+        setParent(window);
+        window->installEventFilter(this);
+        fitWindow();
+        show();
+        lower();
+    }
+
+    void Side::fitWindow()
+    {
+        auto* window = parentWidget();
+        const bool rtl = window->isRightToLeft();
+        // Content margins are not mirrored by Qt.
+        window->setContentsMargins(rtl ? 0 : m_width, 0, rtl ? m_width : 0, 0);
+        setGeometry(rtl ? window->width() - m_width : 0, 0, m_width, window->height());
+    }
+
+    bool Side::eventFilter(QObject* watched, QEvent* event)
+    {
+        if (event->type() == QEvent::Resize || event->type() == QEvent::LayoutDirectionChange
+            || event->type() == QEvent::Show) {
+            fitWindow();
+        }
+        return QWidget::eventFilter(watched, event);
+    }
+
+    bool Side::isBand() const
+    {
+        return m_band;
+    }
+
+    void Side::setBand(bool band)
+    {
+        if (m_band == band) {
+            return;
+        }
+        m_band = band;
+        const int lock = Metrics::s(band ? 84 : 148);
+        m_lock->setFixedSize(lock, lock);
+        m_content->setContentsMargins(Metrics::margins(20, Metrics::Space4));
+        m_headline->setContentsMargins(0, 0, 0, Metrics::s(band ? 0 : Metrics::Space3));
+        m_sentence->setVisible(!band);
     }
 
     void open(Surface* surface, QWidget* logo)

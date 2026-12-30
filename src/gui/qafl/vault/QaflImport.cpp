@@ -20,6 +20,7 @@
 
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflIcons.h"
+#include "gui/styles/qafl/QaflDoor.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -695,7 +696,12 @@ namespace Qafl::Import
                 m_wizard->setPixmap(QWizard::BackgroundPixmap, QPixmap());
                 m_wizard->setWizardStyle(QWizard::ClassicStyle);
                 m_wizard->setOption(QWizard::NoBackButtonOnStartPage, true);
-                m_wizard->setMinimumSize(Metrics::s(640), Metrics::s(680));
+                constexpr int DoorWidth = 260;
+                m_wizard->setMinimumSize(Metrics::s(640 + DoorWidth), Metrics::s(680));
+                auto* door = new Door::Side(Text::tr("Bring your passwords"),
+                                            Text::tr("Qafl reads the file on this computer and puts what is in it behind your door."));
+                door->setObjectName(QStringLiteral("qaflImportDoor"));
+                door->standIn(m_wizard, Metrics::s(DoorWidth));
 
                 // Re-order pages as 0: Source, 1: Select (export + file), 2: Review.
                 m_wizard->removePage(0);

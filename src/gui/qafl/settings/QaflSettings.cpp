@@ -69,6 +69,7 @@ namespace Qafl::Settings
         constexpr auto UnlockPresetKey = "Security/UnlockPreset";
         constexpr auto BalancedReauthHoursKey = "Security/BalancedReauthHours";
         constexpr auto BackgroundTrayDefaultAppliedKey = "MainWindow/BackgroundTrayDefaultApplied";
+        constexpr auto DoorWrittenKey = "Home/DoorWritten";
         constexpr auto TrayCloseHintShownKey = "MainWindow/TrayCloseHintShown";
         constexpr auto ListStyleControl = "qaflListStyle";
         constexpr auto IconStyleControl = "qaflIconStyle";
@@ -700,6 +701,16 @@ namespace Qafl::Settings
     void setTrayCloseHintShown(bool shown)
     {
         store().setValue(QLatin1String(TrayCloseHintShownKey), shown);
+    }
+
+    bool doorWritten()
+    {
+        return store().value(QLatin1String(DoorWrittenKey), false).toBool();
+    }
+
+    void setDoorWritten(bool written)
+    {
+        store().setValue(QLatin1String(DoorWrittenKey), written);
     }
 
     void addAppearanceControls(QGridLayout* interfaceLayout)

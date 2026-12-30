@@ -576,6 +576,29 @@ namespace Qafl
             int m_angle = 0;
         };
 
+        // The room between a message and the field, there only while the message is.
+        class MessageGap final : public QWidget
+        {
+        public:
+            MessageGap(QWidget* message, QWidget* parent)
+                : QWidget(parent)
+            {
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+                setFixedHeight(Metrics::s(Metrics::Space3));
+                message->installEventFilter(this);
+                setVisible(!message->isHidden());
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent) {
+                    setVisible(!static_cast<QWidget*>(watched)->isHidden());
+                }
+                return QWidget::eventFilter(watched, event);
+            }
+        };
+
         class HardwareAvailability : public QObject
         {
         public:
@@ -864,6 +887,7 @@ namespace Qafl
                 ui.messageWidget->setAnimate(false);
                 ui.messageWidget->setWordWrap(true);
                 content->addWidget(ui.messageWidget);
+                content->addWidget(new MessageGap(ui.messageWidget, card));
                 ui.centralStack->setMinimumWidth(0);
                 content->addWidget(ui.centralStack);
 
@@ -1100,8 +1124,8 @@ namespace Qafl
                 auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
                 // The field says what it is for; a label above it would say it twice.
                 ui.passwordLabel->hide();
-                edit->setPlaceholderText(tr("Main password"));
-                edit->setAccessibleName(tr("Main password"));
+                edit->setPlaceholderText(tr("Master password"));
+                edit->setAccessibleName(tr("Master password"));
                 edit->setFixedHeight(Metrics::s(40));
                 edit->setProperty("qaflUnlockPassword", true);
                 setLtrText(edit);
@@ -1383,11 +1407,24 @@ namespace Qafl
                     errorLabel->setVisible(true);
                 }
             } else if (!error.isEmpty()) {
-                ui.messageWidget->showMessage(error, MessageWidget::MessageType::Error);
+                auto* page = qobject_cast<DatabaseOpenWidget*>(ui.formContainer->parentWidget()->parentWidget());
+                const QString path = page ? page->filename() : QString();
+                if (!path.isEmpty() && !QFileInfo::exists(path)) {
+                    // Nothing is wrong with the password: say where the vault went, not that a path is missing.
+                    ui.messageWidget->showMessage(
+                        QCoreApplication::translate("Qafl::UnlockCard",
+                                                    "%1 is not where it was. It may have been moved, or its drive is "
+                                                    "not connected.")
+                            .arg(isolateLtr(QFileInfo(path).fileName())),
+                        MessageWidget::MessageType::Warning);
+                } else {
+                    ui.messageWidget->showMessage(error, MessageWidget::MessageType::Error);
+                }
             }
             if (ui.centralStack->currentWidget() == ui.mainPage && edit) {
                 edit->setReadOnly(false);
-                edit->setProperty("qaflUnlockError", true);
+                // Only a wrong password marks the field.
+                edit->setProperty("qaflUnlockError", isCredentialError(error));
                 edit->update();
                 if (isCredentialError(error)) {
                     edit->selectAll();

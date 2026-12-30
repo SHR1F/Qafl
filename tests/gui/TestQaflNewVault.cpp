@@ -27,6 +27,7 @@
 #include "gui/Application.h"
 #include "gui/PasswordWidget.h"
 #include "gui/databasekey/PasswordEditWidget.h"
+#include "gui/styles/qafl/QaflDoor.h"
 #include "gui/wizard/NewDatabaseWizard.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -205,6 +206,7 @@ private slots:
             QCOMPARE(wizard->currentId(), 2);
             typePassword(wizard->currentPage(), FixturePassword);
             wizard->currentPage()->findChild<QCheckBox*>("qaflBackupCheck")->setChecked(true);
+            QTest::qWait(700); // the pins have dropped
             QVERIFY(takeShot(wizard.get(), "newvault-step3-light.png"));
             wizard->reject();
         }
@@ -213,6 +215,7 @@ private slots:
             auto wizard = showWizard();
             toPasswordPage(*wizard);
             typePassword(wizard->currentPage(), FixturePassword);
+            QTest::qWait(700);
             QVERIFY(takeShot(wizard.get(), "newvault-step3-dark.png"));
             wizard->reject();
         }
@@ -236,6 +239,7 @@ private slots:
             QVERIFY(takeShot(wizard.get(), "newvault-step2-rtl.png"));
             QTest::mouseClick(nextButton(*wizard), Qt::LeftButton);
             typePassword(wizard->currentPage(), FixturePassword);
+            QTest::qWait(700);
             QVERIFY(takeShot(wizard.get(), "newvault-step3-rtl.png"));
             wizard->reject();
         }
@@ -294,6 +298,42 @@ private slots:
         QCOMPARE(wizard->currentId(), 1);
         QTest::mouseClick(wizard->button(QWizard::BackButton), Qt::LeftButton);
         QCOMPARE(wizard->currentId(), 0);
+        wizard->reject();
+    }
+
+    // The first pin drops for a strong password, the second once it was typed again. The door never gets
+    // ahead of the fields: a change that breaks either lifts its pin.
+    void pinsFollowThePassword()
+    {
+        applyTheme("light");
+        auto wizard = showWizard();
+        auto* door = wizard->findChild<Qafl::Door::Side*>("qaflNewVaultDoor");
+        QVERIFY(door && door->isVisible());
+        const auto pins = [&] {
+            return std::pair(door->surface()->isPinHome(true), door->surface()->isPinHome(false));
+        };
+        const auto none = std::pair(false, false);
+        QVERIFY(pins() == none);
+        toPasswordPage(*wizard);
+        auto* page = wizard->currentPage();
+        QVERIFY(!page->findChild<PasswordWidget*>("enterPasswordEdit")->parentWidget()->findChild<QPushButton*>("cancelButton"));
+        auto* enter = passwordLine(page, "enterPasswordEdit");
+        auto* repeat = passwordLine(page, "repeatPasswordEdit");
+        enter->setText("1234");
+        repeat->setText("1234");
+        QTest::qWait(400);
+        QVERIFY(pins() == none);
+        enter->setText(FixturePassword);
+        QTRY_VERIFY(pins() == std::pair(true, false));
+        repeat->setText(FixturePassword);
+        QTRY_VERIFY(pins() == std::pair(true, true));
+        repeat->setText(QString(FixturePassword) + "x");
+        QTRY_VERIFY(pins() == std::pair(true, false));
+        // The door stands beside the fields, never over them.
+        for (auto* field : {enter, repeat}) {
+            const auto left = field->mapTo(wizard.get(), QPoint()).x();
+            QVERIFY(left >= door->mapTo(wizard.get(), QPoint(door->width(), 0)).x());
+        }
         wizard->reject();
     }
 

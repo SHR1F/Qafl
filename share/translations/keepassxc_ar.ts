@@ -12156,6 +12156,34 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::WelcomePage</name>
     <message>
+        <source>Your passwords, behind your own door</source>
+        <translation>كلمات مرورك خلف بابك أنت</translation>
+    </message>
+    <message>
+        <source>How would you like to start?</source>
+        <translation>كيف تحب أن تبدأ؟</translation>
+    </message>
+    <message>
+        <source>Takes about a minute.</source>
+        <translation>يستغرق نحو دقيقة.</translation>
+    </message>
+    <message>
+        <source>1Password, Bitwarden, a browser or a CSV file</source>
+        <translation>1Password أو Bitwarden أو متصفح أو ملف CSV</translation>
+    </message>
+    <message>
+        <source>A .kdbx file on this computer</source>
+        <translation>ملف ‎.kdbx على هذا الكمبيوتر</translation>
+    </message>
+    <message>
+        <source>Open a vault from the cloud</source>
+        <translation>افتح خزنة من السحابة</translation>
+    </message>
+    <message>
+        <source>Google Drive, Dropbox, WebDAV or a synced folder</source>
+        <translation>Google Drive أو Dropbox أو WebDAV أو مجلد متزامن</translation>
+    </message>
+    <message>
         <source>Welcome to Qafl</source>
         <translation>مرحبًا بك في قفل</translation>
     </message>
@@ -12196,10 +12224,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>خيارات استيراد أخرى…</translation>
     </message>
     <message>
-        <source>Open a vault from Google Drive or Dropbox</source>
-        <translation>فتح خزنة من Google Drive أو Dropbox</translation>
-    </message>
-    <message>
         <source>Open a vault file…</source>
         <translation>افتح ملف خزنة…</translation>
     </message>
@@ -12207,11 +12231,11 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::UnlockCard</name>
     <message>
-        <source>Welcome back</source>
-        <translation>أهلًا بعودتك</translation>
+        <source>%1 is not where it was. It may have been moved, or its drive is not connected.</source>
+        <translation>لم نجد %1 في مكانه المعتاد. ربما نُقل، أو أن القرص الذي عليه غير متصل.</translation>
     </message>
     <message>
-        <source>Main password</source>
+        <source>Master password</source>
         <translation>كلمة المرور الرئيسية</translation>
     </message>
     <message>
@@ -12324,6 +12348,46 @@ Example: JBSWY3DPEHPK3PXP</source>
 </context>
 <context>
     <name>Qafl::NewVault</name>
+    <message>
+        <source>Easy to guess. Make it longer.</source>
+        <translation>سهلة التخمين. اجعلها أطول.</translation>
+    </message>
+    <message>
+        <source>Almost. A few more characters.</source>
+        <translation>اقتربت. أضف بضعة أحرف.</translation>
+    </message>
+    <message>
+        <source>Strong</source>
+        <translation>قوية</translation>
+    </message>
+    <message>
+        <source>Very strong</source>
+        <translation>قوية جدًا</translation>
+    </message>
+    <message>
+        <source>Two pins lock your door</source>
+        <translation>نقطتان تقفلان بابك</translation>
+    </message>
+    <message>
+        <source>The first drops when your password is strong. The second drops when you type it again.</source>
+        <translation>تنزل الأولى عندما تصبح كلمة مرورك قوية، وتنزل الثانية عندما تكتبها مرة أخرى.</translation>
+    </message>
+    <message>
+        <source>Your passwords, behind your own door</source>
+        <translation>كلمات مرورك خلف بابك أنت</translation>
+    </message>
+    <message>
+        <source>Free, offline, no account needed. Your passwords stay on this computer.</source>
+        <translation>مجاني، يعمل دون إنترنت ولا يتطلب حسابًا. تبقى كلمات مرورك على هذا الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>كلمة المرور الرئيسية</translation>
+    </message>
+    <message>
+        <source>Type it once more</source>
+        <translation>اكتبها مرة أخرى</translation>
+    </message>
     <message>
         <source>Create a new vault</source>
         <translation>إنشاء خزنة جديدة</translation>
@@ -17158,6 +17222,14 @@ Your existing file at %1 will not be deleted automatically until you remove it y
 </context>
 <context>
     <name>Qafl::Import</name>
+    <message>
+        <source>Bring your passwords</source>
+        <translation>انقل كلمات مرورك</translation>
+    </message>
+    <message>
+        <source>Qafl reads the file on this computer and puts what is in it behind your door.</source>
+        <translation>يقرأ قفل الملف على هذا الكمبيوتر ويضع ما فيه خلف بابك.</translation>
+    </message>
     <message>
         <source>Import passwords</source>
         <translation>استيراد كلمات المرور</translation>

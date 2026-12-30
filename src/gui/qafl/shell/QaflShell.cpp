@@ -18,6 +18,7 @@
 #endif
 #include "gui/qafl/home/QaflHome.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
+#include "gui/styles/qafl/QaflDoor.h"
 #include "gui/styles/qafl/QaflMenus.h"
 #include "gui/qafl/shell/QaflShortcuts.h"
 
@@ -141,6 +142,73 @@ namespace Qafl::Shell
     using detail::sidebarFor;
     using detail::toolbarButton;
     using detail::toolbarFocusOrder;
+
+        // The part of a bar that the door beside it covers. It lies under the bar's own buttons.
+        class DoorEdge final : public QWidget
+        {
+        public:
+            explicit DoorEdge(QWidget* bar)
+                : QWidget(bar)
+            {
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+                bar->installEventFilter(this);
+                hide();
+            }
+
+            void cover(int width)
+            {
+                m_width = isHighContrast() ? 0 : width;
+                fit();
+                setVisible(m_width > 0);
+                lower();
+                update();
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::Resize || event->type() == QEvent::LayoutDirectionChange) {
+                    fit();
+                }
+                return QWidget::eventFilter(watched, event);
+            }
+
+            void paintEvent(QPaintEvent* event) override
+            {
+                QPainter(this).fillRect(event->rect(), QColor(brandTokens(isDark()).door));
+            }
+
+        private:
+            void fit()
+            {
+                const auto* bar = parentWidget();
+                setGeometry(bar->isRightToLeft() ? bar->width() - m_width : 0, 0, m_width, bar->height());
+            }
+
+            int m_width = 0;
+        };
+
+        class DoorWatcher final : public QObject
+        {
+        public:
+            DoorWatcher(QObject* parent, std::function<void()> changed)
+                : QObject(parent)
+                , m_changed(std::move(changed))
+            {
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::Resize || event->type() == QEvent::Show || event->type() == QEvent::Hide) {
+                    m_changed();
+                }
+                return QObject::eventFilter(watched, event);
+            }
+
+        private:
+            const std::function<void()> m_changed;
+        };
 
     namespace
     {
@@ -539,7 +607,7 @@ namespace Qafl::Shell
         more->setToolButtonStyle(Qt::ToolButtonIconOnly);
         more->setFixedSize(Metrics::s(ButtonHeight), Metrics::s(ButtonHeight));
         const auto updateMoreIcon = [more, island] {
-            const bool onDoor = island->isOnDoor() && !isHighContrast();
+            const bool onDoor = island->isOnDoor() && island->property("qaflWholeDoor").toBool() && !isHighContrast();
             QIcon icon = icons()->icon(
                 QStringLiteral("ellipsis"), true, onDoor ? QColor(brandTokens(isDark()).doorText) : QColor());
             more->setIcon(icon.isNull() ? QIcon(new EllipsisIconEngine()) : icon);
@@ -640,7 +708,7 @@ namespace Qafl::Shell
                     return;
                 }
                 auto t = current();
-                if (island->isOnDoor() && !isHighContrast()) {
+                if (sb->property("qaflWholeDoor").toBool() && !isHighContrast()) {
                     const auto brand = brandTokens(isDark());
                     t.bgWindow = brand.door;
                     t.textSecondary = t.textPrimary = t.borderStrong = brand.doorText;
@@ -684,8 +752,16 @@ namespace Qafl::Shell
             installThemeRefresh(sb, applyFooter);
 
             // A locked vault is a door as large as the window, so the bars above and below it are green too.
-            const auto paintBars = [toolbar, island, updateMoreIcon, applyFooter] {
-                const bool green = island->isOnDoor() && !isHighContrast();
+            // On the first screen the door stands beside the page: there each bar is green only as far as it goes.
+            auto* topDoor = new DoorEdge(toolbar);
+            auto* bottomDoor = new DoorEdge(sb);
+            const auto paintBars = [toolbar, sb, island, topDoor, bottomDoor, updateMoreIcon, applyFooter](
+                                       int top, int bottom) {
+                island->setProperty("qaflWholeDoor", top < 0);
+                sb->setProperty("qaflWholeDoor", bottom < 0);
+                topDoor->cover(top);
+                bottomDoor->cover(bottom);
+                const bool green = top < 0 && !isHighContrast();
                 const auto brand = brandTokens(isDark());
                 toolbar->setStyleSheet(
                     green ? QStringLiteral("QToolBar#toolBar { background: %1; border: none; }"
@@ -697,14 +773,50 @@ namespace Qafl::Shell
                 updateMoreIcon();
                 applyFooter();
             };
-            const auto syncDoor = [tabs, island, paintBars] {
-                const auto* vault = tabs->currentDatabaseWidget();
-                const bool onDoor = isActive() && vault && vault->isLocked();
-                if (onDoor != island->isOnDoor()) {
-                    island->setOnDoor(onDoor);
-                    paintBars();
+            // How far the door reaches in the bars above and below it: all the way (-1), some pixels, or not at all.
+            const auto doorReach = [window, tabs]() -> std::pair<int, int> {
+                if (!isActive()) {
+                    return {0, 0};
+                }
+                if (const auto* vault = tabs->currentDatabaseWidget()) {
+                    return vault->isLocked() ? std::pair(-1, -1) : std::pair(0, 0);
+                }
+                const auto* side = window->findChild<Door::Side*>(QStringLiteral("qaflWelcomeDoor"));
+                if (!side || !side->isVisible()) {
+                    return {0, 0};
+                }
+                return side->isBand() ? std::pair(-1, 0) : std::pair(side->width(), side->width());
+            };
+            const auto lastReach = std::make_shared<std::pair<int, int>>(0, 0);
+            const auto syncDoor = [island, paintBars, doorReach, lastReach] {
+                const auto reach = doorReach();
+                if (reach != *lastReach) {
+                    *lastReach = reach;
+                    island->setOnDoor(reach.first != 0);
+                    paintBars(reach.first, reach.second);
                 }
             };
+            if (auto* side = window->findChild<Door::Side*>(QStringLiteral("qaflWelcomeDoor"))) {
+                side->installEventFilter(new DoorWatcher(side, [side, syncDoor] {
+                    if (!side->isVisible()) {
+                        // The first vault is taking this page's place. Remembered for this one moment.
+                        side->surface()->remember();
+                        QTimer::singleShot(0, side, [side] { side->surface()->takeSight(); });
+                    }
+                    syncDoor();
+                }));
+                // Made or opened from the first screen, and open already: the door beside it opens.
+                QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, side, [side, island](DatabaseWidget* vault) {
+                    if (side->isVisible()) {
+                        side->surface()->remember();
+                    }
+                    if (vault && !vault->isLocked()) {
+                        Door::open(side->surface(), island->mark());
+                    } else {
+                        side->surface()->takeSight();
+                    }
+                });
+            }
             QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, island, syncDoor);
             QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, island, syncDoor);
             QObject::connect(tabs, &QTabWidget::currentChanged, island, syncDoor);
@@ -718,9 +830,9 @@ namespace Qafl::Shell
                 syncDoor();
                 Onboarding::closeDoor(vault);
             });
-            installThemeRefresh(toolbar, [island, paintBars] {
-                if (island->isOnDoor()) {
-                    paintBars();
+            installThemeRefresh(toolbar, [paintBars, lastReach] {
+                if (lastReach->first != 0) {
+                    paintBars(lastReach->first, lastReach->second);
                 }
             });
             syncDoor();

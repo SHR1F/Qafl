@@ -53,6 +53,7 @@ namespace Qafl::Motion
         constexpr int Waiting = 1000; // one round of both pins; repeats
         constexpr int Hop = 360;
         constexpr int PinFall = 200;
+        constexpr int PinStagger = 40;
         constexpr qreal Raised = 48.0; // in the logo's 256-unit box
 
         struct Pose

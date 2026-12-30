@@ -16,6 +16,7 @@
         <file>qafl/16x16/actions/chevron-left.svg</file>
         <file>qafl/16x16/actions/chevron-right.svg</file>
         <file>qafl/16x16/actions/clipboard-text.svg</file>
+        <file>qafl/16x16/actions/cloud.svg</file>
         <file>qafl/16x16/actions/configure.svg</file>
         <file>qafl/16x16/actions/credit-card.svg</file>
         <file>qafl/16x16/actions/csv.svg</file>
@@ -207,6 +208,7 @@
         <file>qafl/scalable/actions/chevron-left.svg</file>
         <file>qafl/scalable/actions/chevron-right.svg</file>
         <file>qafl/scalable/actions/clipboard-text.svg</file>
+        <file>qafl/scalable/actions/cloud.svg</file>
         <file>qafl/scalable/actions/configure.svg</file>
         <file>qafl/scalable/actions/credit-card.svg</file>
         <file>qafl/scalable/actions/csv.svg</file>

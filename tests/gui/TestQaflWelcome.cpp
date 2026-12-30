@@ -380,14 +380,18 @@ private slots:
         QCOMPARE(createButton->text(), QStringLiteral("Create a new vault"));
         QCOMPARE(openButton->text(), QStringLiteral("Open a vault file…"));
         QCOMPARE(importLink->text(), QStringLiteral("Import from another app"));
-        QCOMPARE(createButton->height(), 40);
-        QCOMPARE(openButton->height(), 40);
+        // Each choice says in a line what it leads to; the first one is the largest.
+        QCOMPARE(createButton->height(), 72);
+        QCOMPARE(openButton->height(), 60);
+        for (auto* choice : {createButton, openButton, importLink}) {
+            QVERIFY(!choice->accessibleDescription().isEmpty());
+        }
         QVERIFY(recent->isHidden());
         createButton->setFocus();
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
-        QCOMPARE(QApplication::focusWidget()->objectName(), QStringLiteral("qaflWelcomeOpen"));
-        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
         QCOMPARE(QApplication::focusWidget()->objectName(), QStringLiteral("qaflWelcomeImport"));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget()->objectName(), QStringLiteral("qaflWelcomeOpen"));
 
         bool sawNewWizard = false;
         QTimer dismissWizard;

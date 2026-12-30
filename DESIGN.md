@@ -722,6 +722,8 @@ and everything that belongs to locking looks like that lock: the logo, the unloc
    out of the logo, the more important one wins, and nothing covers the page. It never takes the focus.
 5. **The logo is the lock.** Pressing it locks. Open, about to lock and locked look different without reading a word.
 6. **The door is deep green in both themes.** Unlock, first run and the locked state use `door.*`, never the accent.
+   Where there is something to choose or fill in, the door stands beside the page and holds the lock and one sentence (first
+   run, a new vault, import); in a narrow window it lies above the page. The bars of the window follow it.
 7. **A sentence first.** Every settings page and every empty page starts by saying in one plain sentence what it is.
 8. **Amber means "yours to look at", red means "you will lose something".** Nothing else is amber or red.
 

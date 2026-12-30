@@ -140,6 +140,9 @@ namespace Qafl::Settings
     void ensureBackgroundTrayDefaults(bool forceForTest = false);
     bool trayCloseHintShown();
     void setTrayCloseHintShown(bool shown);
+    // The letter is written on the door once, the very first time Qafl opens on this computer.
+    bool doorWritten();
+    void setDoorWritten(bool written);
 
     void addAppearanceControls(QGridLayout* interfaceLayout);
     void loadAppearanceControls(QGridLayout* interfaceLayout);

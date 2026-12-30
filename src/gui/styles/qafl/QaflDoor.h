@@ -22,6 +22,7 @@
 class QLabel;
 class QPainter;
 class QPushButton;
+class QBoxLayout;
 class QVariantAnimation;
 
 // The door: the logo at the size of the window (DESIGN.md sections 14 and 23). The unlock screen, the first
@@ -59,7 +60,8 @@ namespace Qafl::Door
         void rest();
         // The new-vault window: the bolt waits and each pin falls into it once.
         void buildLock();
-        void setPinHome(bool right, bool home);
+        void setPins(bool right, bool left);
+        bool isPinHome(bool right) const;
         // The very first start: the letter is written, then its dots fall.
         void write();
 
@@ -67,6 +69,7 @@ namespace Qafl::Door
         void remember();
         struct Sight
         {
+            QRectF area; // the green, which is the whole window or the part beside a page
             QRectF lock;
             Motion::Lock::Pose pose;
             QPixmap door;
@@ -100,6 +103,36 @@ namespace Qafl::Door
         bool m_waiting = false;
         QPixmap m_background;
         quint64 m_backgroundTheme = 0;
+    };
+
+    // The door beside a page: the lock, a headline and one sentence. As a band it lies above the page
+    // instead, with a smaller lock and the headline alone.
+    class Side final : public QWidget
+    {
+    public:
+        Side(const QString& headline, const QString& sentence, QWidget* parent = nullptr);
+
+        Surface* surface() const;
+        void setText(const QString& headline, const QString& sentence);
+        void setBand(bool band);
+        bool isBand() const;
+        // Lays this door along the leading edge of a window and moves the window's own content aside.
+        void standIn(QWidget* window, int width);
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
+    private:
+        void fitWindow();
+
+        Surface* const m_surface;
+        QWidget* const m_lock;
+        QWidget* const m_words;
+        QLabel* const m_headline;
+        QLabel* const m_sentence;
+        QBoxLayout* m_content = nullptr;
+        int m_width = 0;
+        bool m_band = false;
     };
 
     // Unlocked: folds the door on `surface` into `logo`, a widget in the same window, over a vault that

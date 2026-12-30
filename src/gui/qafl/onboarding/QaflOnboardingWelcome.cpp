@@ -23,6 +23,7 @@
 #include "gui/styles/qafl/QaflIcons.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflCards.h"
+#include "gui/styles/qafl/QaflDoor.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #ifdef KPXC_FEATURE_NETWORK
@@ -149,7 +150,8 @@ namespace Qafl
                 const int titleHeight = painter->fontMetrics().height();
                 const int captionHeight = captionMetrics.height();
                 const int top = bounds.top() + (bounds.height() - titleHeight - captionHeight) / 2;
-                const QRect title(bounds.left(), top, bounds.width() - timeWidth - timeGap, titleHeight);
+                const QRect title = QStyle::visualRect(
+                    row.direction, bounds, QRect(bounds.left(), top, bounds.width() - timeWidth - timeGap, titleHeight));
                 const QRect folder(bounds.left(), title.bottom() + 1, bounds.width(), captionHeight);
                 const auto name = painter->fontMetrics().elidedText(displayName, Qt::ElideMiddle, title.width());
                 const auto flags = QStyle::visualAlignment(row.direction, Qt::AlignLeading) | Qt::AlignVCenter;
@@ -159,7 +161,8 @@ namespace Qafl
                                                                                 : tokens.textSecondary;
                 painter->setPen(QColor::fromRgb(secondaryPen));
                 if (!timeText.isEmpty()) {
-                    const QRect timeRect(bounds.right() - timeWidth + 1, top, timeWidth, titleHeight);
+                    const QRect timeRect = QStyle::visualRect(
+                        row.direction, bounds, QRect(bounds.right() - timeWidth + 1, top, timeWidth, titleHeight));
                     const auto timeFlags =
                         QStyle::visualAlignment(row.direction, Qt::AlignTrailing) | Qt::AlignVCenter;
                     painter->drawText(timeRect, timeFlags, timeText);
@@ -200,123 +203,192 @@ namespace Qafl
             WelcomeWidget* const m_welcome;
         };
 
-        class WelcomeCrest final : public QWidget
+        // One way to start: an icon, what it does and one line about it. The first choice is the filled bolt,
+        // the others share a panel.
+        class ChoiceRow final : public PageButton
         {
         public:
-            explicit WelcomeCrest(QWidget* parent = nullptr)
-                : QWidget(parent)
+            ChoiceRow(const char* icon, const QString& text, const QString& line, bool main, QWidget* parent)
+                : PageButton(text, parent)
+                , m_icon(QString::fromLatin1(icon))
+                , m_line(line)
+                , m_main(main)
             {
-                setObjectName(QStringLiteral("qaflWelcomeCrest"));
-                setFixedSize(Metrics::s(56), Metrics::s(56));
+                setCursor(Qt::PointingHandCursor);
+                setAttribute(Qt::WA_Hover);
+                setFixedHeight(Metrics::s(main ? 72 : 60));
+                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                setAccessibleDescription(line);
+            }
+
+            void setRule(bool rule)
+            {
+                m_rule = rule;
             }
 
         protected:
             void paintEvent(QPaintEvent*) override
             {
-                QPainter painter(this);
-                if (Settings::neutrals() == Settings::Neutrals::Warm) {
-                    painter.setRenderHint(QPainter::Antialiasing);
-                    const QColor brass(current().favoriteStar);
-                    painter.setPen(QPen(brass, 1.5));
-                    const qreal side = Metrics::sf(53.5);
-                    painter.drawRoundedRect(QRectF(Metrics::sf(1.25), Metrics::sf(1.25), side, side), Metrics::sf(14.0), Metrics::sf(14.0));
-                }
-                painter.drawPixmap(QPointF(Metrics::sf(6.0), Metrics::sf(6.0)),
-                                   icons()->applicationIcon().pixmap(Metrics::size(44, 44), devicePixelRatioF()));
-            }
-        };
-
-
-        class WelcomeCard final : public QWidget
-        {
-        public:
-            explicit WelcomeCard(QWidget* parent)
-                : QWidget(parent)
-            {
-                setAttribute(Qt::WA_StyledBackground, false);
-            }
-
-        protected:
-            void paintEvent(QPaintEvent*) override
-            {
+                const auto t = current();
+                const bool on = isEnabled();
+                const bool rtl = isRightToLeft();
                 QPainter painter(this);
                 painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
+                const auto visual = [this](const QRect& logical) {
+                    return QStyle::visualRect(layoutDirection(), rect(), logical);
+                };
+                QColor title(on ? t.textPrimary : t.textDisabled);
+                QColor line(on ? t.textSecondary : t.textDisabled);
+                QColor mark(on ? t.accent : t.textDisabled);
+                const bool lit = on && (underMouse() || isDown());
+                const qreal ring = focusRingWidth();
+                if (m_main) {
+                    QRectF body(rect());
+                    if (hasFocus()) {
+                        painter.setPen(QPen(QColor(t.accent), ring));
+                        painter.setBrush(Qt::NoBrush);
+                        painter.drawPath(shape(body.adjusted(ring / 2, ring / 2, -ring / 2, -ring / 2), rtl));
+                        const qreal inset = ring + Metrics::FocusRingOffset;
+                        body.adjust(inset, inset, -inset, -inset);
+                    }
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(QColor(!on ? t.bgControl : lit ? t.accentHover : t.accent));
+                    painter.drawPath(shape(body, rtl));
+                    if (on) {
+                        title = line = mark = QColor(t.accentOn);
+                    }
+                } else {
+                    const QRectF pill = QRectF(rect()).adjusted(3, 3, -3, -3);
+                    if (m_rule) {
+                        const int inset = Metrics::s(TextStart);
+                        painter.fillRect(visual(QRect(inset, 0, width() - inset - Metrics::s(16), 1)),
+                                         QColor(t.borderSubtle));
+                    }
+                    if (lit) {
+                        painter.setPen(Qt::NoPen);
+                        painter.setBrush(QColor(isDown() ? t.accentSubtle : t.bgControlHover));
+                        painter.drawRoundedRect(pill, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
+                    }
+                    if (hasFocus()) {
+                        painter.setPen(QPen(QColor(t.accent), ring));
+                        painter.setBrush(Qt::NoBrush);
+                        painter.drawRoundedRect(pill.adjusted(ring / 2, ring / 2, -ring / 2, -ring / 2),
+                                                Metrics::sf(Metrics::RadiusControl),
+                                                Metrics::sf(Metrics::RadiusControl));
+                    }
+                }
+                const QSize side = Metrics::size(22, 22);
+                painter.drawPixmap(visual(QRect(QPoint(Metrics::s(20), (height() - side.height()) / 2), side)),
+                                   icons()->icon(m_icon, true, mark).pixmap(side, devicePixelRatioF()));
+
+                const QFontMetrics titleMetrics(Type::bodyStrong());
+                const QFontMetrics lineMetrics(Type::caption());
+                const int gap = Metrics::s(2);
+                const int total = titleMetrics.height() + (m_line.isEmpty() ? 0 : gap + lineMetrics.height());
+                const int left = Metrics::s(TextStart);
+                const int width = this->width() - left - Metrics::s(m_main ? 28 : 20);
+                const auto flags = QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading) | Qt::AlignVCenter;
+                QRect row = visual(QRect(left, (height() - total) / 2, width, titleMetrics.height()));
+                painter.setLayoutDirection(layoutDirection());
+                painter.setFont(Type::bodyStrong());
+                painter.setPen(title);
+                painter.drawText(row, flags | Qt::TextSingleLine, titleMetrics.elidedText(text(), Qt::ElideRight, width));
+                if (!m_line.isEmpty()) {
+                    row = QRect(row.left(), row.bottom() + 1 + gap, row.width(), lineMetrics.height());
+                    painter.setFont(Type::caption());
+                    painter.setPen(line);
+                    painter.drawText(row, flags | Qt::TextSingleLine, lineMetrics.elidedText(m_line, Qt::ElideRight, width));
+                }
+            }
+
+        private:
+            static constexpr int TextStart = 58;
+
+            static QPainterPath shape(const QRectF& rect, bool rtl)
+            {
+                return Painter::boltPath(rect, Metrics::sf(14.0), rect.height() / 2, rtl);
+            }
+
+            const QString m_icon;
+            const QString m_line;
+            const bool m_main;
+            bool m_rule = false;
+        };
+
+        // The panel that holds the other choices, and the vaults opened before.
+        class ChoicePanel final : public QWidget
+        {
+        public:
+            explicit ChoicePanel(QWidget* parent)
+                : QWidget(parent)
+            {
+                installThemeRefresh(this, [this] { update(); });
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto t = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
                 const qreal radius = Metrics::sf(Metrics::RadiusContainer);
-                painter.setBrush(QColor(colors.bgSurface));
-                painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
+                painter.setBrush(QColor(t.bgSurface));
+                painter.setPen(isHighContrast() ? QPen(QColor(t.borderStrong), 1.0) : QPen(Qt::NoPen));
                 painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
             }
         };
 
-        class WelcomeBackground final : public QWidget
+        // The door stands beside the choices, or above them once the window is too narrow for both.
+        class WelcomeLayout final : public QObject
         {
         public:
-            explicit WelcomeBackground(QWidget* parent)
-                : QWidget(parent)
+            WelcomeLayout(QWidget* page, QBoxLayout* row, Door::Side* door)
+                : QObject(page)
+                , m_page(page)
+                , m_row(row)
+                , m_door(door)
             {
-                setObjectName(QStringLiteral("qaflWelcomeBackground"));
-                setAttribute(Qt::WA_OpaquePaintEvent);
-                installThemeRefresh(this, [this] { update(); });
-            }
-
-            void setCard(QWidget* card)
-            {
-                m_card = card;
-                if (m_card) {
-                    m_card->installEventFilter(this);
-                }
+                page->installEventFilter(this);
+                fit();
             }
 
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
-                if (watched == m_card.data()) {
-                    const auto type = event->type();
-                    if (type == QEvent::Move || type == QEvent::Resize) {
-                        // Repaint the card frame margin (shadow included) so the shadow
-                        // follows geometry changes such as the recents list populating.
-                        const QRect rect(m_card->mapTo(this, QPoint(0, 0)), m_card->size());
-                        update(rect.adjusted(-Metrics::s(24), -Metrics::s(24), Metrics::s(24), Metrics::s(32)));
-                    }
+                if (event->type() == QEvent::Resize) {
+                    fit();
+                } else if (event->type() == QEvent::Show && isActive() && !Settings::doorWritten()) {
+                    Settings::setDoorWritten(true);
+                    m_door->surface()->write();
                 }
-                return QWidget::eventFilter(watched, event);
-            }
-
-            void paintEvent(QPaintEvent*) override
-            {
-                if (!isActive()) {
-                    return;
-                }
-                const auto theme = current();
-                QPainter painter(this);
-                painter.fillRect(rect(), QColor(theme.bgWindow));
-                if (!isHighContrast() && width() >= 600) {
-                    painter.setRenderHint(QPainter::Antialiasing);
-                    const qreal opacity = Onboarding::latticeOpacity(isDark());
-                    const auto radius = 0.42 * std::hypot(width(), height());
-                    QColor accent(theme.accent);
-                    QRadialGradient fade(QRectF(rect()).center(), radius);
-                    accent.setAlphaF(0);
-                    fade.setColorAt(0, accent);
-                    fade.setColorAt(0.5, accent);
-                    accent.setAlphaF(static_cast<float>(opacity * 0.5));
-                    fade.setColorAt(0.8, accent);
-                    accent.setAlphaF(static_cast<float>(opacity));
-                    fade.setColorAt(1, accent);
-                    painter.fillPath(Onboarding::latticeStrokes(size()), fade);
-                }
-                if (m_card && !m_card->size().isEmpty()) {
-                    const QPoint topLeft = m_card->mapTo(this, QPoint(0, 0));
-                    const QRectF cardRect(QPointF(topLeft), QSizeF(m_card->size()));
-                    if (cardRect.intersects(QRectF(rect()))) {
-                        Painter::drawCardShadow(painter, cardRect, Metrics::sf(Metrics::RadiusContainer));
-                    }
-                }
+                return QObject::eventFilter(watched, event);
             }
 
         private:
-            QPointer<QWidget> m_card;
+            void fit()
+            {
+                const bool band = m_page->width() < Metrics::s(760);
+                if (band != m_door->isBand() || !m_fitted) {
+                    m_fitted = true;
+                    m_door->setBand(band);
+                    m_row->setDirection(band ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+                }
+                if (band) {
+                    m_door->setMinimumSize(0, Metrics::s(156));
+                    m_door->setMaximumSize(QWIDGETSIZE_MAX, Metrics::s(156));
+                } else {
+                    // In steps, so that dragging the window edge does not redraw the door all the time.
+                    const int step = Metrics::s(40);
+                    const int width = std::clamp(m_page->width() * 2 / 5 / step * step, Metrics::s(320), Metrics::s(520));
+                    m_door->setMinimumSize(width, 0);
+                    m_door->setMaximumSize(width, QWIDGETSIZE_MAX);
+                }
+            }
+
+            QWidget* const m_page;
+            QBoxLayout* const m_row;
+            Door::Side* const m_door;
+            bool m_fitted = false;
         };
 
         class WelcomePage
@@ -345,6 +417,8 @@ namespace Qafl
                 welcome->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
                 // The main window's side spacers would otherwise size the page to its contents.
                 if (auto page = welcome->parentWidget(); page && page->layout()) {
+                    page->layout()->setContentsMargins(0, 0, 0, 0);
+                    page->layout()->setSpacing(0);
                     for (int i = 0; i < page->layout()->count(); ++i) {
                         auto row = page->layout()->itemAt(i)->layout();
                         for (int j = 0; row && j < row->count(); ++j) {
@@ -358,129 +432,107 @@ namespace Qafl
                     }
                 }
 
-                auto layout = new QVBoxLayout(welcome);
+                auto layout = new QBoxLayout(QBoxLayout::LeftToRight, welcome);
                 layout->setContentsMargins(0, 0, 0, 0);
-                auto background = new WelcomeBackground(welcome);
-                layout->addWidget(background);
-                auto centered = new QGridLayout(background);
-                centered->setContentsMargins(Metrics::margins(Metrics::Space4, Metrics::Space4));
-                centered->setSpacing(0);
-                // The scroll area takes the whole height; the body inside it centres the card,
-                // so the card is never folded below a short viewport.
-                centered->setRowStretch(1, 1);
-                centered->setColumnStretch(0, 1);
-                centered->setColumnStretch(1, 100);
-                centered->setColumnStretch(2, 1);
+                layout->setSpacing(0);
+                auto* door = new Door::Side(tr("Your passwords, behind your own door"),
+                                            tr("Free, offline, no account needed. Your passwords stay on this computer."),
+                                            welcome);
+                door->setObjectName(QStringLiteral("qaflWelcomeDoor"));
+                layout->addWidget(door);
 
-                auto scroll = new QScrollArea(background);
+                auto scroll = new QScrollArea(welcome);
                 scroll->setWidgetResizable(true);
-                // Expand to fill the grid cell; with the default Preferred policy the
-                // viewport stays at its sizeHint height and the card bottom is folded away.
                 scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-                // The shadow is painted by the background from the card's mapped
-                // geometry, so it must follow scrolling.
-                QObject::connect(scroll->verticalScrollBar(), &QScrollBar::valueChanged, background, [background] {
-                    background->update();
-                });
                 scroll->setFrameShape(QFrame::NoFrame);
                 scroll->setFocusPolicy(Qt::NoFocus);
-                scroll->viewport()->setAutoFillBackground(false);
+                scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
                 auto body = new QWidget;
                 body->setObjectName("qaflWelcomeBody");
-                body->setAttribute(Qt::WA_StyledBackground, false);
-                body->setAutoFillBackground(false);
                 scroll->setWidget(body);
-                centered->addWidget(scroll, 1, 1);
+                layout->addWidget(scroll, 1);
+                new WelcomeLayout(welcome, layout, door);
 
                 auto outer = new QVBoxLayout(body);
-                outer->setContentsMargins(Metrics::margins(Metrics::Space4, Metrics::Space4));
-                outer->addStretch();
-                auto card = new WelcomeCard(background);
+                outer->setContentsMargins(Metrics::margins(Metrics::Space8, Metrics::Space6));
+                outer->addStretch(5);
+                auto card = new QWidget(body);
                 card->setObjectName(QStringLiteral("qaflWelcomeCard"));
-                card->setMaximumWidth(Metrics::s(400));
+                card->setMaximumWidth(Metrics::s(460));
                 card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-                background->setCard(card);
                 auto centeredRow = new QHBoxLayout;
                 centeredRow->addStretch();
                 centeredRow->addWidget(card, 100);
                 centeredRow->addStretch();
                 outer->addLayout(centeredRow);
-                outer->addStretch();
+                outer->addStretch(6);
 
                 auto content = new QVBoxLayout(card);
-                content->setContentsMargins(
-                    Metrics::margins(Metrics::Space8, Metrics::Space8, Metrics::Space8, Metrics::Space6));
+                content->setContentsMargins(0, 0, 0, 0);
                 content->setSpacing(0);
-                content->addWidget(new WelcomeCrest(card), 0, Qt::AlignHCenter);
-                content->addSpacing(Metrics::s(Metrics::Space3));
                 title->setText(tr("Welcome to Qafl"));
-                title->setAlignment(Qt::AlignCenter);
+                title->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
                 Type::apply(title, Type::display);
                 content->addWidget(title);
-                content->addSpacing(Metrics::s(Metrics::Space2));
-                auto tagline = plainLabel(tr("Free, offline, no account needed. Your passwords stay on this computer."), true);
-                tagline->setProperty("qaflSecondary", true);
-                tagline->setAlignment(Qt::AlignCenter);
-                content->addWidget(tagline);
+                auto lead = plainLabel(tr("How would you like to start?"), true);
+                lead->setProperty("qaflSecondary", true);
+                content->addWidget(lead);
                 content->addSpacing(Metrics::s(Metrics::Space4));
 
-                const auto makeActionButton = [card](QAction* action, const char* name, const QString& text, bool primary) {
-                    auto* button = new PageButton(text, card);
-                    button->setObjectName(name);
-                    button->setProperty(primary ? "qaflPrimaryButton" : "qaflSecondaryButton", true);
-                    button->setFixedHeight(Metrics::s(40));
-                    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                    Type::apply(button, Type::controlLabelRegular);
-                    QObject::connect(button, &QPushButton::clicked, action, &QAction::trigger);
-                    QObject::connect(action, &QAction::changed, button, [action, button] {
-                        button->setEnabled(action->isEnabled());
+                const auto follow = [](ChoiceRow* row, QAction* action) {
+                    QObject::connect(row, &QPushButton::clicked, action, &QAction::trigger);
+                    QObject::connect(action, &QAction::changed, row, [action, row] {
+                        row->setEnabled(action->isEnabled());
                     });
-                    button->setEnabled(action->isEnabled());
-                    return button;
+                    row->setEnabled(action->isEnabled());
                 };
-                auto* createButton = makeActionButton(create, "qaflWelcomeCreate", tr("Create a new vault"), true);
+                auto* createButton = new ChoiceRow(
+                    "document-new", tr("Create a new vault"), tr("Takes about a minute."), true, card);
+                createButton->setObjectName(QStringLiteral("qaflWelcomeCreate"));
+                follow(createButton, create);
                 content->addWidget(createButton);
-                content->addSpacing(Metrics::s(Metrics::Space2));
-                auto* openButton = makeActionButton(open, "qaflWelcomeOpen", tr("Open a vault file\u2026"), false);
-                content->addWidget(openButton);
-                content->addSpacing(Metrics::s(Metrics::Space2));
+                content->addSpacing(Metrics::s(Metrics::Space3));
 
-                auto* importLink = new PageButton(tr("Import from another app"), card);
+                auto* others = new ChoicePanel(card);
+                auto* othersLayout = new QVBoxLayout(others);
+                othersLayout->setContentsMargins(0, 0, 0, 0);
+                othersLayout->setSpacing(0);
+                content->addWidget(others);
+                auto* importLink = new ChoiceRow("document-import",
+                                                 tr("Import from another app"),
+                                                 tr("1Password, Bitwarden, a browser or a CSV file"),
+                                                 false,
+                                                 others);
                 importLink->setObjectName(QStringLiteral("qaflWelcomeImport"));
-                styleWelcomeLink(importLink);
-                QObject::connect(importLink, &QPushButton::clicked, import, &QAction::trigger);
-                QObject::connect(import, &QAction::changed, importLink, [import, importLink] {
-                    importLink->setEnabled(import->isEnabled());
-                });
-                importLink->setEnabled(import->isEnabled());
-                content->addWidget(importLink, 0, Qt::AlignHCenter);
+                follow(importLink, import);
+                othersLayout->addWidget(importLink);
+                auto* openButton = new ChoiceRow(
+                    "document-open", tr("Open a vault file\u2026"), tr("A .kdbx file on this computer"), false, others);
+                openButton->setObjectName(QStringLiteral("qaflWelcomeOpen"));
+                openButton->setRule(true);
+                follow(openButton, open);
+                othersLayout->addWidget(openButton);
 
 #ifdef KPXC_FEATURE_NETWORK
-                content->addSpacing(Metrics::s(Metrics::Space1));
-                auto* openCloud = new QPushButton(tr("Open a vault from Google Drive or Dropbox"), card);
+                auto* openCloud = new ChoiceRow("cloud",
+                                                tr("Open a vault from the cloud"),
+                                                tr("Google Drive, Dropbox, WebDAV or a synced folder"),
+                                                false,
+                                                others);
                 openCloud->setObjectName(QStringLiteral("qaflWelcomeOpenCloud"));
-                openCloud->setAccessibleName(openCloud->text());
-                openCloud->setIcon(IconTheme::outlineIcon(QStringLiteral("cloud")));
-                openCloud->setIconSize(Metrics::size(16, 16));
-                styleWelcomeLink(openCloud);
-                Type::apply(openCloud, Type::body);
-                installThemeRefresh(openCloud, [openCloud = QPointer<QPushButton>(openCloud)] {
-                    if (openCloud) {
-                        openCloud->setIcon(IconTheme::outlineIcon(QStringLiteral("cloud")));
-                    }
-                });
+                openCloud->setRule(true);
                 QObject::connect(openCloud, &QPushButton::clicked, welcome, [welcome] {
                     const QString path = Qafl::OpenFromCloud::promptAndDownloadVault(welcome->window());
                     if (!path.isEmpty()) {
                         emit welcome->openDatabaseFile(path);
                     }
                 });
-                content->addWidget(openCloud, 0, Qt::AlignHCenter);
+                othersLayout->addWidget(openCloud);
 #endif
 
                 auto recents = new QWidget(card);
                 auto recentLayout = new QVBoxLayout(recents);
-                recentLayout->setContentsMargins(0, Metrics::s(Metrics::Space4), 0, 0);
+                recentLayout->setContentsMargins(0, Metrics::s(Metrics::Space6), 0, 0);
                 recentLayout->setSpacing(Metrics::s(Metrics::Space2));
                 recentTitle->setText(tr("Recent vaults"));
                 Type::apply(recentTitle, Type::subtitle);
@@ -522,31 +574,14 @@ namespace Qafl
                     }
                 });
                 updateRecents();
-                QWidget::setTabOrder(createButton, openButton);
-                QWidget::setTabOrder(openButton, importLink);
+                QWidget::setTabOrder(createButton, importLink);
+                QWidget::setTabOrder(importLink, openButton);
 #ifdef KPXC_FEATURE_NETWORK
-                QWidget::setTabOrder(importLink, openCloud);
+                QWidget::setTabOrder(openButton, openCloud);
                 QWidget::setTabOrder(openCloud, recentList);
 #else
-                QWidget::setTabOrder(importLink, recentList);
+                QWidget::setTabOrder(openButton, recentList);
 #endif
-            }
-
-        private:
-            static void styleWelcomeLink(QPushButton* button)
-            {
-                button->setAutoDefault(false);
-                button->setProperty("qaflLinkButton", true);
-                button->setProperty("qaflUnlockLink", true);
-                button->setCursor(Qt::PointingHandCursor);
-                button->setStyleSheet(
-                    QStringLiteral("QPushButton[qaflLinkButton=\"true\"] { background: transparent;"
-                                   " border: 2px solid transparent; text-decoration: none; }"
-                                   "QPushButton[qaflLinkButton=\"true\"]:hover { background: transparent;"
-                                   " text-decoration: underline; }"
-                                   "QPushButton[qaflLinkButton=\"true\"]:focus { border: %1px solid palette(highlight); }")
-                        .arg(focusRingWidth()));
-                Qafl::repolish(button);
             }
         };
     } // namespace

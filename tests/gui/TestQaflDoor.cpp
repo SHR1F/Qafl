@@ -19,6 +19,7 @@
 #include "config-keepassx-tests.h"
 #include "config-keepassx.h"
 #include "core/Config.h"
+#include "core/Database.h"
 #include "crypto/Crypto.h"
 #include "gui/Application.h"
 #include "gui/DatabaseOpenWidget.h"
@@ -31,6 +32,8 @@
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTokens.h"
+#include "keys/CompositeKey.h"
+#include "keys/PasswordKey.h"
 
 #include <QAbstractAnimation>
 #include <QDialogButtonBox>
@@ -269,6 +272,101 @@ private slots:
         QCOMPARE(m_door->pose().bolt, 0.0);
     }
 
+    // The first screen: the door beside the choices, above them in a narrow window. The letter is written on
+    // it once in the life of this computer.
+    void theFirstScreen()
+    {
+        m_window.reset();
+        Settings::setDoorWritten(false);
+        for (const bool first : {true, false}) {
+            MainWindow window;
+            window.resize(1000, 700);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            auto* side = window.findChild<Door::Side*>("qaflWelcomeDoor");
+            QTRY_VERIFY(side && side->isVisible());
+            QCOMPARE(side->surface()->isMoving(), first);
+            QVERIFY(Settings::doorWritten());
+            QTRY_VERIFY_WITH_TIMEOUT(!side->surface()->isMoving(), 2000);
+            QTest::qWait(100);
+            QVERIFY(!side->isBand());
+
+            // The green runs from the top of the window to its foot, and the page beside it stays the page.
+            const auto check = [&](bool band) {
+                const QImage picture = window.grab().toImage();
+                const QColor green(brandTokens(isDark()).door);
+                const bool rtl = window.isRightToLeft();
+                const auto at = [&](int x, int y) {
+                    return picture.pixelColor(rtl ? picture.width() - 1 - x : x, y < 0 ? picture.height() + y : y);
+                };
+                QCOMPARE(at(3, 3), green);
+                QCOMPARE(at(3, -3), band ? QColor(current().bgWindow) : green);
+                QCOMPARE(at(picture.width() - 4, 3), band ? green : QColor(current().bgWindow));
+                QCOMPARE(at(picture.width() - 4, picture.height() / 2), QColor(current().bgWindow));
+            };
+            if (!isHighContrast()) {
+                check(false);
+            }
+            const QString shots = qEnvironmentVariable("QAFL_SHOT_DIR");
+            if (!shots.isEmpty()) {
+                QDir().mkpath(shots);
+                window.grab().save(QDir(shots).filePath("first.png"));
+            }
+            window.setMinimumSize(0, 0);
+            window.resize(700, 600);
+            QTRY_VERIFY(side->isBand());
+            QTest::qWait(50);
+            if (!isHighContrast()) {
+                check(true);
+            }
+            if (!shots.isEmpty()) {
+                window.grab().save(QDir(shots).filePath("first-narrow.png"));
+            }
+        }
+    }
+
+    // A vault made from the first screen: the door beside the page opens, over a vault that is there already.
+    void aNewVaultOpensTheDoorBesideThePage()
+    {
+        m_window.reset();
+        Settings::setDoorWritten(true);
+        m_window = std::make_unique<MainWindow>();
+        m_window->resize(1000, 700);
+        m_window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_window.get()));
+        auto* side = m_window->findChild<Door::Side*>("qaflWelcomeDoor");
+        QTRY_VERIFY(side && side->isVisible());
+        QTest::qWait(100);
+        const int width = side->width();
+        auto database = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("fixture"));
+        database->setKey(key, false, false, false);
+        auto* tabs = m_window->findChild<DatabaseTabWidget*>();
+        tabs->addDatabaseTab(new DatabaseWidget(database, tabs));
+        QVERIFY(fold());
+        auto* clock = fold()->findChild<QAbstractAnimation*>();
+        QTRY_COMPARE(clock->state(), QAbstractAnimation::Running);
+        clock->pause();
+        clock->setCurrentTime(0);
+        const QImage first = m_window->isRightToLeft() ? m_window->grab().toImage().mirrored(true, false)
+                                                       : m_window->grab().toImage();
+        const QColor green(brandTokens(isDark()).door);
+        QCOMPARE(first.pixelColor(width - 3, 3), green);
+        QCOMPARE(first.pixelColor(3, first.height() - 3), green);
+        QVERIFY(first.pixelColor(width + 3, first.height() / 2) != green);
+        const QString shots = qEnvironmentVariable("QAFL_SHOT_DIR");
+        if (!shots.isEmpty()) {
+            for (const int ms : {0, 160, 300, 380}) {
+                clock->setCurrentTime(ms);
+                m_window->grab().save(QDir(shots).filePath(QStringLiteral("new-%1.png").arg(ms, 3, 10, QLatin1Char('0'))));
+            }
+        }
+        clock->resume();
+        QTRY_VERIFY(!fold());
+        database->markAsClean();
+    }
+
     void screenshots()
     {
         if (!qEnvironmentVariableIsSet("QAFL_SHOT_DIR")) {
@@ -293,6 +391,19 @@ private slots:
         m_go->click();
         QTRY_VERIFY(!m_page->unlockingDatabase());
         shot("wrong");
+        QVERIFY(QFile::exists(m_fixture));
+        m_page->load(m_configDir.filePath("Family.kdbx"));
+        m_edit->setText(QStringLiteral("a"));
+        m_go->click();
+        shot("missing");
+        m_window->setMinimumSize(0, 0);
+        m_window->resize(900, 600);
+        m_page->findChild<QPushButton*>("qaflUnlockMore")->click();
+        m_page->showMessage(tr("Please present or touch your YubiKey to continue…"), MessageWidget::Information, -1);
+        shot("touch-small");
+        m_page->findChild<QPushButton*>("qaflUnlockMore")->click();
+        m_window->resize(1000, 700);
+        m_page->load(m_fixture);
         m_edit->setText(QStringLiteral("a"));
         m_go->click();
         shot("open");

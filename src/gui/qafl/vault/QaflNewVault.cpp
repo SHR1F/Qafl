@@ -19,12 +19,14 @@
 #include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/styles/qafl/QaflDoor.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflTokens.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "core/Config.h"
+#include "core/PasswordHealth.h"
 #include "gui/FileDialog.h"
 #include "gui/Icons.h"
 #include "gui/PasswordWidget.h"
@@ -52,6 +54,7 @@
 #include <QFontMetrics>
 #include <QFormLayout>
 #include <QFrame>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHostAddress>
 #include <QLabel>
@@ -65,6 +68,7 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStyle>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -252,7 +256,7 @@ namespace Qafl
                 const int pad = 12;
                 const int radioSize = 16;
                 const QRect radioRect = visual(QRect(pad, (height() - radioSize) / 2, radioSize, radioSize));
-                painter.setBrush(checked ? QColor(tok.accent) : Qt::NoBrush);
+                painter.setBrush(checked ? QBrush(QColor(tok.accent)) : QBrush(Qt::NoBrush));
                 painter.setPen(QPen(QColor(enabled ? (checked ? tok.accent : tok.borderStrong) : tok.textDisabled), 1.5));
                 painter.drawEllipse(QRectF(radioRect).adjusted(
                     Metrics::sf(0.75), Metrics::sf(0.75), Metrics::sf(-0.75), Metrics::sf(-0.75)));
@@ -417,6 +421,8 @@ namespace Qafl
                 m_syncFolderBtn = new StorageChoiceCard(folderTitle, folderSub, this);
                 m_syncFolderBtn->setObjectName(QStringLiteral("qaflStorageSyncFolder"));
                 m_syncFolderBtn->setEnabled(!folders.isEmpty());
+                // A choice that cannot be made only asks to be understood.
+                m_syncFolderBtn->setVisible(!folders.isEmpty());
                 m_group->addButton(m_syncFolderBtn, SyncFolder);
                 layout->addWidget(m_syncFolderBtn);
 
@@ -1069,6 +1075,89 @@ namespace Qafl
         };
 
         // Arranges the existing pages and buttons as three steps.
+        // Four short bars and a word: how hard the password is to guess.
+        class StrengthLine final : public QWidget
+        {
+            Q_DECLARE_TR_FUNCTIONS(Qafl::NewVault)
+
+        public:
+            explicit StrengthLine(QWidget* parent)
+                : QWidget(parent)
+            {
+                setObjectName(QStringLiteral("qaflStrengthLine"));
+                setFixedHeight(QFontMetrics(Type::caption()).height() + Metrics::s(4));
+            }
+
+            void setPassword(const QString& password)
+            {
+                int bars = 0;
+                QString word;
+                if (!password.isEmpty()) {
+                    switch (PasswordHealth(password).quality()) {
+                    case PasswordHealth::Quality::Bad:
+                    case PasswordHealth::Quality::Poor:
+                        bars = 1;
+                        word = tr("Easy to guess. Make it longer.");
+                        break;
+                    case PasswordHealth::Quality::Weak:
+                        bars = 2;
+                        word = tr("Almost. A few more characters.");
+                        break;
+                    case PasswordHealth::Quality::Good:
+                        bars = 3;
+                        word = tr("Strong");
+                        break;
+                    case PasswordHealth::Quality::Excellent:
+                        bars = 4;
+                        word = tr("Very strong");
+                        break;
+                    }
+                }
+                if (bars != m_bars || word != m_word) {
+                    m_bars = bars;
+                    m_word = word;
+                    setAccessibleName(word);
+                    update();
+                }
+            }
+
+            bool isStrong() const
+            {
+                return m_bars >= 3;
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto t = current();
+                QPainter painter(this);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(Qt::NoPen);
+                const int bar = Metrics::s(28);
+                const int gap = Metrics::s(4);
+                const int thick = Metrics::s(4);
+                const auto visual = [this](const QRect& logical) {
+                    return QStyle::visualRect(layoutDirection(), rect(), logical);
+                };
+                const QColor on(m_bars == 1 ? t.danger : m_bars == 2 ? t.warningIcon : t.accent);
+                for (int i = 0; i < 4; ++i) {
+                    painter.setBrush(i < m_bars ? on : QColor(t.bgControl));
+                    painter.drawRoundedRect(
+                        visual(QRect(i * (bar + gap), (height() - thick) / 2, bar, thick)), thick / 2.0, thick / 2.0);
+                }
+                const int text = 4 * (bar + gap) + Metrics::s(6);
+                painter.setFont(Type::caption());
+                painter.setPen(QColor(t.textSecondary));
+                painter.drawText(visual(QRect(text, 0, width() - text, height())),
+                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading) | Qt::AlignVCenter,
+                                 QFontMetrics(Type::caption()).elidedText(m_word, Qt::ElideRight, width() - text));
+            }
+
+        private:
+            int m_bars = 0;
+            QString m_word;
+        };
+
         class Flow : public QObject
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::NewVault)
@@ -1086,7 +1175,16 @@ namespace Qafl
                 m_wizard->setPixmap(QWizard::BackgroundPixmap, QPixmap());
                 // The sidebar-and-frame layout of the Mac style wastes a third of the width.
                 m_wizard->setWizardStyle(QWizard::ClassicStyle);
-                m_wizard->setMinimumSize(Metrics::s(620), Metrics::s(680));
+                m_wizard->setMinimumSize(Metrics::s(620 + DoorWidth), Metrics::s(680));
+                m_door = new Door::Side(QString(), QString());
+                m_door->setObjectName(QStringLiteral("qaflNewVaultDoor"));
+                m_door->surface()->buildLock();
+                m_door->standIn(m_wizard, Metrics::s(DoorWidth));
+                m_pinTimer.setSingleShot(true);
+                m_pinTimer.setInterval(220);
+                connect(&m_pinTimer, &QTimer::timeout, this, &Flow::checkPins);
+                connect(m_wizard, &QWizard::currentIdChanged, this, &Flow::showStep);
+                showStep(NamePage);
 
                 auto name = page(NamePage);
                 addHeader(name, tr("Step %1 of %2").arg(1).arg(StepCount), tr("Name your vault"),
@@ -1146,6 +1244,85 @@ namespace Qafl
             }
 
         private:
+            static constexpr int DoorWidth = 260;
+
+            // The two pins of the lock are the two things a new vault needs: a strong password, and the same
+            // one typed again. Until the last step they hang over their empty places in the bolt.
+            void showStep(int id)
+            {
+                if (id == PasswordPage) {
+                    m_door->setText(tr("Two pins lock your door"),
+                                    tr("The first drops when your password is strong. The second drops when you type it again."));
+                    dressPasswordFields();
+                    checkPins();
+                } else {
+                    m_door->setText(tr("Your passwords, behind your own door"),
+                                    tr("Free, offline, no account needed. Your passwords stay on this computer."));
+                }
+            }
+
+            // These fields are made anew each time the page opens.
+            void dressPasswordFields()
+            {
+                auto* enter = page(PasswordPage)->findChild<PasswordWidget*>("enterPasswordEdit");
+                auto* repeat = page(PasswordPage)->findChild<PasswordWidget*>("repeatPasswordEdit");
+                if (!enter || !repeat || (m_enter == enter && m_repeat == repeat)) {
+                    return;
+                }
+                m_enter = enter;
+                m_repeat = repeat;
+                enter->setQualityVisible(false);
+                auto* form = qobject_cast<QFormLayout*>(enter->parentWidget()->layout());
+                if (!form) {
+                    return;
+                }
+                form->setRowWrapPolicy(QFormLayout::WrapAllRows);
+                form->setVerticalSpacing(Metrics::s(6));
+                const auto label = [form](QWidget* field, const QString& text) {
+                    if (auto* above = qobject_cast<QLabel*>(form->labelForField(field))) {
+                        above->setText(text);
+                        above->setBuddy(field);
+                    }
+                };
+                label(enter, tr("Master password"));
+                label(repeat, tr("Type it once more"));
+                m_strength = new StrengthLine(enter->parentWidget());
+                form->insertRow(1, m_strength);
+                // The page has a heading, and one way to leave: the box around the fields said both again.
+                for (auto* parent = enter->parentWidget(); parent; parent = parent->parentWidget()) {
+                    if (auto* box = qobject_cast<QGroupBox*>(parent)) {
+                        if (auto* cancel = box->findChild<QPushButton*>("cancelButton")) {
+                            cancel->hide();
+                        }
+                        box->setTitle(QString());
+                        box->setAccessibleName(tr("Master password"));
+                        box->setStyleSheet(
+                            QStringLiteral("QGroupBox { border: none; background: transparent; margin: 0; padding: 0; }"));
+                        if (box->layout()) {
+                            box->layout()->setContentsMargins(0, 0, 0, 0);
+                        }
+                        break;
+                    }
+                }
+                for (auto* field : {enter, repeat}) {
+                    connect(field, &PasswordWidget::textChanged, this, [this] {
+                        // After a pause, not with every key.
+                        m_pinTimer.start();
+                    });
+                }
+            }
+
+            void checkPins()
+            {
+                if (!m_enter || !m_repeat || !m_strength) {
+                    return;
+                }
+                const QString password = m_enter->text();
+                m_strength->setPassword(password);
+                const bool strong = m_strength->isStrong();
+                m_door->surface()->setPins(strong, strong && m_repeat->text() == password);
+            }
+
             NewDatabaseWizardPage* page(int id) const
             {
                 return qobject_cast<NewDatabaseWizardPage*>(m_wizard->page(id));
@@ -1250,6 +1427,11 @@ namespace Qafl
             }
 
             NewDatabaseWizard* const m_wizard;
+            Door::Side* m_door = nullptr;
+            QPointer<PasswordWidget> m_enter;
+            QPointer<PasswordWidget> m_repeat;
+            QPointer<StrengthLine> m_strength;
+            QTimer m_pinTimer;
         };
     } // namespace
 
