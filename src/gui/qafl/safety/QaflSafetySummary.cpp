@@ -601,6 +601,8 @@ namespace Qafl::SafetySummary
             }
         });
         installThemeRefresh(this, [this] { refresh(); });
+        // The word stands in the password's row and stays there when there is nothing to warn about.
+        installThemeRefresh(m_strength, [this] { colorStrength(); });
         hide();
     }
 
@@ -675,11 +677,16 @@ namespace Qafl::SafetySummary
         refresh();
     }
 
-    void Section::refresh()
+    void Section::colorStrength()
     {
         const auto colors = current();
-        m_strength->setText(m_summary.strength.text);
         setTextColor(m_strength, m_summary.strength.tone == Tone::Good ? colors.accentSubtleText : colors.warning);
+    }
+
+    void Section::refresh()
+    {
+        m_strength->setText(m_summary.strength.text);
+        colorStrength();
         m_strength->setVisible(m_available && !m_summary.strength.text.isEmpty());
         if (m_summary.problems.isEmpty()) {
             m_action = Action::None;
