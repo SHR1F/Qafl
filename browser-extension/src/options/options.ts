@@ -39,6 +39,8 @@ let commands: chrome.commands.Command[] = [];
 /** Sites added here or set back to normal: they stay in the table until the page is opened again. */
 const kept = new Set<string>();
 let problemTimer: ReturnType<typeof setTimeout> | undefined;
+/** What stands in the add-site field, so drawing the page again never empties it. */
+let typedSite = '';
 
 /** The table's columns: the list each one writes to, and the setting that turns it off everywhere. */
 const RULES = [
@@ -91,6 +93,15 @@ function render(): void {
   document.title = `${t('brand')} · ${t('settingsTitle')}`;
   main.replaceChildren(header(), sentence(), basics(), ...sites(), ...shortcuts(), ...about());
   if (focused) document.getElementById(focused)?.focus();
+}
+
+/**
+ * The vault opened, locked or went away: only the logo's words and the versions say so. The rest of the page stays,
+ * with an open list or a half-typed site in it.
+ */
+function renderSession(): void {
+  document.querySelector('.page-title')?.replaceWith(header());
+  document.querySelector('#about')?.replaceWith(aboutRow());
 }
 
 // --- The logo, and what it says ---
@@ -301,6 +312,7 @@ function addSite(): HTMLElement {
   input.spellcheck = false;
   input.dir = 'ltr';
   input.placeholder = 'example.com';
+  input.value = typedSite;
   input.disabled = !settings;
   input.setAttribute('aria-describedby', 'add-site-help');
   const label = el('label', 'visually-hidden', t('addSite'));
@@ -314,7 +326,10 @@ function addSite(): HTMLElement {
     help.textContent = t('addSiteHelp');
     delete help.dataset.problem;
   };
-  input.addEventListener('input', calm);
+  input.addEventListener('input', () => {
+    typedSite = input.value;
+    calm();
+  });
   const add = el('button', 'quiet', t('add'));
   add.type = 'submit';
   add.disabled = !settings;
@@ -331,6 +346,7 @@ function addSite(): HTMLElement {
       return;
     }
     kept.add(site);
+    typedSite = '';
     render();
     // Straight to what can be turned off there.
     [...document.querySelectorAll<HTMLInputElement>('.rules .qafl-switch')]
@@ -403,7 +419,7 @@ function shortcuts(): HTMLElement[] {
   return [el('h2', '', t('shortcuts')), el('div', 'group', ...rows)];
 }
 
-function about(): HTMLElement[] {
+function aboutRow(): HTMLElement {
   const addon = chrome.runtime.getManifest?.().version ?? '?';
   const app = session?.desktopVersion;
   const compatibility = session?.compatibility;
@@ -416,7 +432,11 @@ function about(): HTMLElement[] {
     ? el('span', old ? 'about-old' : 'about-ok', icon(old ? 'warn' : 'check', 18)) : undefined);
   row.id = 'about';
   if (old) row.classList.add('line-warning');
-  return [el('h2', '', t('about')), el('div', 'group', row)];
+  return row;
+}
+
+function about(): HTMLElement[] {
+  return [el('h2', '', t('about')), el('div', 'group', aboutRow())];
 }
 
 async function boot(): Promise<void> {
@@ -451,7 +471,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyThe
 chrome.runtime.onMessage.addListener((message: BackgroundEvent) => {
   if (message?.type !== 'sessionChanged') return;
   session = message.session;
-  render();
+  renderSession();
 });
 
 void boot();

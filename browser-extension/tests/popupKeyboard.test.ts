@@ -49,17 +49,17 @@ describe('popup keyboard shortcuts and live search', () => {
     expect(document.body.dataset.layout).toBe('small');
   });
 
-  it('says nothing matches and offers to add what was typed', async () => {
+  it('says nothing matches and offers a new login', async () => {
     typeSearch('nonexistent');
     await new Promise(resolve => setTimeout(resolve, 120));
     await vi.waitFor(() => expect(document.querySelector('.no-results-text')).toBeTruthy());
     expect(document.querySelector('.no-results-text')?.textContent).toBe('Nothing matches “nonexistent”');
     const createBtn = document.querySelector<HTMLButtonElement>('.create-query-btn')!;
-    expect(createBtn.textContent).toBe('Add “nonexistent”');
+    expect(createBtn.textContent).toBe('New login');
 
     createBtn.click();
     await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeTruthy());
-    expect(document.querySelector<HTMLInputElement>('#save-title')?.value).toBe('nonexistent');
+    expect(document.querySelector<HTMLInputElement>('#save-url')?.value).toBe('https://example.com/sign-in');
     keydown(document.activeElement as HTMLElement, { key: 'Escape' });
     await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeNull());
   });

@@ -237,10 +237,11 @@ export function renderHome(
     container.append(note('', 'globe', title, env.t(view.offersToSave ? 'noLoginsBody' : 'noLoginsQuiet'),
       { label: env.t('add'), id: 'add-login', onPress: () => handlers.onSaveLogin() }));
   } else if (!buckets.flat.length) {
-    const open = el('button', 'primary', env.t('openQafl'));
-    open.type = 'button';
-    open.addEventListener('click', () => void env.openInQafl());
-    container.append(el('div', 'empty-state', el('h2', '', env.t('emptyTitle')), el('p', '', env.t('emptyBody')), open));
+    const add = el('button', 'primary', env.t('newItem'));
+    add.type = 'button';
+    add.id = 'add-login';
+    add.addEventListener('click', () => handlers.onSaveLogin());
+    container.append(el('div', 'empty-state', el('h2', '', env.t('emptyTitle')), el('p', '', env.t('emptyBody')), add));
   }
 
   const offset = card ? 1 : 0;

@@ -21,7 +21,7 @@ beforeAll(async () => {
   vi.resetModules();
   mountPopupDom();
   fake = fakeBackground({
-    session: () => unlockedSession({ features: ['showEntry'] }),
+    session: () => unlockedSession(),
     home: { site: 'example.com', forSite: [alice], favorites: [], recent: [] },
     secrets: (uuid, fields) => {
       if (fields.includes('totp')) {
@@ -148,16 +148,6 @@ describe('an item in the wide popup', () => {
     expect(totpCalls).toBeGreaterThan(callsBefore);
     expect(document.querySelector('.detail-code')?.textContent).toBe('654 321');
     expect(document.querySelector<SVGSVGElement>('svg.ring-detail')?.dataset.warning).toBe('false');
-  });
-
-  it('opens the item in the Qafl app from the pencil, with no menu in between', async () => {
-    expect(document.querySelector('#popup-detail [role="menu"]')).toBeNull();
-    const edit = document.querySelector<HTMLButtonElement>('#detail-open-qafl')!;
-    expect(edit.getAttribute('aria-label')).toBe('Open in Qafl');
-    edit.click();
-    await vi.waitFor(() =>
-      expect(fake.calls('openInQafl')).toContainEqual({ type: 'openInQafl', uuid: 'uuid-alice' }),
-    );
   });
 
   it('fills with its one green button and closes', async () => {

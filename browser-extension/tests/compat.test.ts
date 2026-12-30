@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import manifest from '../public/manifest.json';
 import { compatibility, KNOWN_DESKTOP_MAJOR, MIN_DESKTOP_VERSION, parseVersion } from '../src/shared/compat';
 
 describe('compatibility', () => {
   it('pins the minimum desktop and known major', () => {
     expect(MIN_DESKTOP_VERSION).toBe('1.2.1');
-    expect(KNOWN_DESKTOP_MAJOR).toBe(2);
+    expect(KNOWN_DESKTOP_MAJOR).toBe(3);
+  });
+
+  it('never calls itself too old for the app of its own release', () => {
+    expect(compatibility(manifest.version)).toBe('ok');
   });
 
   it.each([
@@ -29,8 +34,10 @@ describe('compatibility', () => {
     ['v2.0.0', 'ok'],
     [' 1.4.2 ', 'ok'],
     ['2.0.0+build.5', 'ok'],
-    ['3.0.0', 'extensionTooOld'],
-    ['3.0.0-alpha', 'extensionTooOld'],
+    ['3.0.0', 'ok'],
+    ['3.9.1', 'ok'],
+    ['4.0.0', 'extensionTooOld'],
+    ['4.0.0-alpha', 'extensionTooOld'],
     ['10.0.0', 'extensionTooOld'],
   ] as const)('compatibility(%j) === %s', (version, expected) => {
     expect(compatibility(version)).toBe(expected);

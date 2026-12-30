@@ -19,7 +19,7 @@ import type { Compatibility } from './contract';
 export const MIN_DESKTOP_VERSION = '1.2.1';
 
 /** Newest desktop major version this extension understands. */
-export const KNOWN_DESKTOP_MAJOR = 2;
+export const KNOWN_DESKTOP_MAJOR = 3;
 
 /**
  * Parse the numeric core of a version string ("1.2.1-beta.3" -> [1, 2, 1],

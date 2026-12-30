@@ -195,6 +195,9 @@ if(KPXC_FEATURE_FDOSECRETS)
 endif()
 
 if(KPXC_FEATURE_BROWSER)
+    add_unit_test(NAME testqaflproxy SOURCES TestQaflProxy.cpp
+        LIBS ${TEST_LIBRARIES})
+
     add_unit_test(NAME testbrowser SOURCES TestBrowser.cpp
         LIBS browser ${TEST_LIBRARIES})
 
