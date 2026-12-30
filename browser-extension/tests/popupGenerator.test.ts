@@ -2,13 +2,7 @@
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GeneratorOptions } from '../src/shared/contract';
-import {
-  entry,
-  fakeBackground,
-  installChrome,
-  mountPopupDom,
-  unlockedSession,
-} from './popupHarness';
+import { entry, fakeBackground, installChrome, mountPopupDom, unlockedSession, said } from './popupHarness';
 
 let fake: ReturnType<typeof fakeBackground>;
 let close: ReturnType<typeof vi.fn>;
@@ -59,11 +53,13 @@ function setToggle(id: string, checked: boolean): void {
   toggle.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-describe('popup password generator in the right pane', () => {
-  it('opens directly from #generator in the right pane with settings defaults', async () => {
+describe('popup password generator', () => {
+  it('opens directly from #generator with the saved options', async () => {
     expect(document.querySelector('#open-generator')?.getAttribute('aria-pressed')).toBe('true');
     expect(document.querySelector('#popup-detail .gen-output')).toBeTruthy();
-    expect(document.querySelectorAll('#popup-list .row')).toHaveLength(1);
+    expect(document.body.dataset.layout).toBe('small');
+    expect(document.querySelectorAll('#popup-shell button.primary')).toHaveLength(1);
+    expect(document.querySelector('button.primary')?.id).toBe('gen-fill');
     expect(lastOptions()).toEqual({
       mode: 'password', length: 20, letters: true, digits: true, symbols: true,
       avoidLookAlikes: true, words: 4, separator: '-', capitalize: true,
@@ -150,7 +146,7 @@ describe('popup password generator in the right pane', () => {
     await vi.waitFor(() => expect(fake.calls('armClipboardClear')).toHaveLength(1));
     expect(fake.calls('armClipboardClear')[0].hash).toMatch(/^[0-9a-f]{64}$/);
     await vi.waitFor(() =>
-      expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied · clears in 30s'),
+      expect(said()).toBe('Password copied, clears in 30 seconds'),
     );
 
     close.mockClear();

@@ -2,13 +2,7 @@
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  entry,
-  fakeBackground,
-  installChrome,
-  keydown,
-  mountPopupDom,
-  typeSearch,
-  unlockedSession,
+  entry, fakeBackground, installChrome, keydown, mountPopupDom, typeSearch, unlockedSession, said, selectedUuid,
 } from './popupHarness';
 
 const alice = entry('uuid-alice', { title: 'Alice Site', username: 'alice@example.com' });
@@ -19,9 +13,7 @@ const all = [alice, bob, carol];
 let fake: ReturnType<typeof fakeBackground>;
 let close: ReturnType<typeof vi.fn>;
 
-function activeUuid(): string | undefined {
-  return document.querySelector<HTMLElement>('.row[data-selected="true"]')?.dataset.uuid;
-}
+const activeUuid = selectedUuid;
 
 function search(): HTMLInputElement {
   return document.querySelector<HTMLInputElement>('#popup-search')!;
@@ -40,7 +32,7 @@ beforeAll(async () => {
   const installed = installChrome(fake);
   close = installed.close;
   await import('../src/popup/popup');
-  await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
+  await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(2));
 });
 
 describe('popup keyboard shortcuts and live search', () => {
@@ -54,16 +46,16 @@ describe('popup keyboard shortcuts and live search', () => {
     await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
     expect(document.querySelector('.section-title')).toBeNull();
     expect(activeUuid()).toBe('uuid-alice');
-    expect(document.querySelector('#popup-detail .detail-title')?.textContent).toBe('Alice Site');
+    expect(document.body.dataset.layout).toBe('small');
   });
 
-  it('shows "No items match <query>" and "Create “<query>”" when search has no results', async () => {
+  it('says nothing matches and offers to add what was typed', async () => {
     typeSearch('nonexistent');
     await new Promise(resolve => setTimeout(resolve, 120));
     await vi.waitFor(() => expect(document.querySelector('.no-results-text')).toBeTruthy());
-    expect(document.querySelector('.no-results-text')?.textContent).toBe('No items match nonexistent');
+    expect(document.querySelector('.no-results-text')?.textContent).toBe('Nothing matches “nonexistent”');
     const createBtn = document.querySelector<HTMLButtonElement>('.create-query-btn')!;
-    expect(createBtn.textContent).toBe('Create “nonexistent”');
+    expect(createBtn.textContent).toBe('Add “nonexistent”');
 
     createBtn.click();
     await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeTruthy());
@@ -83,13 +75,13 @@ describe('popup keyboard shortcuts and live search', () => {
     expect(fake.calls('fillTab')[before]).toMatchObject({ uuid: 'uuid-carol', kind: 'login' });
   });
 
-  it('moves with arrows, wrapping at the ends and syncing the right pane', async () => {
+  it('moves with arrows from the card down the rows, wrapping at the ends', async () => {
     typeSearch('');
-    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(2));
     const box = search();
     keydown(box, { key: 'ArrowDown' });
     expect(activeUuid()).toBe('uuid-bob');
-    expect(document.querySelector('#popup-detail .detail-title')?.textContent).toBe('Bob Site');
+    expect(document.querySelector('.site-card')?.getAttribute('data-selected')).toBe('false');
     keydown(box, { key: 'ArrowDown' });
     keydown(box, { key: 'ArrowDown' });
     expect(activeUuid()).toBe('uuid-alice');
@@ -98,17 +90,22 @@ describe('popup keyboard shortcuts and live search', () => {
     expect(document.activeElement).toBe(box);
   });
 
-  it('moves focus to the detail pane with ArrowRight and back to the list with ArrowLeft', () => {
+  it('goes into the item with ArrowRight, back to the list and then out with ArrowLeft', () => {
     const box = search();
     box.value = '';
     keydown(box, { key: 'ArrowDown' });
     expect(activeUuid()).toBe('uuid-alice');
+    expect(document.querySelector('#enter-hint')?.textContent).toBe('Enter fills Alice Site');
 
     keydown(box, { key: 'ArrowRight' });
     expect(document.activeElement?.classList.contains('detail-fill')).toBe(true);
 
     keydown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
     expect(document.activeElement?.id).toBe('popup-row-0');
+    keydown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
+    expect(document.querySelector('#popup-detail .detail-title')?.textContent).toBe('Bob Site');
+    keydown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
+    expect(document.body.dataset.layout).toBe('small');
   });
 
   it('copies password, username and code with Ctrl/Cmd+C, Ctrl+B and Ctrl+T', async () => {
@@ -121,7 +118,7 @@ describe('popup keyboard shortcuts and live search', () => {
       expect(fake.calls('copy')).toContainEqual({ type: 'copy', uuid: 'uuid-bob', field: 'password' }),
     );
     await vi.waitFor(() =>
-      expect(document.querySelector('#popup-toast')?.textContent).toBe('Copied · clears in 30s'),
+      expect(said()).toBe('Password copied, clears in 30 seconds'),
     );
 
     const beforeMeta = fake.calls('copy').length;
@@ -154,7 +151,7 @@ describe('popup keyboard shortcuts and live search', () => {
     await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(1));
     keydown(box, { key: 'Escape' });
     expect(box.value).toBe('');
-    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(2));
     expect(close).not.toHaveBeenCalled();
     keydown(box, { key: 'Escape' });
     expect(close).toHaveBeenCalledTimes(1);
@@ -167,24 +164,34 @@ describe('popup keyboard shortcuts and live search', () => {
     expect(document.activeElement).toBe(box);
   });
 
-  it('hides the copy toast after 1.6 s', async () => {
+  it('a copied secret stays beside the logo with the seconds it has left', async () => {
     keydown(search(), { key: 'c', ctrlKey: true });
-    const toast = document.querySelector<HTMLElement>('#popup-toast')!;
-    await vi.waitFor(() => expect(toast.hidden).toBe(false));
-    await vi.waitFor(() => expect(toast.hidden).toBe(true), { timeout: 3000 });
+    const count = document.querySelector<HTMLElement>('#island-count')!;
+    await vi.waitFor(() => expect(count.textContent).toBe('30'));
+    await vi.waitFor(() => expect(count.textContent).toBe('29'), { timeout: 3000 });
+    expect(said()).toContain('Password copied');
+  });
+
+  it('finds what was typed with the other keyboard layout on, and says so', async () => {
+    typeSearch('شمهؤث');
+    await vi.waitFor(() => expect(document.querySelector('.other-layout')).not.toBeNull());
+    expect(activeUuid()).toBe('uuid-alice');
+    expect(fake.calls('search').slice(-2).map(call => call.query)).toEqual(['شمهؤث', 'alice']);
+    expect(document.querySelector('.other-layout')?.textContent).toContain('Showing “alice”');
+    typeSearch('');
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(2));
   });
 
   it('arrows move the highlight without rebuilding the list', async () => {
     typeSearch('');
-    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3));
+    await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(2));
     const before = [...document.querySelectorAll('.row')];
     keydown(search(), { key: 'ArrowDown' });
     const after = [...document.querySelectorAll('.row')];
     expect(after).toEqual(before);
-    expect(after.filter(row => (row as HTMLElement).dataset.selected === 'true')).toHaveLength(1);
-    expect(search().getAttribute('aria-activedescendant')).toBe(
-      `popup-row-${after.findIndex(row => (row as HTMLElement).dataset.selected === 'true')}`,
-    );
+    expect(after.filter(row => (row as HTMLElement).dataset.selected === 'true').length).toBeLessThanOrEqual(1);
+    const row = document.querySelector('.row[data-selected="true"]');
+    expect(search().getAttribute('aria-activedescendant')).toBe(row?.id ?? '');
     keydown(search(), { key: 'ArrowUp' });
   });
 

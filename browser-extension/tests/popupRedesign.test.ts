@@ -16,7 +16,8 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionState } from '../src/shared/contract';
-import { displayHost, hostTint, passwordStrength, siteTile, TINT_COUNT } from '../src/popup/kit';
+import { displayHost, passwordStrength, siteTile } from '../src/popup/kit';
+import { hashTint } from '../src/shared/ui';
 import { UNLOCK_POLL_INTERVAL_MS, UNLOCK_POLL_TIMEOUT_MS } from '../src/popup/states';
 import {
   entry,
@@ -53,7 +54,7 @@ describe('popup redesign behaviours', () => {
     await import('../src/popup/popup');
     await vi.advanceTimersByTimeAsync(100);
     expect(document.querySelector('.skeleton-rows')).toBeNull();
-    expect(document.querySelectorAll('#popup-header svg.qafl-mark')).toHaveLength(1);
+    expect(document.querySelectorAll('#popup-header svg.live-mark')).toHaveLength(1);
 
     await vi.advanceTimersByTimeAsync(60);
     expect(document.querySelector('.skeleton-rows')).not.toBeNull();
@@ -61,10 +62,10 @@ describe('popup redesign behaviours', () => {
     releaseSession!();
     await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector('.skeleton-rows')).toBeNull();
-    expect(document.querySelectorAll('.row')).toHaveLength(1);
+    expect(document.querySelector('.site-card')).not.toBeNull();
   });
 
-  it('locked state shows spinner + "Waiting for Qafl…" and polls getSession every 700 ms until unlocked', async () => {
+  it('while the app is asked the door says so, offers Cancel, and asks again every 700 ms until it is open', async () => {
     vi.useFakeTimers();
     vi.resetModules();
     mountPopupDom();
@@ -89,12 +90,12 @@ describe('popup redesign behaviours', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     const button = document.querySelector<HTMLButtonElement>('#state-action')!;
-    expect(button.textContent).toBe('Unlock Qafl');
+    expect(button.textContent).toBe('Open the vault');
     button.click();
 
-    expect(button.disabled).toBe(true);
-    expect(button.querySelector('.spinner')).not.toBeNull();
-    expect(button.textContent).toContain('Waiting for Qafl…');
+    expect(button.hidden).toBe(true);
+    expect(document.querySelector('.state-title')?.textContent).toBe('Waiting for the Qafl app');
+    expect(document.activeElement?.id).toBe('state-cancel');
 
     await vi.advanceTimersByTimeAsync(UNLOCK_POLL_INTERVAL_MS);
     expect(document.body.dataset.state).toBe('locked');
@@ -105,10 +106,10 @@ describe('popup redesign behaviours', () => {
     await vi.advanceTimersByTimeAsync(UNLOCK_POLL_INTERVAL_MS);
     await vi.advanceTimersByTimeAsync(0);
     expect(document.body.dataset.state).toBe('unlocked');
-    expect(document.querySelectorAll('.row')).toHaveLength(1);
+    expect(document.querySelector('.site-card')).not.toBeNull();
   });
 
-  it('stops polling and restores "Unlock Qafl" after the 2-minute timeout', async () => {
+  it('stops asking and offers "Open the vault" again after the 2-minute timeout', async () => {
     vi.useFakeTimers();
     vi.resetModules();
     mountPopupDom();
@@ -125,19 +126,19 @@ describe('popup redesign behaviours', () => {
 
     const button = document.querySelector<HTMLButtonElement>('#state-action')!;
     button.click();
-    expect(button.disabled).toBe(true);
+    expect(button.hidden).toBe(true);
 
     await vi.advanceTimersByTimeAsync(UNLOCK_POLL_TIMEOUT_MS);
-    expect(button.disabled).toBe(false);
-    expect(button.textContent).toBe('Unlock Qafl');
-    expect(document.querySelector('#popup-toast')?.textContent).toContain('Qafl did not unlock');
+    expect(button.hidden).toBe(false);
+    expect(button.textContent).toBe('Open the vault');
+    expect(document.querySelector('#state-message')?.textContent).toBe('The vault is still locked.');
 
     const callsAtTimeout = fake.calls('getSession').length;
     await vi.advanceTimersByTimeAsync(UNLOCK_POLL_INTERVAL_MS * 3);
     expect(fake.calls('getSession').length).toBe(callsAtTimeout);
   });
 
-  it('never fetches secrets on selection or hover for non-TOTP items and renders Last edited when present', async () => {
+  it('never fetches secrets on selection or hover for non-TOTP items and says when it changed', async () => {
     vi.resetModules();
     mountPopupDom();
 
@@ -153,7 +154,8 @@ describe('popup redesign behaviours', () => {
     installChrome(fake);
 
     await import('../src/popup/popup');
-    await vi.waitFor(() => expect(document.querySelector('.detail-title')?.textContent).toBe('GitHub'));
+    await vi.waitFor(() => expect(document.querySelector('.site-card-title')?.textContent).toBe('GitHub'));
+    document.querySelector<HTMLButtonElement>('.site-card-details')!.click();
 
     const row = document.querySelector<HTMLElement>('.row')!;
     row.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
@@ -161,7 +163,7 @@ describe('popup redesign behaviours', () => {
 
     expect(fake.calls('secrets')).toHaveLength(0);
     expect(document.body.textContent).not.toContain('super-secret-value');
-    expect(document.querySelector('.detail-meta-summary')?.textContent).toMatch(/^Last edited /);
+    expect(document.querySelector('.detail-edited')?.textContent).toMatch(/^Changed .*2026/);
   });
 
   it('classifies password strength across Weak, Fair, Good and Strong tiers', () => {
@@ -172,16 +174,29 @@ describe('popup redesign behaviours', () => {
     expect(passwordStrength('K9#mP2!vX7$qR4&nL8').level).toBe('strong');
   });
 
-  it('picks deterministic calm tints in [0, 5] from normalised hostnames', () => {
+  it('gives an item the same letter tile, shape and colour, as the menu in the page', () => {
     expect(displayHost('https://WWW.GitHub.com/login')).toBe('github.com');
-    const a = hostTint('github.com');
-    const b = hostTint('GITHUB.COM');
-    expect(a).toBe(b);
-    expect(a).toBeGreaterThanOrEqual(0);
-    expect(a).toBeLessThan(TINT_COUNT);
-
     const tile = siteTile({ title: 'GitHub', username: 'u', url: 'https://www.github.com' }, 'sm');
     expect(tile.textContent).toBe('G');
-    expect(tile.classList.contains(`tint-${a}`)).toBe(true);
+    expect(tile.classList.contains('avatar')).toBe(true);
+    expect(tile.classList.contains(`tile-${hashTint('GitHub')}`)).toBe(true);
+  });
+
+  it('Cancel stops asking and goes back to the locked door', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    mountPopupDom();
+    const locked: SessionState = { connection: { kind: 'locked' }, protocol: 2, compatibility: 'ok' };
+    const fake = fakeBackground({ session: () => locked, onUnlock: () => locked });
+    installChrome(fake);
+    await import('../src/popup/popup');
+    await vi.advanceTimersByTimeAsync(0);
+    document.querySelector<HTMLButtonElement>('#state-action')!.click();
+    document.querySelector<HTMLButtonElement>('#state-cancel')!.click();
+    expect(document.querySelector('.state-title')?.textContent).toBe('Your vault is locked');
+    expect(document.activeElement?.id).toBe('state-action');
+    const asked = fake.calls('getSession').length;
+    await vi.advanceTimersByTimeAsync(UNLOCK_POLL_INTERVAL_MS * 3);
+    expect(fake.calls('getSession')).toHaveLength(asked);
   });
 });

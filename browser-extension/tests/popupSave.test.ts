@@ -2,12 +2,7 @@
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  entry,
-  fakeBackground,
-  installChrome,
-  mountPopupDom,
-  typeSearch,
-  unlockedSession,
+  entry, fakeBackground, installChrome, mountPopupDom, typeSearch, unlockedSession, said,
 } from './popupHarness';
 
 const favourite = entry('uuid-fav', { title: 'Bank', username: 'alice@bank.test', url: 'https://bank.test/' });
@@ -25,19 +20,19 @@ beforeAll(async () => {
   });
   installChrome(fake);
   await import('../src/popup/popup');
-  await vi.waitFor(() => expect(document.querySelector('.no-logins-text')).toBeTruthy());
+  await vi.waitFor(() => expect(document.querySelector('#add-login')).toBeTruthy());
 });
 
-describe('popup no-logins suggestions area and save form', () => {
-  it('shows "No logins for <host>", "Save a login for this site" and the All items list below', () => {
-    expect(document.querySelector('.no-logins-text')?.textContent).toBe('No logins for example.com');
-    expect(document.querySelector('.save-login-link')?.textContent).toBe('Save a login for this site');
-    const headings = [...document.querySelectorAll('.section-title')].map(h => h.textContent);
-    expect(headings).toEqual(['All items']);
+describe('popup: a site with nothing saved, and a new login', () => {
+  it('says nothing is saved for the site, offers to add it, and lists the vault below', () => {
+    expect(document.querySelector('.note-title')?.textContent).toBe('Nothing saved for example.com');
+    expect(document.querySelector('.note p')?.textContent).toBe('Sign in and Qafl offers to save it.');
+    expect(document.querySelector('#add-login')?.textContent).toBe('Add');
+    expect([...document.querySelectorAll('.section-title')].map(h => h.textContent)).toEqual(['Favorites']);
   });
 
-  it('opens the save form in the right pane and saves through saveLogin', async () => {
-    document.querySelector<HTMLButtonElement>('.save-login-link')!.click();
+  it('opens the new login form and saves through saveLogin', async () => {
+    document.querySelector<HTMLButtonElement>('#add-login')!.click();
     await vi.waitFor(() => expect(document.querySelector('#popup-detail #save-form')).toBeTruthy());
     const username = document.querySelector<HTMLInputElement>('#save-username')!;
     const password = document.querySelector<HTMLInputElement>('#save-password')!;
@@ -61,7 +56,8 @@ describe('popup no-logins suggestions area and save form', () => {
       ]),
     );
     await vi.waitFor(() => expect(document.querySelector('#save-form')).toBeNull());
-    expect(document.querySelector('#popup-toast')?.textContent).toContain('Login saved');
+    expect(said()).toBe('Saved');
+    expect(document.querySelector<HTMLElement>('#island')?.dataset.says).toBe('saved');
   });
 
   async function openForm(password: string): Promise<void> {
@@ -77,7 +73,7 @@ describe('popup no-logins suggestions area and save form', () => {
     await openForm('fixture-refused');
     document.querySelector<HTMLButtonElement>('#save-submit')!.click();
     await vi.waitFor(() =>
-      expect(document.querySelector('#popup-toast')?.textContent).toContain('Could not save the login'),
+      expect(said()).toBe('Not saved. Check that the vault is open.'),
     );
     expect(document.querySelector<HTMLInputElement>('#save-password')?.value).toBe('fixture-refused');
   });

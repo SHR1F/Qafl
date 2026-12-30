@@ -16,7 +16,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ar, en } from '../src/popup/strings';
-import { TINT_COUNT } from '../src/popup/kit';
 
 const tokensCss = readFileSync(new URL('../src/shared/tokens.css', import.meta.url), 'utf8');
 const popupCss = readFileSync(new URL('../src/popup/popup.css', import.meta.url), 'utf8');
@@ -49,18 +48,8 @@ for (const theme of ['light', 'dark'] as const) {
   describe(`popup contrast (${theme})`, () => {
     const tokens = themeTokens(theme);
 
-    it('passes WCAG AA 4.5:1 for all 6 deterministic host monogram tints', () => {
-      for (let i = 0; i < TINT_COUNT; i++) {
-        const fg = tokens[`tint-${i}-fg`];
-        const bg = tokens[`tint-${i}-bg`];
-        expect(fg, `tint-${i}-fg`).toBeDefined();
-        expect(bg, `tint-${i}-bg`).toBeDefined();
-        expect(contrast(fg, bg), `tint-${i} (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
-      }
-    });
-
     it('passes WCAG AA 4.5:1 for text and semantic strength words on new popup surfaces', () => {
-      const surfaces = ['bg-surface', 'bg-shell', 'bg-surface-2', 'bg-hover', 'bg-selected'];
+      const surfaces = ['bg-window', 'bg-surface', 'bg-surface-alt', 'accent-subtle'];
       const textTokens = [
         'text-primary',
         'text-secondary',
@@ -93,8 +82,8 @@ for (const theme of ['light', 'dark'] as const) {
     });
 
     it('passes WCAG 3:1 for countdown ring strokes on grouped field surface', () => {
-      expect(contrast(tokens['accent'], tokens['bg-surface-2'])).toBeGreaterThanOrEqual(3);
-      expect(contrast(tokens['warning'], tokens['bg-surface-2'])).toBeGreaterThanOrEqual(3);
+      expect(contrast(tokens['accent'], tokens['bg-surface'])).toBeGreaterThanOrEqual(3);
+      expect(contrast(tokens['warning-icon'], tokens['bg-surface'])).toBeGreaterThanOrEqual(3);
     });
   });
 }
@@ -121,11 +110,12 @@ describe('popup stylesheet spacing, RTL and motion guardrails', () => {
     expect(stripped).not.toMatch(/\b(?:margin|padding|border)-(?:left|right)\s*:/);
   });
 
-  it('enforces fixed 680 x 500 px geometry, 288 px list pane, and prefers-reduced-motion', () => {
-    expect(popupCss).toContain('width: 680px;');
-    expect(popupCss).toContain('height: 500px;');
-    expect(popupCss).toContain('width: 288px;');
-    expect(popupCss).toContain('@media (prefers-reduced-motion: reduce)');
+  it('is 380 px for this page and 680 px for browsing, inside what browsers allow a popup', () => {
+    expect(popupCss).toMatch(/body \{\s*width: 380px;/);
+    expect(popupCss).toMatch(/body\[data-layout="wide"\] \{ width: 680px; \}/);
+    const tallest = Math.max(...[...popupCss.matchAll(/max-height: (\d+)px/g)].map(match => Number(match[1])));
+    expect(tallest).toBeLessThanOrEqual(600);
+    expect(popupCss).toContain('prefers-reduced-motion: reduce');
   });
 });
 

@@ -28,16 +28,15 @@ describe('popup during a two-step sign-in for an account with no saved login', (
     await vi.waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(2));
   });
 
-  it('says there is no saved password for that account and offers to save one', () => {
-    const text = document.querySelector('.no-logins-text')!.textContent;
-    expect(text).toBe('No saved password for new.person@gmail.com');
-    expect(document.querySelector('.save-login-link')).not.toBeNull();
+  it('says there is no saved password for that account and offers to add one', () => {
+    expect(document.querySelector('.note-title')?.textContent).toBe('No saved password for new.person@gmail.com');
+    expect(document.querySelector('#add-login')?.textContent).toBe('Add');
+    expect(document.querySelector('.site-card')).toBeNull();
   });
 
   it('lists the other accounts only below, under their own heading', () => {
     const headings = [...document.querySelectorAll('.section-title')].map(h => h.textContent);
-    expect(headings).toEqual(['Other accounts on this site']);
-    const first = document.querySelector('.home > section')!;
-    expect(first.classList.contains('no-logins')).toBe(true);
+    expect(headings).toEqual(['Other accounts here']);
+    expect(document.querySelector('.home')!.firstElementChild!.classList.contains('note')).toBe(true);
   });
 });

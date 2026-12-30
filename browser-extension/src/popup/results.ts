@@ -14,27 +14,25 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { EntrySummary } from '../shared/contract';
-import { displayHost, el, siteTile, type PopupEnv } from './kit';
+import { displayHost, el, icon, nameOf, siteTile, type PopupEnv } from './kit';
 
-export const ROW_HEIGHT = 52;
+/** A row and the 2 px cut under it (--row-h-menu in tokens.css). */
+export const ROW_HEIGHT = 56;
 /** Rows are virtualised only beyond this count; search returns at most 50. */
 export const VIRTUALIZE_AT = 50;
 
 export interface RowHandlers {
+  /** A press on a row: its details. */
   onSelect(index: number): void;
   onActivate?(entry: EntrySummary): void;
   onCreateQuery?(query: string): void;
 }
 
 export function rowElement(
-  entry: EntrySummary,
-  globalIndex: number,
-  selected: boolean,
-  env: PopupEnv,
-  handlers: RowHandlers,
+  entry: EntrySummary, globalIndex: number, selected: boolean, env: PopupEnv, handlers: RowHandlers,
 ): HTMLElement {
   const host = displayHost(entry.url);
-  const displayTitle = entry.title.trim() || host || entry.username;
+  const title = nameOf(entry);
   const subtitle = entry.username || host;
 
   const row = el('div', 'row');
@@ -45,22 +43,20 @@ export function rowElement(
   row.tabIndex = selected ? 0 : -1;
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', String(selected));
-  const ariaParts = [displayTitle, subtitle !== displayTitle ? subtitle : '', ...(entry.expired ? [env.t('expired')] : [])]
-    .filter(Boolean);
-  row.setAttribute('aria-label', ariaParts.join(', '));
+  row.setAttribute('aria-label',
+    [title, subtitle !== title ? subtitle : '', ...(entry.expired ? [env.t('expired')] : [])].filter(Boolean).join(', '));
 
-  const title = el('span', 'row-title', displayTitle);
-  const usernameEl = el('span', `row-username${entry.expired ? ' expired' : ''}`, subtitle);
-  if (entry.expired) usernameEl.title = env.t('expired');
-  const text = el('div', 'row-text', title, usernameEl);
-
+  const text = el('div', 'row-text', el('span', 'row-title', title));
+  if (subtitle && subtitle !== title) text.append(el('span', 'row-username', el('bdi', 'tech', subtitle)));
+  // What Enter does with it: fill this page, or open its own site and sign in there.
+  const hint = el('span', 'row-hint', env.t(env.forThisSite(entry) ? 'fillShort' : 'openShort'), el('kbd', '', '↵'));
+  const go = icon('chevron', 16);
+  go.classList.add('row-go', 'mirror');
   row.append(siteTile(entry, 'sm'), text);
-  row.addEventListener('click', () => {
-    handlers.onSelect(globalIndex);
-  });
-  row.addEventListener('dblclick', () => {
-    handlers.onActivate?.(entry);
-  });
+  if (entry.expired) row.append(el('span', 'row-expired', env.t('expired')));
+  row.append(hint, go);
+  row.addEventListener('click', () => handlers.onSelect(globalIndex));
+  row.addEventListener('dblclick', () => handlers.onActivate?.(entry));
   return row;
 }
 
@@ -202,7 +198,7 @@ export function mountRows(
   };
 }
 
-/** The single whole-vault result list shown while typing a query. */
+/** What matches the words in the search box, over the whole vault. */
 export function renderResults(
   container: HTMLElement,
   scrollEl: HTMLElement,
@@ -211,20 +207,24 @@ export function renderResults(
   env: PopupEnv,
   handlers: RowHandlers,
   query = '',
+  /** What was searched instead, when only the other keyboard layout found something. */
+  other?: string,
 ): MountedRows {
   container.className = 'results-list';
-  container.setAttribute('role', 'listbox');
-  container.setAttribute('aria-label', env.t('vault'));
+  const words = query.trim();
   if (!entries.length) {
-    const trimmed = query.trim();
-    const message = el('p', 'no-results-text', env.t('noItemsMatchPrefix'), el('bdi', 'tech', trimmed));
-    const create = el('button', 'text-action create-query-btn', env.t('createQuery', { query: trimmed }));
+    const create = el('button', 'quiet create-query-btn', icon('plus', 16), env.t('createQuery', { query: words }));
     create.type = 'button';
-    create.addEventListener('click', () => handlers.onCreateQuery?.(trimmed));
-    container.replaceChildren(el('div', 'no-results', message, create));
+    create.addEventListener('click', () => handlers.onCreateQuery?.(words));
+    container.replaceChildren(el('div', 'empty-state no-results',
+      el('h2', 'no-results-text', env.t('noMatchTitle', { query: words })), el('p', '', env.t('noMatchBody')), create));
     return { ensureVisible() {}, setSelected() {}, destroy() {} };
   }
-  const rowsWrap = el('div', 'rows');
-  container.replaceChildren(rowsWrap);
-  return mountRows(rowsWrap, scrollEl, entries, 0, selected, env, handlers);
+  const rows = el('div', 'rows group');
+  rows.id = 'popup-results';
+  rows.setAttribute('role', 'listbox');
+  rows.setAttribute('aria-label', env.t('vault'));
+  container.replaceChildren(
+    ...(other ? [el('p', 'other-layout', env.t('otherLayout', { query: words, other }))] : []), rows);
+  return mountRows(rows, scrollEl, entries, 0, selected, env, handlers);
 }

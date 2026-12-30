@@ -1,5 +1,6 @@
 // Shared jsdom harness for the popup/options tests: a fake chrome.* surface
 // whose sendMessage plays the background side of contract.ts.
+import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import type {
   EntrySummary,
@@ -194,35 +195,24 @@ export function installChrome(fake: FakeBackground, options: { language?: string
   return { writeText, close, createTab, openOptionsPage };
 }
 
+/** The popup's own page, as it ships. */
 export function mountPopupDom(): void {
+  const html = readFileSync('src/popup/popup.html', 'utf8');
   document.body.dataset.state = 'loading';
-  document.body.innerHTML =
-    '<div id="popup-shell" class="popup-shell">'
-    + '<header id="popup-header">'
-    + '<span id="popup-mark" class="popup-mark" aria-hidden="true"></span>'
-    + '<div class="search-box">'
-    + '<span id="search-icon" class="search-icon" aria-hidden="true"></span>'
-    + '<input id="popup-search" type="search" autocomplete="off" spellcheck="false">'
-    + '<kbd id="search-kbd" class="search-kbd" aria-hidden="true">/</kbd>'
-    + '<button id="search-clear" type="button" class="search-clear" tabindex="-1" hidden></button>'
-    + '</div>'
-    + '<div class="header-actions">'
-    + '<button id="open-generator" type="button" class="header-icon-btn" aria-pressed="false"></button>'
-    + '<button id="new-item" type="button" class="header-add-btn"></button>'
-    + '<div class="menu-anchor">'
-    + '<button id="header-menu-btn" type="button" class="header-icon-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="header-menu"></button>'
-    + '<div id="header-menu" class="popover-menu" role="menu" hidden></div>'
-    + '</div>'
-    + '</div>'
-    + '</header>'
-    + '<div id="popup-notice" hidden></div>'
-    + '<main id="popup-body">'
-    + '<aside id="popup-list-pane"><div id="popup-list"></div></aside>'
-    + '<section id="popup-detail"></section>'
-    + '</main>'
-    + '</div>'
-    + '<section id="popup-state" class="popup-state" hidden></section>'
-    + '<div id="popup-toast" role="status" aria-live="polite" hidden></div>';
+  document.body.dataset.layout = 'small';
+  document.body.dataset.view = 'home';
+  document.body.innerHTML = html.slice(html.indexOf('>', html.indexOf('<body')) + 1, html.indexOf('</body>'));
+}
+
+/** What the logo is saying ('' when it is quiet). */
+export function said(): string {
+  const text = document.querySelector<HTMLElement>('#popup-toast');
+  return text && !text.hidden ? text.textContent ?? '' : '';
+}
+
+/** The item on the card of the small popup, or the selected row. */
+export function selectedUuid(): string | undefined {
+  return document.querySelector<HTMLElement>('.row[data-selected="true"], .site-card[data-selected="true"]')?.dataset.uuid;
 }
 
 export function keydown(target: HTMLElement, init: KeyboardEventInit): void {

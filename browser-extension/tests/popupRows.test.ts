@@ -46,7 +46,7 @@ const env = {
 } as unknown as PopupEnv;
 
 describe('row list rendering', () => {
-  it('renders every row at or below the virtualization threshold with 32 px host tiles', () => {
+  it('renders every row at or below the virtualization threshold with letter tiles', () => {
     const scroll = document.createElement('div');
     const container = document.createElement('div');
     scroll.append(container);
@@ -55,12 +55,12 @@ describe('row list rendering', () => {
     mountRows(container, scroll, entries, 0, 0, env, { onSelect: vi.fn() });
     expect(container.querySelectorAll('.row')).toHaveLength(VIRTUALIZE_AT);
     expect(container.querySelector('.v-spacer')).toBeNull();
-    const tile = container.querySelector<HTMLElement>('.row .site-tile-sm')!;
+    const tile = container.querySelector<HTMLElement>('.row .site-tile')!;
     expect(tile.textContent).toBe('S');
-    expect(tile.className).toMatch(/\btint-[0-5]\b/);
+    expect(tile.className).toMatch(/\btile-[0-7]\b/);
   });
 
-  it('virtualises beyond the threshold with spacers keeping true 52 px row positions', () => {
+  it('virtualises beyond the threshold with spacers keeping true row positions', () => {
     const scroll = document.createElement('div');
     const container = document.createElement('div');
     scroll.append(container);

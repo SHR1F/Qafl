@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fakeBackground, installChrome, mountPopupDom, unlockedSession } from './popupHarness';
 
 describe('the generate-password shortcut', () => {
-  it('opens the popup with the generator in the right pane, once', async () => {
+  it('opens the popup on the generator, once', async () => {
     vi.resetModules();
     mountPopupDom();
     const fake = fakeBackground({ session: () => unlockedSession() });
@@ -50,7 +50,7 @@ describe('the first paint', () => {
     await import('../src/popup/popup');
     await vi.waitFor(() => expect(answer).toBeDefined());
     expect(document.body.dataset.state).toBe('loading');
-    expect(document.querySelector('#popup-header svg.qafl-mark')).toBeTruthy();
+    expect(document.querySelector('#popup-header svg.live-mark')).toBeTruthy();
     expect(document.querySelector('.skeleton-rows')).toBeNull();
     answer!();
     await vi.waitFor(() => expect(document.body.dataset.state).toBe('unlocked'));

@@ -15,13 +15,13 @@
 
 import type { EntrySummary, GeneratorOptions } from '../shared/contract';
 import type { UiLanguage } from '../shared/language';
-import { crest, icon as sharedIcon, node, tileLetter, type IconName, type MarkState } from '../shared/ui';
+import { avatar, icon, node, type IconName } from '../shared/ui';
 import { openableUrl } from '../shared/url';
 import type { Translator } from './strings';
 
 export type CopyField = 'username' | 'password' | 'totp';
 export type StrengthLevel = 'weak' | 'fair' | 'good' | 'strong';
-export type PopupIconName = IconName | 'dice' | 'edit' | 'chevron' | 'moreVertical';
+export type PopupIconName = IconName;
 
 export interface PopupEnv {
   t: Translator;
@@ -29,6 +29,7 @@ export interface PopupEnv {
   rtl: boolean;
   tabId: number;
   tabUrl: string;
+  /** One short message beside the logo; an error stays longer. */
   toast(text: string, error?: boolean): void;
   copyField(entry: EntrySummary, field: CopyField): Promise<void>;
   /** Copy a local secret value (notes, generated password) and arm clipboard auto-clear. */
@@ -46,7 +47,8 @@ export interface PopupEnv {
   openInQafl(uuid?: string): Promise<void>;
   openOptions(): void;
   openSaveForm(prefill?: { title?: string; site?: string; url?: string }): void;
-  closeRightPane(): void;
+  /** Back to the small popup: the site's login, or the results of what is typed. */
+  goHome(): void;
   refreshSession(): Promise<void>;
   connect(): Promise<void>;
   unlock(): Promise<void>;
@@ -54,50 +56,15 @@ export interface PopupEnv {
   persistGenerator(options: GeneratorOptions): void;
 }
 
-export const TINT_COUNT = 6;
-
 export function applySystemTheme(root: HTMLElement): void {
   root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 export const el = node;
 
+export { icon };
+
 const svgNS = 'http://www.w3.org/2000/svg';
-
-/** The Qafl mark: the app icon, with its bolt closed when the vault is locked. */
-export function mark(size = 20, state: MarkState = 'open'): SVGSVGElement {
-  const svg = crest(size, state);
-  svg.classList.add('qafl-mark');
-  return svg;
-}
-
-const extraPaths: Record<'dice' | 'edit' | 'chevron' | 'moreVertical', string> = {
-  dice: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3.5 5.5h.01M12 12h.01M15.5 15.5h.01M15.5 8.5h.01M8.5 15.5h.01',
-  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z',
-  chevron: 'm9 6 6 6-6 6',
-  moreVertical: 'M12 5a1.25 1.25 0 1 0 0 2.5A1.25 1.25 0 0 0 12 5Zm0 5.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Zm0 5.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z',
-};
-
-/** Outline icon matching Qafl's 1.75 stroke system. */
-export function icon(name: PopupIconName, size = 16): SVGSVGElement {
-  if (name in extraPaths) {
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', String(size));
-    svg.setAttribute('height', String(size));
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '1.75');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    const path = document.createElementNS(svgNS, 'path');
-    path.setAttribute('d', extraPaths[name as keyof typeof extraPaths]);
-    svg.append(path);
-    return svg;
-  }
-  return sharedIcon(name as IconName, size);
-}
 
 /** Normalized hostname without leading www., or empty string when url has none. */
 export function displayHost(url: string): string {
@@ -124,30 +91,18 @@ export function domainOf(url: string): string {
   }
 }
 
-/** Deterministic calm tint index in [0, 5] derived from the host (or fallback label). */
-export function hostTint(seed: string): number {
-  const normalized = seed.trim().toLowerCase();
-  let hash = 0x811c9dc5;
-  for (const byte of new TextEncoder().encode(normalized)) {
-    hash = Math.imul(hash ^ byte, 0x01000193);
-  }
-  return (hash >>> 0) % TINT_COUNT;
+/** The letter tile: the same shape and the same colour as in the menu in the page. */
+export function siteTile(
+  entry: Pick<EntrySummary, 'title' | 'username' | 'url'>, size: 'sm' | 'lg' = 'sm',
+): HTMLSpanElement {
+  const tile = avatar(entry.title.trim() || displayHost(entry.url) || entry.username.trim());
+  tile.classList.add('site-tile', `site-tile-${size}`);
+  return tile;
 }
 
-/**
- * Rounded-square (radius 8) monogram tile on one of 6 deterministic calm host tints.
- * Size is 32 px in list rows ('sm') and 40 px in the detail title block ('lg').
- */
-export function siteTile(
-  entry: Pick<EntrySummary, 'title' | 'username' | 'url'>,
-  size: 'sm' | 'lg' = 'sm',
-): HTMLSpanElement {
-  const host = displayHost(entry.url);
-  const label = entry.title.trim() || host || entry.username.trim();
-  const tint = hostTint(host || label);
-  const element = el('span', `site-tile site-tile-${size} tint-${tint}`, tileLetter(label));
-  element.setAttribute('aria-hidden', 'true');
-  return element;
+/** What to call an item: its title, else its site, else its account. */
+export function nameOf(entry: Pick<EntrySummary, 'title' | 'username' | 'url'>): string {
+  return entry.title.trim() || displayHost(entry.url) || entry.username;
 }
 
 export interface CountdownRing {
@@ -258,130 +213,72 @@ export function moveIndex(index: number, count: number, delta: number): number {
   return (index + delta + count) % count;
 }
 
-export interface MenuItemSpec {
-  id?: string;
-  label: string;
-  icon: PopupIconName;
-  danger?: boolean;
-  disabled?: boolean;
-  onSelect(): void;
+/** The copy icon of a pressed control becomes a tick at once, and goes back by itself. */
+export function showCopied(control: HTMLElement): void {
+  const badge = control.querySelector<HTMLElement>('.copy-badge');
+  if (!badge) return;
+  badge.dataset.copied = 'true';
+  badge.replaceChildren(icon('check', 16));
+  setTimeout(() => {
+    delete badge.dataset.copied;
+    badge.replaceChildren(icon('copy', 16));
+  }, 1600);
 }
 
-export interface PopoverMenuController {
-  open(): void;
-  close(restoreFocus?: boolean): void;
-  isOpen(): boolean;
-  setItems(items: MenuItemSpec[]): void;
-  destroy(): void;
+export function copyBadge(): HTMLSpanElement {
+  const badge = el('span', 'copy-badge', icon('copy', 16));
+  badge.setAttribute('aria-hidden', 'true');
+  return badge;
 }
 
-/** Accessible dropdown menu anchored to a 3-dot button; no focus traps. */
-export function wirePopoverMenu(
-  trigger: HTMLButtonElement,
-  menu: HTMLElement,
-  initialItems: MenuItemSpec[] = [],
-): PopoverMenuController {
-  let items = initialItems;
-  let open = false;
+/** A row that is one button (or a plain line): icon, a title with a line under it, and its end. */
+export function lineRow(
+  options: { icon?: IconName; title: (Node | string)[]; detail?: string; end?: Node[]; id?: string },
+  onPress?: () => void,
+): HTMLElement {
+  const text = el('span', 'line-text', el('span', 'line-title', ...options.title));
+  if (options.detail) text.append(el('small', 'line-detail', options.detail));
+  const parts: Node[] = options.icon ? [el('span', 'line-icon', icon(options.icon, 18)), text] : [text];
+  if (options.end) parts.push(...options.end);
+  if (!onPress) return el('div', 'line', ...parts);
+  if (!options.end) {
+    const go = icon('chevron', 16);
+    go.classList.add('line-go', 'mirror');
+    parts.push(go);
+  }
+  const button = el('button', 'line line-button', ...parts);
+  button.type = 'button';
+  if (options.id) button.id = options.id;
+  button.addEventListener('click', onPress);
+  return button;
+}
 
-  const menuButtons = () => [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')];
+/** A switch with its words; pressing the words flips it. */
+export function switchRow(
+  id: string, title: string, on: boolean, onChange: (on: boolean) => void, detail = '', disabled = false,
+): HTMLElement {
+  const input = el('input', 'qafl-switch');
+  input.type = 'checkbox';
+  input.id = id;
+  input.setAttribute('role', 'switch');
+  input.checked = on;
+  input.disabled = disabled;
+  input.addEventListener('change', () => onChange(input.checked));
+  const text = el('span', 'line-text', el('span', 'line-title', title));
+  if (detail) text.append(el('small', 'line-detail', detail));
+  const row = el('label', 'line line-switch', text, input);
+  row.htmlFor = id;
+  return row;
+}
 
-  const close = (restoreFocus = false) => {
-    if (!open) return;
-    open = false;
-    menu.hidden = true;
-    trigger.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('click', onOutside, true);
-    document.removeEventListener('keydown', onMenuKey, true);
-    if (restoreFocus) trigger.focus();
-  };
-
-  const renderItems = () => {
-    menu.replaceChildren(
-      ...items.map(item => {
-        const btn = el('button', `popover-item${item.danger ? ' popover-item-danger' : ''}`);
-        btn.type = 'button';
-        btn.setAttribute('role', 'menuitem');
-        if (item.id) btn.id = item.id;
-        if (item.disabled) btn.disabled = true;
-        btn.append(icon(item.icon, 15), el('span', '', item.label));
-        btn.addEventListener('click', event => {
-          event.stopPropagation();
-          close(false);
-          item.onSelect();
-        });
-        return btn;
-      }),
-    );
-  };
-
-  const onOutside = (event: Event) => {
-    const target = event.target as Node | null;
-    if (!target || menu.contains(target) || trigger.contains(target)) return;
-    close(false);
-  };
-
-  const onMenuKey = (event: KeyboardEvent) => {
-    if (!open) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-      return;
-    }
-    if (event.key === 'Tab') {
-      close(false);
-      return;
-    }
-    const buttons = menuButtons();
-    if (!buttons.length) return;
-    const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      buttons[(currentIndex + 1 + buttons.length) % buttons.length].focus();
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      buttons[(currentIndex - 1 + buttons.length) % buttons.length].focus();
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      buttons[0].focus();
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      buttons[buttons.length - 1].focus();
-    }
-  };
-
-  const openMenu = () => {
-    if (open) return;
-    renderItems();
-    open = true;
-    menu.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
-    document.addEventListener('click', onOutside, true);
-    document.addEventListener('keydown', onMenuKey, true);
-    menuButtons()[0]?.focus();
-  };
-
-  const onTriggerClick = (event: Event) => {
-    event.stopPropagation();
-    if (open) close(false);
-    else openMenu();
-  };
-
-  trigger.addEventListener('click', onTriggerClick);
-  renderItems();
-
-  return {
-    open: openMenu,
-    close,
-    isOpen: () => open,
-    setItems(next) {
-      items = next;
-      if (open) renderItems();
-    },
-    destroy() {
-      close(false);
-      trigger.removeEventListener('click', onTriggerClick);
-    },
-  };
+/** A pane's first line: the way back, and what this is. */
+export function paneTitle(title: (Node | string)[], back: string, onBack: () => void): HTMLElement {
+  const arrow = icon('back', 18);
+  arrow.classList.add('mirror');
+  const button = el('button', 'ghost icon-button pane-back', arrow);
+  button.type = 'button';
+  button.setAttribute('aria-label', back);
+  button.title = back;
+  button.addEventListener('click', onBack);
+  return el('div', 'pane-head', button, el('h2', 'pane-title', ...title));
 }
