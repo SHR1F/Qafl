@@ -35,6 +35,8 @@
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflCode.h"
+#include "gui/styles/qafl/QaflFieldRow.h"
 #include "gui/styles/qafl/QaflRows.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
@@ -44,6 +46,7 @@
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/entry/QaflTypeCards.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
+#include "core/Config.h"
 #include "core/Database.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
@@ -217,661 +220,6 @@ namespace Qafl::Layout
             QIconEngine* clone() const override
             {
                 return new ItemMoreIconEngine();
-            }
-        };
-
-        class FieldsCard final : public RowGroup
-        {
-        public:
-            explicit FieldsCard(QWidget* parent)
-                : RowGroup(parent)
-            {
-                setObjectName(QStringLiteral("qaflFieldsCard"));
-            }
-        };
-
-        using HairlineDivider = RowGap;
-
-        class PasskeyPlate final : public QWidget
-        {
-        public:
-            explicit PasskeyPlate(QWidget* parent)
-                : QWidget(parent)
-            {
-                setObjectName(QStringLiteral("qaflPasskeyIcon"));
-                const int side = Metrics::s(32);
-                setFixedSize(side, side);
-                connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, [this] {
-                    const int s = Metrics::s(32);
-                    setFixedSize(s, s);
-                    update();
-                });
-            }
-
-        protected:
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing, true);
-                const auto colors = current();
-                painter.setPen(Qt::NoPen);
-                painter.setBrush(QColor(colors.accentSubtle));
-                painter.drawRoundedRect(
-                    QRectF(rect()), Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
-                const int iconSide = Metrics::s(18);
-                const QRect iconRect((width() - iconSide) / 2, (height() - iconSide) / 2, iconSide, iconSide);
-                icons()->icon(QStringLiteral("passkey"), true, QColor(colors.accent)).paint(&painter, iconRect);
-            }
-        };
-
-        class CollapsibleCard final : public QWidget
-        {
-        public:
-            CollapsibleCard(const char* name,
-                            const QString& iconName,
-                            const QString& title,
-                            QWidget* parent,
-                            bool initiallyExpanded = false)
-                : QWidget(parent)
-                , m_iconName(iconName)
-                , m_expanded(initiallyExpanded)
-            {
-                setObjectName(QLatin1String(name));
-                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
-                auto* outer = new QVBoxLayout(this);
-                outer->setContentsMargins(0, Metrics::s(Metrics::Space6), 0, 0);
-                outer->setSpacing(0);
-
-                m_frame = new FieldsCard(this);
-                auto* frameLayout = new QVBoxLayout(m_frame);
-                frameLayout->setContentsMargins(0, 0, 0, 0);
-                frameLayout->setSpacing(0);
-
-                m_header = new QWidget(m_frame);
-                m_header->setObjectName(QStringLiteral("qaflCollapsibleHeader"));
-                m_header->setCursor(Qt::PointingHandCursor);
-                m_header->setMinimumHeight(Metrics::s(38));
-                m_header->installEventFilter(this);
-                auto* hLayout = new QHBoxLayout(m_header);
-                hLayout->setContentsMargins(
-                    Metrics::s(Metrics::Space4), Metrics::s(6), Metrics::s(Metrics::Space3), Metrics::s(6));
-                hLayout->setSpacing(Metrics::s(Metrics::Space2));
-
-                m_icon = new QLabel(m_header);
-                m_icon->setFixedSize(Metrics::s(16), Metrics::s(16));
-                m_title = new QLabel(title, m_header);
-                m_title->setTextFormat(Qt::PlainText);
-                m_title->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(m_title, Type::captionStrong);
-
-                m_countChip = new QLabel(m_header);
-                m_countChip->setTextFormat(Qt::PlainText);
-                Type::apply(m_countChip, Type::caption);
-                m_countChip->hide();
-
-                m_headerActions = new QHBoxLayout;
-                m_headerActions->setContentsMargins(0, 0, 0, 0);
-                m_headerActions->setSpacing(Metrics::s(Metrics::Space1));
-
-                m_chevron = new QToolButton(m_header);
-                m_chevron->setAutoRaise(true);
-                m_chevron->setCheckable(false);
-                m_chevron->setCursor(Qt::PointingHandCursor);
-                m_chevron->setFixedSize(Metrics::s(24), Metrics::s(24));
-                m_chevron->setFocusPolicy(Qt::TabFocus);
-                connect(m_chevron, &QToolButton::clicked, this, [this] { setExpanded(!m_expanded); });
-
-                hLayout->addWidget(m_icon, 0, Qt::AlignVCenter);
-                hLayout->addWidget(m_title, 0, Qt::AlignVCenter);
-                hLayout->addWidget(m_countChip, 0, Qt::AlignVCenter);
-                hLayout->addStretch(1);
-                hLayout->addLayout(m_headerActions);
-                hLayout->addWidget(m_chevron, 0, Qt::AlignVCenter);
-                frameLayout->addWidget(m_header);
-
-                m_divider = new HairlineDivider(m_frame);
-                m_divider->setVisible(m_expanded);
-                frameLayout->addWidget(m_divider);
-
-                m_body = new QWidget(m_frame);
-                m_bodyLayout = new QVBoxLayout(m_body);
-                m_bodyLayout->setContentsMargins(Metrics::s(Metrics::Space4),
-                                                 Metrics::s(Metrics::Space3),
-                                                 Metrics::s(Metrics::Space4),
-                                                 Metrics::s(14));
-                m_bodyLayout->setSpacing(Metrics::s(Metrics::Space2));
-                m_body->setVisible(m_expanded);
-                frameLayout->addWidget(m_body);
-
-                outer->addWidget(m_frame);
-                refreshVisuals();
-                installThemeRefresh(this, [this] { refreshVisuals(); });
-                connect(&Settings::changes(), &Settings::Changes::uiZoomChanged, this, [this] {
-                    m_header->setMinimumHeight(Metrics::s(38));
-                    refreshVisuals();
-                });
-            }
-
-            QVBoxLayout* bodyLayout() const
-            {
-                return m_bodyLayout;
-            }
-
-            QHBoxLayout* headerActions() const
-            {
-                return m_headerActions;
-            }
-
-            void setTitle(const QString& title)
-            {
-                m_title->setText(title);
-                m_chevron->setAccessibleName(title);
-            }
-
-            void setCountText(const QString& text)
-            {
-                m_countChip->setText(text);
-                m_countChip->setVisible(!text.isEmpty());
-            }
-
-            bool isExpanded() const
-            {
-                return m_expanded;
-            }
-
-            void setExpanded(bool expanded)
-            {
-                if (m_expanded == expanded) {
-                    return;
-                }
-                m_expanded = expanded;
-                m_divider->setVisible(expanded);
-                m_body->setVisible(expanded);
-                refreshVisuals();
-            }
-
-            void setDisclosureEnabled(bool enabled)
-            {
-                m_disclosureEnabled = enabled;
-                m_chevron->setVisible(enabled);
-                m_header->setCursor(enabled ? Qt::PointingHandCursor : Qt::ArrowCursor);
-            }
-
-        protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (m_disclosureEnabled && watched == m_header && event->type() == QEvent::MouseButtonRelease) {
-                    const auto* me = static_cast<QMouseEvent*>(event);
-                    if (me->button() == Qt::LeftButton) {
-                        setExpanded(!m_expanded);
-                        return true;
-                    }
-                }
-                return QWidget::eventFilter(watched, event);
-            }
-
-            void changeEvent(QEvent* event) override
-            {
-                QWidget::changeEvent(event);
-                if (event->type() == QEvent::LayoutDirectionChange) {
-                    refreshVisuals();
-                }
-            }
-
-        private:
-            void refreshVisuals()
-            {
-                const auto colors = current();
-                const int iconSide = Metrics::iconSizeSmall();
-                const bool rtl = isRightToLeft();
-                const QColor secColor(colors.textSecondary);
-                const QColor priColor(colors.textPrimary);
-                const bool themeChanged = (m_cachedIconSide != iconSide || m_cachedPrimary != priColor
-                                           || m_cachedSecondary != secColor);
-                if (themeChanged) {
-                    m_cachedIconSide = iconSide;
-                    m_cachedPrimary = priColor;
-                    m_cachedSecondary = secColor;
-                    m_icon->setFixedSize(iconSide, iconSide);
-                    m_icon->setPixmap(
-                        icons()->icon(m_iconName, true, secColor)
-                            .pixmap(QSize(iconSide, iconSide), devicePixelRatioF()));
-                    auto titlePal = m_title->palette();
-                    titlePal.setColor(QPalette::All, QPalette::WindowText, priColor);
-                    m_title->setPalette(titlePal);
-                    auto countPal = m_countChip->palette();
-                    countPal.setColor(QPalette::All, QPalette::WindowText, secColor);
-                    m_countChip->setPalette(countPal);
-                }
-                if (themeChanged || m_cachedExpanded != m_expanded || m_cachedRtl != rtl) {
-                    m_cachedExpanded = m_expanded;
-                    m_cachedRtl = rtl;
-                    const QString chevName = m_expanded ? QStringLiteral("chevron-down")
-                                                        : (rtl ? QStringLiteral("chevron-left")
-                                                               : QStringLiteral("chevron-right"));
-                    m_chevron->setIcon(icons()->icon(chevName, true, secColor));
-                    m_chevron->setIconSize(Metrics::size(14, 14));
-                }
-            }
-
-            QString m_iconName;
-            bool m_expanded = false;
-            bool m_disclosureEnabled = true;
-            int m_cachedIconSide = -1;
-            int m_cachedExpanded = -1;
-            int m_cachedRtl = -1;
-            QColor m_cachedPrimary;
-            QColor m_cachedSecondary;
-            FieldsCard* m_frame = nullptr;
-            QWidget* m_header = nullptr;
-            QLabel* m_icon = nullptr;
-            QLabel* m_title = nullptr;
-            QLabel* m_countChip = nullptr;
-            QHBoxLayout* m_headerActions = nullptr;
-            QToolButton* m_chevron = nullptr;
-            HairlineDivider* m_divider = nullptr;
-            QWidget* m_body = nullptr;
-            QVBoxLayout* m_bodyLayout = nullptr;
-        };
-
-        class HoverCopyRow final : public QWidget
-        {
-        public:
-            explicit HoverCopyRow(QWidget* parent)
-                : QWidget(parent)
-            {
-                setAttribute(Qt::WA_Hover, true);
-                setMouseTracking(true);
-                setFocusPolicy(Qt::StrongFocus);
-                m_timer.setInterval(std::chrono::milliseconds(16));
-                connect(&m_timer, &QTimer::timeout, this, &HoverCopyRow::step);
-                connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget*) { syncCopyVisibility(); });
-                // Hover comes from this row's own HoverEnter/HoverLeave. Keys are watched on the row
-                // and its children only, never through an application-wide filter that every mouse
-                // move in the app would pass through.
-            }
-
-            void setCopyButton(QToolButton* button)
-            {
-                m_copyButton = button;
-                if (button) {
-                    button->setProperty("qaflHoverReveal", true);
-                    button->setProperty("qaflValueVisible", true);
-                    button->setFocusPolicy(Qt::NoFocus);
-                    button->setVisible(false);
-                }
-            }
-
-            QToolButton* copyButton() const
-            {
-                return m_copyButton;
-            }
-
-            void setCopyOnClick(bool enabled)
-            {
-                m_copyOnClick = enabled;
-            }
-
-            void syncCopyVisibility()
-            {
-                if (!m_copyButton) {
-                    return;
-                }
-                const bool reveal = m_hovered || hasFocus()
-                                    || (QApplication::focusWidget() && isAncestorOf(QApplication::focusWidget()));
-                const bool want = reveal && m_copyButton->property(CopyHasValueProperty).toBool()
-                                  && m_copyButton->property("qaflValueVisible").toBool();
-                if (m_copyButton->isVisible() != want) {
-                    m_copyButton->setVisible(want);
-                }
-            }
-
-        protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (event->type() == QEvent::KeyPress) {
-                    auto* key = static_cast<QKeyEvent*>(event);
-                    const bool enter = key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter;
-                    const bool copyShortcut = key->key() == Qt::Key_C && key->modifiers() == Qt::ControlModifier;
-                    auto* focus = QApplication::focusWidget();
-                    if ((enter || copyShortcut) && !key->isAutoRepeat() && focus
-                        && (focus == this || isAncestorOf(focus)) && !qobject_cast<QAbstractButton*>(watched)
-                        && m_copyButton && m_copyButton->property(CopyHasValueProperty).toBool()) {
-                        m_copyButton->click();
-                        event->accept();
-                        return true;
-                    }
-                }
-                return QWidget::eventFilter(watched, event);
-            }
-
-            bool event(QEvent* e) override
-            {
-                if (e->type() == QEvent::ChildAdded) {
-                    if (auto* child = qobject_cast<QWidget*>(static_cast<QChildEvent*>(e)->child())) {
-                        child->installEventFilter(this);
-                    }
-                } else if (e->type() == QEvent::ChildRemoved) {
-                    if (auto* child = static_cast<QChildEvent*>(e)->child()) {
-                        child->removeEventFilter(this);
-                    }
-                } else if (e->type() == QEvent::KeyPress && eventFilter(this, e)) {
-                    return true;
-                }
-                if (e->type() == QEvent::HoverEnter) {
-                    m_hovered = true;
-                    animateTo(1.0);
-                    syncCopyVisibility();
-                } else if (e->type() == QEvent::HoverLeave) {
-                    m_hovered = false;
-                    animateTo(0.0);
-                    syncCopyVisibility();
-                }
-                return QWidget::event(e);
-            }
-
-            void focusInEvent(QFocusEvent* event) override
-            {
-                QWidget::focusInEvent(event);
-                syncCopyVisibility();
-                update();
-            }
-
-            void focusOutEvent(QFocusEvent* event) override
-            {
-                QWidget::focusOutEvent(event);
-                syncCopyVisibility();
-                update();
-            }
-
-            void keyPressEvent(QKeyEvent* event) override
-            {
-                const bool enter = event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter;
-                const bool copyShortcut =
-                    event->key() == Qt::Key_C && event->modifiers() == Qt::ControlModifier;
-                if ((enter || copyShortcut) && !event->isAutoRepeat() && m_copyButton
-                    && m_copyButton->property(CopyHasValueProperty).toBool()) {
-                    m_copyButton->click();
-                    event->accept();
-                    return;
-                }
-                QWidget::keyPressEvent(event);
-            }
-
-            void mousePressEvent(QMouseEvent* event) override
-            {
-                if (event->button() == Qt::LeftButton) {
-                    m_pressPos = event->pos();
-                    m_pressed = true;
-                }
-                QWidget::mousePressEvent(event);
-            }
-
-            void mouseReleaseEvent(QMouseEvent* event) override
-            {
-                if (m_pressed && event->button() == Qt::LeftButton) {
-                    m_pressed = false;
-                    // Single click without text-selection drag copies the row's value (1Password behavior).
-                    if ((event->pos() - m_pressPos).manhattanLength() <= 4 && m_copyOnClick && m_copyButton
-                        && m_copyButton->isVisible() && m_copyButton->isEnabled()) {
-                        QWidget* child = childAt(event->pos());
-                        if (!qobject_cast<QAbstractButton*>(child)) {
-                            m_copyButton->click();
-                            event->accept();
-                            return;
-                        }
-                    }
-                }
-                QWidget::mouseReleaseEvent(event);
-            }
-
-            void paintEvent(QPaintEvent* event) override
-            {
-                if ((m_hoverT > 0.005 || hasFocus()) && isActive()) {
-                    QPainter painter(this);
-                    painter.setRenderHint(QPainter::Antialiasing, true);
-                    const auto colors = current();
-                    const bool dark = isDark();
-                    const bool highContrast = isHighContrast();
-                    const QRectF washRect = QRectF(rect()).adjusted(
-                        Metrics::sf(2.0), Metrics::sf(2.0), Metrics::sf(-2.0), Metrics::sf(-2.0));
-                    QColor lift(colors.textPrimary);
-                    lift.setAlpha(qRound((dark ? 10.0 : 7.0) * m_hoverT));
-                    QColor tint(colors.accent);
-                    tint.setAlpha(qRound((dark ? 22.0 : 18.0) * m_hoverT));
-                    painter.setPen(Qt::NoPen);
-                    painter.setBrush(lift);
-                    painter.drawRoundedRect(
-                        washRect, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
-                    painter.setBrush(tint);
-                    painter.drawRoundedRect(
-                        washRect, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
-                    QColor stroke(highContrast ? colors.borderStrong : colors.accent);
-                    const qreal emphasis = hasFocus() ? 1.0 : m_hoverT;
-                    stroke.setAlpha(qRound((highContrast ? 180.0 : (dark ? 45.0 : 40.0)) * emphasis));
-                    painter.setPen(QPen(stroke, 1.0));
-                    painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(washRect.adjusted(0.5, 0.5, -0.5, -0.5),
-                                            Metrics::sf(Metrics::RadiusControl),
-                                            Metrics::sf(Metrics::RadiusControl));
-                }
-                QWidget::paintEvent(event);
-            }
-
-        private:
-            static constexpr qreal DurationMs = 110.0;
-
-            void animateTo(qreal target)
-            {
-                m_target = target;
-                if (!Motion::enabled()) {
-                    m_timer.stop();
-                    m_hoverT = target;
-                    syncCopyEmphasis();
-                    update();
-                    return;
-                }
-                m_startT = m_hoverT;
-                m_clock.restart();
-                if (!m_timer.isActive()) {
-                    m_timer.start();
-                }
-            }
-
-            void step()
-            {
-                const qreal raw = std::clamp(static_cast<qreal>(m_clock.elapsed()) / DurationMs, 0.0, 1.0);
-                const qreal eased = QEasingCurve(QEasingCurve::OutCubic).valueForProgress(raw);
-                m_hoverT = m_startT + (m_target - m_startT) * eased;
-                syncCopyEmphasis();
-                update();
-                if (raw >= 1.0) {
-                    m_timer.stop();
-                }
-            }
-
-            void syncCopyEmphasis()
-            {
-                if (m_copyButton) {
-                    const bool emph = m_hoverT > 0.15;
-                    if (m_copyButton->property("qaflRowHover").toBool() != emph) {
-                        m_copyButton->setProperty("qaflRowHover", emph);
-                        m_copyButton->update();
-                    }
-                }
-            }
-
-            QPointer<QToolButton> m_copyButton;
-            QPoint m_pressPos;
-            QTimer m_timer;
-            QElapsedTimer m_clock;
-            qreal m_hoverT = 0.0;
-            qreal m_startT = 0.0;
-            qreal m_target = 0.0;
-            bool m_pressed = false;
-            bool m_hovered = false;
-            bool m_copyOnClick = true;
-        };
-
-        inline HoverCopyRow* hoverCopyRowFor(QWidget* widget)
-        {
-            for (auto* parent = widget ? widget->parentWidget() : nullptr; parent; parent = parent->parentWidget()) {
-                if (auto* row = dynamic_cast<HoverCopyRow*>(parent)) {
-                    return row;
-                }
-            }
-            return nullptr;
-        }
-
-        class CopyActionButton final : public QToolButton
-        {
-        public:
-            explicit CopyActionButton(QWidget* parent)
-                : QToolButton(parent)
-            {
-                setAutoRaise(true);
-                setCursor(Qt::PointingHandCursor);
-                setFocusPolicy(Qt::TabFocus);
-                Type::apply(this, Type::metaText);
-            }
-
-            void setQuietStyle(bool quiet)
-            {
-                if (m_quiet != quiet) {
-                    m_quiet = quiet;
-                    update();
-                }
-            }
-
-        protected:
-            void paintEvent(QPaintEvent* event) override
-            {
-                if (isActive() && property("qaflCopied").toBool()) {
-                    QPainter painter(this);
-                    painter.setRenderHint(QPainter::Antialiasing, true);
-                    const auto colors = current();
-                    const bool copied = property("qaflCopied").toBool();
-                    const bool rowHover = property("qaflRowHover").toBool();
-                    const QColor bg = copied ? QColor(colors.bannerSuccess)
-                                             : ((underMouse() || rowHover) ? QColor(colors.bgControlHover)
-                                                                           : QColor(colors.bgSurface));
-                    const QColor border = copied ? QColor(colors.accent)
-                                                 : (rowHover ? QColor(colors.accent) : QColor(colors.borderStrong));
-                    painter.setBrush(bg);
-                    painter.setPen(QPen(border, 1.0));
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-                                            Metrics::sf(Metrics::RadiusControl),
-                                            Metrics::sf(Metrics::RadiusControl));
-                }
-                QToolButton::paintEvent(event);
-            }
-
-        private:
-            bool m_quiet = false;
-        };
-
-        class PasskeyBadge final : public QLabel
-        {
-        public:
-            explicit PasskeyBadge(QWidget* parent)
-                : QLabel(parent)
-            {
-                setObjectName(QStringLiteral("qaflPasskeyBadge"));
-                setTextFormat(Qt::PlainText);
-                setAlignment(Qt::AlignCenter);
-                setFixedHeight(Metrics::s(22));
-                setContentsMargins(Metrics::margins(8, 0));
-                Type::apply(this, Type::captionStrong);
-            }
-
-        protected:
-            void paintEvent(QPaintEvent* event) override
-            {
-                {
-                    QPainter painter(this);
-                    painter.setRenderHint(QPainter::Antialiasing);
-                    const auto colors = current();
-                    painter.setPen(Qt::NoPen);
-                    painter.setBrush(QColor(colors.bannerSuccess));
-                    painter.drawRoundedRect(QRectF(rect()), Metrics::sf(11.0), Metrics::sf(11.0));
-                }
-                QLabel::paintEvent(event);
-            }
-        };
-
-
-        class DisclosureButton final : public QToolButton
-        {
-        public:
-            explicit DisclosureButton(QWidget* parent)
-                : QToolButton(parent)
-            {
-                setCheckable(true);
-                setChecked(false);
-                setAutoRaise(true);
-                setFocusPolicy(Qt::TabFocus);
-                setMinimumHeight(Metrics::s(28));
-                setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-                Type::apply(this, Type::metaText);
-            }
-
-            QSize sizeHint() const override
-            {
-                constexpr int LeadingPad = 6;
-                constexpr int ChevronBox = 14;
-                constexpr int Gap = 6;
-                constexpr int TrailingPad = 8;
-                // horizontalAdvance() rounds, while eliding compares fractional widths: add a few pixels
-                // of slack so a label that fits is never cut ("Last edited 2026-12-11 12:…").
-                const int width = Metrics::s(LeadingPad) + Metrics::s(ChevronBox) + Metrics::s(Gap)
-                                  + fontMetrics().horizontalAdvance(text()) + Metrics::s(TrailingPad) + 3;
-                return {width, qMax(minimumHeight(), fontMetrics().height() + Metrics::s(8))};
-            }
-
-            QSize minimumSizeHint() const override
-            {
-                return sizeHint();
-            }
-
-        protected:
-            void keyPressEvent(QKeyEvent* event) override
-            {
-                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
-                    click();
-                    event->accept();
-                    return;
-                }
-                QToolButton::keyPressEvent(event);
-            }
-
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
-                const qreal inset = isHighContrast() && hasFocus() ? focusRingWidth() / 2.0 : 0.0;
-                const auto pill = QRectF(rect()).adjusted(inset, 1 + inset, -inset, -1 - inset);
-                painter.setPen(Qt::NoPen);
-                painter.setBrush(isEnabled() && underMouse() ? QColor(colors.bgControlHover) : Qt::transparent);
-                if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accent), focusRingWidth(1.5)));
-                }
-                painter.drawRoundedRect(pill, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
-
-                QStyleOption branch;
-                branch.initFrom(this);
-                branch.state |= QStyle::State_Children;
-                branch.state.setFlag(QStyle::State_Open, isChecked());
-                branch.rect =
-                    QStyle::visualRect(layoutDirection(), rect(), QRect(Metrics::s(6), 0, Metrics::s(14), height()));
-                Painter::drawPrimitive(QStyle::PE_IndicatorBranch, &branch, &painter, this);
-
-                painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
-                const QRect labelRect = rect().adjusted(Metrics::s(26), 0, Metrics::s(-8), 0);
-                const QString label = painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width());
-                painter.drawText(QStyle::visualRect(layoutDirection(), rect(), labelRect),
-                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
-                                 label);
             }
         };
 
@@ -1071,36 +419,6 @@ namespace Qafl::Layout
             installThemeRefresh(widget, std::move(apply));
         }
 
-        class MetaTagChip final : public QLabel
-        {
-        public:
-            explicit MetaTagChip(QWidget* parent)
-                : QLabel(parent)
-            {
-                setObjectName(QStringLiteral("qaflMetaTagChip"));
-                setTextFormat(Qt::PlainText);
-                setAlignment(Qt::AlignCenter);
-                setFixedHeight(Metrics::s(20));
-                setContentsMargins(Metrics::margins(8, 0));
-                Type::apply(this, Type::caption);
-                setColor(this, &Tokens::textSecondary, {QPalette::WindowText});
-            }
-
-        protected:
-            void paintEvent(QPaintEvent* event) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
-                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.setBrush(QColor(colors.bgControl));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-                                        Metrics::sf(10.0),
-                                        Metrics::sf(10.0));
-                QLabel::paintEvent(event);
-            }
-        };
-
         class SubtitleLinkLabel final : public ElidedLabel
         {
         public:
@@ -1244,268 +562,6 @@ namespace Qafl::Layout
             bool m_hovered = false;
         };
 
-        class FolderChip final : public QWidget
-        {
-        public:
-            explicit FolderChip(QWidget* parent)
-                : QWidget(parent)
-            {
-                setObjectName(QStringLiteral("qaflFolderChip"));
-                setCursor(Qt::PointingHandCursor);
-                setFocusPolicy(Qt::TabFocus);
-                setAttribute(Qt::WA_Hover, true);
-                setFixedHeight(Metrics::s(20));
-                auto* layout = new QHBoxLayout(this);
-                layout->setContentsMargins(Metrics::s(Metrics::Space2), 0, Metrics::s(Metrics::Space2), 0);
-                layout->setSpacing(Metrics::s(Metrics::Space1));
-                m_icon = new QLabel(this);
-                m_icon->setObjectName(QStringLiteral("qaflFolderChipIcon"));
-                m_icon->setFixedSize(Metrics::s(14), Metrics::s(14));
-                m_icon->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-                m_text = new QLabel(this);
-                m_text->setObjectName(QStringLiteral("qaflFolderChipText"));
-                m_text->setTextFormat(Qt::PlainText);
-                m_text->setTextInteractionFlags(Qt::NoTextInteraction);
-                m_text->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-                m_text->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(m_text, Type::caption);
-                setColor(m_text, &Tokens::textSecondary, {QPalette::WindowText});
-                layout->addWidget(m_icon, 0, Qt::AlignVCenter);
-                layout->addWidget(m_text, 0, Qt::AlignVCenter);
-                refreshIcon();
-                installThemeRefresh(this, [this] { refreshIcon(); });
-            }
-
-            void setText(const QString& text)
-            {
-                m_text->setText(text);
-                setAccessibleName(text);
-            }
-
-            QLabel* iconLabel() const
-            {
-                return m_icon;
-            }
-
-            void setActivateCallback(std::function<void()> callback)
-            {
-                m_activate = std::move(callback);
-            }
-
-        protected:
-            bool event(QEvent* event) override
-            {
-                if (event->type() == QEvent::HoverEnter) {
-                    m_hovered = true;
-                    update();
-                } else if (event->type() == QEvent::HoverLeave) {
-                    m_hovered = false;
-                    update();
-                }
-                return QWidget::event(event);
-            }
-
-            void focusInEvent(QFocusEvent* event) override
-            {
-                QWidget::focusInEvent(event);
-                update();
-            }
-
-            void focusOutEvent(QFocusEvent* event) override
-            {
-                QWidget::focusOutEvent(event);
-                update();
-            }
-
-            void mousePressEvent(QMouseEvent* event) override
-            {
-                if (event->button() == Qt::LeftButton) {
-                    event->accept();
-                    return;
-                }
-                QWidget::mousePressEvent(event);
-            }
-
-            void mouseReleaseEvent(QMouseEvent* event) override
-            {
-                if (event->button() == Qt::LeftButton && rect().contains(event->pos()) && m_activate) {
-                    m_activate();
-                    event->accept();
-                    return;
-                }
-                QWidget::mouseReleaseEvent(event);
-            }
-
-            void keyPressEvent(QKeyEvent* event) override
-            {
-                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space)
-                    && !event->isAutoRepeat() && m_activate) {
-                    m_activate();
-                    event->accept();
-                    return;
-                }
-                QWidget::keyPressEvent(event);
-            }
-
-            void paintEvent(QPaintEvent* event) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
-                painter.setPen(QPen(QColor(colors.borderSubtle), 1.0));
-                painter.setBrush(QColor(m_hovered ? colors.bgControlHover : colors.bgControl));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-                                        Metrics::sf(10.0),
-                                        Metrics::sf(10.0));
-                if (hasFocus()) {
-                    painter.setPen(QPen(QColor(colors.accent), 1.0));
-                    painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(1.5, 1.5, -1.5, -1.5),
-                                            Metrics::sf(9.0),
-                                            Metrics::sf(9.0));
-                }
-                QWidget::paintEvent(event);
-            }
-
-        private:
-            void refreshIcon()
-            {
-                // The Qafl outline folder (same glyph as the sidebar tree), tinted to the chip's text colour.
-                QPixmap pixmap = IconTheme::outlineIcon(QStringLiteral("folder"))
-                                     .pixmap(m_icon->size(), devicePixelRatioF(), QIcon::Normal);
-                if (!pixmap.isNull()) {
-                    QPainter painter(&pixmap);
-                    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                    painter.fillRect(pixmap.rect(), QColor(current().textSecondary));
-                }
-                m_icon->setPixmap(pixmap);
-            }
-
-            QLabel* m_icon = nullptr;
-            QLabel* m_text = nullptr;
-            std::function<void()> m_activate;
-            bool m_hovered = false;
-        };
-
-        class FlowLayout final : public QLayout
-        {
-        public:
-            FlowLayout(QWidget* parent, int horizontalSpacing, int verticalSpacing)
-                : QLayout(parent)
-                , m_horizontalSpacing(horizontalSpacing)
-                , m_verticalSpacing(verticalSpacing)
-            {
-                setContentsMargins(0, 0, 0, 0);
-            }
-
-            ~FlowLayout() override
-            {
-                clearItems();
-            }
-
-            void addItem(QLayoutItem* item) override
-            {
-                m_items.append(item);
-            }
-
-            Qt::Orientations expandingDirections() const override
-            {
-                return {};
-            }
-
-            bool hasHeightForWidth() const override
-            {
-                return true;
-            }
-
-            int heightForWidth(int width) const override
-            {
-                return doLayout(QRect(0, 0, width, 0), true);
-            }
-
-            int count() const override
-            {
-                return m_items.count();
-            }
-
-            QLayoutItem* itemAt(int index) const override
-            {
-                return m_items.value(index);
-            }
-
-            QSize minimumSize() const override
-            {
-                QSize size;
-                for (auto* item : m_items) {
-                    size = size.expandedTo(item->minimumSize());
-                }
-                const auto margins = contentsMargins();
-                size += QSize(margins.left() + margins.right(), margins.top() + margins.bottom());
-                return size;
-            }
-
-            void setGeometry(const QRect& rect) override
-            {
-                QLayout::setGeometry(rect);
-                doLayout(rect, false);
-            }
-
-            QSize sizeHint() const override
-            {
-                return minimumSize();
-            }
-
-            QLayoutItem* takeAt(int index) override
-            {
-                if (index < 0 || index >= m_items.count()) {
-                    return nullptr;
-                }
-                return m_items.takeAt(index);
-            }
-
-        private:
-            void clearItems()
-            {
-                while (!m_items.isEmpty()) {
-                    delete m_items.takeFirst();
-                }
-            }
-
-            int doLayout(const QRect& rect, bool testOnly) const
-            {
-                const auto margins = contentsMargins();
-                const int innerWidth = rect.width() - margins.left() - margins.right();
-                const bool rtl = parentWidget() && parentWidget()->isRightToLeft();
-                int x = 0;
-                int y = margins.top();
-                int lineHeight = 0;
-                for (auto* item : m_items) {
-                    if (!item->widget() || item->widget()->isHidden()) {
-                        continue;
-                    }
-                    const QSize itemSize = item->sizeHint();
-                    const int nextX = x + itemSize.width() + m_horizontalSpacing;
-                    if (x > 0 && nextX - m_horizontalSpacing > innerWidth) {
-                        x = 0;
-                        y += lineHeight + m_verticalSpacing;
-                        lineHeight = 0;
-                    }
-                    if (!testOnly) {
-                        const int itemX = rtl ? rect.x() + rect.width() - margins.right() - x - itemSize.width()
-                                              : rect.x() + margins.left() + x;
-                        item->setGeometry(QRect(itemX, y, itemSize.width(), itemSize.height()));
-                    }
-                    x = nextX;
-                    lineHeight = qMax(lineHeight, itemSize.height());
-                }
-                return y + lineHeight + margins.bottom();
-            }
-
-            QList<QLayoutItem*> m_items;
-            int m_horizontalSpacing = 0;
-            int m_verticalSpacing = 0;
-        };
-
         inline void applyTileMask(QLabel* label)
         {
             if (!label || label->width() <= 0 || label->height() <= 0) {
@@ -1537,19 +593,6 @@ namespace Qafl::Layout
                 host = host.mid(4);
             }
             return host;
-        }
-
-        inline QString visibleSubtitleUsername(const Entry* entry)
-        {
-            if (!entry || !entry->attributes()) {
-                return {};
-            }
-            const auto* metadata = entry->database() ? entry->database()->metadata() : nullptr;
-            if (config()->get(Config::GUI_HideUsernames).toBool() || (metadata && metadata->protectUsername())
-                || entry->attributes()->isProtected(EntryAttributes::UserNameKey)) {
-                return {};
-            }
-            return entry->resolveMultiplePlaceholders(entry->username()).trimmed();
         }
 
         inline void polishSidebarView(QAbstractItemView* view)
@@ -1891,75 +934,135 @@ namespace Qafl::Layout
             button->setIconSize(Metrics::size(16, 16));
         }
 
-        inline QToolButton* addCopyButton(QHBoxLayout* row,
-                                   QWidget* value,
-                                   const char* objectName,
-                                   const QString& name,
-                                   void (DatabaseWidget::*copy)())
+        inline FieldRow* fieldRowFor(QWidget* widget)
         {
-            auto button = new CopyActionButton(row->parentWidget());
-            button->setObjectName(QLatin1String(objectName));
-            polishPreviewAction(button);
-            const auto refreshIcon = [button] {
-                const bool copied = button->property("qaflCopied").toBool();
-                const auto colors = current();
-                button->setIcon(icons()->icon(copied ? QStringLiteral("dialog-ok") : QStringLiteral("attributes-copy"),
-                                              true,
-                                              QColor(copied ? colors.success : colors.textSecondary)));
-                if (button->toolButtonStyle() == Qt::ToolButtonTextBesideIcon) {
-                    button->setText(copied ? EntryPreviewWidget::tr("Copied") : EntryPreviewWidget::tr("Copy"));
+            for (auto* parent = widget ? widget->parentWidget() : nullptr; parent; parent = parent->parentWidget()) {
+                if (auto* row = qobject_cast<FieldRow*>(parent)) {
+                    return row;
                 }
-            };
-            refreshIcon();
-            installThemeRefresh(button, refreshIcon);
+            }
+            return nullptr;
+        }
+
+        // The word that copies one of the original page's own values. In the item page it belongs to a FieldRow,
+        // in the list layout it stands beside the value as an icon.
+        inline CopyWord* addCopyButton(QHBoxLayout* row,
+                                       QWidget* value,
+                                       const char* objectName,
+                                       const QString& name,
+                                       void (DatabaseWidget::*copy)())
+        {
+            auto* button = new CopyWord(row->parentWidget());
+            button->setObjectName(QLatin1String(objectName));
+            button->setIconOnly(true);
             button->setToolTip(name);
             button->setAccessibleName(name);
             row->addWidget(button);
             followVisibility(value, [button](bool visible) {
                 button->setProperty("qaflValueVisible", visible);
-                if (auto* hoverRow = hoverCopyRowFor(button)) {
-                    hoverRow->syncCopyVisibility();
+                if (auto* fieldRow = fieldRowFor(button)) {
+                    fieldRow->syncCopyVisibility();
                 } else {
                     button->setVisible(visible && button->property(CopyHasValueProperty).toBool());
                 }
             });
-
-            auto* resetTimer = new QTimer(button);
-            resetTimer->setSingleShot(true);
-            QObject::connect(resetTimer, &QTimer::timeout, button, [button, name, refreshIcon] {
-                button->setProperty("qaflCopied", false);
-                button->setToolTip(name);
-                refreshIcon();
-                button->update();
-            });
-
-            QObject::connect(button, &QToolButton::clicked, button, [button, copy, resetTimer, refreshIcon] {
-                if (!isActive()) {
-                    return;
-                }
-                if (auto database = databaseWidget(button)) {
+            QObject::connect(button, &QToolButton::clicked, button, [button, copy] {
+                if (auto* database = isActive() ? databaseWidget(button) : nullptr) {
                     (database->*copy)();
-                    button->setProperty("qaflCopied", true);
-                    button->setToolTip(EntryPreviewWidget::tr("Copied"));
-                    refreshIcon();
-                    button->update();
-                    resetTimer->start(1400);
+                    button->showCopied();
                 }
             });
             return button;
         }
 
-        inline void refreshCopyButton(QToolButton* button, const QWidget* field, bool hasValue)
+        inline void refreshCopyButton(CopyWord* button, const QWidget* field, bool hasValue)
         {
-            if (button->property(CopyHasValueProperty).toBool() != hasValue) {
-                button->setProperty(CopyHasValueProperty, hasValue);
-            }
-            if (auto* hoverRow = hoverCopyRowFor(button)) {
-                hoverRow->syncCopyVisibility();
+            button->setProperty(CopyHasValueProperty, hasValue);
+            if (auto* fieldRow = fieldRowFor(button)) {
+                fieldRow->syncCopyVisibility();
             } else {
                 button->setVisible(hasValue && field->isVisible());
             }
         }
+
+        // A button at the item's name: the one main step in words, the others as icons.
+        class HeaderButton final : public QPushButton
+        {
+        public:
+            static constexpr int Side = 36;
+
+            HeaderButton(QWidget* parent, const char* name, const char* iconName, bool main)
+                : QPushButton(parent)
+                , m_iconName(iconName)
+                , m_main(main)
+            {
+                setObjectName(QLatin1String(name));
+                setProperty("qaflPrimaryButton", main);
+                setFlat(!main);
+                setAutoDefault(false);
+                setDefault(false);
+                setFocusPolicy(Qt::TabFocus);
+                setFixedHeight(Metrics::s(Side));
+                setIconSize(main ? Metrics::size(16, 16) : Metrics::size(18, 18));
+                setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+                Type::apply(this, Type::controlLabel);
+                refreshIcon();
+                installThemeRefresh(this, [this] {
+                    refreshIcon();
+                    updateGeometry();
+                    update();
+                });
+                hide();
+            }
+
+            void setLabel(const QString& label, const QKeySequence& shortcut = {})
+            {
+                setText(m_main ? label : QString());
+                setAccessibleName(label);
+                const auto keys = shortcut.toString(QKeySequence::NativeText);
+                setToolTip(keys.isEmpty() ? label : QStringLiteral("%1 (%2)").arg(label, keys));
+                updateGeometry();
+            }
+
+            QSize sizeHint() const override
+            {
+                if (!m_main) {
+                    return {height(), height()};
+                }
+                constexpr int HorizontalPadding = 14;
+                constexpr int IconGap = 6;
+                return {Metrics::s(HorizontalPadding) * 2 + iconSize().width() + Metrics::s(IconGap)
+                            + fontMetrics().horizontalAdvance(text()),
+                        height()};
+            }
+
+            QSize minimumSizeHint() const override
+            {
+                return sizeHint();
+            }
+
+        protected:
+            void keyPressEvent(QKeyEvent* event) override
+            {
+                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
+                    click();
+                    event->accept();
+                    return;
+                }
+                QPushButton::keyPressEvent(event);
+            }
+
+        private:
+            void refreshIcon()
+            {
+                const auto colors = current();
+                setIcon(icons()->icon(
+                    QLatin1String(m_iconName), true, QColor(m_main ? colors.accentOn : colors.textSecondary)));
+            }
+
+            const char* const m_iconName;
+            const bool m_main;
+        };
 
         class FillButton final : public QPushButton
         {
@@ -1993,23 +1096,16 @@ namespace Qafl::Layout
 
             void setCardsMode(bool cards)
             {
-                if (m_cardsMode == cards) {
-                    return;
-                }
                 m_cardsMode = cards;
-                setProperty("qaflPrimaryButton", true);
-                setProperty("qaflSecondaryButton", false);
-                setIconSize(cards ? Metrics::size(15, 15) : Metrics::size(16, 16));
-                Type::apply(this, Type::controlLabel);
-                refreshIcon();
-                updateGeometry();
-                update();
+                setFixedHeight(cards ? Metrics::s(HeaderButton::Side) : Metrics::s(32));
+                sync();
             }
 
             void setEntry(const Entry* entry)
             {
                 m_recycled = entry && entry->isRecycled();
                 m_login = entry && QLatin1String(NewItem::detectType(entry).id) == QLatin1String("login");
+                m_opensSite = entry && !entry->url().isEmpty();
                 sync();
             }
 
@@ -2020,16 +1116,30 @@ namespace Qafl::Layout
                                        && !m_recycled && (!m_cardsMode || m_login);
                 setEnabled(available);
                 setVisible(available);
+                // One filled button per page: opening the website is the main step where there is one.
+                const bool iconOnly = m_cardsMode && m_opensSite;
+                if (m_iconOnly != iconOnly) {
+                    m_iconOnly = iconOnly;
+                    setProperty("qaflPrimaryButton", !iconOnly);
+                    setFlat(iconOnly);
+                    refreshText();
+                    refreshIcon();
+                    updateGeometry();
+                    update();
+                }
                 refreshTooltip();
             }
 
             QSize sizeHint() const override
             {
-                constexpr int HorizontalPadding = 10;
+                if (m_iconOnly) {
+                    return {height(), height()};
+                }
+                constexpr int HorizontalPadding = 14;
                 constexpr int IconGap = 5;
                 const int textWidth = fontMetrics().horizontalAdvance(text());
                 const int iconWidth = icon().isNull() ? 0 : iconSize().width() + Metrics::s(IconGap);
-                return {Metrics::s(HorizontalPadding) * 2 + iconWidth + textWidth, Metrics::s(32)};
+                return {Metrics::s(HorizontalPadding) * 2 + iconWidth + textWidth, height()};
             }
 
             QSize minimumSizeHint() const override
@@ -2107,14 +1217,15 @@ namespace Qafl::Layout
             void refreshText()
             {
                 const QString label = EntryPreviewWidget::tr("Fill");
-                setText(label);
+                setText(m_iconOnly ? QString() : label);
                 setAccessibleName(label);
             }
 
             void refreshIcon()
             {
                 const auto colors = current();
-                setIcon(icons()->icon(QStringLiteral("auto-type"), true, QColor(colors.accentOn)));
+                setIcon(icons()->icon(
+                    QStringLiteral("auto-type"), true, QColor(m_iconOnly ? colors.textSecondary : colors.accentOn)));
             }
 
             void refreshTooltip()
@@ -2138,73 +1249,8 @@ namespace Qafl::Layout
             bool m_cardsMode = false;
             bool m_recycled = false;
             bool m_login = false;
-        };
-
-        class DetailsActionButton final : public QPushButton
-        {
-        public:
-            DetailsActionButton(QWidget* parent, const char* name, const char* iconName)
-                : QPushButton(parent)
-                , m_iconName(iconName)
-            {
-                setObjectName(QLatin1String(name));
-                setProperty("qaflSecondaryButton", true);
-                setAutoDefault(false);
-                setDefault(false);
-                setFocusPolicy(Qt::TabFocus);
-                setFixedHeight(Metrics::s(32));
-                setIconSize(Metrics::size(15, 15));
-                setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-                Type::apply(this, Type::controlLabelRegular);
-                refreshIcon();
-                installThemeRefresh(this, [this] {
-                    refreshIcon();
-                    updateGeometry();
-                    update();
-                });
-                hide();
-            }
-
-            void setLabel(const QString& label, const QKeySequence& shortcut = {})
-            {
-                setText(label);
-                setAccessibleName(label);
-                const auto keys = shortcut.toString(QKeySequence::NativeText);
-                setToolTip(keys.isEmpty() ? label : QStringLiteral("%1 (%2)").arg(label, keys));
-            }
-
-            QSize sizeHint() const override
-            {
-                constexpr int HorizontalPadding = 10;
-                constexpr int IconGap = 5;
-                const int textWidth = fontMetrics().horizontalAdvance(text());
-                const int iconWidth = icon().isNull() ? 0 : iconSize().width() + Metrics::s(IconGap);
-                return {Metrics::s(HorizontalPadding) * 2 + iconWidth + textWidth, Metrics::s(32)};
-            }
-
-            QSize minimumSizeHint() const override
-            {
-                return sizeHint();
-            }
-
-        protected:
-            void keyPressEvent(QKeyEvent* event) override
-            {
-                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
-                    click();
-                    event->accept();
-                    return;
-                }
-                QPushButton::keyPressEvent(event);
-            }
-
-        private:
-            void refreshIcon()
-            {
-                setIcon(icons()->icon(QLatin1String(m_iconName), true, QColor(current().textPrimary)));
-            }
-
-            const char* const m_iconName;
+            bool m_opensSite = false;
+            bool m_iconOnly = false;
         };
 
         inline FillButton* addFillButton(EntryPreviewWidget* preview, Ui::EntryPreviewWidget* ui)
@@ -2455,6 +1501,9 @@ namespace Qafl::Layout
             std::vector<Cell> m_cells;
         };
 
+        // The open item: its name and what it is for, one thing worth looking at, the values a press copies, and
+        // the quieter facts under them. It borrows the original page's widgets for the username, the password and
+        // the notes, so hiding, revealing and locking keep working as they always did.
         class PreviewCard : public QObject
         {
         public:
@@ -2465,271 +1514,188 @@ namespace Qafl::Layout
                         const bool& locked);
 
             QWidget* editorHost() const;
-
             void prepareForCreateEditor();
-
             void showEditor(QWidget* editor);
-
             void clearSecrets();
-
             void setEntry(const Entry* entry);
-
             void apply(bool cards);
-
             void setTitle(const QString& title, const QString& fullTitle, const Group* group);
-
             void refreshBreadcrumb();
 
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override;
 
         private:
+            // Building
+            void buildHeader();
+            void connectHeader();
+            void buildNotices();
+            void buildFields(const bool& locked);
+            void buildRecoveryCodes();
+            void buildFacts();
+            void buildMenuActions();
+            FieldRow* addFieldRow(const char* objectName, QVBoxLayout*& words, QHBoxLayout*& name, QHBoxLayout*& end);
+            ListRow* addFact(const char* objectName, const QString& glyph);
 
+            // The header
             void syncHeaderActions(const Entry* entry);
-
-            void maskPassword();
-
-            void applyTypography(bool cards);
-
-            void applyColors();
-
-            void startGuidedRotation();
-
-            void closeGuidedRotation();
-
-            void refreshStaticText();
-
-            void refreshStaticIcons();
-
-            void updateFieldsCardVisibility();
-
-            void syncAttributesDeduplication();
-
-            void refreshCardsSections(const Entry* entry);
-
-            void refreshDeferredSections(const Entry* entry);
-
-            void refreshAttachmentsCard(const Entry* entry);
-
-            void refreshHistoryCard(const Entry* entry);
-
-            void refreshFooterMeta(const Entry* entry);
-
-            void refreshTimestamps();
-
-            void updateEntryNotesHeight();
-
-            void alignText();
-
-            static void repositionValue(QHBoxLayout* row, QWidget* value, bool cards);
-
-            static void setScrollable(QVBoxLayout* layout, QWidget* contents, QScrollArea*& scroll, bool cards);
-
-            void updateHeading();
-
             void arrangeHeaderActions();
+            static constexpr int PageWidth = 680;
+            static constexpr int NarrowPage = 460;
+            int steadyWidth() const;
+            bool isNarrow() const;
+            int pageSide() const;
+            void updateHeading();
+            void refreshSiteLine(const Entry* entry);
 
-            void updatePasswordActionChips();
+            // The values
+            void refreshSections(const Entry* entry);
+            void refreshPasskey(const Entry* entry);
+            void refreshTypeRows(const Entry* entry);
+            void refreshCustomRows(const Entry* entry);
+            void clearDynamicRows();
+            void updateNotesHeight();
+            void maskPassword();
+            void refreshPassword();
+            void showPasswordLargeType();
 
-            void clearRecoveryState();
-
-            void updateRecoveryRevealText();
-
-            void refreshRecoveryCard(const Entry* entry);
-
-            void rebuildRecoveryRows();
-
-            void refreshLinkedLoginPill(const Entry* entry);
-
+            // The facts
+            void refreshFacts(const Entry* entry);
+            void refreshFiles(const Entry* entry);
+            void refreshLinkedLogin(const Entry* entry);
+            void refreshDates(const Entry* entry);
+            void openFile(const QString& name);
+            void saveFile(const QString& name);
+            void openEditor(EditEntryWidget::Page page);
+            void useHttps();
+            void addOneTimeCode();
             void moveDetectedNoteSecret();
 
-            void rebuildContextChips(const Entry* entry);
+            // Recovery codes
+            void refreshRecoveryCodes(const Entry* entry);
+            void rebuildRecoveryRows();
+            void clearRecoveryState();
 
-            void refreshSubtitle(const Entry* entry);
-            void refreshWebsiteLink(const Entry* entry);
-            void syncWebsiteCopyVisibility();
+            void startGuidedRotation();
+            void closeGuidedRotation();
 
-            void rebuildCustomRows(const Entry* entry);
-
-            void rebuildExtraUrlRows(const Entry* entry);
-
-            void syncNotesCopyVisibility();
-
-            void updateNotesCollapse();
-
-            void clearDynamicRows();
+            void applyTypography(bool cards);
+            void applyColors();
+            void refreshStaticText();
+            void alignText();
+            static void repositionValue(QHBoxLayout* row, QWidget* value, bool cards);
+            static void setScrollable(QVBoxLayout* layout, QWidget* contents, QScrollArea*& scroll, bool cards);
 
             QMenu* findEntryContextMenu();
-
             void augmentEntryContextMenu(QMenu* menu);
-
             void unaugmentEntryContextMenu(QMenu* menu);
-
-            void showPasswordLargeType();
 
             EntryPreviewWidget* const m_preview;
             Ui::EntryPreviewWidget* const m_ui;
             QHBoxLayout* const m_urlRow;
             const QPointer<Entry>& m_entry;
             FillButton* const m_fill;
-            DetailsActionButton* const m_openSite;
-            DetailsActionButton* const m_edit;
+            HeaderButton* const m_openSite;
+            HeaderButton* const m_edit;
             QToolButton* const m_favorite;
             QToolButton* const m_more;
-            Cockpit::ClipboardCountdownButton* m_clipboardCountdown = nullptr;
             QPushButton* m_restore = nullptr;
-            QToolButton* const m_copyUsername;
-            QToolButton* const m_copyPassword;
-            QToolButton* m_largeTypePassword = nullptr;
-            QToolButton* const m_copyUrl;
-            Cards::TotpPreview* m_totp = nullptr;
+            CopyWord* const m_copyUsername;
+            CopyWord* const m_copyPassword;
+            CopyWord* const m_copyUrl;
+            QPointer<Cards::TotpPreview> m_totp;
             SavedGrid m_entryGrid;
             SavedGrid m_advancedGrid;
             SavedGrid m_autotypeGrid;
             FieldStack m_groupFields;
             QScrollArea* m_entryScroll = nullptr;
             QScrollArea* m_groupScroll = nullptr;
-            QWidget* m_topBar = nullptr;
             QPointer<QWidget> m_editor;
             bool m_previewWasHidden = false;
-            QGridLayout* m_topBarLayout = nullptr;
-            QWidget* m_topBarActionsHost = nullptr;
-            QHBoxLayout* m_topBarActions = nullptr;
-            QWidget* m_trailingActionsHost = nullptr;
-            QHBoxLayout* m_trailingActions = nullptr;
-            bool m_headerActionsStacked = false;
-            QWidget* m_cardsContainer = nullptr;
-            QVBoxLayout* m_cardsBody = nullptr;
-            QWidget* m_titleWidget = nullptr;
-            QVBoxLayout* m_titleLayout = nullptr;
-            QWidget* m_identityRow = nullptr;
-            QHBoxLayout* m_identityLayout = nullptr;
-            QVBoxLayout* m_heroText = nullptr;
-            QWidget* m_subtitleHost = nullptr;
-            SubtitleLinkLabel* m_subtitleUsername = nullptr;
-            QLabel* m_subtitleSeparator = nullptr;
-            SubtitleLinkLabel* m_subtitleDomain = nullptr;
-            QLabel* m_subtitleFolder = nullptr;
-            QWidget* m_chipsHost = nullptr;
-            FlowLayout* m_chipsLayout = nullptr;
-            QPointer<QLabel> m_folderChipIcon;
+
+            QWidget* m_page = nullptr;
+            QVBoxLayout* m_pageLayout = nullptr;
+            // The original page's widgets that this one shows in its own way.
+            QWidget* m_parking = nullptr;
+            QVBoxLayout* m_parkingLayout = nullptr;
+
+            QWidget* m_header = nullptr;
+            QVBoxLayout* m_headerLayout = nullptr;
+            QHBoxLayout* m_identity = nullptr;
+            QVBoxLayout* m_nameLayout = nullptr;
+            SubtitleLinkLabel* m_siteLink = nullptr;
+            QLabel* m_kind = nullptr;
+            QWidget* m_actionsHost = nullptr;
+            QHBoxLayout* m_actions = nullptr;
+            bool m_actionsBelow = false;
+
+            SafetySummary::Section* m_safety = nullptr;
             QWidget* m_rotationWrap = nullptr;
             QVBoxLayout* m_rotationLayout = nullptr;
             QPointer<Cockpit::GuidedRotationBar> m_rotationBar;
-            TypeCards::VisualHost* m_typeCards = nullptr;
-            QPointer<QTableWidget> m_attributesTable;
-            bool m_passkeyVisible = false;
-            FieldsCard* m_fieldsCard = nullptr;
-            QVBoxLayout* m_fieldsLayout = nullptr;
-            HairlineDivider* m_dividerAfterSafety = nullptr;
-            HairlineDivider* m_dividerBeforeTotp = nullptr;
-            HairlineDivider* m_dividerBeforeAddTotp = nullptr;
-            QList<QPointer<QWidget>> m_customRows;
-            QList<QPointer<QWidget>> m_extraUrlRows;
-            // What the custom and extra URL rows were built from; an unchanged item reuses its rows.
-            QString m_extraRowsSignature;
-            QWidget* m_usernameRow = nullptr;
-            QVBoxLayout* m_usernameCol = nullptr;
-            QHBoxLayout* m_usernameActions = nullptr;
-            HairlineDivider* m_dividerAfterUsername = nullptr;
-            QWidget* m_passwordRow = nullptr;
-            QVBoxLayout* m_passwordCol = nullptr;
-            QHBoxLayout* m_passwordHeaderRow = nullptr;
-            QHBoxLayout* m_passwordBadgeSlot = nullptr;
-            QHBoxLayout* m_passwordActions = nullptr;
-            HairlineDivider* m_dividerBeforeWebsite = nullptr;
-            QWidget* m_verificationBlock = nullptr;
-            QWidget* m_totpRow = nullptr;
-            QVBoxLayout* m_totpCol = nullptr;
-            QHBoxLayout* m_totpActions = nullptr;
-            QLabel* m_totpTitleLabel = nullptr;
-            QWidget* m_noTotpRow = nullptr;
-            QWidget* m_noPasswordRow = nullptr;
-            QLabel* m_noPasswordIcon = nullptr;
-            QPushButton* m_noPasswordBtn = nullptr;
-            SubtitleLinkLabel* m_websiteLink = nullptr;
-            QPushButton* m_useHttpsBtn = nullptr;
-            QLabel* m_noTotpIcon = nullptr;
-            QPushButton* m_noTotpSetupBtn = nullptr;
-            HairlineDivider* m_dividerBeforePasskey = nullptr;
-            QWidget* m_passkeyRow = nullptr;
-            PasskeyPlate* m_passkeyPlate = nullptr;
-            QLabel* m_passkeyTitleLabel = nullptr;
-            QLabel* m_passkeyDetailLabel = nullptr;
-            QLabel* m_passkeySubtitleLabel = nullptr;
-            PasskeyBadge* m_passkeyBadge = nullptr;
-            QWidget* m_websiteBlock = nullptr;
-            QVBoxLayout* m_websiteLayout = nullptr;
-            CollapsibleCard* m_notesCard = nullptr;
-            QWidget* m_notesBlock = nullptr;
-            QVBoxLayout* m_notesLayout = nullptr;
-            QToolButton* m_notesCopyBtn = nullptr;
-            QPushButton* m_notesShowMoreBtn = nullptr;
+
+            RowList* m_fields = nullptr;
+            FieldRow* m_usernameRow = nullptr;
+            QVBoxLayout* m_usernameWords = nullptr;
+            QHBoxLayout* m_usernameName = nullptr;
+            QHBoxLayout* m_usernameEnd = nullptr;
+            FieldRow* m_passwordRow = nullptr;
+            QVBoxLayout* m_passwordWords = nullptr;
+            QHBoxLayout* m_passwordName = nullptr;
+            QHBoxLayout* m_passwordEnd = nullptr;
+            ValueText* m_passwordText = nullptr;
+            FieldRow* m_totpRow = nullptr;
+            QLabel* m_totpTitle = nullptr;
+            ListRow* m_passkeyRow = nullptr;
+            FieldRow* m_notesRow = nullptr;
+            QVBoxLayout* m_notesWords = nullptr;
+            QHBoxLayout* m_notesName = nullptr;
+            QHBoxLayout* m_notesEnd = nullptr;
+            CopyWord* m_copyNotes = nullptr;
+            QPushButton* m_notesMore = nullptr;
             bool m_notesExpanded = false;
             bool m_notesLong = false;
-            QWidget* m_tagsBlock = nullptr;
-            QVBoxLayout* m_tagsLayout = nullptr;
-            SafetySummary::Section* m_safety = nullptr;
-            QWidget* m_timestampsBlock = nullptr;
-            DisclosureButton* m_lastEditedToggle = nullptr;
-            QWidget* m_timestampsDetails = nullptr;
-            QGridLayout* m_timestampsGrid = nullptr;
-            QLabel* m_createdTitleLabel = nullptr;
-            QLabel* m_createdValueLabel = nullptr;
-            QLabel* m_modifiedTitleLabel = nullptr;
-            QLabel* m_modifiedValueLabel = nullptr;
-            CollapsibleCard* m_attachmentsCard = nullptr;
-            QWidget* m_attachmentsRowsHost = nullptr;
-            QVBoxLayout* m_attachmentsRowsLayout = nullptr;
-            QPushButton* m_addAttachmentBtn = nullptr;
-            CollapsibleCard* m_historyCard = nullptr;
-            QWidget* m_historyListHost = nullptr;
-            QVBoxLayout* m_historyListLayout = nullptr;
-            CollapsibleCard* m_advancedCard = nullptr;
-            QPushButton* m_changeLogoBtn = nullptr;
-            QPushButton* m_openClassicBtn = nullptr;
-            QLabel* m_footerMetaLabel = nullptr;
-            QWidget* m_editedHost = nullptr;
-            QPushButton* m_historyLinkBtn = nullptr;
+            ListRow* m_wifiRow = nullptr;
+            QList<QPointer<ValueRow>> m_typeRows;
+            QList<QPointer<ValueRow>> m_laterTypeRows;
+            QList<QPointer<ValueRow>> m_customRows;
+
+            RowList* m_facts = nullptr;
+            ListRow* m_websiteRow = nullptr;
+            CopyWord* m_copyWebsite = nullptr;
+            ListRow* m_httpsRow = nullptr;
+            ListRow* m_linkedRow = nullptr;
+            ListRow* m_folderRow = nullptr;
+            ListRow* m_expiryRow = nullptr;
+            ListRow* m_historyRow = nullptr;
+            ListRow* m_addPasswordRow = nullptr;
+            ListRow* m_addTotpRow = nullptr;
+            QList<QPointer<QWidget>> m_addressRows;
+            QList<QPointer<QWidget>> m_fileRows;
+
+            RowList* m_recovery = nullptr;
+            QLabel* m_recoveryTitle = nullptr;
+            QLabel* m_recoveryCount = nullptr;
+            QToolButton* m_recoveryReveal = nullptr;
+            CopyWord* m_recoveryCopyNext = nullptr;
+            QList<QPointer<QWidget>> m_recoveryRows;
+            QList<Watchtower::RecoveryCodeItem> m_recoveryItems;
+
             QAction* m_moreAttachAction = nullptr;
             QAction* m_moreAutoTypeAction = nullptr;
             QAction* m_moreAdvancedAction = nullptr;
             QAction* m_moreLargeTypeAction = nullptr;
             QPointer<QMenu> m_augmentedMenu;
-            QWidget* m_attributesBlock = nullptr;
-            QVBoxLayout* m_attributesLayout = nullptr;
-            QWidget* m_attachmentsBlock = nullptr;
-            QVBoxLayout* m_attachmentsLayout = nullptr;
-            QWidget* m_autotypeBlock = nullptr;
-            QVBoxLayout* m_autotypeLayout = nullptr;
+
             const Qt::Alignment m_usernameAlignment;
             const QString m_originalUrlTitle;
             QHash<QLabel*, Qt::Alignment> m_labelAlignments;
-            QSet<QString> m_handledAttributes;
-            QPointer<const Entry> m_deferredEntry;
-            QPointer<const Entry> m_deferredShownEntry;
-            quint64 m_deferredGeneration = 0;
             QString m_title;
             QString m_fullTitle;
             QStringList m_pathParts;
             QString m_path;
-            bool m_showUsernameRow = true;
-            bool m_showWebsiteRow = false;
-            bool m_showPasswordRow = true;
-            bool m_showNoTotpRow = false;
-            bool m_showNoPasswordRow = false;
-            bool m_totpVisible = false;
-            bool m_active = false;
-            QWidget* m_recoveryBlock = nullptr;
-            QLabel* m_recoveryTitleLabel = nullptr;
-            QLabel* m_recoveryCountLabel = nullptr;
-            QToolButton* m_recoveryReveal = nullptr;
-            QToolButton* m_recoveryCopyNext = nullptr;
-            QWidget* m_recoveryListContainer = nullptr;
-            QVBoxLayout* m_recoveryListLayout = nullptr;
-            QList<Watchtower::RecoveryCodeItem> m_recoveryItems;
-            QPushButton* m_linkedLoginPill = nullptr;
             QUuid m_linkedTargetUuid;
+            bool m_active = false;
         };
 
         inline PreviewCard* previewCard(const QWidget* preview)

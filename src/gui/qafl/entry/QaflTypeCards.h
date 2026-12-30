@@ -18,21 +18,17 @@
 #ifndef QAFL_TYPE_CARDS_H
 #define QAFL_TYPE_CARDS_H
 
+#include "gui/styles/qafl/QaflFieldRow.h"
+
 #include <QByteArray>
 #include <QList>
-#include <QPointer>
 #include <QString>
 #include <QStringList>
-#include <QWidget>
 
 class DatabaseWidget;
 class Entry;
 class QDialog;
-class QLabel;
-class QStackedWidget;
-class QToolButton;
-class QVBoxLayout;
-class SquareSvgWidget;
+class QWidget;
 
 namespace Qafl::TypeCards
 {
@@ -61,138 +57,20 @@ namespace Qafl::TypeCards
     // Generate a local offline QR code SVG for a Wi-Fi payload using KeePassXC's built-in QrCode encoder.
     QByteArray generateWifiQrSvg(const QString& payload, int dpi = 96, int margin = 2);
 
-    // Custom attribute keys already handled by VisualHost for this entry, so the generic custom
-    // attributes table can hide duplicates while still surfacing any extra user-added fields.
+    // Custom attribute keys that valuesOf() shows, so the list of extra fields can leave them out.
     QStringList handledCustomAttributes(const Entry* entry);
 
-    // True when VisualHost renders the entry's password itself (Wi-Fi passphrase, API key secret).
-    bool handlesPassword(const Entry* entry);
+    // Everything a card, a Wi-Fi network, a key, an identity and the other kinds save besides a username, a password
+    // and a website: named in the person's language, in the order people read them. Empty values are left out.
+    // Some read better after the password; those come with `afterPassword`.
+    QList<ValueRow::Value> valuesOf(const Entry* entry, bool afterPassword = false);
 
-    class VisualHost final : public QWidget
-    {
-        Q_OBJECT
+    // The small line under an item's name when it has no website: "Card", "Wi-Fi", or the card's network.
+    QString kindLine(const Entry* entry);
 
-    public:
-        explicit VisualHost(QWidget* parent = nullptr);
-        ~VisualHost() override;
-
-        void setEntry(const Entry* entry, DatabaseWidget* dbWidget);
-        void clearSecrets();
-
-        QString currentTypeId() const;
-        bool hasContent() const;
-        bool isWifiQrVisible() const;
-        bool hasLoadedWifiQr() const;
-
-    protected:
-        void changeEvent(QEvent* event) override;
-
-    private:
-        class SurfaceCard;
-        class HairlineDivider;
-        class PillBadge;
-        class PaymentCardVisual;
-        class QrPlate;
-        class FieldRow;
-
-        void buildPaymentCardPage();
-        void buildWifiPage();
-        void buildApiKeyPage();
-        void buildTemplatePage();
-
-        void populatePaymentCard(const Entry* entry);
-        void populateWifi(const Entry* entry);
-        void populateApiKey(const Entry* entry);
-        void populateTemplate(const Entry* entry, const QString& typeId);
-
-        void refreshPaymentCardDisplay();
-        void refreshWifiDisplay();
-        void refreshWifiQr(bool show);
-        void openWifiLargeType();
-        void refreshApiKeyDisplay();
-        void applyThemeColors();
-
-        QPointer<DatabaseWidget> m_dbWidget;
-        QStackedWidget* m_stack = nullptr;
-        QString m_typeId;
-        bool m_hasContent = false;
-
-        // Payment Card page
-        QWidget* m_cardPage = nullptr;
-        PaymentCardVisual* m_cardVisual = nullptr;
-        SurfaceCard* m_cardFieldsSurface = nullptr;
-        FieldRow* m_cardNumberRow = nullptr;
-        HairlineDivider* m_cardDiv1 = nullptr;
-        FieldRow* m_cardExpiryRow = nullptr;
-        HairlineDivider* m_cardDiv2 = nullptr;
-        FieldRow* m_cardCvvRow = nullptr;
-        HairlineDivider* m_cardDiv3 = nullptr;
-        FieldRow* m_cardPinRow = nullptr;
-        HairlineDivider* m_cardDiv4 = nullptr;
-        FieldRow* m_cardHolderRow = nullptr;
-        QString m_cardTitle;
-        QString m_cardNumber;
-        QString m_cardExpiry;
-        QString m_cardCvv;
-        QString m_cardPin;
-        QString m_cardHolder;
-        bool m_cardNumberRevealed = false;
-        bool m_cardCvvRevealed = false;
-        bool m_cardPinRevealed = false;
-
-        // Wi-Fi page
-        QWidget* m_wifiPage = nullptr;
-        SurfaceCard* m_wifiSurface = nullptr;
-        QLabel* m_wifiSsidTitle = nullptr;
-        QLabel* m_wifiSsidValue = nullptr;
-        PillBadge* m_wifiSecurityBadge = nullptr;
-        QToolButton* m_wifiSsidCopy = nullptr;
-        HairlineDivider* m_wifiDivPass = nullptr;
-        QWidget* m_wifiPassWrap = nullptr;
-        QLabel* m_wifiPassTitle = nullptr;
-        QLabel* m_wifiPassValue = nullptr;
-        QToolButton* m_wifiPassToggle = nullptr;
-        QToolButton* m_wifiPassCopy = nullptr;
-        HairlineDivider* m_wifiDivActions = nullptr;
-        QToolButton* m_wifiQrToggle = nullptr;
-        QToolButton* m_wifiLargeType = nullptr;
-        QrPlate* m_wifiQrPlate = nullptr;
-        SquareSvgWidget* m_wifiQrWidget = nullptr;
-        QLabel* m_wifiQrCaption = nullptr;
-        QPointer<QDialog> m_largeTypeDialog;
-        QString m_wifiSsid;
-        QString m_wifiSecurity;
-        QString m_wifiPassword;
-        bool m_wifiPassRevealed = false;
-        bool m_wifiQrLoaded = false;
-
-        // API Key page
-        QWidget* m_apiPage = nullptr;
-        SurfaceCard* m_apiSurface = nullptr;
-        QWidget* m_apiHeaderRow = nullptr;
-        QLabel* m_apiKeyIdTitle = nullptr;
-        QLabel* m_apiKeyIdValue = nullptr;
-        PillBadge* m_apiExpiryBadge = nullptr;
-        QToolButton* m_apiKeyIdCopy = nullptr;
-        HairlineDivider* m_apiDiv1 = nullptr;
-        FieldRow* m_apiSecretRow = nullptr;
-        HairlineDivider* m_apiDiv2 = nullptr;
-        QWidget* m_apiEnvRow = nullptr;
-        QLabel* m_apiEnvTitle = nullptr;
-        QLabel* m_apiEnvPreview = nullptr;
-        QToolButton* m_apiEnvCopy = nullptr;
-        QString m_apiTitle;
-        QString m_apiKeyId;
-        QString m_apiSecret;
-        bool m_apiSecretRevealed = false;
-
-        // Non-login generic template page (identity, bank-account, passport, server, software-licence)
-        QWidget* m_templatePage = nullptr;
-        SurfaceCard* m_templateSurface = nullptr;
-        QVBoxLayout* m_templateLayout = nullptr;
-        QList<FieldRow*> m_templateRows;
-        QList<HairlineDivider*> m_templateDividers;
-    };
+    // Lets a guest join a saved Wi-Fi network with a phone camera. The code is made on this computer.
+    bool isWifi(const Entry* entry);
+    QDialog* showWifiCode(QWidget* parent, const Entry* entry, DatabaseWidget* database);
 } // namespace Qafl::TypeCards
 
 #endif // QAFL_TYPE_CARDS_H

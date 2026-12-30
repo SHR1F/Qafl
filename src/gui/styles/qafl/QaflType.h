@@ -46,6 +46,7 @@ namespace Qafl::Type
     QFont detailTitle();
     QFont fieldLabel();
     QFont fieldValue();
+    QFont noteText();
     QFont fieldValueMono();
     QFont verificationCode();
     QFont metaText();

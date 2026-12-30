@@ -139,8 +139,6 @@ namespace Qafl
 
         const auto colors = current();
         const bool outlined = isHighContrast();
-        const qreal outer = Metrics::sf(Metrics::RadiusContainer);
-        const qreal inner = Metrics::sf(InnerRadius);
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(outlined ? QPen(QColor(colors.borderSubtle), 1.0) : QPen(Qt::NoPen));
@@ -151,8 +149,7 @@ namespace Qafl
             const QRectF row(0, top, width(), (last ? height() : gaps[i].top()) - top);
             if (row.height() > 0) {
                 const qreal inset = outlined ? 0.5 : 0.0;
-                painter.drawPath(
-                    segment(row.adjusted(inset, inset, -inset, -inset), i == 0 ? outer : inner, last ? outer : inner));
+                painter.drawPath(segment(row.adjusted(inset, inset, -inset, -inset), i == 0, last));
             }
             if (!last) {
                 if (isDark()) {
@@ -174,22 +171,40 @@ namespace Qafl
 
     RowList::RowList(QWidget* parent)
         : RowGroup(parent)
+        , m_lines(new QVBoxLayout(this))
     {
-        auto* layout = new QVBoxLayout(this);
-        layout->setContentsMargins(0, 0, 0, 0);
-        layout->setSpacing(0);
+        m_lines->setContentsMargins(0, 0, 0, 0);
+        m_lines->setSpacing(0);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         setVisible(false);
     }
 
     void RowList::addRow(QWidget* row)
     {
+        insertRow(m_rows.size(), row);
+    }
+
+    void RowList::insertRow(qsizetype index, QWidget* row)
+    {
+        index = qBound<qsizetype>(0, index, m_rows.size());
         auto* gap = new RowGap(this);
-        layout()->addWidget(gap);
-        layout()->addWidget(row);
-        m_gaps.append(gap);
-        m_rows.append(row);
+        m_lines->insertWidget(int(index) * 2, row);
+        m_lines->insertWidget(int(index) * 2, gap);
+        m_gaps.insert(index, gap);
+        m_rows.insert(index, row);
         row->installEventFilter(this);
+        syncGaps();
+    }
+
+    void RowList::removeRow(QWidget* row)
+    {
+        const auto index = m_rows.indexOf(row);
+        if (index < 0) {
+            return;
+        }
+        m_rows.removeAt(index);
+        delete m_gaps.takeAt(index);
+        delete row;
         syncGaps();
     }
 
@@ -230,7 +245,7 @@ namespace Qafl
     ListRow::ListRow(QWidget* parent)
         : QAbstractButton(parent)
     {
-        setFocusPolicy(Qt::StrongFocus);
+        setFocusPolicy(Qt::TabFocus);
         setAttribute(Qt::WA_Hover);
         setCursor(Qt::PointingHandCursor);
         QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -287,6 +302,7 @@ namespace Qafl
             m_control->deleteLater();
         }
         m_control = control;
+        m_controlOnHover = false;
         if (control) {
             control->setParent(this);
             control->show();
@@ -294,6 +310,52 @@ namespace Qafl
         }
         updateGeometry();
         update();
+    }
+
+    void ListRow::setHoverControl(QWidget* control)
+    {
+        setControl(control);
+        m_controlOnHover = control;
+        placeControl();
+        syncHoverControl();
+    }
+
+    void ListRow::syncHoverControl()
+    {
+        if (m_control && m_controlOnHover) {
+            m_control->setVisible(isEnabled() && (m_hovered || hasFocus() || m_control->hasFocus()));
+        }
+    }
+
+    bool ListRow::event(QEvent* event)
+    {
+        switch (event->type()) {
+        case QEvent::HoverEnter:
+        case QEvent::HoverLeave:
+            m_hovered = event->type() == QEvent::HoverEnter;
+            syncHoverControl();
+            break;
+        case QEvent::Hide:
+            // A row that comes back under a pointer that has left would keep its button for good.
+            m_hovered = false;
+            syncHoverControl();
+            break;
+        case QEvent::EnabledChange: syncHoverControl(); break;
+        default: break;
+        }
+        return QAbstractButton::event(event);
+    }
+
+    void ListRow::focusInEvent(QFocusEvent* event)
+    {
+        QAbstractButton::focusInEvent(event);
+        syncHoverControl();
+    }
+
+    void ListRow::focusOutEvent(QFocusEvent* event)
+    {
+        QAbstractButton::focusOutEvent(event);
+        syncHoverControl();
     }
 
     QWidget* ListRow::control() const
@@ -310,9 +372,14 @@ namespace Qafl
     void ListRow::setPressable(bool pressable)
     {
         m_pressable = pressable;
-        setFocusPolicy(pressable ? Qt::StrongFocus : Qt::NoFocus);
+        setFocusPolicy(pressable ? Qt::TabFocus : Qt::NoFocus);
         setCursor(pressable ? Qt::PointingHandCursor : Qt::ArrowCursor);
         update();
+    }
+
+    bool ListRow::hitButton(const QPoint& position) const
+    {
+        return m_pressable && QAbstractButton::hitButton(position);
     }
 
     QString ListRow::detail() const
@@ -320,21 +387,23 @@ namespace Qafl
         return m_detail;
     }
 
+    int ListRow::arrowWidth() const
+    {
+        return m_end != End::Nothing && m_pressable ? Metrics::s(ArrowSide) + Metrics::s(Metrics::Space3) : 0;
+    }
+
     int ListRow::endWidth() const
     {
         const int gap = Metrics::s(Metrics::Space3);
         if (m_control) {
             return m_control->sizeHint().expandedTo(m_control->minimumSize()).boundedTo(m_control->maximumSize()).width()
-                   + gap;
+                   + gap + arrowWidth();
         }
         int width = 0;
         if (!m_endText.isEmpty()) {
             width += QFontMetrics(Type::listSecondary()).horizontalAdvance(m_endText) + gap;
         }
-        if (m_end != End::Nothing && m_pressable) {
-            width += Metrics::s(ArrowSide) + gap;
-        }
-        return width;
+        return width + arrowWidth();
     }
 
     // In left-to-right coordinates; the caller mirrors it.
@@ -384,7 +453,7 @@ namespace Qafl
         const auto size =
             m_control->sizeHint().expandedTo(m_control->minimumSize()).boundedTo(m_control->maximumSize());
         const QRect logical(
-            width() - Metrics::s(RowPadding) - size.width(), (height() - size.height()) / 2, size.width(), size.height());
+            width() - Metrics::s(RowPadding) - arrowWidth() - size.width(), (height() - size.height()) / 2, size.width(), size.height());
         m_control->setGeometry(QStyle::visualRect(layoutDirection(), rect(), logical));
     }
 
@@ -470,9 +539,6 @@ namespace Qafl
               m_detailLtr,
               MaxDetailLines);
 
-        if (m_control) {
-            return;
-        }
         int end = width() - Metrics::s(RowPadding);
         if (m_end != End::Nothing && m_pressable) {
             const int side = Metrics::s(ArrowSide);
@@ -483,7 +549,7 @@ namespace Qafl
             icons()->icon(name, true, QColor(colors.textSecondary)).paint(&painter, visual({end, (height() - side) / 2, side, side}));
             end -= Metrics::s(Metrics::Space3);
         }
-        if (!m_endText.isEmpty()) {
+        if (!m_endText.isEmpty() && !m_control) {
             painter.setFont(detailFont);
             painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
             const int width = QFontMetrics(detailFont).horizontalAdvance(m_endText);

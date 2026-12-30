@@ -99,6 +99,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::selectedIconColor` in `AdaptiveIconEngine::paint` | icons on selected rows use text.primary on the soft tint |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::disabledIconColor` in `AdaptiveIconEngine::paint` | disabled icons use icon.disabled (visible, still clearly lighter) |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::withBadge` in `Icons::icon` | two-tone `lock-open-alert` (badge in warning.icon) |
+| `src/gui/MainWindow.cpp` | `// QAFL-HOOK: the logo counts the copied secret down; the bar stays for syncing` and `sender() == clipboard()` in `updateProgressBar` | the copied secret counts down once, beside the logo, where it can also be cleared; Classic theme is unchanged |
 | `src/gui/MainWindow.cpp` | `QaflCards.h` include and `Qafl::Cards::entryCount` in `updateEntryCountLabel` | count entries in the status bar without the date headers |
 | `src/gui/MainWindow.cpp` | `QaflCommandPalette.h` and `QaflPalette.h` includes, and `Qafl::QaflCommandPalette::install` in the constructor | register in-app Ctrl+K for Qafl windows |
 | `src/gui/MainWindow.cpp` | `QaflOnboarding.h` include and `installWelcome` in the constructor | present the existing new, open, and import actions and recents in the Qafl welcome page |

@@ -368,6 +368,10 @@ namespace Qafl::Shell
                 message.kind = Island::Kind::Copied;
                 message.text = what;
                 message.stayMs = 5000;
+                if (config()->get(Config::Security_ClearClipboard).toBool()) {
+                    message.actionText = Text::tr("Clear");
+                    message.action = [] { clipboard()->clearCopiedText(); };
+                }
                 island->say(message);
             };
             Motion::setCopiedPresenter(window, copied);

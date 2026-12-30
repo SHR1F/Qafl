@@ -12,6 +12,7 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QLocale>
+#include <QPointer>
 #include <QTranslator>
 
 namespace Qafl
@@ -24,6 +25,49 @@ namespace Qafl
             locale.setNumberOptions(QLocale::OmitGroupSeparator);
             return locale;
         }
+
+        // Qt writes the number of "27 days ago" in the digits of the computer's region, so an Arabic Windows
+        // mixed those with the 0-9 of every other number in the app. This one is asked first and only answers
+        // for words with a number in them.
+        class LatinNumbers final : public QTranslator
+        {
+        public:
+            using QTranslator::QTranslator;
+
+            void setSources(const QList<QTranslator*>& translators)
+            {
+                m_sources.clear();
+                for (auto it = translators.crbegin(); it != translators.crend(); ++it) {
+                    if (*it != this) {
+                        m_sources.append(*it);
+                    }
+                }
+            }
+
+            // Installing an empty translator does not tell every window that the language changed.
+            bool isEmpty() const override
+            {
+                return true;
+            }
+
+            QString translate(const char* context, const char* sourceText, const char* disambiguation, int n) const override
+            {
+                if (n < 0) {
+                    return {};
+                }
+                for (const auto& source : m_sources) {
+                    auto text = source ? source->translate(context, sourceText, disambiguation, n) : QString();
+                    if (!text.isNull()) {
+                        const auto number = QString::number(n);
+                        return text.replace(QStringLiteral("%Ln"), number).replace(QStringLiteral("%n"), number);
+                    }
+                }
+                return {};
+            }
+
+        private:
+            QList<QPointer<QTranslator>> m_sources;
+        };
     } // namespace
 
     void applyUiLayoutDirection()
@@ -41,6 +85,16 @@ namespace Qafl
             }
         }
         QGuiApplication::setLayoutDirection(direction);
+
+        static QPointer<LatinNumbers> latinNumbers;
+        if (latinNumbers) {
+            // Installed again below, so it is asked before the ones just loaded.
+            QCoreApplication::removeTranslator(latinNumbers);
+        } else {
+            latinNumbers = new LatinNumbers(qApp);
+        }
+        latinNumbers->setSources(translators);
+        QCoreApplication::installTranslator(latinNumbers);
     }
 
     void setLtrText(QLineEdit* edit)

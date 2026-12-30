@@ -26,6 +26,7 @@
 #include "core/Metadata.h"
 #include "crypto/Crypto.h"
 #include "gui/Application.h"
+#include "gui/Clipboard.h"
 #include "gui/DatabaseTabWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
@@ -34,6 +35,7 @@
 #include "gui/entry/EntryView.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflShell.h"
+#include "gui/styles/qafl/QaflFieldRow.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflRows.h"
 #include "gui/widgets/ElidedLabel.h"
@@ -43,10 +45,12 @@
 #include "QaflScreenshotFont.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QDir>
 #include <QFontMetrics>
 #include <QImage>
 #include <QLabel>
+#include <QMap>
 #include <QMenu>
 #include <QPainter>
 #include <QLayout>
@@ -135,6 +139,11 @@ private slots:
                           QStringLiteral("mail-secret"),
                           QStringLiteral("https://mail.example.net"));
         m_code->setTotp(Totp::createSettings(QStringLiteral("JBSWY3DPEHPK3PXP"), 6, 86400));
+        m_longName = addEntry(root,
+                              QStringLiteral("G The account with a rather long name"),
+                              QStringLiteral("long"),
+                              QStringLiteral("long-secret"),
+                              QStringLiteral("https://long.example.net"));
         m_db->markAsClean();
 
         auto* tabs = m_window->findChild<DatabaseTabWidget*>();
@@ -153,15 +162,13 @@ private slots:
         QVERIFY(!visible("qaflUsernameRow"));
         QVERIFY(visible("qaflPasswordRow"));
         QVERIFY(!visible("qaflNoPasswordRow"));
-        QVERIFY(!visible("qaflWebsiteBlock"));
+        QVERIFY(!visible("qaflWebsiteRow"));
 
         select(m_noPassword);
         QVERIFY(visible("qaflUsernameRow"));
         QVERIFY(!visible("qaflPasswordRow"));
-        QVERIFY2(visible("qaflNoPasswordRow"), "a login without a password offers one Add password link");
-        auto* add = m_vault->findChild<QPushButton*>(QStringLiteral("qaflNoPasswordBtn"));
-        QVERIFY(add);
-        QCOMPARE(add->text(), QStringLiteral("Add password"));
+        QVERIFY2(visible("qaflNoPasswordRow"), "a login without a password offers one row that adds it");
+        QCOMPARE(row("qaflNoPasswordRow")->text(), QStringLiteral("Add password"));
 
         select(m_full);
         QVERIFY(visible("qaflUsernameRow"));
@@ -247,31 +254,37 @@ private slots:
             } else {
                 select(entry);
             }
-            auto* card = m_vault->findChild<QWidget*>(QStringLiteral("qaflFieldsCard"));
-            QVERIFY(card && card->isVisible() && card->layout());
-            int rows = 0;
-            int dividers = 0;
-            for (int i = 0; i < card->layout()->count(); ++i) {
-                auto* widget = card->layout()->itemAt(i)->widget();
-                if (!widget || !widget->isVisible()) {
-                    continue;
+            for (const char* name : {"qaflFieldsCard", "qaflItemFacts"}) {
+                auto* card = m_vault->findChild<QWidget*>(QLatin1String(name));
+                QVERIFY(card && card->isVisible() && card->layout());
+                int rows = 0;
+                int dividers = 0;
+                bool lastWasGap = true; // a gap above the first row would be a hole
+                for (int i = 0; i < card->layout()->count(); ++i) {
+                    auto* widget = card->layout()->itemAt(i)->widget();
+                    if (!widget || !widget->isVisible()) {
+                        continue;
+                    }
+                    const bool gap = qobject_cast<Qafl::RowGap*>(widget);
+                    QVERIFY2(!gap || !lastWasGap, "two gaps, or a gap above the first row");
+                    lastWasGap = gap;
+                    (gap ? dividers : rows) += 1;
                 }
-                (dynamic_cast<Qafl::RowGap*>(widget) ? dividers : rows) += 1;
+                QVERIFY2(rows >= (entry == m_full ? 2 : 1), qPrintable(QString::number(rows)));
+                QVERIFY2(dividers == rows - 1,
+                         qPrintable(QStringLiteral("%1 %2: %3 rows, %4 dividers (chosen while hidden: %5)")
+                                        .arg(entry->title(), QLatin1String(name))
+                                        .arg(rows)
+                                        .arg(dividers)
+                                        .arg(hiddenWhileChosen)));
             }
-            QVERIFY2(rows >= 3, qPrintable(QString::number(rows)));
-            QVERIFY2(dividers == rows - 1,
-                     qPrintable(QStringLiteral("%1: %2 rows, %3 dividers (chosen while hidden: %4)")
-                                    .arg(entry->title())
-                                    .arg(rows)
-                                    .arg(dividers)
-                                    .arg(hiddenWhileChosen)));
         }
     }
 
     void testAddPasswordOpensEditor()
     {
         select(m_noPassword);
-        auto* add = m_vault->findChild<QPushButton*>(QStringLiteral("qaflNoPasswordBtn"));
+        auto* add = row("qaflNoPasswordRow");
         QVERIFY(add && add->isVisible());
         add->click();
         QCoreApplication::processEvents();
@@ -288,27 +301,116 @@ private slots:
     void testWebsiteShowsDomain()
     {
         select(m_full);
-        auto* link = m_vault->findChild<ElidedLabel*>(QStringLiteral("qaflWebsiteLink"));
-        QVERIFY(link && link->isVisible());
-        QCOMPARE(stripBidi(link->rawText()), QStringLiteral("github.com"));
-        QCOMPARE(link->toolTip(), QStringLiteral("https://github.com/sessions/verified-device"));
-        QVERIFY2(!link->font().underline(), "the domain is not underlined until hover or focus");
+        auto* website = row("qaflWebsiteRow");
+        QVERIFY(website && website->isVisible());
+        QCOMPARE(website->text(), QStringLiteral("github.com"));
+        QCOMPARE(website->detail(), QStringLiteral("Website"));
+        QCOMPARE(website->toolTip(), QStringLiteral("https://github.com/sessions/verified-device"));
+        // The same address stands under the name, as the short way to it.
+        auto* underName = m_vault->findChild<QLabel*>(QStringLiteral("qaflSubtitleDomain"));
+        QVERIFY(underName && underName->isVisible());
+        QCOMPARE(stripBidi(underName->text()), QStringLiteral("github.com"));
         auto* upstreamUrl = m_vault->findChild<ElidedLabel*>(QStringLiteral("entryUrlLabel"));
         QVERIFY(upstreamUrl);
         QVERIFY2(!upstreamUrl->isVisible(), "the raw underlined URL is replaced");
         QVERIFY2(!upstreamUrl->url().isEmpty(), "opening the site still goes through the original URL");
 
         select(m_noPassword);
-        QCOMPARE(stripBidi(link->rawText()), QStringLiteral("forum.example.org"));
+        QCOMPARE(website->text(), QStringLiteral("forum.example.org"));
 
         // A target that is not a web address keeps its own text.
         select(m_localPath);
-        QVERIFY(link->isVisible());
-        QCOMPARE(stripBidi(link->rawText()), QStringLiteral("cmd://notepad.exe"));
+        QVERIFY(website->isVisible());
+        QCOMPARE(website->text(), QStringLiteral("cmd://notepad.exe"));
+    }
+
+    // Copied shows only for what was copied: another item never starts with somebody else's tick.
+    void testCopiedGoesWithTheItem()
+    {
+        select(m_full);
+        auto* password = m_vault->findChild<Qafl::FieldRow*>(QStringLiteral("qaflPasswordRow"));
+        auto* word = m_vault->findChild<Qafl::CopyWord*>(QStringLiteral("qaflCopyPassword"));
+        QVERIFY(password && word);
+        QTest::mouseClick(password, Qt::LeftButton, {}, QPoint(password->width() / 2, 6));
+        QCOMPARE(QApplication::clipboard()->text(), m_full->password());
+        QVERIFY(word->isVisible());
+        QVERIFY(word->isCopied());
+        select(m_onlyPassword);
+        QVERIFY(!word->isCopied());
+        Clipboard::instance()->clearCopiedText();
+    }
+
+    // The buttons stand beside the name while it fits, and under it when it does not.
+    void testButtonsGiveTheNameRoom()
+    {
+        select(m_full);
+        auto* title = m_vault->findChild<ElidedLabel*>(QStringLiteral("entryTitleLabel"));
+        auto* open = m_vault->findChild<QWidget*>(QStringLiteral("qaflOpenSiteButton"));
+        QVERIFY(title && open);
+        const auto top = [this](QWidget* widget) { return widget->mapTo(m_vault, QPoint(0, 0)).y(); };
+        QVERIFY(top(open) < top(title) + title->height());
+        const auto restore = qScopeGuard([&] {
+            m_window->resize(1280, 800);
+            QCoreApplication::processEvents();
+        });
+        m_window->resize(m_window->minimumSizeHint().expandedTo(QSize(860, 620)));
+        QCoreApplication::processEvents();
+        select(m_longName);
+        QTRY_VERIFY(top(open) >= top(title) + title->height());
+        QVERIFY(open->isVisible());
     }
 
     // An item with no title showed its folder path ("Item view vault") as the heading of the
     // details card (desktop audit, round 2). It now reads "Untitled", like Home and Quick Access.
+    // At no width and no height may the page keep changing its own mind: two shapes that chase each other
+    // hang the whole window. The counter cuts such a chase short, so the test fails instead of hanging.
+    void testPageSettlesAtEverySize()
+    {
+        class Counter final : public QObject
+        {
+        public:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() != QEvent::LayoutRequest) {
+                    return false;
+                }
+                if (++m_count > 3000) {
+                    ++m_names[QStringLiteral("%1 %2").arg(QString::fromLatin1(watched->metaObject()->className()),
+                                                          watched->objectName())];
+                    return m_count > 3400;
+                }
+                return false;
+            }
+            int m_count = 0;
+            QMap<QString, int> m_names;
+        } counter;
+
+        const QSize before = m_window->size();
+        const auto cleanUp = qScopeGuard([&] {
+            qApp->removeEventFilter(&counter);
+            m_window->resize(before);
+            QCoreApplication::processEvents();
+        });
+        for (auto* entry : {m_full, m_code, m_plainHttp, m_longName, m_onlyPassword}) {
+            select(entry);
+            qApp->installEventFilter(&counter);
+            for (int height = 560; height <= 860; height += 60) {
+                for (int width = 860; width <= 1420; width += 14) {
+                    counter.m_count = 0;
+                    m_window->resize(width, height);
+                    QCoreApplication::processEvents();
+                    QVERIFY2(counter.m_count < 3000,
+                             qPrintable(QStringLiteral("%1 at %2 x %3 never settles: %4")
+                                            .arg(entry->title())
+                                            .arg(width)
+                                            .arg(height)
+                                            .arg(counter.m_names.keys().join(QStringLiteral(", ")))));
+                }
+            }
+            qApp->removeEventFilter(&counter);
+        }
+    }
+
     void testUntitledItemHeading()
     {
         select(m_untitled);
@@ -391,17 +493,15 @@ private slots:
         QCoreApplication::processEvents();
         QTRY_VERIFY(stack->currentWidget()->objectName() != QStringLiteral("qaflHomePage"));
 
-        // A very wide pane keeps the item's content in a centred column of at most 720 px.
+        // A very wide pane keeps lines readable: the content stays by the list and the rest stays empty.
         auto* body = preview->findChild<QWidget*>(QStringLiteral("qaflDetailsBody"));
         QVERIFY(body);
         m_window->resize(1900, 900);
         QCoreApplication::processEvents();
-        if (body->width() > 720 + 2 * 24) {
-            const auto margins = body->layout()->contentsMargins();
-            QVERIFY(qAbs(margins.left() - margins.right()) <= 1);
-            QVERIFY2(body->width() - margins.left() - margins.right() <= 720,
-                     qPrintable(QString::number(body->width() - margins.left() - margins.right())));
-        }
+        const auto margins = body->layout()->contentsMargins();
+        QVERIFY2(body->width() - margins.left() - margins.right() <= 720,
+                 qPrintable(QString::number(body->width() - margins.left() - margins.right())));
+        QVERIFY(margins.left() <= 40);
         m_window->resize(1280, 800);
         QCoreApplication::processEvents();
     }
@@ -421,14 +521,14 @@ private slots:
     void testUseHttpsLink()
     {
         select(m_full);
-        QVERIFY(!visible("qaflUseHttpsBtn"));
+        QVERIFY(!visible("qaflUseHttpsRow"));
         select(m_localPath);
-        QVERIFY(!visible("qaflUseHttpsBtn"));
+        QVERIFY(!visible("qaflUseHttpsRow"));
 
         select(m_plainHttp);
-        QVERIFY(visible("qaflUseHttpsBtn"));
+        QVERIFY(visible("qaflUseHttpsRow"));
         const int historyBefore = m_plainHttp->historyItems().size();
-        auto* button = m_vault->findChild<QPushButton*>(QStringLiteral("qaflUseHttpsBtn"));
+        auto* button = row("qaflUseHttpsRow");
         QVERIFY(button);
         QCOMPARE(button->text(), QStringLiteral("Use https"));
         button->click();
@@ -436,47 +536,7 @@ private slots:
         QCOMPARE(m_plainHttp->url(), QStringLiteral("https://shop.example.net/account"));
         QCOMPARE(m_plainHttp->historyItems().size(), historyBefore + 1);
         QCOMPARE(m_plainHttp->historyItems().last()->url(), QStringLiteral("http://shop.example.net/account"));
-        QTRY_VERIFY(!visible("qaflUseHttpsBtn"));
-    }
-
-    // In Arabic the website address sits on the right like every other field value. QLabel
-    // aligned the LTR-isolated address by its own direction, so it ended up on the left.
-    void testWebsiteFollowsLayoutDirection()
-    {
-        select(m_full);
-        auto* link = m_vault->findChild<ElidedLabel*>(QStringLiteral("qaflWebsiteLink"));
-        QVERIFY(link && link->isVisible());
-        const auto inkSpan = [link] {
-            const QImage image = link->grab().toImage();
-            const QRgb background = image.pixel(image.width() - 1, 0);
-            int first = image.width();
-            int last = -1;
-            for (int x = 0; x < image.width(); ++x) {
-                for (int y = 0; y < image.height(); ++y) {
-                    if (image.pixel(x, y) != background && image.pixel(x, y) != image.pixel(0, 0)) {
-                        first = std::min(first, x);
-                        last = std::max(last, x);
-                        break;
-                    }
-                }
-            }
-            return std::pair<int, int>{first, last};
-        };
-
-        link->setLayoutDirection(Qt::RightToLeft);
-        QCoreApplication::processEvents();
-        QVERIFY(link->alignment().testFlag(Qt::AlignAbsolute));
-        QVERIFY(link->alignment().testFlag(Qt::AlignRight));
-        const auto rtl = inkSpan();
-        QVERIFY2(rtl.second >= 0, "the address is drawn");
-        QVERIFY2(link->width() - 1 - rtl.second < rtl.first, "right-to-left: the address hugs the right edge");
-
-        link->setLayoutDirection(Qt::LeftToRight);
-        QCoreApplication::processEvents();
-        QVERIFY(link->alignment().testFlag(Qt::AlignLeft));
-        const auto ltr = inkSpan();
-        QVERIFY2(ltr.first < link->width() - 1 - ltr.second, "left-to-right: the address hugs the left edge");
-        link->unsetLayoutDirection();
+        QTRY_VERIFY(!visible("qaflUseHttpsRow"));
     }
 
     void testCompactSyncStatus()
@@ -537,6 +597,11 @@ private:
         }
     }
 
+    Qafl::ListRow* row(const char* name) const
+    {
+        return m_vault->findChild<Qafl::ListRow*>(QLatin1String(name));
+    }
+
     bool visible(const char* name) const
     {
         auto* widget = m_vault->findChild<QWidget*>(QLatin1String(name));
@@ -551,6 +616,7 @@ private:
     Entry* m_untitled = nullptr;
     Entry* m_plainHttp = nullptr;
     Entry* m_code = nullptr;
+    Entry* m_longName = nullptr;
     Entry* m_noPassword = nullptr;
     Entry* m_onlyPassword = nullptr;
     Entry* m_localPath = nullptr;

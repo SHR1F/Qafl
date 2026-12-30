@@ -18,6 +18,8 @@
 #ifndef QAFL_SAFETYSUMMARY_H
 #define QAFL_SAFETYSUMMARY_H
 
+#include "gui/styles/qafl/QaflNote.h"
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QList>
@@ -31,10 +33,9 @@ class Database;
 class Entry;
 class QHBoxLayout;
 class QLabel;
-class QPushButton;
 
-// "Account safety" in the Qafl details card (DESIGN.md, batch 22a): a few calm rows about the selected item, each a
-// small status dot and translated status text. The only values shown are the reuse count and change date.
+// What the item page says about the safety of the open item: one word beside the password, and at most one note
+// under the name. The only values shown are the reuse count and dates.
 namespace Qafl::SafetySummary
 {
     enum class Tone
@@ -95,17 +96,18 @@ namespace Qafl::SafetySummary
     };
     NoteSecretMatch detectNoteSecret(const QString& notes, bool extractValue = false);
 
-    class Section : public QWidget
+    class Section : public Note
     {
         Q_OBJECT
 
     public:
-        Section(QWidget* parent, QHBoxLayout* passwordRow);
-        QWidget* attention() const;
+        explicit Section(QWidget* parent);
 
-        // The section is only part of the card layout; the list layout never shows it.
+        // Where the word about the password's strength goes: after the field's name.
+        void setStrengthSlot(QHBoxLayout* slot);
+        // The section is only part of the item page; the list layout never shows it.
         void setAvailable(bool available);
-        // Shows the rows for the entry, or hides the section when the entry has no password.
+        // Shows what is worth looking at, or hides the note when nothing is.
         void setEntry(const Entry* entry);
 
         int rowCount() const;
@@ -113,24 +115,19 @@ namespace Qafl::SafetySummary
     signals:
         void rotatePasswordRequested();
         void setupTotpRequested();
-        void historyRequested();
         void moveNoteSecretRequested();
 
     protected:
         void changeEvent(QEvent* event) override;
 
     private:
-        class Badge;
-
         void rebuild(bool allowDeferred = true);
-        void applyColors();
+        void refresh();
+        void colorStrength();
 
         QPointer<const Entry> m_entry;
-        QHBoxLayout* const m_passwordRow;
-        Badge* m_badge;
-        QLabel* m_icon;
-        QLabel* m_text;
-        QPushButton* m_actionButton;
+        QHBoxLayout* m_strengthSlot = nullptr;
+        QLabel* m_strength;
         Action m_action = Action::None;
         Summary m_summary;
         bool m_available = false;

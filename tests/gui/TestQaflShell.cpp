@@ -61,6 +61,7 @@
 #include "gui/styles/qafl/QaflMark.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflNote.h"
+#include "gui/styles/qafl/QaflFieldRow.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/qafl/shell/QaflShell.h"
@@ -1688,51 +1689,49 @@ private slots:
         QVERIFY(autoTypeAction && editAction && fillButton && editButton && favoriteButton && moreButton && title
                 && newItemButton);
 
-        // The identity row (title, trailing star) sits above the action row: Fill, Open site, Edit, more.
+        // A login with a website: opening it is the filled button, and Fill, Edit, the star and "more" are
+        // quiet squares beside it, in that order.
+        auto* openButton = dbWidget->findChild<QPushButton*>("qaflOpenSiteButton");
+        QVERIFY(openButton && openButton->isVisible());
+        QVERIFY(openButton->property("qaflPrimaryButton").toBool());
+        QCOMPARE(openButton->text(), QStringLiteral("Open site"));
         QVERIFY(autoTypeAction->isEnabled());
         QVERIFY(fillButton->isVisible());
         QVERIFY(fillButton->isEnabled());
-        QCOMPARE(fillButton->height(), 32);
-        QCOMPARE(fillButton->iconSize(), QSize(15, 15));
+        QCOMPARE(fillButton->size(), QSize(36, 36));
         QVERIFY(!fillButton->icon().isNull());
-        QCOMPARE(fillButton->text(), QStringLiteral("Fill"));
+        QVERIFY(fillButton->text().isEmpty());
         QCOMPARE(fillButton->accessibleName(), QStringLiteral("Fill"));
         QCOMPARE(fillButton->toolTip(), QStringLiteral("Fill into the previous window (Ctrl+Shift+V)"));
-        QVERIFY(fillButton->property("qaflPrimaryButton").toBool());
-        QVERIFY(!fillButton->property("qaflSecondaryButton").toBool());
+        QVERIFY(!fillButton->property("qaflPrimaryButton").toBool());
 
         QVERIFY(editAction->isEnabled());
         QVERIFY(editButton->isVisible());
         QVERIFY(editButton->isEnabled());
-        QCOMPARE(editButton->height(), 32);
-        QCOMPARE(editButton->iconSize(), QSize(15, 15));
+        QCOMPARE(editButton->size(), QSize(36, 36));
         QVERIFY(!editButton->icon().isNull());
-        QCOMPARE(editButton->text(), QStringLiteral("Edit"));
+        QVERIFY(editButton->text().isEmpty());
         QCOMPARE(editButton->accessibleName(), QStringLiteral("Edit"));
         QVERIFY(!editButton->property("qaflPrimaryButton").toBool());
-        QVERIFY(editButton->property("qaflSecondaryButton").toBool());
 
         QTRY_VERIFY(title->isVisible() && title->width() > 0);
-        const int titleY = title->mapTo(&window, QPoint(0, 0)).y();
-        const int starY = favoriteButton->mapTo(&window, QPoint(0, 0)).y();
-        const int fillY = fillButton->mapTo(&window, QPoint(0, 0)).y();
-        const int starX = favoriteButton->mapTo(&window, QPoint(0, 0)).x();
-        const int fillX = fillButton->mapTo(&window, QPoint(0, 0)).x();
-        const int editX = editButton->mapTo(&window, QPoint(0, 0)).x();
-        const int moreX = moreButton->mapTo(&window, QPoint(0, 0)).x();
-        QVERIFY(titleY < fillY);
-        QVERIFY(starY < fillY);
-        QVERIFY(fillX < editX);
-        QVERIFY(editX < moreX);
-        QVERIFY(starX > editX);
+        QList<QWidget*> inOrder{openButton, fillButton, editButton, favoriteButton, moreButton};
+        for (int i = 1; i < inOrder.size(); ++i) {
+            const auto before = inOrder[i - 1]->mapTo(&window, QPoint(inOrder[i - 1]->width(), 0));
+            const auto after = inOrder[i]->mapTo(&window, QPoint(0, 0));
+            QVERIFY(before.x() <= after.x());
+            QCOMPARE(before.y(), after.y());
+        }
 
         // One filled button on the screen, and it belongs to the item: New and Edit are quiet.
         QVERIFY(!newItemButton->property("qaflPrimaryButton").toBool());
+        const QImage openImg = openButton->grab().toImage();
         const QImage fillImg = fillButton->grab().toImage();
         const QImage editImg = editButton->grab().toImage();
         const QImage newItemImg = newItemButton->grab().toImage();
         const auto tokens = Qafl::current();
-        QCOMPARE(fillImg.pixelColor(4, fillImg.height() / 2), QColor(tokens.accent));
+        QCOMPARE(openImg.pixelColor(4, openImg.height() / 2), QColor(tokens.accent));
+        QVERIFY(fillImg.pixelColor(4, fillImg.height() / 2) != QColor(tokens.accent));
         QVERIFY(editImg.pixelColor(4, editImg.height() / 2) != QColor(tokens.accent));
         QVERIFY(newItemImg.pixelColor(newItemImg.width() / 2, 4) != QColor(tokens.accent));
 
@@ -1743,17 +1742,16 @@ private slots:
         fillButton->click();
         QCOMPARE(triggered.size(), 1);
 
-        // The existing tab order runs from the item list through Favorite to Fill.
-        auto* favorite = dbWidget->findChild<QToolButton*>("qaflFavoriteButton");
-        QVERIFY(favorite && favorite->isVisible());
+        // Tab goes from the item list through the buttons as they stand.
         dbWidget->entryView()->setFocus();
         QCoreApplication::processEvents();
         QVERIFY(dbWidget->entryView()->hasFocus());
-        QTest::keyClick(dbWidget->entryView(), Qt::Key_Tab);
-        QCoreApplication::processEvents();
-        QCOMPARE(QApplication::focusWidget(), favorite);
-        QTest::keyClick(favorite, Qt::Key_Tab);
-        QCOMPARE(QApplication::focusWidget(), fillButton);
+        for (auto* button : inOrder) {
+            QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+            QCoreApplication::processEvents();
+            QVERIFY2(QApplication::focusWidget() == button, qPrintable(button->objectName()));
+        }
+        fillButton->setFocus(Qt::TabFocusReason);
 
         QTest::keyClick(fillButton, Qt::Key_Return);
         QCOMPARE(triggered.size(), 2);
@@ -1766,15 +1764,25 @@ private slots:
         QVERIFY(!autoTypeAction->isEnabled());
         QVERIFY(!fillButton->isVisible());
         QVERIFY(!editButton->property("qaflPrimaryButton").toBool());
-        QVERIFY(editButton->property("qaflSecondaryButton").toBool());
+
+        // Without a website Fill is the main step and says its name.
+        auto* appLogin = addEntry(db->rootGroup(),
+                                  QStringLiteral("Desktop app"),
+                                  QStringLiteral("app@example.com"),
+                                  QStringLiteral("Manual#Pass78!"));
+        dbWidget->entryView()->setCurrentEntry(appLogin);
+        QCoreApplication::processEvents();
+        QVERIFY(!openButton->isVisible());
+        QVERIFY(fillButton->isVisible());
+        QCOMPARE(fillButton->text(), QStringLiteral("Fill"));
+        QVERIFY(fillButton->property("qaflPrimaryButton").toBool());
 
         dbWidget->entryView()->clearSelection();
         dbWidget->entryView()->setCurrentEntry(selected);
         QCoreApplication::processEvents();
         QVERIFY(autoTypeAction->isEnabled());
         QVERIFY(fillButton->isVisible());
-        QVERIFY(!editButton->property("qaflPrimaryButton").toBool());
-        QVERIFY(editButton->property("qaflSecondaryButton").toBool());
+        QVERIFY(fillButton->text().isEmpty());
 
         autoTypeAction->setEnabled(false);
         QVERIFY(!fillButton->isVisible());
@@ -1785,10 +1793,8 @@ private slots:
         {
             const auto translators = installTestLanguage("ar");
             QCoreApplication::processEvents();
-            QCOMPARE(fillButton->text(), QStringLiteral("املأ"));
             QCOMPARE(fillButton->accessibleName(), QStringLiteral("املأ"));
             QCOMPARE(fillButton->toolTip(), QStringLiteral("املأ في النافذة السابقة (Ctrl+Shift+V)"));
-            QCOMPARE(editButton->text(), QStringLiteral("تعديل"));
             QCOMPARE(editButton->accessibleName(), QStringLiteral("تعديل"));
         }
 
@@ -4155,11 +4161,10 @@ private slots:
         const auto key = QStringLiteral("Qafl type");
         const auto value = entry->attributes()->value(key);
         QVERIFY(value == QStringLiteral("login"));
-        auto* attributes = database->findChild<QWidget*>("qaflAttributesBlock");
         auto* table = database->findChild<QTableWidget*>("entryAttributesTable");
         auto* copy = window.findChild<QMenu*>("menuEntryCopyAttribute");
-        QVERIFY(attributes && table && copy);
-        QVERIFY(attributes->isHidden());
+        QVERIFY(table && copy);
+        QVERIFY(database->findChildren<Qafl::ValueRow*>().isEmpty());
         QCOMPARE(table->rowCount(), 0);
         QVERIFY(QMetaObject::invokeMethod(copy, "aboutToShow"));
         for (auto* action : copy->actions()) {

@@ -4780,10 +4780,6 @@ Would you like to overwrite the existing attachment?</source>
         <translation>الموقع</translation>
     </message>
     <message>
-        <source>Last edited %1</source>
-        <translation>آخر تعديل: %1</translation>
-    </message>
-    <message>
         <source>Created</source>
         <translation>تاريخ الإنشاء</translation>
     </message>
@@ -4928,20 +4924,12 @@ Would you like to overwrite the existing attachment?</source>
         <translation>عرض بخط كبير</translation>
     </message>
     <message>
-        <source>Saved on this device</source>
-        <translation>محفوظ على هذا الجهاز</translation>
-    </message>
-    <message>
         <source>Reveal</source>
         <translation>إظهار</translation>
     </message>
     <message>
         <source>Hide</source>
         <translation>إخفاء</translation>
-    </message>
-    <message>
-        <source>Large type</source>
-        <translation>خط كبير</translation>
     </message>
     <message>
         <source>Copy</source>
@@ -4992,10 +4980,6 @@ Would you like to overwrite the existing attachment?</source>
         <translation>لا يوجد رمز تحقق محفوظ</translation>
     </message>
     <message>
-        <source>Add a one-time code to sign in faster and protect this account.</source>
-        <translation>أضف رمزًا مؤقتًا لتسجيل الدخول بشكل أسرع وحماية هذا الحساب.</translation>
-    </message>
-    <message>
         <source>Set up code</source>
         <translation>إعداد الرمز</translation>
     </message>
@@ -5020,36 +5004,12 @@ Would you like to overwrite the existing attachment?</source>
         <translation>إدخال مفتاح الإعداد يدويًا</translation>
     </message>
     <message>
-        <source>+ Add file</source>
-        <translation>+ إضافة ملف</translation>
-    </message>
-    <message>
-        <source>Item history</source>
-        <translation>سجل العنصر</translation>
-    </message>
-    <message>
         <source>Advanced item properties</source>
         <translation>خصائص العنصر المتقدمة</translation>
     </message>
     <message>
-        <source>Change logo…</source>
-        <translation>تغيير الشعار…</translation>
-    </message>
-    <message>
-        <source>Open in classic editor</source>
-        <translation>فتح في المحرر الكلاسيكي</translation>
-    </message>
-    <message>
-        <source>Site-bound</source>
-        <translation>مرتبط بالموقع</translation>
-    </message>
-    <message>
         <source>Signs you in to %1 without a password. Stays in this vault.</source>
         <translation>يسجّل دخولك إلى %1 دون كلمة مرور، ويبقى محفوظًا في هذه الخزنة.</translation>
-    </message>
-    <message>
-        <source>Save as…</source>
-        <translation>حفظ باسم…</translation>
     </message>
     <message>
         <source>Save attachment</source>
@@ -5060,43 +5020,8 @@ Would you like to overwrite the existing attachment?</source>
         <translation>تم تغيير كلمة المرور</translation>
     </message>
     <message>
-        <source>Username changed</source>
-        <translation>تم تغيير اسم المستخدم</translation>
-    </message>
-    <message>
-        <source>Website changed</source>
-        <translation>تم تغيير الموقع</translation>
-    </message>
-    <message>
-        <source>Notes updated</source>
-        <translation>تم تحديث الملاحظات</translation>
-    </message>
-    <message>
-        <source>Item updated</source>
-        <translation>تم تحديث العنصر</translation>
-    </message>
-    <message>
-        <source>Restore this version</source>
-        <translation>استعادة هذا الإصدار</translation>
-    </message>
-    <message>
-        <source>Custom logo</source>
-        <translation>شعار مخصص</translation>
-    </message>
-    <message>
-        <source>Built-in catalog</source>
-        <translation>الشعارات المدمجة</translation>
-    </message>
-    <message>
         <source>Letter tile</source>
         <translation>أيقونة حرفية</translation>
-    </message>
-    <message>
-        <source>Edited %1 · Logo: %2</source>
-        <translation>آخر تعديل %1 · الشعار: %2</translation>
-    </message>    <message>
-        <source>Add one-time code</source>
-        <translation>أضف رمزًا لمرة واحدة</translation>
     </message>
     <message>
         <source>Add password</source>
@@ -5140,10 +5065,6 @@ Would you like to overwrite the existing attachment?</source>
         <translation>استخدم https</translation>
     </message>
     <message>
-        <source>This website is saved with http://. Switch it to https://.</source>
-        <translation>هذا الموقع محفوظ بعنوان http://‏. بدّله إلى https://‏.</translation>
-    </message>
-    <message>
         <source>Website now uses https</source>
         <translation>الموقع يستخدم https الآن</translation>
     </message>
@@ -5154,6 +5075,104 @@ Would you like to overwrite the existing attachment?</source>
     <message>
         <source>Cancel</source>
         <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Copy notes</source>
+        <translation>نسخ الملاحظات</translation>
+    </message>
+    <message>
+        <source>Copy the next unused code</source>
+        <translation>انسخ الرمز التالي غير المستخدم</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n bytes</source>
+        <translation>
+            <numerusform>0 بايت</numerusform>
+            <numerusform>بايت واحد</numerusform>
+            <numerusform>2 بايت</numerusform>
+            <numerusform>%n بايت</numerusform>
+            <numerusform>%n بايت</numerusform>
+            <numerusform>%n بايت</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 KB</source>
+        <translation>%1 كيلوبايت</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 ميجابايت</translation>
+    </message>
+    <message>
+        <source>Let a guest join</source>
+        <translation>دع ضيفًا يتصل</translation>
+    </message>
+    <message>
+        <source>Shows a code for a phone camera.</source>
+        <translation>يعرض رمزًا لكاميرا الهاتف.</translation>
+    </message>
+    <message>
+        <source>This website is saved with http, which others on the network can read.</source>
+        <translation>هذا الموقع محفوظ بعنوان http، ويمكن لغيرك على الشبكة قراءته.</translation>
+    </message>
+    <message>
+        <source>Another website</source>
+        <translation>موقع آخر</translation>
+    </message>
+    <message>
+        <source>Tags: %1</source>
+        <translation>الوسوم: %1</translation>
+    </message>
+    <message>
+        <source>In %1</source>
+        <translation>في %1</translation>
+    </message>
+    <message>
+        <source>The six digits a site asks for after the password.</source>
+        <translation>الأرقام الستة التي يطلبها الموقع بعد كلمة المرور.</translation>
+    </message>
+    <message>
+        <source>Expired on %1</source>
+        <translation>انتهى في %1</translation>
+    </message>
+    <message>
+        <source>Expires on %1</source>
+        <translation>ينتهي في %1</translation>
+    </message>
+    <message>
+        <source>Added on %1.</source>
+        <translation>أُضيف في %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n earlier version(s) kept.</source>
+        <translation>
+            <numerusform>لا توجد نسخ سابقة.</numerusform>
+            <numerusform>نسخة سابقة واحدة محفوظة.</numerusform>
+            <numerusform>نسختان سابقتان محفوظتان.</numerusform>
+            <numerusform>%n نسخ سابقة محفوظة.</numerusform>
+            <numerusform>%n نسخة سابقة محفوظة.</numerusform>
+            <numerusform>%n نسخة سابقة محفوظة.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>This item uses that login.</source>
+        <translation>هذا العنصر يستخدم بيانات الدخول تلك.</translation>
+    </message>
+    <message>
+        <source>Save a copy of %1</source>
+        <translation>احفظ نسخة من %1</translation>
+    </message>
+    <message>
+        <source>A copy was saved</source>
+        <translation>حُفظت نسخة</translation>
+    </message>
+    <message>
+        <source>The copy could not be saved. %1</source>
+        <translation>تعذّر حفظ النسخة. %1</translation>
+    </message>
+    <message>
+        <source>Add one-time code</source>
+        <translation>أضف رمزًا لمرة واحدة</translation>
     </message>
 </context>
 <context>
@@ -13757,10 +13776,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::SafetySummary</name>
     <message>
-        <source>Account safety</source>
-        <translation>أمان الحساب</translation>
-    </message>
-    <message>
         <source>Excellent</source>
         <translation>ممتازة</translation>
     </message>
@@ -13793,80 +13808,16 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>منتهي الصلاحية</translation>
     </message>
     <message>
-        <source>This item expired on %1.</source>
-        <translation>انتهت صلاحية هذا العنصر في %1.</translation>
-    </message>
-    <message>
-        <source>Use a different password for each item.</source>
-        <translation>استخدم كلمة مرور مختلفة لكل عنصر.</translation>
-    </message>
-    <message>
-        <source>Replace this password with a stronger one.</source>
-        <translation>استبدل كلمة المرور هذه بأخرى أقوى.</translation>
-    </message>
-    <message>
-        <source>Last changed on %1.</source>
-        <translation>آخر تغيير في %1.</translation>
-    </message>
-    <message>
-        <source>Expires soon</source>
-        <translation>ينتهي قريبًا</translation>
-    </message>
-    <message>
-        <source>This item expires on %1.</source>
-        <translation>تنتهي صلاحية هذا العنصر في %1.</translation>
-    </message>
-    <message>
-        <source>2FA code saved</source>
-        <translation>رمز المصادقة الثنائية محفوظ</translation>
-    </message>
-    <message>
         <source>No verification code saved in Qafl</source>
         <translation>لا يوجد رمز تحقق محفوظ في قفل</translation>
-    </message>
-    <message>
-        <source>You may already use another authenticator app.</source>
-        <translation>قد تستخدم بالفعل تطبيق مصادقة آخر.</translation>
-    </message>
-    <message>
-        <source>Changed %1</source>
-        <translation>تم التغيير في %1</translation>
-    </message>
-    <message>
-        <source>Not changed for over a year</source>
-        <translation>لم تتغير منذ أكثر من سنة</translation>
-    </message>
-    <message>
-        <source>Excluded from password reports</source>
-        <translation>مستبعد من تقارير كلمات المرور</translation>
     </message>
     <message>
         <source>Password changed %1</source>
         <translation>تغيّرت كلمة المرور في %1</translation>
     </message>
     <message>
-        <source>Guided Rotate</source>
-        <translation>تغيير إرشادي</translation>
-    </message>
-    <message>
         <source>Add one-time code</source>
         <translation>أضف رمزًا لمرة واحدة</translation>
-    </message>
-    <message>
-        <source>History (%1)</source>
-        <translation>السجل (%1)</translation>
-    </message>
-    <message>
-        <source>Secret found in plaintext notes</source>
-        <translation>تم العثور على سر في الملاحظات النصية</translation>
-    </message>
-    <message>
-        <source>Move this secret into a protected custom field.</source>
-        <translation>انقل هذا السر إلى حقل مخصص محمي.</translation>
-    </message>
-    <message>
-        <source>Move to protected field</source>
-        <translation>نقل إلى حقل محمي</translation>
     </message>
     <message>
         <source>No recovery codes left</source>
@@ -13884,10 +13835,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         </translation>
     </message>
     <message>
-        <source>%1 of %2 recovery codes left</source>
-        <translation>متبقي %1 من %2 رمز استرداد</translation>
-    </message>
-    <message>
         <source>Private key</source>
         <translation>مفتاح خاص</translation>
     </message>
@@ -13900,25 +13847,73 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>سر منقول</translation>
     </message>
     <message>
-        <source>Generate fresh recovery codes in your account security settings.</source>
-        <translation>أنشئ رموز استرداد جديدة من إعدادات الأمان في حسابك.</translation>
-    </message>
-    <message>
         <source>Fair</source>
         <translation>متوسطة</translation>
     </message>
-    <message>
-        <source>Fair password</source>
-        <translation>كلمة مرور متوسطة</translation>
-    </message>
-    <message>
-        <source>Reused (%1)</source>
-        <translation>مكررة (%1)</translation>
-    </message>    <message>
-        <source>Change password</source>
-        <translation>تغيير كلمة المرور</translation>
-    </message>
 
+    <message>
+        <source>This item has expired</source>
+        <translation>انتهت صلاحية هذا العنصر</translation>
+    </message>
+    <message>
+        <source>It expired on %1. Change the password, or move the date.</source>
+        <translation>انتهت في %1. غيّر كلمة المرور، أو أجّل الموعد.</translation>
+    </message>
+    <message numerus="yes">
+        <source>This password is used in %n items</source>
+        <translation>
+            <numerusform>كلمة المرور هذه غير مستخدمة في أي عنصر</numerusform>
+            <numerusform>كلمة المرور هذه مستخدمة في عنصر واحد</numerusform>
+            <numerusform>كلمة المرور هذه مستخدمة في عنصرين</numerusform>
+            <numerusform>كلمة المرور هذه مستخدمة في %n عناصر</numerusform>
+            <numerusform>كلمة المرور هذه مستخدمة في %n عنصرًا</numerusform>
+            <numerusform>كلمة المرور هذه مستخدمة في %n عنصر</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>If one of them leaks, the others are open too.</source>
+        <translation>لو تسرّبت من واحد منها، تصبح البقية مكشوفة أيضًا.</translation>
+    </message>
+    <message>
+        <source>This password is very easy to guess</source>
+        <translation>كلمة المرور هذه سهلة التخمين جدًا</translation>
+    </message>
+    <message>
+        <source>This password could be stronger</source>
+        <translation>يمكن أن تكون كلمة المرور هذه أقوى</translation>
+    </message>
+    <message>
+        <source>This password is easy to guess</source>
+        <translation>كلمة المرور هذه سهلة التخمين</translation>
+    </message>
+    <message>
+        <source>A longer one is safer.</source>
+        <translation>كلمة أطول تكون أكثر أمانًا.</translation>
+    </message>
+    <message>
+        <source>This item expires soon</source>
+        <translation>تنتهي صلاحية هذا العنصر قريبًا</translation>
+    </message>
+    <message>
+        <source>It expires on %1.</source>
+        <translation>تنتهي في %1.</translation>
+    </message>
+    <message>
+        <source>There is a secret in the notes</source>
+        <translation>توجد معلومة سرية في الملاحظات</translation>
+    </message>
+    <message>
+        <source>In a field of its own it stays hidden until you ask for it.</source>
+        <translation>في حقل خاص بها تبقى مخفية حتى تطلبها.</translation>
+    </message>
+    <message>
+        <source>Change it</source>
+        <translation>غيّرها</translation>
+    </message>
+    <message>
+        <source>Move it</source>
+        <translation>انقلها</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::Shell</name>
@@ -14357,6 +14352,10 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Deleted</source>
         <translation>المحذوفات</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>مسح</translation>
     </message>
 </context>
 <context>
@@ -18599,10 +18598,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>مسافة</translation>
     </message>
     <message>
-        <source>Large Type</source>
-        <translation>عرض بخط كبير</translation>
-    </message>
-    <message>
         <source>1 character</source>
         <translation>حرف واحد</translation>
     </message>
@@ -18625,18 +18620,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
     <message>
         <source>Symbols</source>
         <translation>رموز</translation>
-    </message>
-    <message>
-        <source>Press Esc to close</source>
-        <translation>اضغط Esc للإغلاق</translation>
-    </message>
-    <message>
-        <source>Copied · %1s · Clear</source>
-        <translation>تم النسخ · %1 ث · مسح</translation>
-    </message>
-    <message>
-        <source>Click to clear the clipboard now</source>
-        <translation>انقر لمسح الحافظة الآن</translation>
     </message>
     <message>
         <source>Guided Password Rotation</source>
@@ -18686,25 +18669,28 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <source>Open security settings</source>
         <translation>فتح إعدادات الأمان</translation>
     </message>
+    <message>
+        <source>Password, one character at a time</source>
+        <translation>كلمة المرور حرفًا حرفًا</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n characters</source>
+        <translation>
+            <numerusform>بلا أحرف</numerusform>
+            <numerusform>حرف واحد</numerusform>
+            <numerusform>حرفان</numerusform>
+            <numerusform>%n أحرف</numerusform>
+            <numerusform>%n حرفًا</numerusform>
+            <numerusform>%n حرف</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1, %2</source>
+        <translation>%1، %2</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::TypeCards</name>
-    <message>
-        <source>Payment card preview</source>
-        <translation>معاينة بطاقة الدفع</translation>
-    </message>
-    <message>
-        <source>CARDHOLDER</source>
-        <translation>حامل البطاقة</translation>
-    </message>
-    <message>
-        <source>EXPIRES</source>
-        <translation>تاريخ الانتهاء</translation>
-    </message>
-    <message>
-        <source>CVV</source>
-        <translation>CVV</translation>
-    </message>
     <message>
         <source>Show %1</source>
         <translation>إظهار %1</translation>
@@ -18726,10 +18712,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>تاريخ الانتهاء</translation>
     </message>
     <message>
-        <source>Security code (CVV)</source>
-        <translation>رمز الأمان (CVV)</translation>
-    </message>
-    <message>
         <source>PIN</source>
         <translation>الرمز السري (PIN)</translation>
     </message>
@@ -18738,88 +18720,40 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>اسم حامل البطاقة</translation>
     </message>
     <message>
-        <source>Network name (SSID)</source>
-        <translation>اسم الشبكة (SSID)</translation>
-    </message>
-    <message>
-        <source>Copy network name</source>
-        <translation>نسخ اسم الشبكة</translation>
-    </message>
-    <message>
         <source>Passphrase</source>
         <translation>كلمة مرور الشبكة</translation>
-    </message>
-    <message>
-        <source>Show passphrase</source>
-        <translation>إظهار كلمة المرور</translation>
-    </message>
-    <message>
-        <source>Hide passphrase</source>
-        <translation>إخفاء كلمة المرور</translation>
-    </message>
-    <message>
-        <source>Copy passphrase</source>
-        <translation>نسخ كلمة مرور الشبكة</translation>
-    </message>
-    <message>
-        <source>Show QR code</source>
-        <translation>إظهار رمز QR</translation>
-    </message>
-    <message>
-        <source>Hide QR code</source>
-        <translation>إخفاء رمز QR</translation>
-    </message>
-    <message>
-        <source>Large type</source>
-        <translation>عرض بخط كبير</translation>
-    </message>
-    <message>
-        <source>Scan to join · offline</source>
-        <translation>امسح للاتصال · بدون إنترنت</translation>
     </message>
     <message>
         <source>Key ID</source>
         <translation>معرّف المفتاح</translation>
     </message>
     <message>
-        <source>Copy Key ID</source>
-        <translation>نسخ معرّف المفتاح</translation>
-    </message>
-    <message>
-        <source>API secret</source>
-        <translation>سر واجهة API</translation>
-    </message>
-    <message>
-        <source>.env snippet</source>
-        <translation>مقتطف .env</translation>
-    </message>
-    <message>
-        <source>Copy .env</source>
-        <translation>نسخ .env</translation>
-    </message>
-    <message>
-        <source>Copy .env snippet</source>
-        <translation>نسخ مقتطف .env</translation>
-    </message>
-    <message>
         <source>Open</source>
         <translation>فتح</translation>
-    </message>
-    <message>
-        <source>Wi-Fi passphrase</source>
-        <translation>كلمة مرور Wi-Fi</translation>
     </message>
     <message>
         <source>Expired %1</source>
         <translation>منتهية منذ %1</translation>
     </message>
     <message>
-        <source>Expires %1</source>
-        <translation>تنتهي في %1</translation>
-    </message>
-    <message>
         <source>Show in large type</source>
         <translation>عرض بخط كبير</translation>
+    </message>
+    <message>
+        <source>Line for an .env file</source>
+        <translation>سطر لملف ‎.env</translation>
+    </message>
+    <message>
+        <source>Point a phone camera here</source>
+        <translation>وجّه كاميرا الهاتف إلى هنا</translation>
+    </message>
+    <message>
+        <source>Joins %1. The code holds the network password.</source>
+        <translation>يتصل بشبكة %1. كلمة مرور الشبكة داخل هذا الرمز.</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>إغلاق</translation>
     </message>
 </context>
 <context>

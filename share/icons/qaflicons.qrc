@@ -54,6 +54,7 @@
         <file>qafl/16x16/actions/favicon-download.svg</file>
         <file>qafl/16x16/actions/filter.svg</file>
         <file>qafl/16x16/actions/fingerprint.svg</file>
+        <file>qafl/16x16/actions/folder.svg</file>
         <file>qafl/16x16/actions/getting-started.svg</file>
         <file>qafl/16x16/actions/group-clone.svg</file>
         <file>qafl/16x16/actions/group-delete.svg</file>
@@ -250,6 +251,7 @@
         <file>qafl/scalable/actions/favicon-download.svg</file>
         <file>qafl/scalable/actions/filter.svg</file>
         <file>qafl/scalable/actions/fingerprint.svg</file>
+        <file>qafl/scalable/actions/folder.svg</file>
         <file>qafl/scalable/actions/getting-started.svg</file>
         <file>qafl/scalable/actions/group-clone.svg</file>
         <file>qafl/scalable/actions/group-delete.svg</file>

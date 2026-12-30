@@ -624,18 +624,19 @@ private slots:
         const auto addForms = [](const char* source, const QStringList& forms) {
             QTest::newRow(source) << forms;
         };
-        addForms("%n day(s) ago", {"الآن", "قبل يوم واحد", "قبل يومين", "قبل ٣ أيام", "قبل ١١ يومًا", "قبل ١٠٠ يوم"});
-        addForms("%n month(s) ago", {"الآن", "قبل شهر واحد", "قبل شهرين", "قبل ٣ أشهر", "قبل ١١ شهرًا", "قبل ١٠٠ شهر"});
-        addForms("%n year(s) ago", {"الآن", "قبل سنة واحدة", "قبل سنتين", "قبل ٣ سنوات", "قبل ١١ سنة", "قبل ١٠٠ سنة"});
-        addForms("%n hour(s) ago", {"الآن", "قبل ساعة واحدة", "قبل ساعتين", "قبل ٣ ساعات", "قبل ١١ ساعةً", "قبل ١٠٠ ساعة"});
+        addForms("%n day(s) ago", {"الآن", "قبل يوم واحد", "قبل يومين", "قبل 3 أيام", "قبل 11 يومًا", "قبل 100 يوم"});
+        addForms("%n month(s) ago", {"الآن", "قبل شهر واحد", "قبل شهرين", "قبل 3 أشهر", "قبل 11 شهرًا", "قبل 100 شهر"});
+        addForms("%n year(s) ago", {"الآن", "قبل سنة واحدة", "قبل سنتين", "قبل 3 سنوات", "قبل 11 سنة", "قبل 100 سنة"});
+        addForms("%n hour(s) ago", {"الآن", "قبل ساعة واحدة", "قبل ساعتين", "قبل 3 ساعات", "قبل 11 ساعةً", "قبل 100 ساعة"});
         addForms("%n minute(s) ago",
-                 {"الآن", "قبل دقيقة واحدة", "قبل دقيقتين", "قبل ٣ دقائق", "قبل ١١ دقيقةً", "قبل ١٠٠ دقيقة"});
+                 {"الآن", "قبل دقيقة واحدة", "قبل دقيقتين", "قبل 3 دقائق", "قبل 11 دقيقةً", "قبل 100 دقيقة"});
         addForms("Code renews in %n s",
                  {"يتجدد الرمز الآن", "يتجدد الرمز خلال ثانية واحدة", "يتجدد الرمز خلال ثانيتين",
-                  "يتجدد الرمز خلال ٣ ثوانٍ", "يتجدد الرمز خلال ١١ ثانية", "يتجدد الرمز خلال ١٠٠ ثانية"});
-        addForms("%n of %1", {"٠ من ١٠٠", "١ من ١٠٠", "٢ من ١٠٠", "٣ من ١٠٠", "١١ من ١٠٠", "١٠٠ من ١٠٠"});
+                  "يتجدد الرمز خلال 3 ثوانٍ", "يتجدد الرمز خلال 11 ثانية", "يتجدد الرمز خلال 100 ثانية"});
+        addForms("%n of %1", {"0 من 100", "1 من 100", "2 من 100", "3 من 100", "11 من 100", "100 من 100"});
     }
 
+    // On a computer set to Arabic too, a sentence uses the 0-9 of every other number in the app.
     void arabicPlurals()
     {
         QFETCH(QStringList, forms);
@@ -661,7 +662,7 @@ private slots:
         for (qsizetype i = 0; i < counts.size(); ++i) {
             auto text = QCoreApplication::translate("QaflMenus", source, nullptr, counts[i]);
             if (qstrcmp(source, "%n of %1") == 0) {
-                text = text.arg(QLocale().toString(100));
+                text = text.arg(Qafl::formatNumber(100));
             }
             QCOMPARE(text, forms[i]);
         }

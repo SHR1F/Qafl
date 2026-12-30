@@ -4590,6 +4590,20 @@ Would you like to overwrite the existing attachment?</source>
         <translation type="unfinished"></translation>
     </message>
 
+    <message numerus="yes">
+        <source>%n bytes</source>
+        <translation>
+            <numerusform>%n byte</numerusform>
+            <numerusform>%n bytes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n earlier version(s) kept.</source>
+        <translation>
+            <numerusform>%n earlier version kept.</numerusform>
+            <numerusform>%n earlier versions kept.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>EntryURLModel</name>
@@ -11066,13 +11080,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::SafetySummary</name>
     <message numerus="yes">
-        <source>Reused in %n other item(s)</source>
-        <translation>
-            <numerusform>Reused in %n other item</numerusform>
-            <numerusform>Reused in %n other items</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Only %n recovery code(s) left</source>
         <translation>
             <numerusform>Only %n recovery code left</numerusform>
@@ -11083,6 +11090,13 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation type="unfinished"></translation>
     </message>
 
+    <message numerus="yes">
+        <source>This password is used in %n items</source>
+        <translation>
+            <numerusform>This password is used in %n item</numerusform>
+            <numerusform>This password is used in %n items</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>QaflMenus</name>
@@ -11589,6 +11603,16 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Wrong password. Check Caps Lock and try again.</source>
         <translation>Wrong password. Check Caps Lock and try again.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Cockpit</name>
+    <message numerus="yes">
+        <source>%n characters</source>
+        <translation>
+            <numerusform>%n character</numerusform>
+            <numerusform>%n characters</numerusform>
+        </translation>
     </message>
 </context>
 </TS>

@@ -22,6 +22,7 @@ add_unit_test(NAME testqaflnewvaultdefaults SOURCES TestQaflNewVaultDefaults.cpp
 add_unit_test(NAME testqafldefaults SOURCES TestQaflDefaults.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: new-install defaults (Balanced density) keep existing users' settings
 # Qafl: motion engine (DESIGN.md section 14).
 add_unit_test(NAME testqaflmotion SOURCES TestQaflMotion.cpp LIBS ${TEST_LIBRARIES})
+add_unit_test(NAME testqaflrows SOURCES TestQaflRows.cpp LIBS ${TEST_LIBRARIES})
 # Qafl: the door, how it opens and what must not move (DESIGN.md section 14).
 add_unit_test(NAME testqafldoor SOURCES TestQaflDoor.cpp LIBS ${TEST_LIBRARIES})
 add_unit_test(NAME testqaflperf SOURCES TestQaflPerf.cpp ../util/QaflBenchVault.cpp LIBS ${TEST_LIBRARIES}) # QAFL-HOOK: measure Qafl interaction latency
