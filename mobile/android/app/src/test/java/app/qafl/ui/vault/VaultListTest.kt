@@ -50,31 +50,12 @@ class VaultListTest {
     private val utc = TimeZone.getTimeZone("UTC")
 
     @Test
-    fun nameSortGroupsByFirstLetterWithAccentsFolded() {
+    fun nameSortIsOneBlockInTheOrderItWasGiven() {
         val items = sortItemsByTitle(listOf(item("Éclair"), item("apple"), item("Amazon"), item("bank"), item("42 club")), Locale.ENGLISH)
-        val sections = sectionedList(items, VaultSort.Name, Locale.ENGLISH, utc, neverUsedLabel = "Not used yet")
-        assertEquals(listOf("#", "A", "B", "E"), sections.map { it.label })
-        assertEquals(listOf("Amazon", "apple"), sections[1].items.map { it.title })
-    }
-
-    @Test
-    fun aLetterNeverGetsTwoSectionsEvenWhenItsTitlesAreApart() {
-        val sections = sectionedList(
-            listOf(item("1Password export"), item("Apple"), item("2FA backup"), item("apricot")),
-            VaultSort.Name, Locale.ENGLISH, neverUsedLabel = "Never",
-        )
-        assertEquals(listOf("#", "A"), sections.map { it.label })
-        assertEquals(sections.size, sections.map { it.key }.toSet().size)
-        assertEquals(listOf("1Password export", "2FA backup"), sections[0].items.map { it.title })
-    }
-
-    @Test
-    fun arabicTitlesFileHamzaFormsUnderAlif() {
-        val items = sortItemsByTitle(listOf(item("أمازون"), item("البنك"), item("إيميل"), item("بريد")), Locale.forLanguageTag("ar"))
-        val sections = sectionedList(items, VaultSort.Name, Locale.forLanguageTag("ar"), utc, neverUsedLabel = "لم يُستخدم بعد")
-        assertEquals("ا", sections.first().label)
-        assertEquals(3, sections.first().items.size)
-        assertEquals("ب", sections.last().label)
+        val section = sectionedList(items, VaultSort.Name, Locale.ENGLISH, utc, neverUsedLabel = "Not used yet").single()
+        assertEquals(null, section.label)
+        assertEquals(listOf("42 club", "Amazon", "apple", "bank", "Éclair"), section.items.map { it.title })
+        assertTrue(sectionedList(emptyList(), VaultSort.Name, Locale.ENGLISH, utc, neverUsedLabel = "").isEmpty())
     }
 
     @Test
@@ -85,7 +66,7 @@ class VaultListTest {
         assertEquals(listOf("D", "A"), sections.first().items.map { it.title })
         assertEquals("Not used yet", sections.last().label)
         assertEquals(listOf("B"), sections.last().items.map { it.title })
-        assertTrue(sections.first().label.endsWith("2026"))
+        assertTrue(sections.first().label!!.endsWith("2026"))
     }
 
     @Test
@@ -97,7 +78,7 @@ class VaultListTest {
             utc,
             neverUsedLabel = "",
         )
-        assertTrue(sections.single().label, sections.single().label.contains("2026"))
+        assertTrue(sections.single().label, sections.single().label!!.contains("2026"))
     }
 
     @Test
@@ -115,11 +96,13 @@ class VaultListTest {
     }
 
     @Test
-    fun letterKeyHandlesBlankAndSymbols() {
-        assertEquals("#", letterKey(""))
-        assertEquals("#", letterKey("   "))
-        assertEquals("#", letterKey("(work)"[0].toString()))
-        assertEquals("W", letterKey("(work)"))
-        assertEquals("ه", letterKey("ةabc"))
+    fun aSearchTypedWithTheOtherKeyboardIsTheSameKeys() {
+        assertEquals("lum", otherLayout("معة"))
+        assertEquals("معة", otherLayout("LUM"))
+        assertEquals("github", otherLayout("لهفاعلا"))
+        assertEquals("لهفاعلا", otherLayout("github"))
+        assertEquals("لومن", otherLayout("g,lk"))
+        assertEquals("bank 2", otherLayout("لاشىن 2"))
+        assertEquals(null, otherLayout("2026"))
     }
 }

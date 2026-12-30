@@ -69,6 +69,9 @@ data class QaflColors(
     /** "Needs attention" card, a code about to change. */
     val attention: Color,
     val attentionText: Color,
+    /** The small amber lamp on a tab: a count of things to look at. */
+    val lamp: Color,
+    val onLamp: Color,
     val danger: Color,
     /** Text and icons on [danger]. */
     val onDanger: Color,
@@ -198,6 +201,8 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             tintText = a.tintText,
             attention = Color(0xFFFBEFD3),
             attentionText = Color(0xFF7A4B00),
+            lamp = Color(0xFFFFC94D),
+            onLamp = Color(0xFF3A2800),
             danger = Color(0xFFA6261C),
             onDanger = Color.White,
             disabledContainer = Color(0xFFEFE9DF),
@@ -235,6 +240,8 @@ fun qaflColors(dark: Boolean, accent: QaflAccent = QaflAccent.Teal): QaflColors 
             tintText = a.tintText,
             attention = Color(0xFF33290F),
             attentionText = Color(0xFFF2C14E),
+            lamp = Color(0xFFFFC94D),
+            onLamp = Color(0xFF3A2800),
             danger = Color(0xFFF6A29A),
             onDanger = Color(0xFF0D1919),
             disabledContainer = Color(0xFF1E3333),

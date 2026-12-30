@@ -134,7 +134,7 @@ export const ar: Record<keyof typeof en, string> = {
   noLoginFor: 'لا توجد كلمة مرور محفوظة لـ {account}',
   signingInAs: 'تسجيل الدخول باسم {account}',
   lastUsedHere: 'آخر ما استُخدم هنا',
-  fill: 'ملء',
+  fill: 'املأ',
 };
 
 export type MenuLanguage = 'en' | 'ar';

@@ -61,7 +61,6 @@ describe('English and Arabic translations', () => {
   }
 
   it('interpolates dynamic values', () => {
-    expect(popupStrings.translate('en', 'genStrength', { bits: 112 })).toBe('112 bits');
     expect(optionsStrings.translate('ar', 'removeSite', { site: 'https://example.test' }))
       .toContain('https://example.test');
     expect(inlineStrings.t('en', 'signingInAs', { account: 'sara@example.com' }))

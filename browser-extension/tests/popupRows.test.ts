@@ -34,7 +34,6 @@ const env = {
   openAndFill: async () => {},
   forThisSite: () => true,
   fillGenerated: async () => {},
-  openInQafl: async () => {},
   openOptions: () => {},
   openSaveForm: () => {},
   closeRightPane: () => {},

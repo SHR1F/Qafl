@@ -21,12 +21,14 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
 import android.util.Log
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,8 +37,8 @@ import app.qafl.data.VaultRef
 import app.qafl.ui.Route
 import app.qafl.ui.components.Tab
 import app.qafl.ui.safetyGroups
-import app.qafl.ui.screens.SafetyCheck
 import app.qafl.ui.screens.SAFETY_LIST_TAG
+import app.qafl.ui.screens.SafetyCheck
 import app.qafl.ui.screens.safetyCheckTag
 import app.qafl.ui.screens.safetyRowKey
 import app.qafl.ui.screens.safetyRowTag
@@ -91,10 +93,10 @@ class SafetyLargeVaultInstrumentedTest {
             compose.runOnUiThread { app.controller.tab = Tab.Safety }
             compose.waitForIdle()
             val start = System.nanoTime()
-            // In landscape the lower checks sit below the fold: scroll to the row first.
-            compose.onNodeWithTag(safetyCheckTag(check)).performScrollTo().performClick()
+            compose.onNodeWithTag(safetyCheckTag(check)).performClick()
             compose.waitForIdle()
-            assertEquals("$round: tapping ${checkTitle(check)} opens its list", Route.SafetyList(check), app.controller.routes.lastOrNull())
+            assertEquals("$round: a tap on a pin opens its items", check, app.controller.safetyCheck)
+            compose.onNodeWithTag(SAFETY_LIST_TAG).performScrollToNode(hasText(checkTitle(check)))
             val openMs = (System.nanoTime() - start) / 1_000_000
             Log.i("QaflSafety", "$round $check: ${groups.sumOf { it.size }} rows in ${groups.size} groups, opened in $openMs ms")
             val lastTag = safetyRowTag(groups.lastIndex, groups.last().lastIndex)
@@ -104,9 +106,8 @@ class SafetyLargeVaultInstrumentedTest {
             assertTrue("$round $check: the last row opens its item", app.controller.routes.lastOrNull() is Route.Item)
             compose.runOnUiThread { app.controller.back() }
             compose.waitForIdle()
-            assertTrue(app.controller.routes.lastOrNull() is Route.SafetyList)
-            compose.runOnUiThread { app.controller.back() }
-            compose.waitForIdle()
+            assertTrue(app.controller.routes.isEmpty())
+            compose.onNodeWithTag(SAFETY_LIST_TAG).performScrollToIndex(0)
         }
     }
 

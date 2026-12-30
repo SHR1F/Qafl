@@ -644,7 +644,7 @@ export const defaultGeneratorOptions: GeneratorOptions = {
   digits: true,
   symbols: true,
   avoidLookAlikes: true,
-  words: 4,
+  words: 7,
   separator: '-',
   capitalize: false,
 };
@@ -659,7 +659,7 @@ export function generate(
   random: RandomFill = secureRandom,
 ): { password: string; strengthBits: number } {
   if (options.mode === 'passphrase') {
-    const count = clampInt(options.words, 4, 3, 10);
+    const count = clampInt(options.words, 7, 3, 10);
     const words = Array.from({ length: count }, () => {
       const word = PASSPHRASE_WORDS[below(PASSPHRASE_WORDS.length, random)];
       return options.capitalize ? word[0].toUpperCase() + word.slice(1) : word;

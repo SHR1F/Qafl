@@ -17,15 +17,14 @@
 
 package app.qafl.screenshots
 
-import app.qafl.ui.screens.SafetySummary
-import app.qafl.ui.vault.VaultSort
-import app.qafl.ui.vault.sectionedList
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -34,17 +33,21 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.qafl.R
 import app.qafl.core.PasswordQuality
+import app.qafl.data.AppSettings
+import app.qafl.ui.components.LocalToasts
 import app.qafl.ui.components.QaflNavBar
 import app.qafl.ui.components.QaflToast
 import app.qafl.ui.components.Tab
 import app.qafl.ui.components.ToastMessage
-import app.qafl.ui.screens.Attention
+import app.qafl.ui.components.ToastState
 import app.qafl.ui.screens.CodeRowUi
 import app.qafl.ui.screens.CodeUi
 import app.qafl.ui.screens.CodesTab
 import app.qafl.ui.screens.CodesTabState
 import app.qafl.ui.screens.CreateVaultScreen
 import app.qafl.ui.screens.CreateVaultState
+import app.qafl.ui.screens.FILTER_ALL
+import app.qafl.ui.screens.FILTER_FAVORITES
 import app.qafl.ui.screens.FirstRunScreen
 import app.qafl.ui.screens.HealthUi
 import app.qafl.ui.screens.HowToScreen
@@ -53,23 +56,38 @@ import app.qafl.ui.screens.ItemScreen
 import app.qafl.ui.screens.ItemScreenState
 import app.qafl.ui.screens.LargeTypeScreen
 import app.qafl.ui.screens.QuickActionsContent
+import app.qafl.ui.screens.SafetyActions
 import app.qafl.ui.screens.SafetyCheck
+import app.qafl.ui.screens.SafetyNote
 import app.qafl.ui.screens.SafetyTab
 import app.qafl.ui.screens.SafetyTabState
+import app.qafl.ui.screens.SearchActions
+import app.qafl.ui.screens.SearchScreen
+import app.qafl.ui.screens.SearchState
 import app.qafl.ui.screens.SettingsActions
 import app.qafl.ui.screens.SettingsTab
 import app.qafl.ui.screens.SettingsTabState
 import app.qafl.ui.screens.SheetFrame
+import app.qafl.ui.screens.ShowActions
+import app.qafl.ui.screens.ShowChoice
+import app.qafl.ui.screens.ShowContent
+import app.qafl.ui.screens.ShowState
 import app.qafl.ui.screens.UnlockScreen
 import app.qafl.ui.screens.UnlockUiState
+import app.qafl.ui.screens.VaultNotice
 import app.qafl.ui.screens.VaultSwitcherContent
 import app.qafl.ui.screens.VaultTab
 import app.qafl.ui.screens.VaultTabActions
 import app.qafl.ui.screens.VaultTabState
 import app.qafl.ui.screens.WifiQrContent
-import app.qafl.data.AppSettings
+import app.qafl.ui.theme.LatinDigitsContext
+import app.qafl.ui.theme.LocalReducedMotion
 import app.qafl.ui.theme.QaflTheme
+import app.qafl.ui.vault.VaultSort
+import app.qafl.ui.vault.sectionedList
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -108,7 +126,7 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
         }
     }
 
-    private val noVaultActions = VaultTabActions({}, {}, {}, {}, {}, {}, {}, {}, {})
+    private val noVaultActions = VaultTabActions({}, {}, {}, {}, {}, {}, {}, {})
     private val noItemActions = ItemActions({}, {}, {}, {}, {}, {}, {}, {}, {})
 
     @Test
@@ -142,18 +160,14 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
         )
     }
 
-    private fun vaultState(query: String = "", results: Boolean = false) = VaultTabState(
+    private fun vaultState() = VaultTabState(
         vaultName = if (ar) "شخصي" else "Personal",
         itemCount = 214,
         recent = SampleData.recent(ar),
         favorites = SampleData.favorites(ar),
         all = SampleData.all(ar),
-        chips = listOf("login", "card", "passkeys", "secure-note", "wifi"),
-        query = query,
-        results = if (results) SampleData.all(ar).filter { it.hasCode }.take(3) else null,
-        attention = Attention(total = 3, reused = 2, weak = 1, other = 0),
-        canCreate = true,
-        safety = SafetySummary(score = 82, attention = 3, checking = false),
+        place = "Google Drive",
+        safety = SafetyNote(SafetyCheck.Reused, 2),
         sections = sectionedList(
             SampleData.all(ar),
             VaultSort.Name,
@@ -167,13 +181,53 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
 
     @Test
     fun vaultOldEdits() = shot("04_vault_old_edits") {
-        val banner = ApplicationProvider.getApplicationContext<Context>().getString(R.string.banner_old_edits)
-        WithTabs(Tab.Vault) { VaultTab(vaultState().copy(banner = banner, bannerOpens = true), noVaultActions, 0.dp) }
+        WithTabs(Tab.Vault) { VaultTab(vaultState().copy(notice = VaultNotice.OldEdits, safety = null), noVaultActions, 0.dp) }
+    }
+
+    /** What the logo says after a copy. The message is there from the start, so its first frame is its last. */
+    @Test
+    fun vaultCopied() = shot("04_vault_copied") {
+        val context = LatinDigitsContext(ApplicationProvider.getApplicationContext<Context>())
+        val toasts = remember {
+            ToastState(CoroutineScope(SupervisorJob())).apply {
+                show(context.getString(R.string.toast_code_copied), context.getString(R.string.toast_clears_in, 30))
+            }
+        }
+        CompositionLocalProvider(LocalToasts provides toasts, LocalReducedMotion provides true) {
+            WithTabs(Tab.Vault) { VaultTab(vaultState(), noVaultActions, 0.dp) }
+        }
+    }
+
+    @Test
+    fun vaultEmpty() = shot("04_vault_empty") {
+        WithTabs(Tab.Vault) {
+            VaultTab(
+                vaultState().copy(itemCount = 0, all = emptyList(), recent = emptyList(), favorites = emptyList(), sections = emptyList(), safety = null),
+                noVaultActions,
+                0.dp,
+            )
+        }
+    }
+
+    @Test
+    fun vaultShow() = shot("05_vault_show") {
+        SheetFrame {
+            ShowContent(
+                ShowState(
+                    choices = listOf(FILTER_ALL to 214, FILTER_FAVORITES to 9, "login" to 180, "card" to 6, "passkeys" to 12, "secure-note" to 16).map { ShowChoice(it.first, it.second) },
+                    filter = FILTER_ALL,
+                    sort = VaultSort.Name,
+                    hasFolders = true,
+                ),
+                ShowActions({}, {}, {}, {}),
+            )
+        }
     }
 
     @Test
     fun vaultSearch() = shot("05_vault_search") {
-        WithTabs(Tab.Vault) { VaultTab(vaultState(query = "mail", results = true), noVaultActions, 0.dp) }
+        val found = SampleData.all(ar).filter { it.hasCode }.take(3)
+        SearchScreen(SearchState("mail", found, SampleData.recent(ar)), SearchActions({}, {}, {}, {}, {}, {}))
     }
 
     @Test
@@ -232,15 +286,18 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
         WithTabs(Tab.Safety) {
             SafetyTab(
                 SafetyTabState(
-                    score = 86,
-                    toFix = 3,
                     counts = mapOf(SafetyCheck.Reused to 2, SafetyCheck.Weak to 1, SafetyCheck.Old to 4, SafetyCheck.NoCode to 5, SafetyCheck.Expiring to 0),
+                    toFix = 3,
+                    groups = listOf(SampleData.all(ar).take(2)),
                 ),
-                {},
+                SafetyActions({}, {}, {}, {}, {}),
                 0.dp,
             )
         }
     }
+
+    @Test
+    fun safetyClean() = shot("09_safety_clean") { WithTabs(Tab.Safety) { SafetyTab(SafetyTabState(), SafetyActions({}, {}, {}, {}, {}), 0.dp) } }
 
     @Test
     fun settings() = shot("10_settings") {
@@ -254,8 +311,10 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
                     places = vaults.associate { it.uri to it.place },
                     currentVaultUri = vaults.first().uri,
                     version = "0.1.0",
+                    showAutofill = true,
+                    autofillEnabled = true,
                 ),
-                SettingsActions({}, {}, {}, {}, {}, {}, {}, {}),
+                SettingsActions({}, {}, {}, {}, {}, {}, {}),
                 0.dp,
             )
         }
@@ -265,7 +324,7 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
     fun vaultSwitcher() = shot("11_switcher") {
         val vaults = if (ar) SampleData.vaultsArabic else SampleData.vaults
         SheetFrame {
-            VaultSwitcherContent(vaults, vaults.associate { it.uri to it.place }, vaults.first().uri, {}, {}, {})
+            VaultSwitcherContent(vaults, vaults.associate { it.uri to it.place }, vaults.first().uri, {}, {}, {}, open = true)
         }
     }
 

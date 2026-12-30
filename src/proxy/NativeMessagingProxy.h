@@ -18,6 +18,8 @@
 #ifndef NATIVEMESSAGINGPROXY_H
 #define NATIVEMESSAGINGPROXY_H
 
+#include "MessageStream.h"
+
 #include <QLocalSocket>
 
 class QWinEventNotifier;
@@ -44,6 +46,7 @@ private:
 
 private:
     QScopedPointer<QLocalSocket> m_localSocket;
+    MessageStream m_replies;
 
     Q_DISABLE_COPY(NativeMessagingProxy)
 };

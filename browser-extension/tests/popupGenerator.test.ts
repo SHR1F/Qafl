@@ -62,7 +62,7 @@ describe('popup password generator', () => {
     expect(document.querySelector('button.primary')?.id).toBe('gen-fill');
     expect(lastOptions()).toEqual({
       mode: 'password', length: 20, letters: true, digits: true, symbols: true,
-      avoidLookAlikes: true, words: 4, separator: '-', capitalize: true,
+      avoidLookAlikes: true, words: 7, separator: '-', capitalize: true,
     });
     await vi.waitFor(() =>
       expect(document.querySelector('.gen-output')?.textContent).toContain('Ab3#'),
@@ -75,9 +75,10 @@ describe('popup password generator', () => {
     expect(output.querySelector('.pw-symbol')?.textContent).toMatch(/[^A-Za-z0-9]/);
     const meter = document.querySelector('.strength-bar')!;
     expect(meter.getAttribute('role')).toBe('meter');
-    expect(meter.getAttribute('aria-valuenow')).toBe('96');
-    expect(meter.querySelectorAll('span.active')).toHaveLength(5);
-    expect(document.querySelector('.gen-strength-word')?.textContent).toBe('Strong');
+    expect(meter.getAttribute('aria-valuenow')).toBe('3');
+    expect(meter.querySelectorAll('span')).toHaveLength(4);
+    expect(meter.querySelectorAll('span.active')).toHaveLength(3);
+    expect(document.querySelector('.gen-strength-word')?.textContent).toBe('Strong, centuries to guess');
   });
 
   it('maps the length slider and number field to options.length, clamped', async () => {

@@ -17,72 +17,76 @@
 
 package app.qafl.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import app.qafl.R
 import app.qafl.core.FieldKind
 import app.qafl.core.FieldView
 import app.qafl.core.ItemDetail
 import app.qafl.core.PasswordQuality
-import app.qafl.ui.components.BarRow
-import app.qafl.ui.components.CalmNote
-import app.qafl.ui.components.CountdownRing
 import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.GroupCard
+import app.qafl.ui.components.HeaderButton
 import app.qafl.ui.components.LetterTile
+import app.qafl.ui.components.LineRow
+import app.qafl.ui.components.LiveCode
+import app.qafl.ui.components.LogoIsland
 import app.qafl.ui.components.LtrText
+import app.qafl.ui.components.NoteTone
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflIcons
-import app.qafl.ui.components.SectionLabel
+import app.qafl.ui.components.QaflNote
+import app.qafl.ui.components.SmallButton
+import app.qafl.ui.components.STACK_FONT
+import app.qafl.ui.components.SecretDots
+import app.qafl.ui.components.TimeBar
 import app.qafl.ui.components.fieldLabel
 import app.qafl.ui.components.focusRing
-import app.qafl.ui.components.tapRow
+import app.qafl.ui.components.isFine
+import app.qafl.ui.components.secretText
+import app.qafl.ui.components.strengthWord
+import app.qafl.ui.components.typeName
 import app.qafl.ui.theme.Qafl
 
 /** A one-time code as shown (the bytes from Rust become text only while on screen). */
@@ -102,7 +106,16 @@ data class ItemScreenState(
     /** Protected values the user revealed, by field key. Cleared when the screen closes. */
     val revealed: Map<String, String> = emptyMap(),
     val canEdit: Boolean = false,
+    /** What was copied a moment ago: a field key, or [COPIED_CODE]. Its row says so. */
+    val copied: String? = null,
+    /** How many earlier passwords the item keeps. */
+    val earlierPasswords: Int = 0,
+    /** A new password was used on the site and not confirmed yet. */
+    val changing: Boolean = false,
 )
+
+/** [ItemScreenState.copied] for the one-time code. */
+const val COPIED_CODE = "otp"
 
 class ItemActions(
     val onBack: () -> Unit,
@@ -116,493 +129,387 @@ class ItemActions(
     val onFix: () -> Unit,
     val onMore: (() -> Unit)? = null,
     val onFavorite: (() -> Unit)? = null,
+    val onHistory: () -> Unit = {},
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+/** One item (MOBILE.md §5.3): its face, the two or three things people come for, and every field as a button that copies. */
 @Composable
 fun ItemScreen(state: ItemScreenState, actions: ItemActions) {
     val c = Qafl.colors
-    val t = Qafl.type
     val m = Qafl.metrics
-    val d = state.detail
-    val s = d.summary
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(c.screen)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .padding(start = m.space16, end = m.space16, top = m.screenVertical, bottom = m.space32),
-        verticalArrangement = Arrangement.spacedBy(m.space14),
+    Column(Modifier.fillMaxSize().background(c.screen).statusBarsPadding()) {
+        ItemHeader(state, actions)
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(start = m.space16, end = m.space16, bottom = m.space32),
+            verticalArrangement = Arrangement.spacedBy(m.space14),
+        ) {
+            ItemHead(state, actions)
+            HealthNote(state, actions)
+            ItemFields(state, actions)
+            ItemNotes(state, actions)
+            AboutItem(state, actions)
+        }
+    }
+}
+
+/** Back, then the star, edit and more. A message takes the middle of it, with the logo it comes out of. */
+@Composable
+private fun ItemHeader(state: ItemScreenState, actions: ItemActions) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    val favorite = state.detail.summary.favorite
+    Row(
+        Modifier.fillMaxWidth().padding(start = m.space8, end = m.space8, top = m.space4, bottom = m.space4),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        BarRow {
-            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, actions.onBack, size = m.iconBar, directional = true)
+        HeaderButton(QaflIcons.Back, stringResource(R.string.back), actions.onBack, directional = true)
+        LogoIsland(null, {}, Modifier.weight(1f)) {
             Spacer(Modifier.weight(1f))
             val onFavorite = actions.onFavorite
             if (onFavorite != null) {
-                GhostIconButton(
-                    if (s.favorite) QaflIcons.StarFilled else QaflIcons.Star,
-                    stringResource(if (s.favorite) R.string.unfavorite else R.string.favorite),
-                    c.brass,
+                HeaderButton(
+                    if (favorite) QaflIcons.StarFilled else QaflIcons.Star,
+                    stringResource(if (favorite) R.string.unfavorite else R.string.favorite),
                     onFavorite,
-                    size = m.iconNav,
+                    tint = if (favorite) c.brass else c.text,
                 )
-            } else if (s.favorite) {
-                Box(Modifier.size(m.minTouchTarget), contentAlignment = Alignment.Center) {
-                    QIcon(QaflIcons.StarFilled, c.brass, size = m.iconNav, description = stringResource(R.string.favorite))
-                }
             }
-            val onMore = actions.onMore
-            if (onMore != null) GhostIconButton(QaflIcons.More, stringResource(R.string.more_actions), c.text, onMore)
-            if (state.canEdit) EditPill(actions.onEdit)
+            if (state.canEdit) HeaderButton(QaflIcons.Edit, stringResource(R.string.edit), actions.onEdit)
         }
-        // Header: the 64 dp tile and the title at 24 sp (spec §1.6).
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = m.space4),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(m.space16),
-        ) {
-            LetterTile(s.tileLetter, s.tileHue.toInt(), size = m.tileSizeHero)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    s.title.ifBlank { stringResource(R.string.untitled) },
-                    style = t.itemTitle,
-                    color = c.text,
-                    modifier = Modifier.semantics { heading() },
-                )
-                FlowRow(
-                    Modifier.padding(top = m.space2),
-                    horizontalArrangement = Arrangement.spacedBy(m.space8),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(state.lastUsed, style = t.caption, color = c.textSecondary, modifier = Modifier.align(Alignment.CenterVertically))
-                    if (s.folder.isNotEmpty()) {
-                        Row(
-                            Modifier.align(Alignment.CenterVertically),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(m.space4),
-                        ) {
-                            QIcon(QaflIcons.Folder, c.textSecondary, size = m.iconSmall)
-                            Text(s.folder, style = t.caption, color = c.textSecondary)
-                        }
-                    }
-                }
-            }
-        }
-        QuickActions(state, actions)
-        FieldsCard(state, actions)
-        HealthNote(state, actions)
-        val url = d.url
-        if (url != null && s.typeId != "wifi") {
-            SectionLabel(stringResource(R.string.website))
-            GroupCard {
-                FieldShell(
-                    label = fieldLabel("URL"),
-                    onClick = actions.onOpenSite,
-                    clickLabel = stringResource(R.string.open_site),
-                    menu = listOf(stringResource(R.string.copy_website) to { actions.onCopy("URL") }),
-                    trailing = {
-                        Box(Modifier.size(m.minTouchTarget), contentAlignment = Alignment.Center) {
-                            QIcon(QaflIcons.Open, c.textSecondary, size = m.iconSmall)
-                        }
-                    },
-                ) {
-                    LtrText(s.host ?: url, t.body, c.tintText)
-                }
-            }
-        }
-        val notes = d.notes
-        if (notes != null || d.notesProtected) {
-            SectionLabel(fieldLabel("Notes"))
-            GroupCard {
-                val revealed = state.revealed["Notes"]
-                val shown = notes ?: revealed
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .tapRow(onClick = { actions.onCopy("Notes") }, label = stringResource(R.string.copy_note))
-                        .padding(start = m.space16, end = m.space6, top = m.space12, bottom = m.space12),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        shown ?: "••••••••",
-                        style = if (shown != null) t.body else t.secretDots,
-                        color = c.text,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (d.notesProtected) {
-                        GhostIconButton(
-                            if (revealed != null) QaflIcons.EyeOff else QaflIcons.Eye,
-                            stringResource(if (revealed != null) R.string.hide else R.string.show),
-                            c.textSecondary,
-                            { actions.onToggleReveal("Notes") },
-                        )
-                    }
-                }
-            }
-        }
-        if (s.tags.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.tags))
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(m.space8),
-                verticalArrangement = Arrangement.spacedBy(m.space8),
-            ) {
-                for (tag in s.tags) TagChip(tag)
-            }
-        }
-        if (d.attachments.isNotEmpty()) {
-            SectionLabel(stringResource(R.string.attachments))
-            GroupCard {
-                for (name in d.attachments) {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = m.buttonHeight).padding(horizontal = m.space16),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(m.space10),
-                    ) {
-                        QIcon(QaflIcons.Attachment, c.textSecondary)
-                        LtrText(name, t.body, c.text)
-                    }
-                }
-            }
-        }
-        Text(state.dates, style = t.caption, color = c.textSecondary, modifier = Modifier.padding(horizontal = m.space4))
-    }
-}
-
-/** Edit, top-right: a teal filled pill (spec §1.6). */
-@Composable
-private fun EditPill(onEdit: () -> Unit) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    val shape = RoundedCornerShape(percent = 50)
-    Box(
-        Modifier
-            .heightIn(min = m.minTouchTarget)
-            .focusRing(m.minTouchTarget / 2)
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onEdit)
-            .padding(vertical = m.space6),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            stringResource(R.string.edit),
-            style = Qafl.type.bodySmallStrong,
-            color = c.onAccent,
-            modifier = Modifier
-                .clip(shape)
-                .background(c.accent)
-                .padding(horizontal = m.space16, vertical = m.space8),
-        )
+        val onMore = actions.onMore
+        if (onMore != null) HeaderButton(QaflIcons.More, stringResource(R.string.more_actions), onMore)
     }
 }
 
 @Composable
-private fun TagChip(tag: String) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    val shape = RoundedCornerShape(percent = 50)
-    Text(
-        tag,
-        style = Qafl.type.bodySmallStrong,
-        color = c.text,
-        modifier = Modifier
-            .clip(shape)
-            .background(c.field)
-            .heightIn(min = m.chipMinHeight)
-            .padding(horizontal = m.space14, vertical = m.space8),
-    )
-}
-
-private class ItemQuickAction(val label: String, val icon: ImageVector, val onClick: () -> Unit, val tag: String)
-
-/**
- * Up to four round tinted buttons with their labels under them (polish guide C, quick
- * actions): Copy password · Copy username · Open website · Copy code, or the type's own pair.
- */
-@Composable
-private fun QuickActions(state: ItemScreenState, actions: ItemActions) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    val d = state.detail
-    val has = { key: String -> d.fields.any { it.key == key } }
-    val list = buildList {
-        when (d.summary.typeId) {
-            "card" -> {
-                if (has("Card number")) add(ItemQuickAction(stringResource(R.string.copy_number), QaflIcons.Card, { actions.onCopy("Card number") }, "number"))
-                if (has("Security code")) add(ItemQuickAction(stringResource(R.string.copy_code), QaflIcons.Key, { actions.onCopy("Security code") }, "cvc"))
-            }
-            "wifi" -> {
-                if (has("Password")) add(ItemQuickAction(stringResource(R.string.copy_password), QaflIcons.Copy, { actions.onCopy("Password") }, "password"))
-                add(ItemQuickAction(stringResource(R.string.show_qr), QaflIcons.Qr, actions.onShowWifiQr, "qr"))
-            }
-            "secure-note" -> {
-                if (d.notes != null || d.notesProtected) add(ItemQuickAction(stringResource(R.string.copy_note), QaflIcons.Copy, { actions.onCopy("Notes") }, "note"))
-            }
-            else -> {
-                if (has("Password")) add(ItemQuickAction(stringResource(R.string.copy_password), QaflIcons.Key, { actions.onCopy("Password") }, "password"))
-                if (has("UserName")) add(ItemQuickAction(stringResource(R.string.copy_username), QaflIcons.Identity, { actions.onCopy("UserName") }, "username"))
-                if (d.url != null) add(ItemQuickAction(stringResource(R.string.open_site), QaflIcons.Open, actions.onOpenSite, "site"))
-                if (state.code != null) add(ItemQuickAction(stringResource(R.string.copy_code), QaflIcons.Timer, actions.onCopyCode, "code"))
-            }
-        }
-    }
-    if (list.isEmpty()) return
-    Row(Modifier.fillMaxWidth().padding(vertical = m.space4), horizontalArrangement = Arrangement.SpaceEvenly) {
-        for (action in list.take(4)) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .focusRing(m.radiusInput)
-                    .clip(RoundedCornerShape(m.radiusInput))
-                    .clickable(role = Role.Button, onClick = action.onClick)
-                    .padding(vertical = m.space6)
-                    .testTag("item-quick-${action.tag}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(m.space6),
-            ) {
-                Box(Modifier.size(m.inputHeight).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
-                    QIcon(action.icon, c.tintText, size = m.iconBar)
-                }
-                Text(action.label, style = Qafl.type.caption, color = c.text, textAlign = TextAlign.Center, maxLines = 2)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FieldsCard(state: ItemScreenState, actions: ItemActions) {
+private fun ItemHead(state: ItemScreenState, actions: ItemActions) {
     val c = Qafl.colors
     val t = Qafl.type
     val m = Qafl.metrics
-    val d = state.detail
-    val rows = mutableListOf<@Composable () -> Unit>()
-    for (field in d.fields) {
-        rows += { FieldRow(field, state, actions) }
-        if (field.key == "Password" && state.code != null) rows += { CodeRow(state.code, actions) }
-    }
-    if (state.code != null && d.fields.none { it.key == "Password" }) rows.add(0) { CodeRow(state.code, actions) }
-    val passkey = d.passkey
-    if (passkey != null) {
-        rows += {
-            // Information only: nothing happens on a tap.
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = m.rowHeight).padding(start = m.space16, end = m.space6, top = m.space10, bottom = m.space10),
-                verticalAlignment = Alignment.CenterVertically,
+    val s = state.detail.summary
+    Column(Modifier.fillMaxWidth().padding(bottom = m.space2), horizontalAlignment = Alignment.CenterHorizontally) {
+        LetterTile(s.tileLetter, s.tileHue.toInt(), size = m.tileSizeHero)
+        Text(
+            s.title.ifBlank { stringResource(R.string.untitled) },
+            style = t.itemTitle,
+            color = c.text,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = m.space8).semantics { heading() },
+        )
+        val site = (s.host ?: state.detail.url)?.takeIf { s.typeId != "wifi" }
+        if (site != null) {
+            val open = stringResource(R.string.open_site)
+            Box(
+                Modifier
+                    .focusRing(m.radiusIconButton)
+                    .clip(RoundedCornerShape(m.radiusIconButton))
+                    .clickable(role = Role.Button, onClickLabel = open, onClick = actions.onOpenSite)
+                    .heightIn(min = m.minTouchTarget)
+                    .padding(horizontal = m.space12),
+                contentAlignment = Alignment.Center,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.passkey), style = t.caption, color = c.textSecondary)
-                    Spacer(Modifier.height(m.space2))
-                    Text(stringResource(R.string.passkey_saved_for, passkey.relyingParty), style = t.body, color = c.text)
-                }
-                Box(Modifier.size(m.minTouchTarget), contentAlignment = Alignment.Center) { QIcon(QaflIcons.Passkey, c.textSecondary) }
+                Text(site, style = t.bodySmallStrong.copy(textDirection = TextDirection.Ltr), color = c.tintText, textAlign = TextAlign.Center)
             }
+        } else {
+            Text(typeName(s.typeId), style = t.bodySmall, color = c.textSecondary, modifier = Modifier.padding(top = m.space4, bottom = m.space8))
+        }
+        HeadActions(state, actions)
+    }
+}
+
+private class HeadAction(val label: String, val description: String, val icon: ImageVector, val tag: String, val onClick: () -> Unit)
+
+/** What people open an item for, as up to three tiles. The first is the screen's one filled green. */
+@Composable
+private fun HeadActions(state: ItemScreenState, actions: ItemActions) {
+    val m = Qafl.metrics
+    val d = state.detail
+    val has = { key: String -> d.fields.any { it.key == key } }
+    // Cards, networks, notes and people are read, not signed in with: their rows are enough.
+    if (d.summary.typeId !in setOf("login", "api-key", "server")) return
+    val list = buildList {
+        if (has("Password")) add(HeadAction(fieldLabel("Password"), stringResource(R.string.copy_password), QaflIcons.PasswordBox, "password") { actions.onCopy("Password") })
+        if (has("UserName")) add(HeadAction(fieldLabel("UserName"), stringResource(R.string.copy_username), QaflIcons.Login, "username") { actions.onCopy("UserName") })
+        if (d.url != null) add(HeadAction(stringResource(R.string.open_site), stringResource(R.string.open_site), QaflIcons.Open, "site", actions.onOpenSite))
+    }
+    if (list.isEmpty()) return
+    if (LocalDensity.current.fontScale >= STACK_FONT) {
+        Column(Modifier.fillMaxWidth().padding(top = m.space8), verticalArrangement = Arrangement.spacedBy(m.space8)) {
+            list.forEachIndexed { i, action -> HeadTile(action, main = i == 0, stacked = true, Modifier.fillMaxWidth()) }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(top = m.space8), horizontalArrangement = Arrangement.spacedBy(m.space8)) {
+            list.forEachIndexed { i, action -> HeadTile(action, main = i == 0, stacked = false, Modifier.weight(1f).fillMaxHeight()) }
         }
     }
-    if (rows.isEmpty()) return
+}
+
+@Composable
+private fun HeadTile(action: HeadAction, main: Boolean, stacked: Boolean, modifier: Modifier) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    val ink = if (main) c.onAccent else c.text
+    val lead = if (main) m.radiusBolt else m.radiusDock
+    val shape = RoundedCornerShape(topStart = lead, bottomStart = lead, topEnd = m.radiusDock, bottomEnd = m.radiusDock)
+    val press = modifier
+        .focusRing(shape)
+        .clip(shape)
+        .background(if (main) c.accent else c.card)
+        .clickable(role = Role.Button, onClick = action.onClick)
+        .semantics { contentDescription = action.description }
+        .testTag("item-quick-${action.tag}")
+    if (stacked) {
+        Row(
+            press.heightIn(min = m.lineHeight).padding(horizontal = m.space18, vertical = m.space12),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(m.space14),
+        ) {
+            QIcon(action.icon, if (main) c.onAccent else c.tintText, size = m.iconNav)
+            Text(action.label, style = Qafl.type.bodyStrong, color = ink)
+        }
+    } else {
+        Column(
+            press.heightIn(min = m.choiceHeight).padding(horizontal = m.space6, vertical = m.space12),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(m.space6, Alignment.CenterVertically),
+        ) {
+            QIcon(action.icon, if (main) c.onAccent else c.tintText, size = m.iconNav)
+            Text(action.label, style = Qafl.type.caption.copy(fontWeight = Qafl.type.bodyStrong.fontWeight), color = ink, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun ItemFields(state: ItemScreenState, actions: ItemActions) {
+    val d = state.detail
+    val code = state.code
+    val passkey = d.passkey
+    val wifi = d.summary.typeId == "wifi"
+    if (d.fields.isEmpty() && code == null && passkey == null && !wifi) return
     GroupCard {
-        for (row in rows) row()
+        val afterPassword = d.fields.any { it.key == "Password" }
+        if (code != null && !afterPassword) CodeRow(code, state.copied == COPIED_CODE, actions)
+        for (field in d.fields) {
+            FieldRow(field, state, actions)
+            if (field.key == "Password" && code != null) CodeRow(code, state.copied == COPIED_CODE, actions)
+        }
+        if (passkey != null) {
+            // Information only: nothing happens on a tap.
+            LineRow(stringResource(R.string.passkey), detail = stringResource(R.string.passkey_signs_in, passkey.relyingParty), icon = QaflIcons.Passkey)
+        }
+        if (wifi) {
+            LineRow(
+                stringResource(R.string.wifi_guest),
+                detail = stringResource(R.string.wifi_guest_sub),
+                icon = QaflIcons.Qr,
+                opens = true,
+                onClick = actions.onShowWifiQr,
+            )
+        }
     }
 }
 
 /**
- * A field: the label above the value. A tap copies; a long press opens the field's menu
- * (Reveal, Large type, Copy), which the ⋮ trailing button also opens.
+ * A field. The whole row copies it, takes the tint and says so for a moment. A long press on a
+ * secret shows it in large type, which TalkBack offers too.
  */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-private fun FieldShell(
+private fun CopyRow(
     label: String,
-    onClick: () -> Unit,
-    clickLabel: String? = null,
-    menu: List<Pair<String, () -> Unit>> = emptyList(),
-    labelExtra: (@Composable () -> Unit)? = null,
-    trailing: @Composable () -> Unit,
+    copied: Boolean,
+    onCopy: () -> Unit,
+    copyLabel: String,
+    tag: String? = null,
+    tagFine: Boolean = true,
+    onLong: (() -> Unit)? = null,
+    longLabel: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    under: (@Composable (Modifier) -> Unit)? = null,
     value: @Composable () -> Unit,
 ) {
     val c = Qafl.colors
+    val t = Qafl.type
     val m = Qafl.metrics
-    var menuOpen by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .tapRow(onClick = onClick, onLongClick = if (menu.isEmpty()) null else ({ menuOpen = true }), label = clickLabel)
-                .heightIn(min = m.rowHeight)
-                .padding(start = m.space16, end = m.space6, top = m.space10, bottom = m.space10),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.space6)) {
-                    Text(label, style = Qafl.type.caption, color = c.textSecondary)
-                    labelExtra?.invoke()
+    val done = stringResource(R.string.copied)
+    Box(Modifier.fillMaxWidth().background(if (copied) c.tint else Color.Transparent)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .focusRing(m.radiusRow)
+                    .combinedClickable(role = Role.Button, onClickLabel = copyLabel, onLongClickLabel = longLabel, onLongClick = onLong, onClick = onCopy)
+                    .then(if (copied) Modifier.semantics { stateDescription = done } else Modifier)
+                    .heightIn(min = m.fieldHeight)
+                    .padding(start = m.space18, end = if (trailing == null) m.space18 else m.space4, top = m.space10, bottom = if (under == null) m.space10 else m.space14),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(m.space8),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(m.space2)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(m.space8)) {
+                        Text(label, style = t.caption, color = c.textSecondary)
+                        if (tag != null) Text(tag, style = t.label, color = if (tagFine) c.tintText else c.attentionText)
+                    }
+                    value()
                 }
-                Spacer(Modifier.height(m.space2))
-                value()
+                if (copied) {
+                    QIcon(QaflIcons.Check, c.tintText, size = m.iconSmall)
+                    if (LocalDensity.current.fontScale < STACK_FONT) Text(done, style = t.label, color = c.tintText)
+                }
             }
-            trailing()
-            if (menu.isNotEmpty()) {
-                GhostIconButton(QaflIcons.More, stringResource(R.string.field_more, label), c.textSecondary, { menuOpen = true }, size = m.iconSmall)
-            }
+            if (trailing != null) Box(Modifier.padding(end = m.space8)) { trailing() }
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            for ((text, action) in menu) {
-                DropdownMenuItem(
-                    text = { Text(text, style = Qafl.type.body, color = c.text) },
-                    onClick = {
-                        menuOpen = false
-                        action()
-                    },
-                )
-            }
-        }
+        under?.invoke(Modifier.align(Alignment.BottomCenter).padding(horizontal = m.space18).padding(bottom = m.space6))
     }
 }
+
+@Composable
+private fun RevealButton(shown: Boolean, onToggle: () -> Unit) = GhostIconButton(
+    if (shown) QaflIcons.EyeOff else QaflIcons.Eye,
+    stringResource(if (shown) R.string.hide else R.string.show),
+    Qafl.colors.textSecondary,
+    onToggle,
+    size = Qafl.metrics.iconNav,
+)
 
 @Composable
 private fun FieldRow(field: FieldView, state: ItemScreenState, actions: ItemActions) {
     val c = Qafl.colors
     val t = Qafl.type
-    val m = Qafl.metrics
     val label = fieldLabel(field.key)
     val copy = stringResource(R.string.copy_field, label)
-    if (field.protected) {
-        val revealed = state.revealed[field.key]
-        val hiddenDescription = stringResource(R.string.hidden_field_description, label)
-        FieldShell(
-            label = label,
-            onClick = { actions.onCopy(field.key) },
-            clickLabel = copy,
-            menu = listOf(
-                stringResource(if (revealed != null) R.string.hide else R.string.show) to { actions.onToggleReveal(field.key) },
-                stringResource(R.string.large_type) to { actions.onLargeType(field.key) },
-                copy to { actions.onCopy(field.key) },
-            ),
-            labelExtra = if (field.key == "Password") ({ StrengthWord(state.health?.quality) }) else null,
-            trailing = {
-                GhostIconButton(
-                    if (revealed != null) QaflIcons.EyeOff else QaflIcons.Eye,
-                    stringResource(if (revealed != null) R.string.hide else R.string.show),
-                    c.textSecondary,
-                    { actions.onToggleReveal(field.key) },
-                    size = m.icon,
-                )
-            },
-        ) {
-            if (revealed != null) {
-                LtrText(revealed, t.secret, c.text, maxLines = 4)
-            } else {
-                Text(
-                    "••••••••••••••",
-                    style = t.secretDots,
-                    color = c.text,
-                    modifier = Modifier.semantics { contentDescription = hiddenDescription },
-                )
-            }
-        }
-    } else {
-        val value = field.value.orEmpty()
-        FieldShell(
-            label = label,
-            onClick = { actions.onCopy(field.key) },
-            clickLabel = copy,
-            trailing = { GhostIconButton(QaflIcons.Copy, copy, c.tintText, { actions.onCopy(field.key) }) },
-        ) {
-            if (field.kind == FieldKind.USERNAME) LtrText(value, t.body, c.text, maxLines = 3) else Text(value, style = t.body, color = c.text)
-        }
-    }
-}
-
-/** The strength word with a small ring filled to match ("Strong"). */
-@Composable
-private fun StrengthWord(quality: PasswordQuality?) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    val (word, color, fill) = when (quality) {
-        PasswordQuality.EXCELLENT -> Triple(stringResource(R.string.strength_strong), c.tintText, 1f)
-        PasswordQuality.GOOD -> Triple(stringResource(R.string.strength_good), c.tintText, 0.75f)
-        PasswordQuality.WEAK -> Triple(stringResource(R.string.strength_weak), c.attentionText, 0.45f)
-        PasswordQuality.POOR, PasswordQuality.BAD -> Triple(stringResource(R.string.strength_very_weak), c.danger, 0.2f)
-        null -> return
-    }
-    val ring = if (color == c.tintText) c.accent else color
-    val track = c.hairline
-    Box(
-        Modifier.size(m.iconSmall - m.space4).drawBehind {
-            val w = m.borderStrong.toPx()
-            val d = size.minDimension - w
-            drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), Size(d, d), style = Stroke(w))
-            drawArc(ring, -90f, 360f * fill, false, Offset(w / 2, w / 2), Size(d, d), style = Stroke(w, cap = StrokeCap.Round))
-        },
-    )
-    Text(word, style = Qafl.type.label, color = color)
-}
-
-@Composable
-private fun CodeRow(code: CodeUi, actions: ItemActions) {
-    val c = Qafl.colors
-    val t = Qafl.type
-    val m = Qafl.metrics
-    val ending = code.remaining <= 5
-    val color = if (ending) c.attentionText else c.tintText
-    FieldShell(
-        label = stringResource(R.string.one_time_code),
-        onClick = actions.onCopyCode,
-        clickLabel = stringResource(R.string.copy_code),
-        trailing = {
-            CountdownRing(
-                code.remaining.toFloat() / code.period.coerceAtLeast(1),
-                if (ending) c.attentionText else c.accent,
-                label = code.remaining.toString(),
-            )
-            Spacer(Modifier.width(m.space6))
-        },
-    ) {
-        LtrText(code.code, t.code, color)
-    }
-}
-
-@Composable
-private fun HealthNote(state: ItemScreenState, actions: ItemActions) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    val h = state.health ?: return
-    val problem = when {
-        h.reusedWith > 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.item_reused, h.reusedWith, h.reusedWith)
-        h.quality == PasswordQuality.BAD || h.quality == PasswordQuality.POOR || h.quality == PasswordQuality.WEAK ->
-            stringResource(R.string.item_weak)
-        h.expired -> stringResource(R.string.item_expired)
-        else -> null
-    }
-    if (problem == null) {
-        if (h.quality == PasswordQuality.EXCELLENT || h.quality == PasswordQuality.GOOD) {
-            CalmNote(stringResource(R.string.item_strong_unique))
+    val copied = state.copied == field.key
+    if (!field.protected) {
+        CopyRow(label, copied, { actions.onCopy(field.key) }, copy) {
+            val value = field.value.orEmpty()
+            if (field.kind == FieldKind.USERNAME) LtrText(value, t.bodyStrong, c.text, maxLines = 3) else Text(value, style = t.bodyStrong, color = c.text)
         }
         return
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(m.radiusInput))
-            .background(c.attention)
-            .padding(start = m.space16, end = m.space8, top = m.space8, bottom = m.space8),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space10),
+    val revealed = state.revealed[field.key]
+    val health = state.health?.takeIf { field.key == "Password" }
+    val quality = health?.quality
+    val tag = when {
+        health == null || quality == null -> null
+        health.reusedWith > 0 && quality.isFine -> stringResource(R.string.strength_reused)
+        quality == PasswordQuality.EXCELLENT || quality == PasswordQuality.GOOD -> stringResource(R.string.strength_only_here, strengthWord(quality))
+        else -> strengthWord(quality)
+    }
+    CopyRow(
+        label,
+        copied,
+        { actions.onCopy(field.key) },
+        copy,
+        tag = tag,
+        tagFine = quality?.isFine == true && health.reusedWith == 0,
+        onLong = { actions.onLargeType(field.key) },
+        longLabel = stringResource(R.string.large_type),
+        trailing = { RevealButton(revealed != null) { actions.onToggleReveal(field.key) } },
     ) {
-        QIcon(QaflIcons.ShieldWarn, c.attentionText)
-        Text(problem, style = Qafl.type.bodySmall, color = c.text, modifier = Modifier.weight(1f).padding(vertical = m.space4))
-        if (state.canEdit) {
+        if (revealed != null) {
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             Text(
-                stringResource(R.string.fix),
-                style = Qafl.type.label,
-                color = c.attentionText,
-                modifier = Modifier
-                    .focusRing(m.radiusIconButton)
-                    .clip(RoundedCornerShape(m.radiusIconButton))
-                    .clickable(role = Role.Button, onClick = actions.onFix)
-                    .heightIn(min = m.minTouchTarget)
-                    .padding(horizontal = m.space12, vertical = m.space14),
+                secretText(revealed),
+                style = t.secret.copy(textDirection = TextDirection.Ltr, textAlign = if (rtl) TextAlign.Right else TextAlign.Left),
+                color = c.text,
             )
+        } else {
+            SecretDots(stringResource(R.string.hidden_field_description, label))
+        }
+    }
+}
+
+@Composable
+private fun CodeRow(code: CodeUi, copied: Boolean, actions: ItemActions) {
+    val c = Qafl.colors
+    val ending = code.remaining <= CODE_ENDING_S
+    CopyRow(
+        stringResource(R.string.one_time_code),
+        copied,
+        actions.onCopyCode,
+        stringResource(R.string.copy_code),
+        tag = if (ending) stringResource(R.string.code_new_in, code.remaining) else null,
+        tagFine = false,
+        under = { TimeBar(code.remaining.toFloat() / code.period.coerceAtLeast(1), if (ending) c.attentionText else c.accent, it) },
+    ) { LiveCode(code.code, Qafl.type.code, c.text) }
+}
+
+/** From here on a code is about to change, and copying gives the next one. */
+const val CODE_ENDING_S = 5
+
+@Composable
+private fun ItemNotes(state: ItemScreenState, actions: ItemActions) {
+    val d = state.detail
+    if (d.notes == null && !d.notesProtected) return
+    val c = Qafl.colors
+    val revealed = state.revealed["Notes"]
+    val shown = d.notes ?: revealed
+    val label = fieldLabel("Notes")
+    GroupCard {
+        CopyRow(
+            label,
+            state.copied == "Notes",
+            { actions.onCopy("Notes") },
+            stringResource(R.string.copy_note),
+            trailing = if (d.notesProtected) ({ RevealButton(revealed != null) { actions.onToggleReveal("Notes") } }) else null,
+        ) {
+            if (shown != null) {
+                Text(shown, style = Qafl.type.body.copy(textDirection = TextDirection.Content), color = c.text)
+            } else {
+                SecretDots(stringResource(R.string.hidden_field_description, label))
+            }
+        }
+    }
+}
+
+/** What is known about the item and rarely needed: its folder and tags, files, dates, earlier passwords. */
+@Composable
+private fun AboutItem(state: ItemScreenState, actions: ItemActions) {
+    val d = state.detail
+    val s = d.summary
+    GroupCard {
+        for (name in d.attachments) LineRow(name, detail = stringResource(R.string.attachment_sub), icon = QaflIcons.Attachment)
+        if (s.folder.isNotEmpty() || s.tags.isNotEmpty()) {
+            val tags = if (s.tags.isEmpty()) null else stringResource(R.string.item_tags, s.tags.joinToString(" · "))
+            if (s.folder.isNotEmpty()) {
+                LineRow(stringResource(R.string.item_in_folder, s.folder), detail = tags, icon = QaflIcons.Folder)
+            } else if (tags != null) {
+                LineRow(tags, icon = QaflIcons.Folder)
+            }
+        }
+        if (state.earlierPasswords > 0) {
+            LineRow(
+                pluralStringResource(R.plurals.earlier_passwords, state.earlierPasswords, state.earlierPasswords),
+                detail = stringResource(R.string.earlier_passwords_sub),
+                icon = QaflIcons.Clock,
+                opens = true,
+                onClick = actions.onHistory,
+            )
+        }
+        LineRow(state.lastUsed, detail = state.dates, icon = QaflIcons.Info)
+    }
+}
+
+/** The one thing about this password that is worth doing something about, and the way to do it. */
+@Composable
+private fun HealthNote(state: ItemScreenState, actions: ItemActions) {
+    if (state.changing) return ChangingNote(state.detail.summary, onFinish = actions.onFix)
+    val h = state.health ?: return
+    val quality = h.quality
+    val (title, body) = when {
+        h.reusedWith > 0 -> pluralStringResource(R.plurals.item_reused, h.reusedWith, h.reusedWith) to stringResource(R.string.item_reused_body)
+        quality != null && !quality.isFine -> stringResource(R.string.item_weak) to stringResource(R.string.item_weak_body)
+        h.expired -> stringResource(R.string.item_expired) to stringResource(R.string.note_expired_body)
+        else -> return
+    }
+    QaflNote(QaflIcons.ShieldWarn, title, body, tone = NoteTone.Attention) {
+        if (state.canEdit) {
+            SmallButton(stringResource(R.string.fix), actions.onFix, onNote = true)
         }
     }
 }

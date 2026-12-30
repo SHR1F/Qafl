@@ -22,7 +22,6 @@ export interface MadeSave {
   url: string;
   username: string;
   password: string;
-  title: string;
   /** The login that was updated, as it was; absent when a new one was saved. */
   old?: SaveCandidate;
   /** The site's logins before the save, so that only the new one can be taken out again. */
@@ -65,7 +64,7 @@ export class SaveUndo {
     try {
       if (save.old) {
         await this.session.saveLogin({
-          url: save.url, username: save.old.username, password: save.old.password, title: save.title, uuid: save.old.uuid,
+          url: save.url, username: save.old.username, password: save.old.password, uuid: save.old.uuid,
         });
         return true;
       }

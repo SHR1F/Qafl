@@ -194,9 +194,9 @@ describe('associate and unlock', () => {
     });
     const { session, savePairing } = makeSession(fake, undefined);
     const state = await session.associate();
-    expect(state.connection).toEqual({ kind: 'unlocked', databases: ['pair'] });
+    expect(state.connection).toEqual({ kind: 'unlocked', databases: [] });
     expect(savePairing).toHaveBeenCalledWith(expect.objectContaining({
-      id: 'pair', dbHash: 'hash', vaultName: 'pair',
+      id: 'pair', dbHash: 'hash', vaultName: '',
     }));
     const associateCall = fake.calls.find(call => call.action === 'associate');
     expect(typeof associateCall?.fields.idKey).toBe('string');
@@ -511,43 +511,80 @@ describe('vault data operations', () => {
     expect(session.getState().connection).toEqual({ kind: 'locked' });
   });
 
-  it('groups flattens the nested desktop tree with paths', async () => {
+  const tree = (...children: unknown[]) => ({ groups: { groups: [{ name: 'Vault', uuid: 'root', children }] } });
+
+  it('groups reads the app\'s tree: the top level first, then every folder with its path', async () => {
     const fake = unlockedFake({
-      'get-database-groups': () => ({
-        groups: [{
-          name: 'Vault', uuid: 'root', children: [
-            { name: 'Web', uuid: 'g1', children: [{ name: 'Shops', uuid: 'g2', children: [] }] },
-            { name: 'Browser', uuid: 'g3', children: [] },
-          ],
-        }],
-      }),
+      'get-database-groups': () => tree(
+        { name: 'Web', uuid: 'g1', children: [{ name: 'Shops', uuid: 'g2', children: [] }] },
+        { name: 'Browser', uuid: 'g3', children: [] }),
     });
     const { session } = makeSession(fake, pairing);
     await session.init();
     expect(await session.groups()).toEqual([
-      { name: 'Vault', uuid: 'root', path: 'Vault' },
-      { name: 'Web', uuid: 'g1', path: 'Vault / Web' },
-      { name: 'Shops', uuid: 'g2', path: 'Vault / Web / Shops' },
-      { name: 'Browser', uuid: 'g3', path: 'Vault / Browser' },
+      { name: 'Vault', uuid: 'root', path: '' },
+      { name: 'Web', uuid: 'g1', path: 'Web' },
+      { name: 'Shops', uuid: 'g2', path: 'Web / Shops' },
+      { name: 'Browser', uuid: 'g3', path: 'Browser' },
     ]);
   });
 
-  it('saveLogin sends set-login with title, group and update uuid', async () => {
+  it('saveLogin updates a login where it is', async () => {
+    const sent: unknown[] = [];
+    const fake = unlockedFake({ 'set-login': fields => { sent.push(fields); return { error: 'success' }; } });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    await session.saveLogin({ url: 'https://site.example/sign-in', username: 'alice', password: 'changed-fixture', uuid: 'u1' });
+    expect(sent).toEqual([expect.objectContaining({
+      url: 'https://site.example/sign-in', login: 'alice', password: 'changed-fixture', id: 'pair', uuid: 'u1',
+    })]);
+    expect(sent[0]).not.toHaveProperty('groupUuid');
+  });
+
+  it.each([
+    ['the folder that was picked', 'g3', [], 'g3'],
+    ['the top level when nobody picked', undefined, [{ name: 'Work', uuid: 'g1', children: [] }], 'root'],
+    ['the folder the browser\'s logins are already in', undefined,
+      [{ name: 'KeePassXC-Browser Passwords', uuid: 'g9', children: [] }], 'g9'],
+  ])('saveLogin puts a new login in %s', async (_, groupUuid, children, expected) => {
+    const sent: Record<string, unknown>[] = [];
     const fake = unlockedFake({
-      'set-login': fields => {
-        expect(fields).toMatchObject({
-          url: 'https://site.example/sign-in', login: 'alice', password: 'changed-fixture',
-          id: 'pair', title: 'Example', uuid: 'u1', groupUuid: 'g3', group: 'g3',
-        });
-        return { error: 'success' };
-      },
+      'get-database-groups': () => tree(...children),
+      'set-login': fields => { sent.push(fields); return { error: 'success' }; },
     });
     const { session } = makeSession(fake, pairing);
     await session.init();
-    await session.saveLogin({
-      url: 'https://site.example/sign-in', username: 'alice', password: 'changed-fixture',
-      title: 'Example', uuid: 'u1', groupUuid: 'g3',
+    await session.saveLogin({ url: 'https://site.example/', username: 'a', password: 'b', groupUuid });
+    expect(sent).toEqual([expect.objectContaining({ groupUuid: expected, group: expected })]);
+  });
+
+  it.each([
+    ['/', []],
+    ['Keys/KeePassXC-Browser Passkeys', [{ name: 'Keys', uuid: 'g1', children: [
+      { name: 'KeePassXC-Browser Passkeys', uuid: 'g2', children: [] }] }]],
+  ])('a new passkey names a folder that exists (%s), so the app asks only one question', async (groupName, children) => {
+    const sent: Record<string, unknown>[] = [];
+    const fake = unlockedFake({
+      'get-database-groups': () => tree(...children),
+      'passkeys-register': fields => { sent.push(fields); return { response: { type: 'public-key', id: 'x' } }; },
     });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    await session.passkey('passkeys-register', 'https://site.example', {});
+    expect(sent[0].groupName).toBe(groupName);
+  });
+
+  it('learns the vault\'s name from the list, since the app names only the connection', async () => {
+    const entry = { uuid: 'u1', title: 'One', username: 'a', url: 'https://one.example/', group: '', database: 'Personal' };
+    const fake = unlockedFake({
+      'test-associate': () => ({ id: 'pair', hash: 'hash' }),
+      'qafl-capabilities': () => ({ protocol: 2, features: ['search'] }),
+      'qafl-search': () => ({ entries: [entry] }),
+    });
+    const { session, savePairing } = makeSession(fake, { ...pairing, vaultName: pairing.id });
+    const state = await session.init();
+    expect(state.connection).toEqual({ kind: 'unlocked', databases: ['Personal'] });
+    expect(savePairing).toHaveBeenLastCalledWith(expect.objectContaining({ vaultName: 'Personal' }));
   });
 
   it('saveLogin surfaces a desktop refusal', async () => {
@@ -555,7 +592,7 @@ describe('vault data operations', () => {
     const { session } = makeSession(fake, pairing);
     await session.init();
     await expect(session.saveLogin({
-      url: 'https://site.example/', username: 'a', password: 'b', title: 'T',
+      url: 'https://site.example/', username: 'a', password: 'b',
     })).rejects.toThrow('could not save');
   });
 
