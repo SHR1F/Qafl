@@ -686,7 +686,8 @@ namespace Qafl::Shell
             }
         }
 
-        void Sidebar::openSettings(QAction* settingsAction, const QString& section)
+        // The right page, and the keyboard on the choice it was opened for.
+        void Sidebar::openSettings(QAction* settingsAction, const QString& section, const char* choice)
         {
             auto* settings = window()->findChild<ApplicationSettingsWidget*>(QStringLiteral("settingsWidget"));
             if (!settings || !settingsAction || !settingsAction->isEnabled()) {
@@ -697,6 +698,9 @@ namespace Qafl::Shell
             }
             if (settings->isVisible()) {
                 SettingsPages::openSection(settings, section);
+                if (auto* wanted = choice ? settings->findChild<QWidget*>(QLatin1String(choice)) : nullptr) {
+                    wanted->setFocus(Qt::OtherFocusReason);
+                }
             }
         }
 

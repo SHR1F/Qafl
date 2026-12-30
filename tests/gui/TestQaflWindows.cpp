@@ -521,8 +521,13 @@ private:
             }
         }
         for (auto* label : window->findChildren<QLabel*>()) {
-            if (label->isVisible() && label->wordWrap() && !label->text().isEmpty()) {
+            if (!label->isVisible() || label->text().isEmpty()) {
+                continue;
+            }
+            if (label->wordWrap()) {
                 QVERIFY2(label->height() + 1 >= label->heightForWidth(label->width()), qPrintable("cut: " + label->text()));
+            } else if (!label->property("qaflElided").toBool() && !label->inherits("ElidedLabel")) {
+                QVERIFY2(label->width() + 1 >= label->sizeHint().width(), qPrintable("cut: " + label->text()));
             }
         }
     }

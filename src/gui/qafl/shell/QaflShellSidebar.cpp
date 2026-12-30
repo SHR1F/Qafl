@@ -285,7 +285,7 @@ namespace Qafl::Shell
                 connect(m_safetyPage, &Watchtower::Widget::advancedReportsRequested,
                         database, &DatabaseWidget::switchToDatabaseReports);
                 connect(m_safetyPage, &Watchtower::Widget::backupSettingsRequested,
-                        this, [this, settingsAction] { openSettings(settingsAction, QStringLiteral("backups")); });
+                        this, [this, settingsAction] { openSettings(settingsAction, QStringLiteral("saving"), "qaflBacksUpPick"); });
                 connect(m_safetyPage, &Watchtower::Widget::emergencySheetRequested, this, [this] {
                     if (!m_database->isLocked()) {
                         EmergencySheet::showDialog(window(), EmergencySheet::readFacts(m_database->database().data()));
@@ -526,7 +526,7 @@ namespace Qafl::Shell
                 });
                 connect(m_homePage, &Home::Widget::safetyCheckRequested, this, &Sidebar::showSafety);
                 connect(m_homePage, &Home::Widget::backupSettingsRequested,
-                        this, [this, settingsAction] { openSettings(settingsAction, QStringLiteral("backups")); });
+                        this, [this, settingsAction] { openSettings(settingsAction, QStringLiteral("saving"), "qaflBacksUpPick"); });
                 connect(m_homePage, &Home::Widget::settingsRequested, this, [settingsAction] {
                     if (settingsAction && settingsAction->isEnabled() && !settingsAction->isChecked()) {
                         settingsAction->trigger();

@@ -1429,7 +1429,7 @@ namespace Qafl::Shell
 
             void dismissSafetyReturn();
 
-            void openSettings(QAction* settingsAction, const QString& section);
+            void openSettings(QAction* settingsAction, const QString& section, const char* choice = nullptr);
 
             void showVault();
             // True only while showVault() fills the list: its first item must not open by itself then.

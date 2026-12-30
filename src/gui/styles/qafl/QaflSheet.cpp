@@ -185,7 +185,10 @@ namespace Qafl::Sheet
                     break;
                 case QEvent::LayoutRequest:
                     if (m_window->isVisible() && m_ordered) {
-                        deliver(event);
+                        // A question of Qt would count its own size again here, and stop its words from wrapping.
+                        if (!qobject_cast<QMessageBox*>(m_window.data())) {
+                            deliver(event);
+                        }
                         fit();
                         return true;
                     }
@@ -308,9 +311,15 @@ namespace Qafl::Sheet
                 if (!layout || !m_window->isVisible()) {
                     return;
                 }
-                if (qobject_cast<QMessageBox*>(m_window.data())) { // it fixes its own size each time
+                if (qobject_cast<QMessageBox*>(m_window.data())) { // it fixes its own size when it is shown
                     m_window->setMinimumSize(0, 0);
                     m_window->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+                    for (const auto* name : {"qt_msgbox_label", "qt_msgbox_informativelabel"}) {
+                        if (auto* words = m_window->findChild<QLabel*>(QLatin1String(name)); words && !words->wordWrap()) {
+                            words->setWordWrap(true);
+                        }
+                    }
+                    layout->activate();
                 }
                 if (m_window->property("qaflFits").toBool() && !m_scroll
                     && layout->totalHeightForWidth(m_width) > mostHeight()) {

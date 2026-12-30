@@ -766,7 +766,7 @@ private slots:
         auto* sidebar = vault->findChild<QAbstractButton*>("qaflSafetyCheck");
         auto* home = vault->findChild<QAbstractButton*>("qaflAllItems");
         QVERIFY(stack && sidebar && home);
-        QCOMPARE(stack->count(), 3);
+        QCOMPARE(stack->count(), 2); // the vault and Safety; Codes is made when it is first opened
         auto* page = stack->findChild<Radar::Widget*>();
         QVERIFY(page && page->parentWidget() == stack);
         const auto inShell = [&] {
