@@ -143,11 +143,12 @@ From the top:
 - **Delete** happens at once when it can be taken back: the item goes to the recycle bin and the message says "Deleted · Undo" for six seconds. When the vault keeps no deleted items, or the item's folder can't be told apart from another of the same name, it asks first.
 
 ### 5.4 Codes
-- Large title "Codes", a **scan** button (add a code from a QR code with the camera; the camera image never leaves the phone and is not stored), and "Tap a code to copy it. A new code every 30 seconds."
-- A search field, then one grouped card with every item that has a one-time code: tile, the item name in small text, **the code large in Qafl Code**, and a countdown ring with the seconds left.
-- In the last 5 seconds the code and its ring turn to the attention colour, and tapping copies the **next** code.
-- Steam codes (5 characters) show as they are.
-- **Copy feedback** everywhere is the **toast**: a pill above the bottom bar, "✓ Code copied · clears in 30 s".
+- **Header:** the name of the page, "New in 12 s" and the QR button; under them one thin line of time for all codes. In the last five seconds both turn amber, and a copy gives the next code. A message takes the place of the first two, with the logo.
+- **One list:** tile, name and account, and the code at 30 sp ("482 913"). **A row is the button** that copies the code; it takes the tint and says "Copied". All codes change at once, without motion. A code whose period is not the usual one (some sites use 60 seconds) has its own small line and count.
+- **Search** is there from eight codes on. Steam codes (5 characters) show as they are.
+- **Scan a QR code:** the camera between four mint corners, and under it the two other ways: a picture, or typing the key (which opens the editor at that field). Before Android asks for the camera, the page says what it is for. When the camera was refused for good, the button opens Android's settings, and coming back starts the camera.
+- **Found codes** come in a sheet: each code with "Add to Lumen Bank" when an item of that name has none, or "New item". Nothing is saved until **Add**. A Google Authenticator export brings all of its codes at once.
+- **No codes yet:** two lines and **Scan a QR code**.
 
 ### 5.5 Safety
 - Large title, then a **score card**: an 88 dp ring and the score ("86 · Good · 3 things to fix").

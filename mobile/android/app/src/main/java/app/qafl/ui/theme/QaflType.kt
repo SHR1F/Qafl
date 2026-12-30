@@ -135,7 +135,7 @@ data class QaflType(
     val largeTitle: TextStyle,
     /** 26/36, Display SemiBold: item name, vault name on Unlock. */
     val hero: TextStyle,
-    /** 23/32, Display SemiBold: an item's title on its page. */
+    /** 25/34, Display SemiBold: an item's title on its page. */
     val itemTitle: TextStyle,
     /** 30/40, Display SemiBold: big counts on the Safety cards and the score. */
     val stat: TextStyle,
@@ -165,11 +165,9 @@ data class QaflType(
     val tab: TextStyle,
     /** 11/11, SemiBold: countdown ring seconds label. */
     val micro: TextStyle,
-    /** 26/32, Qafl Code Medium: a code on the item page. */
+    /** 32/40, Qafl Code Medium: a code on the item page. */
     val code: TextStyle,
-    /** 28/34, Qafl Code Medium: a code on its own card in the Codes tab. */
-    val codeLarge: TextStyle,
-    /** 24/30, Qafl Code Medium: a code in the Codes tab. */
+    /** 30/38, Qafl Code Medium: a code in the Codes tab. */
     val codeList: TextStyle,
     /** 18/24, +2.5: hidden password dots. */
     val secretDots: TextStyle,
@@ -211,8 +209,7 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily, display: FontFamily): QaflTy
         tab = s(12, 16, FontWeight.Medium),
         micro = s(11, 11, FontWeight.SemiBold),
         code = s(32, 40, FontWeight.Medium, 1.0, mono),
-        codeLarge = s(28, 34, FontWeight.Medium, 1.5, mono),
-        codeList = s(24, 30, FontWeight.Medium, 1.0, mono),
+        codeList = s(30, 38, FontWeight.Medium, 1.0, mono),
         secretDots = s(18, 24, FontWeight.Normal, 2.5),
         secret = s(18, 26, FontWeight.Normal, 0.5, mono),
         secretLarge = s(34, 44, FontWeight.Normal, 0.5, mono),

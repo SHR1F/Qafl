@@ -150,6 +150,7 @@ data class QaflMetrics(
     val strengthWidth: Dp = 120.dp,
     val timeBarHeight: Dp = 3.dp,
     val fieldHeight: Dp = 70.dp,
+    val codeRowHeight: Dp = 82.dp,
     val largeTypeCharWidth: Dp = 26.dp,
 
     // Lattice geometry (DESIGN.md §18, L1).

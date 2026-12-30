@@ -135,11 +135,10 @@
     <string name="toast_copied">تم نسخ %1$s</string>
     <string name="toast_code_copied">تم نسخ الرمز</string>
     <string name="toast_clears_in">يُمسح بعد %1$d ث</string>
-    <string name="codes_hint">اضغط على رمز لنسخه. رمز جديد كل 30 ثانية.</string>
     <string name="search_codes">ابحث في الرموز</string>
     <string name="scan_code">امسح رمز QR</string>
-    <string name="codes_empty_title">لا رموز لمرة واحدة بعد</string>
-    <string name="codes_empty_body">تظهر هنا العناصر التي لها رمز تحقق بخطوتين، ليحل قفل محل تطبيق المصادقة.</string>
+    <string name="codes_empty_title">لا رموز بعد</string>
+    <string name="codes_empty_body">امسح الرمز الذي يعرضه الموقع، أو انقلها كلها من تطبيق المصادقة.</string>
     <string name="to_fix">للإصلاح</string>
     <string name="score_excellent">ممتاز</string>
     <string name="score_good">جيد</string>
@@ -343,11 +342,11 @@
     <string name="toast_conflict">حُفظ على هذا الهاتف. يحتاج الملف الآن إلى كلمة مرور مختلفة: افتح القفل مجددًا للمزامنة.</string>
     <string name="toast_deleted_bin">نُقل إلى سلة المحذوفات</string>
     <string name="toast_deleted">حُذف</string>
-    <string name="scan_point">وجّه الكاميرا نحو رمز QR</string>
-    <string name="scan_camera_needed">يحتاج قفل إلى الكاميرا لقراءة رمز QR</string>
-    <string name="scan_private">تبقى الصورة على هذا الهاتف ولا تُحفظ.</string>
-    <string name="scan_allow_camera">السماح بالكاميرا</string>
-    <string name="scan_from_picture">اختيار صورة</string>
+    <string name="scan_point">وجّه الكاميرا إلى رمز QR. لا تُحفظ الصورة.</string>
+    <string name="scan_camera_needed">يحتاج قفل إلى الكاميرا لهذا</string>
+    <string name="scan_private">لقراءة رمز QR فقط. تبقى الصورة على هذا الهاتف ولا تُحفظ.</string>
+    <string name="scan_allow_camera">اسمح بالكاميرا</string>
+    <string name="scan_from_picture">استخدم صورة</string>
     <string name="scan_no_code_in_picture">لم يُعثر على رمز QR في تلك الصورة.</string>
     <string name="scan_not_a_code">رمز QR هذا ليس رمزًا لمرة واحدة.</string>
     <string name="scan_counter_based">هذا الرمز يعتمد على عدّ مرات الدخول لا على الوقت. يصنع قفل الرموز المعتمدة على الوقت فقط.</string>
@@ -628,4 +627,7 @@
         <item quantity="many">%d كلمة مرور سابقة</item>
         <item quantity="other">%d كلمة مرور سابقة</item>
     </plurals>
+    <string name="scan_blocked">الكاميرا متوقفة لقفل. يمكنك تفعيلها من إعدادات أندرويد، ضمن الأذونات.</string>
+    <string name="scan_open_settings">افتح الإعدادات</string>
+    <string name="scan_type_key">اكتب المفتاح</string>
 </resources>
