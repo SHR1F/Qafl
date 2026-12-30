@@ -117,11 +117,12 @@ kbd {
   display: flex; align-items: center; justify-content: start; gap: 12px; width: 100%;
   min-height: 46px; padding: 6px 12px; text-align: start; font-weight: 400;
 }
-.line-button { border-radius: var(--radius-xs); }
+.line-button { border: 0; border-radius: var(--radius-xs); }
 .line-button:hover { background: var(--bg-surface-alt); }
 .line-button:active:not(:disabled) { scale: 1; }
 .line-icon { flex: none; display: inline-flex; color: var(--text-secondary); }
 .line-text { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+bdi.line-detail { justify-self: start; }
 .line-detail { color: var(--text-secondary); font-size: var(--text-sm); text-wrap: pretty; }
 .line-go, .line-count { flex: none; color: var(--text-secondary); }
 .line-count { font-variant-numeric: tabular-nums; }
