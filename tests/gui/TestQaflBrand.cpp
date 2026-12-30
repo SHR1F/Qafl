@@ -985,7 +985,7 @@ private slots:
                 QApplication::closeAllWindows();
                 return;
             }
-            correct = dialog->text() == QStringLiteral("Import settings from KeePassXC?")
+            correct = dialog->text() == QStringLiteral("KeePassXC is on this computer. Bring its settings over?")
                       && dialog->buttons().size() == 2 && dialog->defaultButton()->text() == "Start fresh"
                       && saveShot(*dialog, QStringLiteral("import-prompt.png"));
             dialog->defaultButton()->click();
