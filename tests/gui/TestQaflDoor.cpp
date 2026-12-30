@@ -36,10 +36,12 @@
 #include "keys/PasswordKey.h"
 
 #include <QAbstractAnimation>
+#include <QDebug>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMap>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
@@ -155,6 +157,7 @@ private slots:
 
     void aWrongPasswordLeavesTheBoltAlone()
     {
+        const auto before = parts();
         m_edit->setText(QStringLiteral("wrong"));
         m_go->click();
         QVERIFY(m_door->isWaiting());
@@ -164,7 +167,7 @@ private slots:
         QVERIFY(m_door->isMoving());
         while (m_door->isMoving()) {
             QCOMPARE(m_door->pose().bolt, 0.0);
-            QCOMPARE(m_edit->mapTo(m_window.get(), QPoint()), field);
+            QVERIFY2(m_edit->mapTo(m_window.get(), QPoint()) == field, qPrintable(whatMoved(before)));
             QTest::qWait(10);
         }
         QCOMPARE(m_door->pose().right, 0.0);
@@ -189,6 +192,7 @@ private slots:
     {
         const QRect lock = m_door->lockBox().translated(m_door->mapTo(m_window.get(), QPoint())).toRect();
         const int before = middleOfTheLetter(lock);
+        const auto places = parts();
         unlock();
         auto* clock = fold()->findChild<QAbstractAnimation*>();
         QVERIFY(clock);
@@ -196,7 +200,7 @@ private slots:
         clock->pause();
         // The first frame shows the lock where the page had it.
         clock->setCurrentTime(0);
-        QVERIFY(qAbs(middleOfTheLetter(lock) - before) <= 1);
+        QVERIFY2(qAbs(middleOfTheLetter(lock) - before) <= 1, qPrintable(whatMoved(places)));
         const QString shots = qEnvironmentVariable("QAFL_SHOT_DIR");
         if (!shots.isEmpty()) {
             QDir().mkpath(shots);
@@ -460,6 +464,33 @@ private:
     QWidget* fold() const
     {
         return m_window->findChild<QWidget*>(QStringLiteral("qaflDoorFold"), Qt::FindDirectChildrenOnly);
+    }
+
+    // Where every part of the page stands, for a failure that says what moved.
+    QMap<QString, QRect> parts() const
+    {
+        QMap<QString, QRect> places;
+        for (const auto* part : m_page->findChildren<QWidget*>()) {
+            if (part->isVisibleTo(m_page)) {
+                const auto name = QStringLiteral("%1 %2").arg(QLatin1String(part->metaObject()->className()), part->objectName());
+                places.insert(name, QRect(part->mapTo(m_window.get(), QPoint()), part->size()));
+            }
+        }
+        places.insert(QStringLiteral("page"), QRect(m_page->mapTo(m_window.get(), QPoint()), m_page->size()));
+        return places;
+    }
+
+    QString whatMoved(const QMap<QString, QRect>& before) const
+    {
+        QString told;
+        QDebug say(&told);
+        const auto now = parts();
+        for (auto it = now.cbegin(); it != now.cend(); ++it) {
+            if (before.value(it.key()) != it.value()) {
+                say << it.key() << before.value(it.key()) << it.value() << "; ";
+            }
+        }
+        return told;
     }
 
     int middleOfTheLetter(const QRect& lock) const
