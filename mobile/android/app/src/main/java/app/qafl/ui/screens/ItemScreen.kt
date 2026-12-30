@@ -77,6 +77,7 @@ import app.qafl.ui.components.NoteTone
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.QaflNote
+import app.qafl.ui.components.SmallButton
 import app.qafl.ui.components.STACK_FONT
 import app.qafl.ui.components.SecretDots
 import app.qafl.ui.components.TimeBar
@@ -109,6 +110,8 @@ data class ItemScreenState(
     val copied: String? = null,
     /** How many earlier passwords the item keeps. */
     val earlierPasswords: Int = 0,
+    /** A new password was used on the site and not confirmed yet. */
+    val changing: Boolean = false,
 )
 
 /** [ItemScreenState.copied] for the one-time code. */
@@ -495,8 +498,7 @@ private fun AboutItem(state: ItemScreenState, actions: ItemActions) {
 /** The one thing about this password that is worth doing something about, and the way to do it. */
 @Composable
 private fun HealthNote(state: ItemScreenState, actions: ItemActions) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
+    if (state.changing) return ChangingNote(state.detail.summary, onFinish = actions.onFix)
     val h = state.health ?: return
     val quality = h.quality
     val (title, body) = when {
@@ -507,16 +509,7 @@ private fun HealthNote(state: ItemScreenState, actions: ItemActions) {
     }
     QaflNote(QaflIcons.ShieldWarn, title, body, tone = NoteTone.Attention) {
         if (state.canEdit) {
-            Box(
-                Modifier
-                    .focusRing(m.radiusInput)
-                    .clip(RoundedCornerShape(m.radiusInput))
-                    .background(c.card)
-                    .clickable(role = Role.Button, onClick = actions.onFix)
-                    .heightIn(min = m.minTouchTarget)
-                    .padding(horizontal = m.space20, vertical = m.space8),
-                contentAlignment = Alignment.Center,
-            ) { Text(stringResource(R.string.fix), style = Qafl.type.bodyStrong, color = c.text) }
+            SmallButton(stringResource(R.string.fix), actions.onFix, onNote = true)
         }
     }
 }

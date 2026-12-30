@@ -140,28 +140,20 @@
     <string name="codes_empty_title">No codes yet</string>
     <string name="codes_empty_body">Scan the code a site shows, or bring them all from your authenticator app.</string>
     <string name="to_fix">To fix</string>
-    <string name="score_excellent">Excellent</string>
-    <string name="score_good">Good</string>
-    <string name="score_fair">Fair</string>
-    <string name="score_needs_work">Needs work</string>
-    <string name="safety_all_good">%1$s · nothing to fix</string>
-    <string name="safety_nothing_to_check">No passwords to check yet</string>
-    <string name="safety_checking">Checking your passwords…</string>
+    <string name="safety_nothing_to_check">Nothing to check yet</string>
+    <string name="safety_checking">Checking…</string>
     <string name="unlock_opening">Opening your vault…</string>
     <string name="safety_offline_note">Checked on this phone. Nothing leaves it.</string>
     <string name="check_reused">Reused passwords</string>
     <string name="check_reused_ok">Every password is used once</string>
     <string name="check_reused_explain">These items share a password. If one site leaks it, the others are open too. Give each its own.</string>
     <string name="check_weak">Weak passwords</string>
-    <string name="check_weak_sub">Easy to guess</string>
     <string name="check_weak_ok">None are easy to guess</string>
     <string name="check_weak_explain">These passwords could be guessed quickly. Replace them with generated ones.</string>
     <string name="check_no_code">No one-time code</string>
-    <string name="check_no_code_sub">Logins without a 2FA code</string>
     <string name="check_no_code_ok">Every site that offers 2FA has a code</string>
     <string name="check_no_code_explain">These sites offer two-factor sign-in, and no code is saved for them yet.</string>
     <string name="check_expiring">Expired or expiring soon</string>
-    <string name="check_expiring_sub">Within the next 30 days</string>
     <string name="check_expiring_ok">Nothing in the next 30 days</string>
     <string name="check_expiring_explain">These items have passed their expiry date, or reach it within 30 days.</string>
     <string name="settings_unlock">Unlock</string>
@@ -407,12 +399,8 @@
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="check_old">Old passwords</string>
-    <string name="check_old_sub">Not changed in over a year</string>
     <string name="check_old_ok">None older than a year</string>
     <string name="check_old_explain">These passwords haven\'t changed in over a year. Change the ones for important accounts first.</string>
-    <string name="show_items">Show items</string>
-    <string name="all_good">All good</string>
-    <string name="safety_explain">Based on reused, weak and old passwords in this vault. Nothing leaves your phone.</string>
     <string name="large_type">Large type</string>
     <string name="copy_website">Copy website</string>
     <string name="settings_autofill_keyboard">Autofill &amp; keyboard</string>
@@ -460,14 +448,6 @@
         <item quantity="one">%d expired</item>
         <item quantity="other">%d expired</item>
     </plurals>
-    <plurals name="things_to_fix">
-        <item quantity="one">%d thing to fix</item>
-        <item quantity="other">%d things to fix</item>
-    </plurals>
-    <plurals name="check_reused_sub">
-        <item quantity="one">%d item shares a password</item>
-        <item quantity="other">%d items share a password</item>
-    </plurals>
     <plurals name="item_reused">
         <item quantity="one">Also used in %d other item</item>
         <item quantity="other">Also used in %d other items</item>
@@ -504,7 +484,7 @@
     <string name="old_edits_note_body">Your old master password opens them.</string>
     <string name="note_reused_body">Give each its own. It takes about a minute.</string>
     <string name="note_weak_body">Qafl can make strong ones for you.</string>
-    <string name="note_expired_body">Change the password, then set the new date in Qafl on your computer.</string>
+    <string name="note_expired_body">Change the password, and the end date moves on.</string>
     <string name="vault_state_open">Open</string>
     <string name="vault_state_locked">Locked</string>
     <string name="lock_now">Lock now</string>
@@ -520,7 +500,6 @@
         <item quantity="one">%d item has expired</item>
         <item quantity="other">%d items have expired</item>
     </plurals>
-    <string name="safety_checking_row">Checking…</string>
     <string name="copied">Copied</string>
     <string name="strength_only_here">%1$s, used only here</string>
     <string name="strength_reused">Reused</string>
@@ -562,4 +541,48 @@
     <string name="scan_blocked">The camera is off for Qafl. You can turn it on in Android\'s settings, under Permissions.</string>
     <string name="scan_open_settings">Open settings</string>
     <string name="scan_type_key">Type the key</string>
+    <string name="safety_checking_sub">Your passwords, on this phone.</string>
+    <string name="safety_nothing_sub">Add a login, and its password is checked here.</string>
+    <string name="safety_closed">Closed tight</string>
+    <string name="safety_closed_sub">Every pin is home.</string>
+    <string name="safety_nothing_urgent">Nothing urgent</string>
+    <string name="safety_pins_sub">A raised pin found something. Tap one.</string>
+    <string name="pin_reused">Reused</string>
+    <string name="pin_weak">Weak</string>
+    <string name="pin_old">Old</string>
+    <string name="pin_no_code">No code</string>
+    <string name="pin_expiring">Expiring</string>
+    <string name="pin_home">nothing found</string>
+    <string name="safety_all_locked">Everything is locked down</string>
+    <string name="safety_all_locked_sub">Every password is strong, unique and recent. Qafl checks again whenever something changes.</string>
+    <string name="add_code">Add a code</string>
+    <string name="changing_title">Did the new password for %1$s work?</string>
+    <string name="changing_body">Qafl kept it for you. Confirm it, or go back to the old one.</string>
+    <string name="change_title">A new password for %1$s</string>
+    <string name="change_step_site">Open the site and sign in</string>
+    <string name="change_step_app">Sign in where you use it</string>
+    <string name="change_step_site_sub">The old password is copied for you.</string>
+    <string name="change_step_site_done">The old password was copied. Tap to do it again.</string>
+    <string name="change_step_new">Set this as the new one there</string>
+    <string name="change_step_back">Come back and confirm</string>
+    <string name="change_step_back_sub">The old one stays in earlier passwords.</string>
+    <string name="change_renews">The end date moves to %1$s.</string>
+    <string name="change_copy_new">Copy the new password</string>
+    <string name="change_copy_old">Copy the old one</string>
+    <string name="change_other">Another kind of password</string>
+    <string name="change_confirm">It worked, save it</string>
+    <string name="change_drop">It didn\'t, drop it</string>
+    <string name="change_done">Done</string>
+    <string name="old_password">Old password</string>
+    <string name="new_password">New password</string>
+    <plurals name="safety_open">
+        <item quantity="one">%d place to close</item>
+        <item quantity="other">%d places to close</item>
+    </plurals>
+    <plurals name="items_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="safety_lines_sub">Tap a check to see what it found.</string>
+    <string name="change_password">Change the password</string>
 </resources>

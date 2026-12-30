@@ -84,8 +84,7 @@ import app.qafl.ui.screens.QaflListSheet
 import app.qafl.ui.screens.QaflSheet
 import app.qafl.ui.screens.QuickAction
 import app.qafl.ui.screens.QuickActionsContent
-import app.qafl.ui.screens.SafetyCheck
-import app.qafl.ui.screens.SafetyListScreen
+import app.qafl.ui.screens.SafetyActions
 import app.qafl.ui.screens.SafetyTab
 import app.qafl.ui.screens.SearchActions
 import app.qafl.ui.screens.SearchScreen
@@ -247,28 +246,6 @@ fun QaflAppUi(controller: AppController) {
                     LaunchedEffect(top) { if (value == null) controller.toggleReveal(top.id, top.key) }
                     LargeTypeScreen(fieldLabel(top.key), controller.revealed[top.key].orEmpty()) { controller.back() }
                 }
-                current != null && top is Route.SafetyList -> {
-                    val context = LocalContext.current
-                    val (title, body) = when (top.check) {
-                        SafetyCheck.Reused -> R.string.check_reused to R.string.check_reused_explain
-                        SafetyCheck.Weak -> R.string.check_weak to R.string.check_weak_explain
-                        SafetyCheck.Old -> R.string.check_old to R.string.check_old_explain
-                        SafetyCheck.NoCode -> R.string.check_no_code to R.string.check_no_code_explain
-                        SafetyCheck.Expiring -> R.string.check_expiring to R.string.check_expiring_explain
-                    }
-                    val groups = remember(current.items, current.safety, top.check) {
-                        controller.safetyGroups(current, top.check)
-                    }
-                    SafetyListScreen(
-                        androidx.compose.ui.res.stringResource(title),
-                        androidx.compose.ui.res.stringResource(body),
-                        groups,
-                        onBack = { controller.back() },
-                        onOpen = { controller.push(Route.Item(it.id)) },
-                        onCopy = { controller.copyField(it.id, it.copyKey, copyName(context, it.copyKey)) },
-                        onLongPress = { controller.sheet = Sheet.Quick(it) },
-                    )
-                }
                 current != null -> Box(Modifier.fillMaxSize().outsideDoor(door)) {
                     MainTabs(controller, current, known, lock, tabStates, vaultList)
                 }
@@ -353,10 +330,26 @@ fun QaflAppUi(controller: AppController) {
                 app.qafl.ui.screens.GeneratorActions(controller::changeGenerator, controller::regenerate, controller::useGenerated),
             )
         }
+        is Sheet.Change -> QaflSheet(onDismiss = controller::endChange) {
+            controller.change?.let {
+                app.qafl.ui.screens.ChangeContent(
+                    it,
+                    app.qafl.ui.screens.ChangeActions(
+                        onLeave = controller::leaveForSite,
+                        onCopyNew = controller::copyNewPassword,
+                        onOther = controller::otherNewPassword,
+                        onConfirm = controller::confirmChange,
+                        onDrop = controller::dropChange,
+                        onClose = controller::endChange,
+                    ),
+                )
+            }
+        }
         is Sheet.ItemMenu -> QaflSheet(onDismiss = { controller.sheet = null }) {
             val website = fieldLabel("URL")
             app.qafl.ui.screens.ItemMenuContent(
                 app.qafl.ui.screens.ItemMenuActions(
+                    onChange = if (sheet.canChange) ({ controller.startChange(sheet.item) }) else null,
                     onLargeType = sheet.largeKey?.let { key ->
                         {
                             controller.sheet = null
@@ -515,7 +508,8 @@ private fun MainTabs(
                                 controller.chooseFilter(FILTER_ALL)
                                 scope.launch { vaultList.scrollToItem(0) }
                             },
-                            onSafety = { controller.tab = Tab.Safety },
+                            onSafety = { controller.openSafety(vaultTabState.safety?.check) },
+                            onFinishChange = controller::startChange,
                             onNotice = controller::openOldEdits,
                             onToggleSection = controller::toggleVaultSection,
                             onImport = { controller.push(Route.HowTo) },
@@ -525,10 +519,16 @@ private fun MainTabs(
                     )
                     Tab.Codes -> CodesTabHost(controller, open, locale)
                     Tab.Safety -> {
-                        val safetyState = remember(open.safety) { controller.safetyState(open) }
+                        val safetyState = remember(open, controller.safetyCheck) { controller.safetyState(open) }
                         SafetyTab(
                             state = safetyState,
-                            onOpen = { controller.push(Route.SafetyList(it)) },
+                            actions = SafetyActions(
+                                onCheck = { controller.safetyCheck = it },
+                                onOpen = { controller.push(Route.Item(it.id)) },
+                                onLongPress = { controller.sheet = Sheet.Quick(it) },
+                                onChange = controller::startChange,
+                                onAddCode = controller::addCode,
+                            ),
                             bottomPadding = 0.dp,
                         )
                     }
@@ -705,6 +705,7 @@ private fun ItemPage(controller: AppController, open: OpenVault, id: String) {
             canEdit = true,
             copied = controller.copied?.takeIf { it.first == id }?.second,
             earlierPasswords = remember(id, open.items) { controller.earlierPasswords(open, id) },
+            changing = id in open.changing,
         ),
         actions = ItemActions(
             onBack = { controller.back() },
@@ -715,7 +716,7 @@ private fun ItemPage(controller: AppController, open: OpenVault, id: String) {
             onOpenSite = { controller.openSite(detail.summary) },
             onShowWifiQr = { controller.showWifiQr(detail.summary) },
             onEdit = { controller.startEdit(id) },
-            onFix = { controller.startEdit(id) },
+            onFix = { controller.startChange(detail.summary) },
             onMore = { controller.openItemMenu(detail.summary) },
             onFavorite = { controller.toggleFavorite(detail.summary) },
             onHistory = { controller.showHistory(detail.summary) },

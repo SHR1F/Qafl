@@ -120,6 +120,8 @@ data class VaultTabState(
     /** Where the vault's file lives, for [notice]. */
     val place: String = "",
     val safety: SafetyNote? = null,
+    /** Items whose new password was used on the site and not confirmed yet. */
+    val changing: List<ItemSummary> = emptyList(),
     val layout: VaultLayout = VaultLayout(),
     /** The full list for [filter] in the chosen order. */
     val sections: List<ListSection> = emptyList(),
@@ -137,6 +139,7 @@ class VaultTabActions(
     val onShow: () -> Unit,
     val onShowAll: () -> Unit = {},
     val onSafety: () -> Unit = {},
+    val onFinishChange: (ItemSummary) -> Unit = {},
     val onNotice: () -> Unit = {},
     val onToggleSection: (TopSection) -> Unit = {},
     val onImport: () -> Unit = {},
@@ -301,9 +304,11 @@ fun filterName(filter: String): String {
 @Composable
 private fun Notes(state: VaultTabState, actions: VaultTabActions) {
     val m = Qafl.metrics
-    val safety = state.safety?.takeIf { state.filter == FILTER_ALL && TopSection.Safety in state.layout.visible }
-    if (state.notice == null && safety == null) return
+    // One thing at a time: a change that waits for an answer comes before the next one to make.
+    val safety = state.safety?.takeIf { state.changing.isEmpty() && state.filter == FILTER_ALL && TopSection.Safety in state.layout.visible }
+    if (state.notice == null && safety == null && state.changing.isEmpty()) return
     Column(Modifier.padding(bottom = m.space4), verticalArrangement = Arrangement.spacedBy(m.space8)) {
+        for (item in state.changing) ChangingNote(item) { actions.onFinishChange(item) }
         when (state.notice) {
             VaultNotice.OfflineCopy -> QaflNote(
                 QaflIcons.Cloud,

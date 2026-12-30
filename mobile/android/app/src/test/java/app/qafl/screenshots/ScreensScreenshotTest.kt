@@ -56,6 +56,7 @@ import app.qafl.ui.screens.ItemScreen
 import app.qafl.ui.screens.ItemScreenState
 import app.qafl.ui.screens.LargeTypeScreen
 import app.qafl.ui.screens.QuickActionsContent
+import app.qafl.ui.screens.SafetyActions
 import app.qafl.ui.screens.SafetyCheck
 import app.qafl.ui.screens.SafetyNote
 import app.qafl.ui.screens.SafetyTab
@@ -284,15 +285,18 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
         WithTabs(Tab.Safety) {
             SafetyTab(
                 SafetyTabState(
-                    score = 86,
-                    toFix = 3,
                     counts = mapOf(SafetyCheck.Reused to 2, SafetyCheck.Weak to 1, SafetyCheck.Old to 4, SafetyCheck.NoCode to 5, SafetyCheck.Expiring to 0),
+                    toFix = 3,
+                    groups = listOf(SampleData.all(ar).take(2)),
                 ),
-                {},
+                SafetyActions({}, {}, {}, {}, {}),
                 0.dp,
             )
         }
     }
+
+    @Test
+    fun safetyClean() = shot("09_safety_clean") { WithTabs(Tab.Safety) { SafetyTab(SafetyTabState(), SafetyActions({}, {}, {}, {}, {}), 0.dp) } }
 
     @Test
     fun settings() = shot("10_settings") {

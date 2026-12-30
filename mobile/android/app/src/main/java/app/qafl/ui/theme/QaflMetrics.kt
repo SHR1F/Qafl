@@ -151,6 +151,13 @@ data class QaflMetrics(
     val timeBarHeight: Dp = 3.dp,
     val fieldHeight: Dp = 70.dp,
     val codeRowHeight: Dp = 82.dp,
+
+    // The pins of Safety: the height of their part of the door, the bolt across it, a pin at home
+    val pinsHeight: Dp = 216.dp,
+    val pinsBoltBottom: Dp = 60.dp,
+    val pinsBolt: Dp = 46.dp,
+    val pinWidth: Dp = 26.dp,
+    val pinHome: Dp = 28.dp,
     val largeTypeCharWidth: Dp = 26.dp,
 
     // Lattice geometry (DESIGN.md §18, L1).

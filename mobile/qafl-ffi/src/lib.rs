@@ -756,6 +756,44 @@ fn find_with_group<'a>(vault: &'a Vault, uuid: &Uuid) -> Option<(&'a Entry, &'a 
     found
 }
 
+/// Where a new password waits, protected, while the person is changing it on the site. It is in
+/// the vault, not in memory: the vault locks behind a browser, and Android may end the app.
+const NEW_PASSWORD_ATTRIBUTE: &str = "Qafl new password";
+
+/// The new password that waits in `entry`, unless it is the one in use already.
+fn waiting_password(entry: &Entry) -> Option<&str> {
+    entry
+        .field_value(NEW_PASSWORD_ATTRIBUTE)
+        .filter(|new| !new.is_empty() && *new != entry.password())
+}
+
+/// Forget the waiting password, in the versions the item keeps as well.
+fn forget_waiting_password(entry: &mut Entry) {
+    entry.fields.retain(|f| f.key != NEW_PASSWORD_ATTRIBUTE);
+    for old in &mut entry.history {
+        old.fields.retain(|f| f.key != NEW_PASSWORD_ATTRIBUTE);
+    }
+}
+
+/// The end date an item gets with a new password: as far away as the last one was when its
+/// password was set, or a year when that says nothing. `None` for an item without an end date,
+/// or one whose date is not near yet.
+fn renewed_expiry(entry: &Entry, now: i64) -> Option<i64> {
+    const DAY: i64 = 86_400;
+    let expiry = entry.times.expiry_time.to_unix();
+    if !entry.times.expires || expiry > now + safety::EXPIRING_WITHIN_DAYS * DAY {
+        return None;
+    }
+    let span = expiry - safety::password_changed_at(entry).to_unix();
+    Some(
+        now + if span > safety::EXPIRING_WITHIN_DAYS * DAY {
+            span
+        } else {
+            365 * DAY
+        },
+    )
+}
+
 fn is_hidden_key(key: &str) -> bool {
     matches!(
         key,
@@ -766,6 +804,7 @@ fn is_hidden_key(key: &str) -> bool {
             | totp::ATTRIBUTE_OTP
             | totp::ATTRIBUTE_SEED
             | totp::ATTRIBUTE_SETTINGS
+            | NEW_PASSWORD_ATTRIBUTE
     ) || key.starts_with("KPEX_PASSKEY")
         || key.starts_with("TimeOtp-")
         || key.starts_with(domain::ADDITIONAL_URL_PREFIX)
@@ -1278,6 +1317,101 @@ impl QaflVault {
         })
     }
 
+    /// Keep `password` with the item while the person changes it on the site. The item's own
+    /// password stays what it is until [`Self::confirm_password`].
+    pub fn stage_password(&self, id: String, password: Vec<u8>) -> Result<()> {
+        let uuid = parse_id(&id)?;
+        let password = utf8(password)?;
+        self.with_write(|state| {
+            state.vault.edit_entry(&uuid, |e| {
+                e.set_field_protected(NEW_PASSWORD_ATTRIBUTE, password.as_str(), true);
+            })?;
+            state.rebuild();
+            Ok(())
+        })
+    }
+
+    /// The new password that waits with the item, or nothing.
+    pub fn staged_password(&self, id: String) -> Result<Vec<u8>> {
+        let uuid = parse_id(&id)?;
+        self.with_read(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            Ok(secret_bytes(waiting_password(entry).unwrap_or("")))
+        })
+    }
+
+    /// Items with a new password that nobody has confirmed yet.
+    pub fn items_changing_password(&self) -> Result<Vec<String>> {
+        self.with_read(|state| {
+            let mut out = Vec::new();
+            for_each_entry(&state.vault, |entry, _| {
+                if waiting_password(entry).is_some() {
+                    out.push(entry.uuid.to_string());
+                }
+            });
+            Ok(out)
+        })
+    }
+
+    /// When the item's end date will be once its password is changed at `unix_now`, if it moves.
+    pub fn expiry_after_change(&self, id: String, unix_now: i64) -> Result<Option<i64>> {
+        let uuid = parse_id(&id)?;
+        self.with_read(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            Ok(renewed_expiry(entry, unix_now))
+        })
+    }
+
+    /// The site took the new password: it becomes the item's password, the old one goes to the
+    /// history, and an end date that was near moves on.
+    pub fn confirm_password(&self, id: String, unix_now: i64) -> Result<bool> {
+        let uuid = parse_id(&id)?;
+        self.with_write(|state| {
+            let entry = state
+                .vault
+                .find_entry_by_uuid(&uuid)
+                .ok_or(QaflError::NotFound)?;
+            let Some(new) = waiting_password(entry).map(SecretString::from) else {
+                return Ok(false);
+            };
+            let expiry = renewed_expiry(entry, unix_now);
+            state.vault.edit_entry(&uuid, |e| {
+                e.set_field_protected("Password", new.as_str(), true);
+                if let Some(at) = expiry {
+                    e.times.expiry_time = KdbxTime::from_unix(at);
+                }
+            })?;
+            if let Some(entry) = state.vault.root_group.find_entry_by_uuid_mut(&uuid) {
+                forget_waiting_password(entry);
+            }
+            state.rebuild();
+            Ok(true)
+        })
+    }
+
+    /// The change was given up: the waiting password is forgotten and nothing else changes.
+    pub fn drop_staged_password(&self, id: String) -> Result<bool> {
+        let uuid = parse_id(&id)?;
+        self.with_write(|state| {
+            let changed = state.vault.edit_entry(&uuid, |e| {
+                e.fields.retain(|f| f.key != NEW_PASSWORD_ATTRIBUTE);
+            })?;
+            if let Some(entry) = state.vault.root_group.find_entry_by_uuid_mut(&uuid) {
+                forget_waiting_password(entry);
+            }
+            if changed {
+                state.rebuild();
+            }
+            Ok(changed)
+        })
+    }
+
     /// A new item of `type_id` in `folder_id` (or the root). Returns its id.
     pub fn create_item(
         &self,
@@ -1313,6 +1447,7 @@ impl QaflVault {
             copy.uuid = Uuid::new_v4();
             copy.history.clear();
             copy.set_title(title);
+            forget_waiting_password(&mut copy);
             copy.times = Default::default();
             let new_id = copy.uuid.to_string();
             state.vault.add_entry(&group, copy)?;
@@ -2090,6 +2225,93 @@ mod tests {
         vault.lock();
         assert!(vault.is_locked());
         assert!(matches!(vault.items(), Err(QaflError::Locked)));
+    }
+
+    /// A new password survives the lock behind the browser, and the old one is safe until it is
+    /// confirmed.
+    #[test]
+    fn a_new_password_waits_until_it_is_confirmed() {
+        let now = 1_800_000_000;
+        let vault = QaflVault::unlock(fixture(), Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        let id = vault
+            .items()
+            .unwrap()
+            .iter()
+            .find(|i| i.title == "حساب البنك")
+            .unwrap()
+            .id
+            .clone();
+        let password = |v: &QaflVault| v.field_value(id.clone(), "Password".into()).unwrap();
+        assert!(vault.items_changing_password().unwrap().is_empty());
+        vault
+            .stage_password(id.clone(), b"brand-new-1".to_vec())
+            .unwrap();
+
+        // Locked, and opened again from the file.
+        let file = vault.save().unwrap();
+        vault.lock();
+        let vault = QaflVault::unlock(file, Some(b"qafl-core".to_vec()), None, 256).unwrap();
+        assert_eq!(vault.items_changing_password().unwrap(), vec![id.clone()]);
+        assert_eq!(vault.staged_password(id.clone()).unwrap(), b"brand-new-1");
+        assert_eq!(password(&vault), b"bank-pass-123");
+        let detail = vault.item(id.clone()).unwrap();
+        assert!(detail
+            .fields
+            .iter()
+            .all(|f| f.key != NEW_PASSWORD_ATTRIBUTE));
+
+        // An edit of something else keeps it.
+        let mut edit = vault.edit_values(id.clone()).unwrap();
+        assert!(edit.fields.iter().all(|f| f.key != NEW_PASSWORD_ATTRIBUTE));
+        edit.title = "البنك".into();
+        vault.update_item(id.clone(), edit).unwrap();
+        assert_eq!(vault.staged_password(id.clone()).unwrap(), b"brand-new-1");
+
+        assert!(vault.confirm_password(id.clone(), now).unwrap());
+        assert_eq!(password(&vault), b"brand-new-1");
+        assert!(vault.items_changing_password().unwrap().is_empty());
+        assert!(vault.staged_password(id.clone()).unwrap().is_empty());
+        let earlier = vault.history(id.clone()).unwrap();
+        let at = earlier.iter().position(|h| h.password_changed).unwrap() as u32;
+        assert_eq!(
+            vault.history_password(id.clone(), at).unwrap(),
+            b"bank-pass-123"
+        );
+        assert!(!vault.confirm_password(id.clone(), now).unwrap());
+
+        // Given up: nothing of it is left.
+        vault
+            .stage_password(id.clone(), b"never-used".to_vec())
+            .unwrap();
+        assert!(vault.drop_staged_password(id.clone()).unwrap());
+        assert_eq!(password(&vault), b"brand-new-1");
+        assert!(vault.staged_password(id.clone()).unwrap().is_empty());
+        // The site's own prompt may have saved it already: then nothing waits.
+        vault
+            .stage_password(id.clone(), b"brand-new-1".to_vec())
+            .unwrap();
+        assert!(vault.items_changing_password().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_end_date_moves_on_with_a_new_password() {
+        const DAY: i64 = 86_400;
+        let now = 1_800_000_000;
+        let mut entry = Entry::new();
+        entry.set_field_protected("Password", "old", true);
+        entry.times.creation_time = KdbxTime::from_unix(now - 180 * DAY);
+        entry.times.last_modification_time = entry.times.creation_time;
+        assert_eq!(renewed_expiry(&entry, now), None);
+        entry.times.expires = true;
+        // Half a year long, and over in two days: half a year again.
+        entry.times.expiry_time = KdbxTime::from_unix(now + 2 * DAY);
+        assert_eq!(renewed_expiry(&entry, now), Some(now + 182 * DAY));
+        // Far away: it stays.
+        entry.times.expiry_time = KdbxTime::from_unix(now + 90 * DAY);
+        assert_eq!(renewed_expiry(&entry, now), None);
+        // Set to end at once: the length says nothing, so a year.
+        entry.times.expiry_time = entry.times.creation_time;
+        assert_eq!(renewed_expiry(&entry, now), Some(now + 365 * DAY));
     }
 
     #[test]

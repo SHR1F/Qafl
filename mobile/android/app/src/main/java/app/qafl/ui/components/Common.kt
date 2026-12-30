@@ -485,6 +485,29 @@ fun boltShape(start: Dp = Qafl.metrics.radiusBolt): Shape {
     return RoundedCornerShape(topStart = lead, topEnd = end, bottomEnd = end, bottomStart = lead)
 }
 
+/** A button inside a row or a note: the bolt in small, or a quiet one. */
+@Composable
+fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, onNote: Boolean = false) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    val shape = if (primary) boltShape() else RoundedCornerShape(m.radiusSquareButton)
+    Box(
+        modifier.heightIn(min = m.minTouchTarget).focusRing(shape).clip(shape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = Qafl.type.bodySmallStrong,
+            color = if (primary) c.onAccent else c.text,
+            modifier = Modifier
+                .clip(shape)
+                .background(if (primary) c.accent else if (onNote) c.card else c.field)
+                .heightIn(min = m.chipMinHeight)
+                .padding(horizontal = m.space16, vertical = m.space10),
+        )
+    }
+}
+
 /** The main button (accent, shaped like the bolt) or a quiet one (a filled field colour), 54 dp tall. [onDoor]: on the deep green door. [danger]: what it does cannot be undone. */
 @Composable
 fun QaflButton(

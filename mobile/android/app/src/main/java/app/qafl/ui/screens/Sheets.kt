@@ -378,66 +378,6 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
     }
 }
 
-/** The test tag of row [index] in group [group] of a Safety list. */
-fun safetyRowTag(group: Int, index: Int) = "safety-row-$group-$index"
-
-/** The items behind one Safety check. */
-@Composable
-fun SafetyListScreen(
-    title: String,
-    explanation: String,
-    groups: List<List<ItemSummary>>,
-    onBack: () -> Unit,
-    onOpen: (ItemSummary) -> Unit,
-    onCopy: (ItemSummary) -> Unit = {},
-    onLongPress: (ItemSummary) -> Unit = {},
-) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    // Lazy: only the rows on screen exist, so a check with hundreds of items opens at
-    // once. An item can sit in more than one group, so a key is its group and its id.
-    LazyColumn(
-        Modifier
-            .fillMaxSize()
-            .background(c.screen)
-            .safeDrawingPadding()
-            .testTag(SAFETY_LIST_TAG),
-        contentPadding = PaddingValues(horizontal = m.screenHorizontal, vertical = m.screenVertical),
-    ) {
-        item(key = "bar") {
-            BarRow { GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true) }
-        }
-        item(key = "title") {
-            Column(Modifier.padding(top = m.space14), verticalArrangement = Arrangement.spacedBy(m.space14)) {
-                Text(title, style = Qafl.type.hero, color = c.text, modifier = Modifier.semantics { heading() })
-                Text(explanation, style = Qafl.type.subtitle, color = c.textSecondary)
-            }
-        }
-        groups.forEachIndexed { g, group ->
-            item(key = "gap$g") { Spacer(Modifier.height(m.space14)) }
-            itemsIndexed(group, key = { i, item -> safetyRowKey(g, i, item.id) }) { i, item ->
-                app.qafl.ui.components.ItemRow(
-                    item = item,
-                    onOpen = { onOpen(item) },
-                    onLongPress = { onLongPress(item) },
-                    onCopy = { onCopy(item) },
-                    modifier = Modifier
-                        .groupedRow(i == 0, i == group.lastIndex, c.card)
-                        .testTag(safetyRowTag(g, i)),
-                )
-            }
-        }
-    }
-}
-
-/**
- * The lazy key of a Safety row: unique even when the same item is listed in two groups,
- * or twice in one (a vault with a repeated item id).
- */
-fun safetyRowKey(group: Int, index: Int, id: String) = "g$group:$index:$id"
-
-const val SAFETY_LIST_TAG = "safety-list"
-
 /** Licences: Qafl's GPL and the fonts' OFL, read from the bundled files. */
 @Composable
 fun LicencesScreen(text: String, onBack: () -> Unit) {

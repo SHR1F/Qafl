@@ -28,14 +28,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import app.qafl.R
 import app.qafl.autofill.AutofillSheet
@@ -60,8 +57,6 @@ import app.qafl.passkey.PasskeyChoice
 import app.qafl.passkey.PasskeyMode
 import app.qafl.passkey.PasskeySheet
 import app.qafl.passkey.PasskeyUiState
-import app.qafl.ui.screens.SafetyListScreen
-import app.qafl.ui.screens.safetyRowTag
 import app.qafl.ui.theme.QaflTheme
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,7 +76,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Regression tests for Safety copy, Autofill/Passkey/Save sheets, unlock errors, LazyColumn sheets, and VaultSession. */
+/** Regression tests for Autofill/Passkey/Save sheets, unlock errors, LazyColumn sheets, and VaultSession. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
@@ -109,40 +104,6 @@ class FunctionalBugsRegressionTest {
         modifiedUnix = 1_000L,
         usedUnix = usedUnix,
     )
-
-    @Test
-    fun safetyListCopyIconCopiesAndLongPressOpensQuickActionsInsteadOfOpeningItem() {
-        val item = sampleItem(1)
-        var opened: String? = null
-        var copied: String? = null
-        var longPressed: String? = null
-
-        compose.setContent {
-            QaflTheme {
-                SafetyListScreen(
-                    title = "Reused passwords",
-                    explanation = "Explain",
-                    groups = listOf(listOf(item)),
-                    onBack = {},
-                    onOpen = { opened = it.id },
-                    onCopy = { copied = it.id },
-                    onLongPress = { longPressed = it.id },
-                )
-            }
-        }
-
-        compose.onNodeWithContentDescription(context.getString(R.string.copy_password)).performClick()
-        assertEquals(item.id, copied)
-        assertNull("Copy icon must not open the item", opened)
-        assertNull(longPressed)
-
-        compose.onNodeWithTag(safetyRowTag(0, 0)).performTouchInput { longClick() }
-        assertEquals(item.id, longPressed)
-        assertNull("Long press must not open the item directly", opened)
-
-        compose.onNodeWithTag(safetyRowTag(0, 0)).performClick()
-        assertEquals(item.id, opened)
-    }
 
     @Test
     fun sheetUnlockPreservesTypedPasswordOnError() {
