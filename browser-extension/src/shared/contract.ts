@@ -160,6 +160,8 @@ export interface Requests {
   siteLogins: { req: { url: string }; res: EntrySummary[] };
   /** The inline menu's logins, matched to the account being signed in to. */
   menuLogins: { req: { token: string }; res: AccountMatch };
+  /** How many passkeys the vault holds for the menu's page. */
+  menuPasskeys: { req: { token: string }; res: { count: number } };
   /** Asked where nothing is saved for the page: by the menu with its token, by the popup with its tab. */
   lookAlike: { req: { token?: string; tabId?: number }; res: LookAlike | null };
   /** "This is right": no warning about this page's site again. */

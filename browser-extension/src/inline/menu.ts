@@ -44,6 +44,8 @@ const kind = (params.get('kind') ?? 'password') as FieldKind;
 const url = params.get('url') ?? '';
 // The form changes a saved password: a new one is offered as an update later, not kept at once.
 const changesPassword = params.get('change') === '1';
+/** The page waits for a passkey picked from its sign-in field. */
+const offersPasskey = params.get('passkey') === '1';
 // Set when the field sits in a frame from another site than the page: the
 // person sees both sites and confirms before anything is filled there.
 const crossFrame = params.get('xframe') ?? '';
@@ -890,7 +892,28 @@ async function renderLogins(seq: number, match: AccountMatch, generated: Promise
   } else if (kind === 'username' && !others.length && !nothingSaved) {
     actions.push(action('footer-action', t(language, 'openQafl'), () => void openQafl(), 'vault'));
   }
+  // Where the page waits for a passkey the foot is always there, so finding one changes no height.
+  if (offersPasskey && !actions.length) actions.push(action('footer-action', t(language, 'openQafl'), () => void openQafl(), 'vault'));
   setFooter(...actions);
+  if (offersPasskey) void showPasskey(seq, actions.at(-1)!);
+}
+
+/**
+ * "Use a passkey": the page is waiting for one and the vault holds one for this site. It takes the
+ * place of the foot's last button, so the page cannot read off the menu's size that there is one.
+ * Choosing it passes the same gate as filling, then Qafl for desktop asks the person.
+ */
+async function showPasskey(seq: number, last: HTMLElement): Promise<void> {
+  const { count } = await request('menuPasskeys', { token }).catch(() => ({ count: 0 }));
+  if (seq !== loadSeq || !count || !last.isConnected) return;
+  const at = selectables.findIndex(item => item.element === last);
+  const use = action('footer-action use-passkey', t(language, 'usePasskey'),
+    isTrusted => postToParent({ type: 'qafl:menu-passkey', isTrusted }), 'passkey');
+  const added = selectables.pop()!;
+  if (at >= 0) selectables[at] = added;
+  else selectables.push(added);
+  last.replaceWith(use);
+  paintSelection();
 }
 
 /** `afterUnlock`: set when the person just unlocked from this menu (with that click's trust). */

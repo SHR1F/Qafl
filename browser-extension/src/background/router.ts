@@ -96,6 +96,7 @@ const REQUEST_TYPES = new Set<string>([
   'getSession', 'connect', 'unlock', 'lock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
   'fillTab', 'fillGenerated', 'openInQafl', 'openAndFill', 'generate', 'groups', 'saveLogin', 'neverSave',
   'getSettings', 'setSettings', 'menuLogins', 'siteReport', 'saveTargets', 'lookAlike', 'siteIsRight',
+  'menuPasskeys',
 ]);
 const PAGE_EVENT_TYPES = new Set<string>([
   'fieldsDetected', 'loginSubmitted', 'loginSucceeded', 'loginFailed', 'identifierEntered', 'pageAccount',
@@ -498,6 +499,11 @@ async function handleRequest(
       const options = validGeneratorOptions(message.options);
       if (!options) throw new Error('Invalid generator options');
       return generate(options);
+    }
+    case 'menuPasskeys': {
+      const page = extensionPagePath(sender, (globalThis.chrome as typeof chrome).runtime.id);
+      const url = page === '/menu.html' ? await askedPage(message, sender, deps) : undefined;
+      return { count: url ? await deps.session.passkeyCount(url).catch(() => 0) : 0 };
     }
     case 'lookAlike':
     case 'siteIsRight': {

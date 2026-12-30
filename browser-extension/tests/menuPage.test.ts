@@ -31,6 +31,7 @@ function entry(partial: Partial<EntrySummary>): EntrySummary {
   };
 }
 
+let passkeys = 0;
 let lookAlike: { uuid: string; title: string; site: string } | null = null;
 
 async function loadMenu(kind: string, extra = '') {
@@ -99,6 +100,7 @@ beforeEach(() => {
           case 'generate': return reply({ password: 'x7#Kq9mZ2w!', strengthBits: 60 });
           case 'getSettings': return reply({ fieldIconOffSites: ['old.example'] });
           case 'lookAlike': return reply(lookAlike);
+          case 'menuPasskeys': return reply({ count: passkeys });
           case 'unlock':
             if (staysLocked) return reply({ connection: { kind: 'locked' }, protocol: 2, compatibility: 'ok' });
             sessionKind = 'unlocked';
@@ -590,5 +592,33 @@ describe('an address that dresses up as a saved one', () => {
     menuMatch = undefined;
     await loadMenu('password');
     expect(sent.some(message => message.type === 'lookAlike')).toBe(false);
+  });
+});
+
+describe('a passkey in the menu', () => {
+  const foot = () => [...doc().querySelectorAll<HTMLButtonElement>('.footer-action')];
+
+  it('takes the place of the foot\'s last button, so the menu keeps its size', async () => {
+    await loadMenu('username', '&passkey=1');
+    const before = foot().length;
+    passkeys = 1;
+    await loadMenu('username', '&passkey=1');
+    await vi.waitFor(() => expect(foot().at(-1)!.textContent).toBe('Use a passkey'));
+    expect(foot()).toHaveLength(before);
+    foot().at(-1)!.click();
+    const chosen = parentMessages('qafl:menu-passkey');
+    expect(chosen).toHaveLength(1);
+    // The page's half decides with the same gate as a fill; a scripted click says so itself.
+    expect(chosen[0]!.isTrusted).toBe(false);
+    passkeys = 0;
+  });
+
+  it('is not asked about when the page does not wait for one', async () => {
+    passkeys = 1;
+    sent = [];
+    await loadMenu('username');
+    expect(sent.some(message => message.type === 'menuPasskeys')).toBe(false);
+    expect(foot().some(button => button.classList.contains('use-passkey'))).toBe(false);
+    passkeys = 0;
   });
 });

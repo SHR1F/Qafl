@@ -474,6 +474,14 @@ export class Session {
     return entries;
   }
 
+  /** Passkeys saved for the page's site. The desktop app decides which of them the page may use. */
+  async passkeyCount(url: string): Promise<number> {
+    const site = registrableDomain(url);
+    if (this.protocol !== 2 || !site) return 0;
+    const items = await this.search(site.split('.')[0]!, HOME_LIMIT);
+    return items.filter(item => item.hasPasskey && registrableDomain(item.url) === site).length;
+  }
+
   /** The saved site that this page's address passes itself off as, when nothing is saved for the page itself. */
   async lookAlike(url: string): Promise<LookAlike | null> {
     if (this.protocol !== 2) return null;
