@@ -140,6 +140,7 @@ namespace Qafl
         End m_end = End::Nothing;
         QPointer<QWidget> m_control;
         bool m_controlOnHover = false;
+        bool m_hovered = false;
         bool m_titleLtr = false;
         bool m_detailLtr = false;
         bool m_danger = false;
