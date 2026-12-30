@@ -30,7 +30,7 @@ const RECONNECT_BACKOFF_MS = 50;
 
 /** Actions that may wait on a desktop confirmation or unlock dialog. */
 const INTERACTIVE_ACTIONS = new Set([
-  'associate', 'passkeys-get', 'passkeys-register', 'generate-password', 'set-login',
+  'associate', 'passkeys-get', 'passkeys-register', 'generate-password', 'set-login', 'delete-entry',
 ]);
 
 /** Actions valid immediately after change-public-keys without a prior test-associate. */

@@ -385,6 +385,9 @@ for (const look of LOOKS) {
     await done.locator('button.primary').click();
     await expect(done.locator('#prompt[data-view="said"]')).toBeVisible({ timeout: 10_000 });
     await card('save-done');
+    await done.locator('.undo').click();
+    await expect(done.locator('.undo')).toHaveCount(0, { timeout: 10_000 });
+    await card('save-undone');
     await expect(page.locator('iframe[src*="prompt.html"]')).toHaveCount(0, { timeout: 10_000 });
   });
 }

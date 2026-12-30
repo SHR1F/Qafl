@@ -24,6 +24,7 @@ import {
 import { loadSettings, saveSettings } from '../shared/settings';
 import { Filler, FrameRegistry, originOf } from './fill';
 import { SavePipeline } from './savePipeline';
+import { SaveUndo } from './saveUndo';
 import type { SessionStorageLike } from './savePipeline';
 import { commandLogin, handleMessage, webUrl } from './router';
 import type { MenuSession, RouterDeps } from './router';
@@ -93,6 +94,7 @@ function broadcastSession(state: SessionState): void {
   if (state.connection.kind !== 'unlocked') {
     void signIns.endAll().catch(() => {});
     void autoSignIn.endAll().catch(() => {});
+    saveUndo.forgetAll();
   } else {
     void pipeline.onUnlocked().catch(() => {});
   }
@@ -149,6 +151,8 @@ const autoSignIn = new AutoSignIn({
   area: sessionStoreArea,
 });
 
+const saveUndo = new SaveUndo(session);
+
 const pipeline = new SavePipeline({
   session,
   getSettings: () => loadSettings(),
@@ -180,6 +184,7 @@ const routerDeps: RouterDeps = {
   filler,
   frames,
   pipeline,
+  saveUndo,
   rightSites,
   getSettings: () => loadSettings(),
   setSettings: patch => saveSettings(patch),
@@ -255,6 +260,7 @@ chrome.tabs.onRemoved.addListener(tabId => {
   toolbar.forget(tabId);
   frames.forgetTab(tabId);
   void pipeline.forgetTab(tabId).catch(() => {});
+  saveUndo.forget(tabId);
   void signIns.end(tabId).catch(() => {});
   void autoSignIn.forget(tabId).catch(() => {});
 });

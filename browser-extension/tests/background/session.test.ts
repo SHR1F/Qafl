@@ -559,6 +559,18 @@ describe('vault data operations', () => {
     })).rejects.toThrow('could not save');
   });
 
+  it('deleteLogin asks the desktop for that one login, and believes only its yes', async () => {
+    const asked: unknown[] = [];
+    let answer = 'true';
+    const fake = unlockedFake({ 'delete-entry': fields => { asked.push(fields.uuid); return { success: answer }; } });
+    const { session } = makeSession(fake, pairing);
+    await session.init();
+    expect(await session.deleteLogin('u1')).toBe(true);
+    answer = 'false';
+    expect(await session.deleteLogin('u2')).toBe(false);
+    expect(asked).toEqual(['u1', 'u2']);
+  });
+
   it('findForSave returns candidates internally (pipeline only)', async () => {
     const fake = unlockedFake({
       'get-logins': () => ({ entries: [{ uuid: 'u1', login: 'alice', password: 'fixture-secret' }] }),

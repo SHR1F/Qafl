@@ -3,6 +3,7 @@ import { handleMessage } from '../../src/background/router';
 import type { RouterDeps } from '../../src/background/router';
 import { Filler, FrameRegistry } from '../../src/background/fill';
 import { SavePipeline } from '../../src/background/savePipeline';
+import { SaveUndo } from '../../src/background/saveUndo';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';
 import { clipboardDigest } from '../../src/shared/clipboard';
 import type { Session } from '../../src/background/session';
@@ -37,6 +38,7 @@ function fakeSession() {
     secretValue: vi.fn(async () => 'fixture-secret'),
     groups: vi.fn(async () => [{ name: 'Browser', uuid: 'g1', path: 'Browser' }]),
     saveLogin: vi.fn(async () => {}),
+    deleteLogin: vi.fn(async () => true),
     showEntry: vi.fn(async () => {}),
     summaryFor: vi.fn(() => summary),
     offeredUrls: vi.fn((): string[] => []),
@@ -77,6 +79,7 @@ function setup(target: 'background' | 'offscreen' = 'background') {
     filler,
     frames,
     pipeline,
+    saveUndo: new SaveUndo(session as unknown as Session),
     getSettings: async () => DEFAULT_SETTINGS,
     setSettings: vi.fn(async patch => ({ ...DEFAULT_SETTINGS, ...patch })),
     getTab: async () => ({ url: tabUrl }),
@@ -429,8 +432,57 @@ describe('router: the save card\'s choices', () => {
       promptSender, deps)).toEqual({ ok: true, value: { saved: false } });
     expect(session.saveLogin).not.toHaveBeenCalled();
     expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-old' }, title: 'Work' },
-      promptSender, deps)).toEqual({ ok: true, value: { saved: true } });
+      promptSender, deps)).toEqual({ ok: true, value: { saved: true, undo: true } });
     expect(session.saveLogin).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'u-old', password: 'new-secret' }));
+  });
+
+  it('undo puts a changed password back, once', async () => {
+    const { deps, session } = setup();
+    session.findForSave.mockResolvedValue([
+      { uuid: 'u-old', username: 'old@app.example', password: 'old-secret', title: 'Work' },
+    ] as never);
+    await handleMessage({ type: 'saveLogin', draft: { ...draft, username: 'old@app.example', updateUuid: 'u-old' }, title: 'Work' },
+      promptSender, deps);
+    // Only the card itself can ask, and only in its own tab.
+    for (const sender of [extensionSender, { ...extensionSender, tab: { id: 42, url: tabUrl } }, { ...promptSender, tab: { id: 7, url: tabUrl } }]) {
+      expect(await handleMessage({ type: 'undoSave' }, sender, deps)).toEqual({ ok: true, value: { undone: false } });
+    }
+    expect(await handleMessage({ type: 'undoSave' }, contentSender(), deps)).toMatchObject({ ok: false });
+    expect(await handleMessage({ type: 'undoSave' }, promptSender, deps)).toEqual({ ok: true, value: { undone: true } });
+    expect(session.saveLogin).toHaveBeenLastCalledWith(expect.objectContaining({ uuid: 'u-old', username: 'old@app.example', password: 'old-secret' }));
+    expect(session.deleteLogin).not.toHaveBeenCalled();
+    expect(await handleMessage({ type: 'undoSave' }, promptSender, deps)).toEqual({ ok: true, value: { undone: false } });
+  });
+
+  it('undo takes only the login that was just saved out of the vault', async () => {
+    const { deps, session } = setup();
+    const other = { uuid: 'u-other', username: 'alice', password: 'new-secret', title: 'Same, but older' };
+    session.findForSave.mockResolvedValue([other] as never);
+    await handleMessage({ type: 'saveLogin', draft, title: 'App' }, promptSender, deps);
+    session.findForSave.mockResolvedValue([other, { uuid: 'u-new', username: 'alice', password: 'new-secret', title: 'App' }] as never);
+    expect(await handleMessage({ type: 'undoSave' }, promptSender, deps)).toEqual({ ok: true, value: { undone: true } });
+    expect(session.deleteLogin).toHaveBeenCalledExactlyOnceWith('u-new');
+  });
+
+  it('undo changes nothing when it cannot tell which login it was, or the app says no', async () => {
+    const { deps, session } = setup();
+    await handleMessage({ type: 'saveLogin', draft, title: 'App' }, promptSender, deps);
+    expect(await handleMessage({ type: 'undoSave' }, promptSender, deps)).toEqual({ ok: true, value: { undone: false } });
+    expect(session.deleteLogin).not.toHaveBeenCalled();
+    session.findForSave.mockResolvedValue([] as never);
+    await handleMessage({ type: 'saveLogin', draft, title: 'App' }, promptSender, deps);
+    session.findForSave.mockResolvedValue([{ uuid: 'u-new', username: 'alice', password: 'new-secret' }] as never);
+    session.deleteLogin.mockResolvedValueOnce(false);
+    expect(await handleMessage({ type: 'undoSave' }, promptSender, deps)).toEqual({ ok: true, value: { undone: false } });
+  });
+
+  it('an account for a login that has no username becomes its own login', async () => {
+    // Qafl for desktop refuses to update a login with an empty username, so asking for that would lose the account.
+    const { deps, session } = setup();
+    session.findForSave.mockResolvedValue([{ uuid: 'u-bare', username: '', password: 'new-secret', title: 'App' }] as never);
+    expect(await handleMessage({ type: 'saveLogin', draft: { ...draft, updateUuid: 'u-bare' }, title: 'App' }, promptSender, deps))
+      .toEqual({ ok: true, value: { saved: true, undo: true } });
+    expect(session.saveLogin).toHaveBeenCalledWith(expect.objectContaining({ uuid: undefined, username: 'alice' }));
   });
 });
 

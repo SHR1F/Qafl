@@ -58,6 +58,8 @@ let storedLanguage: 'en' | 'ar' | undefined;
 let targets: { uuid: string; title: string; username: string }[] = [];
 let saveWorks = true;
 let vaultLocked = false;
+let undoable = false;
+let undone: boolean | Promise<boolean> = true;
 let notify: ((message: unknown) => void) | undefined;
 
 beforeEach(() => {
@@ -65,6 +67,8 @@ beforeEach(() => {
   targets = [];
   saveWorks = true;
   vaultLocked = false;
+  undoable = false;
+  undone = true;
   sent = [];
   posted = [];
   vi.stubGlobal('chrome', {
@@ -86,7 +90,8 @@ beforeEach(() => {
               { name: 'Work', uuid: 'work-uuid', path: 'Work' },
             ]);
           case 'secrets': return reply({ uuid: message.uuid, password: 'old-secret' });
-          case 'saveLogin': return reply({ saved: saveWorks && !vaultLocked });
+          case 'saveLogin': return reply({ saved: saveWorks && !vaultLocked, undo: undoable });
+          case 'undoSave': return reply({ undone: await undone });
           case 'unlock':
           case 'getSession':
             return reply({ connection: vaultLocked ? { kind: 'locked' } : { kind: 'unlocked', databases: ['Personal'] } });
@@ -312,5 +317,69 @@ describe('save card: the vault locked before it was saved', () => {
     await waiting();
     button('Drop it').click();
     expect(closed()).toBe(true);
+  });
+});
+
+describe('save card: undo', () => {
+  const savedCard = async (draft = saveDraft) => {
+    undoable = true;
+    await show(draft);
+    vi.useFakeTimers();
+    doc().querySelector<HTMLButtonElement>('button.primary')!.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(heading()).toBe('Saved in Personal');
+  };
+
+  it('stays longer while the save can be taken back, then goes by itself', async () => {
+    await savedCard();
+    expect(button('Undo')).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(closed()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(closed()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('does not go from under the keyboard', async () => {
+    await savedCard();
+    button('Undo').focus();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(closed()).toBe(false);
+    button('Undo').blur();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(closed()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('says that Qafl asks first when the answer takes a while, and what came of it', async () => {
+    let answer!: (value: boolean) => void;
+    undone = new Promise<boolean>(resolve => { answer = resolve; });
+    await savedCard();
+    button('Undo').click();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(doc().querySelector('#prompt-status')?.textContent).toBe('Qafl asks first, in its own window.');
+    expect(closed()).toBe(false);
+    answer(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(heading()).toBe('Undone: it is out of the vault');
+    expect(doc().querySelector('button')).toBeNull();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(closed()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('an update brings the old password back, and a refusal is said as it is', async () => {
+    targets = [{ uuid: 'u-existing', title: 'Example', username: 'alice' }];
+    await savedCard(updateDraft);
+    button('Undo').click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(heading()).toBe('Undone: the old password is back');
+    vi.useRealTimers();
+    undone = false;
+    await savedCard();
+    button('Undo').click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(heading()).toBe('Not undone. It is still in the vault');
+    vi.useRealTimers();
   });
 });

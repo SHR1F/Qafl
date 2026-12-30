@@ -97,6 +97,7 @@ function sanitized(action, fields) {
         action, url: String(fields.url ?? ''),
         ...(action === 'set-login' ? { login: String(fields.login ?? ''), uuid: fields.uuid ?? null } : {}),
       };
+    case 'delete-entry':
     case 'get-totp':
       return { action, uuid: String(fields.uuid ?? '') };
     case 'qafl-search':
@@ -275,6 +276,13 @@ function handle(packet) {
         });
       }
       response = { ...response, hash: vault.hash, error: 'success' };
+      break;
+    }
+    case 'delete-entry': {
+      // The desktop asks the person here; the fixture's person says yes.
+      const at = entries.findIndex(entry => entry.uuid === fields.uuid);
+      if (at >= 0) entries.splice(at, 1);
+      response = { ...response, success: at >= 0 ? 'true' : 'false' };
       break;
     }
     case 'lock-database':

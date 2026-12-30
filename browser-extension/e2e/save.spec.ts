@@ -15,7 +15,7 @@
 
 import { expect, test } from './fixtures';
 import {
-  capturedPageEvents, resetPageEvents, siteUrl, waitForPageEvent,
+  capturedPageEvents, hostLog, resetPageEvents, siteUrl, waitForPageEvent,
 } from './helpers';
 
 const LOGIN_HOST = 'login.qafl.test';
@@ -93,4 +93,21 @@ test('save prompt: the card receives the draft and shows the typed username', as
     { timeout: 10_000 }).toBe(true);
   const prompt = page.frames().find(frame => frame.url().includes('/prompt.html'))!;
   await expect(prompt.locator('input.tech').first()).toHaveValue(username, { timeout: 10_000 });
+});
+
+test('undo after save: the new login leaves the vault, and nothing else does', async ({ sitePage: page, extContext }) => {
+  const username = 'undo-user-' + Date.now() + '@qafl.test';
+  await page.goto(siteUrl(LOGIN_HOST, '/spa.html'));
+  await typeCredentials(page, username, 'e2e-undo-password-1');
+  await page.locator('#sign-in').click();
+  await waitForPageEvent(extContext, 'loginSucceeded');
+  const card = page.frameLocator('iframe[src*="prompt.html"]');
+  await card.locator('button.primary').click();
+  await card.locator('.undo').click();
+  await expect(card.locator('h2')).toHaveText(/^Undone/, { timeout: 10_000 });
+  const saved = hostLog().filter(entry => entry.action === 'set-login');
+  const gone = hostLog().filter(entry => entry.action === 'delete-entry');
+  expect(saved).toHaveLength(1);
+  expect(gone).toHaveLength(1);
+  await expect(page.locator('iframe[src*="prompt.html"]')).toHaveCount(0, { timeout: 10_000 });
 });

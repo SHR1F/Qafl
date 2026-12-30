@@ -37,8 +37,9 @@ const paramLang = params.get('lang');
 // Settings → Language (Automatic follows the browser); never the page's language.
 let language: PromptLanguage = paramLang === 'en' || paramLang === 'ar' ? paramLang : resolveLanguage('auto');
 
-/** How long the last word stays before the card goes. */
+/** How long the last word stays before the card goes; longer while it can still be taken back. */
 const SAID_MS = 2600;
+const UNDO_MS = 7000;
 /** Qafl for desktop can ask the person first; only then is the wait worth showing. */
 const SLOW_MS = 400;
 
@@ -57,6 +58,8 @@ interface Card {
   password: string;
   group: string;
   said: string;
+  /** The last word offers Undo. */
+  undo?: boolean;
 }
 
 const root = document.querySelector<HTMLElement>('#prompt')!;
@@ -209,6 +212,7 @@ function draw(focus?: string): void {
   if (state.view === 'said') {
     root.setAttribute('role', 'status');
     root.replaceChildren(header);
+    if (state.undo) header.append(undoButton(state, mark, statusEl));
     savedMoment(mark);
     reportHeight();
     return;
@@ -294,6 +298,32 @@ function draw(focus?: string): void {
   reportHeight();
 }
 
+/** Takes the save back. A new login leaves the vault only after Qafl for desktop has asked. */
+function undoButton(state: Card, mark: SVGSVGElement, statusEl: HTMLElement): HTMLButtonElement {
+  const wasNew = state.asked === 'new';
+  const undo = button('ghost undo', t(language, 'undo'), () => {
+    if (busy) return;
+    busy = true;
+    clearTimeout(closing);
+    undo.disabled = true;
+    root.append(statusEl);
+    const slow = setTimeout(() => {
+      waitingMoment(mark);
+      statusEl.className = 'prompt-status quiet';
+      statusEl.textContent = t(language, 'undoAsks');
+      reportHeight();
+    }, SLOW_MS);
+    void request('undoSave', {}).catch(() => ({ undone: false })).then(({ undone }) => {
+      clearTimeout(slow);
+      busy = false;
+      if (card !== state) return;
+      state.undo = false;
+      say(state, t(language, undone ? (wasNew ? 'undoneNew' : 'undoneUpdate') : 'undoFailed'));
+    });
+  });
+  return undo;
+}
+
 /** The vault is locked: the login stays on the card, and is saved by itself when the vault opens. */
 function drawKept(state: Card, header: HTMLElement, mark: SVGSVGElement, statusEl: HTMLElement): void {
   const unlock = button('primary', t(language, 'openVault'), () => {
@@ -343,8 +373,9 @@ async function save(state: Card, mark: SVGSVGElement): Promise<void> {
   const slow = setTimeout(() => waitingMoment(mark), SLOW_MS);
   const { updateUuid: _, ...fresh } = state.draft;
   let saved = false;
+  let undo: boolean | undefined;
   try {
-    ({ saved } = await request('saveLogin', target
+    ({ saved, undo } = await request('saveLogin', target
       // A login picked by hand keeps its own name and username; only the password changes.
       ? {
         draft: { ...fresh, updateUuid: target.uuid, username: target.username || state.username, password: state.password },
@@ -363,6 +394,8 @@ async function save(state: Card, mark: SVGSVGElement): Promise<void> {
   if (saved) {
     const session = await request('getSession', {}).catch(() => undefined);
     const vault = session?.connection.kind === 'unlocked' ? session.connection.databases[0] : undefined;
+    state.undo = undo === true;
+    state.asked = target && (target.username || !state.draft.username) ? 'update' : 'new';
     say(state, vault ? t(language, 'savedIn', { vault }) : t(language, 'saved'));
     return;
   }
@@ -390,13 +423,23 @@ async function never(state: Card): Promise<void> {
   }
 }
 
+/** The card goes by itself, but not from under the pointer or the keyboard. */
+function leaveAfter(ms: number): void {
+  closing = setTimeout(() => {
+    if (busy) return;
+    if (card?.undo && (root.querySelector('.undo')?.matches(':hover, :focus'))) leaveAfter(1000);
+    else close();
+  }, ms);
+}
+
 /** The last word, then the card goes by itself. */
 function say(state: Card, text: string): void {
   state.view = 'said';
   state.said = text;
   postToParent({ type: 'qafl:prompt-done' });
   draw();
-  closing = setTimeout(close, SAID_MS);
+  clearTimeout(closing);
+  leaveAfter(state.undo ? UNDO_MS : SAID_MS);
 }
 
 async function open(draft: SaveDraft): Promise<void> {
