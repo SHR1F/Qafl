@@ -171,6 +171,10 @@ set(gui_SOURCES
         gui/qafl/onboarding/QaflVaultSign.cpp # QAFL-HOOK: the color and icon of a vault on its door
         gui/qafl/onboarding/QaflOnboardingEmptyState.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/vault/QaflNewVault.cpp # QAFL-HOOK: Qafl new-vault steps and automatic backups
+        gui/qafl/vault/QaflNewVaultPlace.cpp # QAFL-HOOK: where a new vault is kept
+        gui/qafl/vault/QaflNewPassword.cpp # QAFL-HOOK: a new master password, typed twice
+        gui/qafl/vault/QaflVaultReady.cpp # QAFL-HOOK: what is worth doing with a new vault
+        gui/qafl/vault/QaflWizardParts.cpp # QAFL-HOOK: what the windows with steps have in common
         gui/qafl/entry/QaflEmergencySheet.cpp # QAFL-HOOK: Qafl emergency sheet
         gui/qafl/entry/QaflFolder.cpp # QAFL-HOOK: a folder in one small window
         gui/qafl/safety/QaflWatchtower.cpp # QAFL-HOOK: Qafl Watchtower page
@@ -427,7 +431,9 @@ if(KPXC_FEATURE_NETWORK)
             gui/UpdateCheckDialog.cpp
             gui/IconDownloader.cpp
             gui/IconDownloaderDialog.cpp
-            gui/qafl/vault/QaflOpenFromCloud.cpp # QAFL-HOOK: open existing vault from cloud
+            gui/qafl/vault/QaflCloudAccount.cpp # QAFL-HOOK: whose cloud a vault is in
+        gui/qafl/vault/QaflKeyRows.cpp # QAFL-HOOK: what opens a vault, a row for each
+        gui/qafl/vault/QaflOpenFromCloud.cpp # QAFL-HOOK: open existing vault from cloud
             gui/qafl/entry/QaflSiteLogos.cpp # QAFL-HOOK: Qafl automatic site logos
             gui/qafl/updater/QaflUpdater.cpp          # QAFL-HOOK: SHA-256 verified in-app auto-updater
             gui/qafl/updater/QaflUpdaterManager.cpp   # QAFL-HOOK: SHA-256 verified in-app auto-updater

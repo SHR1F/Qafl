@@ -79,6 +79,8 @@ namespace Qafl::Painter
                    bool rightToLeft,
                    bool rail = false);
 
+    // Takes away again what a page painted over the round corners of its sheet.
+    void clearSheetCorner(QPainter& painter, const QRectF& sheet);
     // The surface of a page. `openTop` to `openBottom` is where its leading edge stays open because a
     // list row runs into it; nothing is open when the first is negative.
     void drawSheet(QPainter& painter,

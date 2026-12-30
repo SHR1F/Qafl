@@ -916,6 +916,41 @@ namespace Qafl::Shell
             }
         };
 
+        // A list, a table or a scroll bar fills its whole rectangle. This lies over one corner of it and keeps
+        // the sheet round.
+        class SheetCorner final : public QWidget
+        {
+        public:
+            SheetCorner(QWidget* sheet, Qt::Corner corner)
+                : QWidget(sheet)
+                , m_corner(corner)
+            {
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+                setAttribute(Qt::WA_NoSystemBackground);
+            }
+
+            void place()
+            {
+                const int side = Metrics::s(Metrics::RadiusSheet);
+                const auto* sheet = parentWidget();
+                const bool right = m_corner == Qt::TopRightCorner || m_corner == Qt::BottomRightCorner;
+                const bool bottom = m_corner == Qt::BottomLeftCorner || m_corner == Qt::BottomRightCorner;
+                setGeometry(right ? sheet->width() - side : 0, bottom ? sheet->height() - side : 0, side, side);
+                raise();
+            }
+
+        protected:
+            void paintEvent(QPaintEvent*) override
+            {
+                QPainter painter(this);
+                painter.translate(-pos());
+                Painter::clearSheetCorner(painter, QRectF(parentWidget()->rect()));
+            }
+
+        private:
+            const Qt::Corner m_corner;
+        };
+
         // The one surface that the whole page stands on. While the list and an open item share the page, only
         // the item has a surface (Layout's detail sheet) and the list stands on the window itself.
         class SheetFrame final : public QFrame
@@ -928,30 +963,77 @@ namespace Qafl::Shell
                 setFrameShape(QFrame::NoFrame);
                 installThemeRefresh(this, [this] {
                     applyPalette();
-                    update();
+                    refresh();
                 });
                 applyPalette();
+                for (const auto corner :
+                     {Qt::TopLeftCorner, Qt::TopRightCorner, Qt::BottomLeftCorner, Qt::BottomRightCorner}) {
+                    m_corners.append(new SheetCorner(this, corner));
+                }
             }
 
             void follow(QStackedWidget* pages)
             {
                 m_pages = pages;
-                connect(pages, &QStackedWidget::currentChanged, this, [this] { update(); });
+                connect(pages, &QStackedWidget::currentChanged, this, &SheetFrame::watchPage);
+                watchPage();
+            }
+
+            void refresh()
+            {
+                for (auto* corner : std::as_const(m_corners)) {
+                    corner->setVisible(isSheet());
+                    corner->place();
+                    corner->update();
+                }
+                update();
             }
 
         protected:
+            // The page that shows takes the sheet away, or gives it back.
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
+                if (event->type() == QEvent::DynamicPropertyChange
+                    && static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName() == "qaflNoSheet") {
+                    refresh();
+                }
+                return QFrame::eventFilter(watched, event);
+            }
+
             void paintEvent(QPaintEvent*) override
             {
-                const auto* page = m_pages ? m_pages->currentWidget() : nullptr;
-                if (!isActive() || (page && page->property("qaflNoSheet").toBool())) {
-                    return;
+                if (isSheet()) {
+                    QPainter painter(this);
+                    Painter::drawSheet(painter, QRectF(rect()));
                 }
-                QPainter painter(this);
-                Painter::drawSheet(painter, QRectF(rect()));
+            }
+
+            void resizeEvent(QResizeEvent* event) override
+            {
+                QFrame::resizeEvent(event);
+                for (auto* corner : std::as_const(m_corners)) {
+                    corner->place();
+                }
             }
 
         private:
             QPointer<QStackedWidget> m_pages;
+            QList<SheetCorner*> m_corners;
+
+            void watchPage()
+            {
+                if (auto* page = m_pages->currentWidget()) {
+                    page->removeEventFilter(this);
+                    page->installEventFilter(this);
+                }
+                refresh();
+            }
+
+            bool isSheet() const
+            {
+                const auto* page = m_pages ? m_pages->currentWidget() : nullptr;
+                return isActive() && !(page && page->property("qaflNoSheet").toBool());
+            }
 
             void applyPalette()
             {

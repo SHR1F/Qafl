@@ -964,6 +964,13 @@ namespace Qafl::Shell
         return sidebar && sidebar->isHomeVisible();
     }
 
+    void arrive(DatabaseWidget* database)
+    {
+        if (auto* sidebar = isActive() ? sidebarFor(database) : nullptr) {
+            sidebar->onDatabaseUnlocked();
+        }
+    }
+
     void showList(DatabaseWidget* database)
     {
         if (auto* sidebar = sidebarFor(database)) {

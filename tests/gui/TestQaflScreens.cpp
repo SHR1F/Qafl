@@ -71,6 +71,7 @@
 #include <QAbstractButton>
 #include <QApplication>
 #include <QDateTime>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QDesktopServices>
@@ -83,6 +84,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QRandomGenerator>
+#include <QScopeGuard>
 #include <QScreen>
 #include <QPainter>
 #include <QPushButton>
@@ -870,7 +872,76 @@ private slots:
         shot(window.get(), QStringLiteral("safety-asks-today"));
     }
 
-    // What no other round of pictures shows: making a vault, the browser page, folders and more than one item.
+    // Making a vault: each step as it opens, filled in, with everything unfolded, with something missing, and
+    // what comes after.
+    void newVaultPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto synced = m_dir.filePath(QStringLiteral("OneDrive"));
+        QVERIFY(QDir().mkpath(synced));
+        qputenv("OneDrive", synced.toUtf8());
+        const auto away = qScopeGuard([] { qunsetenv("OneDrive"); });
+        auto window = newWindow();
+        settle(300);
+        const auto step = [&](NewDatabaseWizard* wizard, const char* name) {
+            settle(500); // the pins have dropped
+            shotWith(window.get(), wizard, QStringLiteral("new-vault-") + QLatin1String(name));
+        };
+        const auto place = [](NewDatabaseWizard* wizard, int index) {
+            wizard->findChild<QAbstractButton*>(QStringLiteral("qaflNewVaultPlace_%1").arg(index))->click();
+        };
+        QTimer::singleShot(200, this, [&] {
+            auto* wizard = window->findChild<NewDatabaseWizard*>();
+            QVERIFY(wizard);
+            auto stopped = qScopeGuard([wizard] { wizard->reject(); });
+            step(wizard, "1");
+            auto* name = wizard->findChild<QLineEdit*>(QStringLiteral("databaseName"));
+            name->setText(arabic ? QString::fromUtf8("خزنة البيت") : QStringLiteral("Home"));
+            place(wizard, 2);
+            step(wizard, "1-account");
+            wizard->next();
+            step(wizard, "1-missing");
+            auto* provider = wizard->findChild<QComboBox*>(QStringLiteral("qaflNewVaultProvider"));
+            provider->setCurrentIndex(2);
+            wizard->findChild<QCheckBox*>(QStringLiteral("qaflNewVaultKeepCopy"))->setChecked(false);
+            step(wizard, "1-server");
+            place(wizard, 1);
+            step(wizard, "1-filled");
+            wizard->next();
+            QCOMPARE(wizard->currentId(), 2);
+            step(wizard, "2");
+            const auto field = [&](const char* object) {
+                return wizard->findChild<QWidget*>(QLatin1String(object))->findChild<QLineEdit*>(QStringLiteral("passwordEdit"));
+            };
+            field("enterPasswordEdit")->setText(QStringLiteral("lantern48"));
+            step(wizard, "2-weak");
+            field("enterPasswordEdit")->setText(QStringLiteral("river lantern maple window"));
+            step(wizard, "2-almost");
+            wizard->findChild<QPushButton*>(QStringLiteral("qaflSuggestPassword"))->click();
+            field("enterPasswordEdit")->setText(QStringLiteral("felucca mango window seven canyon orbit"));
+            step(wizard, "2-suggested");
+            field("repeatPasswordEdit")->setText(QStringLiteral("felucca mango windw"));
+            step(wizard, "2-other");
+            wizard->findChild<QAbstractButton*>(QStringLiteral("qaflNewVaultAdvanced"))->click();
+            step(wizard, "2-advanced");
+            wizard->findChild<QAbstractButton*>(QStringLiteral("qaflNewVaultAdvanced"))->click();
+            field("repeatPasswordEdit")->setText(field("enterPasswordEdit")->text());
+            step(wizard, "2-filled");
+            stopped.dismiss();
+            wizard->accept();
+        });
+        auto* tabs = window->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs->newDatabase());
+        settle(600);
+        auto* ready = window->findChild<QDialog*>(QStringLiteral("qaflVaultReady"));
+        QVERIFY(ready);
+        shotWith(window.get(), ready, QStringLiteral("new-vault-ready"));
+        ready->accept();
+        settle(300);
+        shot(window.get(), QStringLiteral("new-vault-open"));
+    }
+
+    // What no other round of pictures shows: the browser page, folders and more than one item.
     void otherPages()
     {
         const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
@@ -879,28 +950,6 @@ private slots:
         auto window = newWindow();
         window->openDatabase(path, QString::fromLatin1(VaultPassword));
         settle(800);
-
-        NewDatabaseWizard wizard(window.get());
-        wizard.show();
-        settle(200);
-        for (int step = 1; step <= 3; ++step) {
-            shotWith(window.get(), &wizard, QStringLiteral("other-new-vault-%1").arg(step));
-            if (auto* name = wizard.findChild<QLineEdit*>(QStringLiteral("databaseName")); name && name->isVisible()) {
-                name->setText(arabic ? QStringLiteral("خزنة البيت") : QStringLiteral("Home"));
-            }
-            for (auto* field : wizard.findChildren<QLineEdit*>()) {
-                if (field->isVisible() && field->echoMode() == QLineEdit::Password) {
-                    field->setText(QStringLiteral("river lantern 48 maple"));
-                }
-            }
-            settle(100);
-            shotWith(window.get(), &wizard, QStringLiteral("other-new-vault-%1-filled").arg(step));
-            if (step < 3) {
-                wizard.next();
-                settle(150);
-            }
-        }
-        wizard.hide();
 
         auto* tabs = window->findChild<DatabaseTabWidget*>();
         QVERIFY(tabs && tabs->currentDatabaseWidget());

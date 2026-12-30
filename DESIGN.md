@@ -522,7 +522,7 @@ existing behavior.
 Goal: from download to the first saved password in under a minute, with no knowledge of "KDBX", "key files" or "KDF".
 
 - **Welcome screen [P3]:** three big choices, *Create a new vault*, *Open an existing vault*, *Import from another app* (Bitwarden, 1Password, CSV, KeePass), with the logo and a short line about what Qafl is.
-- **New vault in 3 steps [P3/P4]:** (1) name and where to save it, with a sensible default folder; (2) master password with a live strength meter, a "suggest a strong passphrase" button and a plain-language warning that it can't be recovered; (3) done, with an offer to import or add the first entry. The advanced choices (encryption settings, key file, hardware key) are behind "Advanced", with secure defaults unchanged from KeePassXC. **UI only: the wizard calls the same existing database-creation code.** The defaults must stay exactly identical to upstream, and `tests/gui/TestQaflNewVaultDefaults` checks every one of them (KDF rounds are excluded only because upstream benchmarks them per machine; the target unlock time is checked instead).
+- **New vault in 2 steps (§17.5):** its name and place, then the password. The advanced choices (key file, hardware key, time to open) are behind "Advanced options", with secure defaults unchanged from KeePassXC. **UI only: the wizard calls the same existing database-creation code.** The defaults must stay exactly identical to upstream, and `tests/gui/TestQaflNewVaultDefaults` checks every one of them (KDF rounds are excluded only because upstream benchmarks them per machine; the target unlock time is checked instead).
 - **First-run tips [P3]:** a dismissible empty state in the main window ("Add your first login", "Install the browser extension") instead of a blank list.
 - **Import [P4]:** the existing import wizards, restyled and reached from the welcome screen.
 - Anything that would need a change outside `src/gui` (for example new import formats) is out of scope unless the owner approves it first.
@@ -601,6 +601,18 @@ Every small window and every question has **one shape**: a round sheet over the 
 
 ### 17.4 Taking it back (v2.0)
 Moving items or a folder to Deleted, and leaving an item out of Safety, can be taken back for ten seconds. The strip beside the logo says what happened with **Undo** at its end, and Ctrl+Z does the same wherever the keyboard is, except in a field that has typing of its own to undo. What comes back goes to the folder and place it left and is the chosen one again. One thing at a time; locking, closing or leaving the vault ends it (`src/gui/qafl/shell/QaflUndo.h`). When one message follows another, the strip grows or shrinks to the new words instead of jumping.
+
+### 17.5 A new vault (v2.0)
+
+Two questions, then it is there: **what is it called and where is it kept**, and **the one password to remember**. A sheet says that it is ready and what is worth doing now.
+
+- **Places are tiles**, each with what it means: this computer, every folder that something on this computer already syncs (OneDrive, Dropbox, Google Drive and others), a cloud account, somewhere else. The line under them shows the file as it will be. The vault is written there at the end; no file window comes afterwards.
+- **A password's strength is said as time** ("Guessed in days. Make it longer."), never as a grade. "Strong" starts where KeePassXC stops warning. **Suggest one** makes six or more random words, shows them, and asks to have them typed once more. The same two fields are in Vault settings › Opening (`Qafl::NewPassword`).
+- **What is missing is said beside the field that misses it**, not in a window. Until then the pins hang over the bolt (§14.2).
+- **Backups** are offered switched on for the first vault and for one that several devices can change. The answer is Qafl's one setting for it, and it is written only when the vault is made.
+- **The encryption page is gone, its values are not.** Cipher, KDF and memory are KeePassXC's own; the one choice that matters, the time to open, is under "Advanced options".
+- **An empty vault is not a blank list:** "Bring my passwords" or "Add one" (`Qafl::EmptyPlace`), and in every folder what to do there.
+- Both wizards (new vault, import) are built from `vault/QaflWizardParts`: the door beside the page, the step line, tiles, and the buttons in one order.
 
 ## 18. Identity C: "Mashrabiya + Warm night" (chosen by the owner 2026-12-01)
 

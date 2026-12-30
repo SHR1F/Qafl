@@ -1649,7 +1649,9 @@ private slots:
         auto* message = widget->findChild<QLabel*>("qaflEmptyMessage");
         QVERIFY(message);
         QTRY_VERIFY(message->isVisible());
-        QCOMPARE(message->text(), QStringLiteral("No favorites yet. Use the star in an item's details to add one."));
+        QCOMPARE(widget->findChild<QWidget*>("qaflEmptyState")->findChild<QLabel*>("qaflEmptyPlaceTitle")->text(),
+                 QStringLiteral("No favorites yet"));
+        QCOMPARE(message->text(), QStringLiteral("Use the star in an item's details to add one."));
     }
 
     void testFavoriteDisabled()

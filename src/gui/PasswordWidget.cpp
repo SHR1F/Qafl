@@ -235,6 +235,7 @@ void PasswordWidget::updateRepeatStatus()
     if (!m_parentPasswordWidget) {
         return;
     }
+    if (property("qaflSaysItself").toBool()) return; // QAFL-HOOK: a line under the field says whether it is the same
 
     const auto otherPassword = m_parentPasswordWidget->text();
     const auto password = text();

@@ -172,9 +172,7 @@ namespace Qafl::VaultSettings
             case QEvent::Show:
                 buildPages();
                 readOpeningTime();
-                for (int i = 0; i < m_credentials.size(); ++i) {
-                    showCredential(i);
-                }
+                m_keys->refresh();
                 listConnections();
                 m_before = choices();
                 break;

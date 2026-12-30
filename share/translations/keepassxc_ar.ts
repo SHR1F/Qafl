@@ -2912,18 +2912,6 @@ This is definitely a bug, please report it to the developers.</source>
         <source>Passwords</source>
         <translation>كلمات المرور</translation>
     </message>
-    <message>
-        <source>Cloud sync setup failed: %1</source>
-        <translation>فشل إعداد المزامنة السحابية: %1</translation>
-    </message>
-    <message>
-        <source>Could not save vault automatically: %1</source>
-        <translation>تعذّر حفظ الخزنة تلقائيًا: %1</translation>
-    </message>
-    <message>
-        <source>Invalid destination folder.</source>
-        <translation>مجلد الوجهة غير صالح.</translation>
-    </message>
 </context>
 <context>
     <name>DatabaseWidget</name>
@@ -12589,18 +12577,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::EmptyState</name>
     <message>
-        <source>Your vault is empty</source>
-        <translation>خزنتك فارغة</translation>
-    </message>
-    <message>
-        <source>Add your first login. It stays encrypted on this computer.</source>
-        <translation>أضف بيانات دخولك الأولى. ستبقى مشفّرة على هذا الكمبيوتر.</translation>
-    </message>
-    <message>
-        <source>Add your first login</source>
-        <translation>أضف بيانات دخولك الأولى</translation>
-    </message>
-    <message>
         <source>Import from another app</source>
         <translation>استورد من تطبيق آخر</translation>
     </message>
@@ -12609,24 +12585,48 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>لا توجد نتائج لـ «&#x2068;%1&#x2069;»</translation>
     </message>
     <message>
-        <source>No items in this group</source>
-        <translation>لا توجد عناصر في هذه المجموعة</translation>
-    </message>
-    <message>
         <source>No items of this type</source>
         <translation>لا توجد عناصر من هذا النوع</translation>
+    </message>
+    <message>
+        <source>Bring my passwords</source>
+        <translation>انقل كلمات مروري</translation>
+    </message>
+    <message>
+        <source>Add one</source>
+        <translation>أضف واحدة</translation>
+    </message>
+    <message>
+        <source>Add an item</source>
+        <translation>أضف عنصرًا</translation>
+    </message>
+    <message>
+        <source>Nothing in the vault yet</source>
+        <translation>لا شيء في الخزنة بعد</translation>
+    </message>
+    <message>
+        <source>Bring what you already have, or add your first login. The browser extension can save them for you as you sign in.</source>
+        <translation>انقل ما لديك، أو أضف أول بيانات دخول. ويمكن لإضافة المتصفح حفظها لك أثناء تسجيل الدخول.</translation>
+    </message>
+    <message>
+        <source>Nothing in Deleted</source>
+        <translation>لا شيء في المحذوفات</translation>
+    </message>
+    <message>
+        <source>What you delete waits here until you empty the list.</source>
+        <translation>ما تحذفه ينتظر هنا حتى تفرغ القائمة.</translation>
+    </message>
+    <message>
+        <source>This folder is empty</source>
+        <translation>هذا المجلد فارغ</translation>
+    </message>
+    <message>
+        <source>Drag items here, or add one.</source>
+        <translation>اسحب العناصر إلى هنا، أو أضف عنصرًا.</translation>
     </message>
 </context>
 <context>
     <name>Qafl::NewVault</name>
-    <message>
-        <source>Easy to guess. Make it longer.</source>
-        <translation>سهلة التخمين. اجعلها أطول.</translation>
-    </message>
-    <message>
-        <source>Almost. A few more characters.</source>
-        <translation>اقتربت. أضف بضعة أحرف.</translation>
-    </message>
     <message>
         <source>Strong</source>
         <translation>قوية</translation>
@@ -12664,60 +12664,12 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>الخطوة %1 من %2</translation>
     </message>
     <message>
-        <source>Name your vault</source>
-        <translation>سمِّ خزنتك</translation>
-    </message>
-    <message>
-        <source>Give your vault a name. You can change it later.</source>
-        <translation>اختر اسمًا لخزنتك. يمكنك تغييره لاحقًا.</translation>
-    </message>
-    <message>
-        <source>The recommended settings are already chosen. Only change them if you know what you need.</source>
-        <translation>تم اختيار الإعدادات الموصى بها بالفعل. لا تغيّرها إلا إذا كنت تعرف ما تحتاج إليه.</translation>
-    </message>
-    <message>
-        <source>Choose your master password</source>
-        <translation>اختر كلمة المرور الرئيسية</translation>
-    </message>
-    <message>
-        <source>One password opens your vault. Make it long, and make it yours.</source>
-        <translation>كلمة مرور واحدة تفتح خزنتك. اجعلها طويلة وخاصة بك.</translation>
-    </message>
-    <message>
-        <source>Qafl cannot recover this password. Write it down and keep it somewhere safe.</source>
-        <translation>لا يستطيع قفل استعادة كلمة المرور هذه. اكتبها واحتفظ بها في مكان آمن.</translation>
-    </message>
-    <message>
         <source>Automatic backups</source>
         <translation>النسخ الاحتياطي التلقائي</translation>
     </message>
     <message>
-        <source>Qafl can keep a safety copy of your vault every time you save.</source>
-        <translation>يمكن لقفل الاحتفاظ بنسخة احتياطية من خزنتك في كل مرة تحفظ فيها.</translation>
-    </message>
-    <message>
-        <source>Keep a backup copy each time I save (recommended)</source>
-        <translation>احتفظ بنسخة احتياطية في كل مرة أحفظ فيها (موصى به)</translation>
-    </message>
-    <message>
-        <source>Backups are saved next to your vault, named with the pattern %1.</source>
-        <translation>تُحفظ النسخ الاحتياطية بجوار خزنتك، وتُسمّى وفق النمط %1.</translation>
-    </message>
-    <message>
-        <source>Backups are saved using the path pattern %1.</source>
-        <translation>تُحفظ النسخ الاحتياطية وفق نمط المسار %1.</translation>
-    </message>
-    <message>
-        <source>This setting applies to all your vaults on this computer. You can change it later in Settings.</source>
-        <translation>يسري هذا الإعداد على جميع خزناتك على هذا الكمبيوتر. يمكنك تغييره لاحقًا من الإعدادات.</translation>
-    </message>
-    <message>
         <source>Continue</source>
         <translation>متابعة</translation>
-    </message>
-    <message>
-        <source>Create vault</source>
-        <translation>إنشاء الخزنة</translation>
     </message>
     <message>
         <source>Back</source>
@@ -12730,54 +12682,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Vault name</source>
         <translation>اسم الخزنة</translation>
-    </message>
-    <message>
-        <source>Description (optional)</source>
-        <translation>الوصف (اختياري)</translation>
-    </message>
-    <message>
-        <source>Advanced options…</source>
-        <translation>خيارات متقدمة…</translation>
-    </message>
-    <message>
-        <source>Security settings</source>
-        <translation>إعدادات الأمان</translation>
-    </message>
-    <message>
-        <source>Where to keep your vault</source>
-        <translation>أين تريد حفظ خزنتك</translation>
-    </message>
-    <message>
-        <source>This PC (Local)</source>
-        <translation>هذا الجهاز (محليًا)</translation>
-    </message>
-    <message>
-        <source>Keep your vault on this device only. You can enable cloud sync anytime in Settings.</source>
-        <translation>احتفظ بخزنتك على هذا الجهاز فقط. يمكنك تفعيل المزامنة السحابية في أي وقت من الإعدادات.</translation>
-    </message>
-    <message>
-        <source>Detected sync folder (%1)</source>
-        <translation>مجلد مزامنة مكتشف (%1)</translation>
-    </message>
-    <message>
-        <source>Detected sync folder</source>
-        <translation>مجلد مزامنة مكتشف</translation>
-    </message>
-    <message>
-        <source>No OneDrive, Dropbox, or Google Drive folder was found on this PC.</source>
-        <translation>لم يُعثر على مجلد OneDrive أو Dropbox أو Google Drive على هذا الجهاز.</translation>
-    </message>
-    <message>
-        <source>1-click sync via %1. Works across devices with KeePassDX or Strongbox.</source>
-        <translation>مزامنة بنقرة واحدة عبر %1. تعمل عبر أجهزتك مع KeePassDX أو Strongbox.</translation>
-    </message>
-    <message>
-        <source>Connect cloud account</source>
-        <translation>ربط حساب سحابي</translation>
-    </message>
-    <message>
-        <source>Zero-knowledge sync with Google Drive, Dropbox, or WebDAV / Nextcloud.</source>
-        <translation>مزامنة بمعرفة صفرية مع Google Drive أو Dropbox أو WebDAV / Nextcloud.</translation>
     </message>
     <message>
         <source>Google Drive</source>
@@ -12796,64 +12700,12 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>WebDAV / Nextcloud</translation>
     </message>
     <message>
-        <source>Choose whether to keep this vault on this PC only or sync it automatically to your cloud.</source>
-        <translation>اختر حفظ هذه الخزنة على هذا الجهاز فقط أو مزامنتها تلقائيًا مع السحابة.</translation>
-    </message>
-    <message>
-        <source>Choose which desktop-synced folder will store your new encrypted vault.</source>
-        <translation>اختر مجلد المزامنة على سطح المكتب الذي سيحفظ خزنتك المشفّرة الجديدة.</translation>
-    </message>
-    <message>
         <source>Cloud provider</source>
         <translation>مزوّد السحابة</translation>
     </message>
     <message>
-        <source>Choose Google Drive, Dropbox, or WebDAV / Nextcloud for zero-knowledge vault sync.</source>
-        <translation>اختر Google Drive أو Dropbox أو WebDAV / Nextcloud للمزامنة بمعرفة صفرية.</translation>
-    </message>
-    <message>
-        <source>Cloud + Local (Recommended)</source>
-        <translation>السحابة + الجهاز (موصى به)</translation>
-    </message>
-    <message>
-        <source>Save a local copy for instant offline access and sync automatically to your cloud.</source>
-        <translation>احفظ نسخة محلية للوصول الفوري دون إنترنت وزامنها تلقائيًا مع السحابة.</translation>
-    </message>
-    <message>
-        <source>Local folder</source>
-        <translation>المجلد المحلي</translation>
-    </message>
-    <message>
-        <source>Folder on this PC where Qafl saves your synced local vault copy.</source>
-        <translation>المجلد على هذا الجهاز الذي يحفظ فيه قفل النسخة المحلية المتزامنة من الخزنة.</translation>
-    </message>
-    <message>
-        <source>Change…</source>
-        <translation>تغيير…</translation>
-    </message>
-    <message>
-        <source>Change local folder</source>
-        <translation>تغيير المجلد المحلي</translation>
-    </message>
-    <message>
-        <source>Pick a different folder on this PC for your synced vault copy.</source>
-        <translation>اختر مجلدًا مختلفًا على هذا الجهاز لحفظ النسخة المتزامنة من خزنتك.</translation>
-    </message>
-    <message>
         <source>Cloud only</source>
         <translation>السحابة فقط</translation>
-    </message>
-    <message>
-        <source>Store this vault in your cloud and wipe temporary local cache whenever you lock or close.</source>
-        <translation>احفظ هذه الخزنة في السحابة وامحُ النسخة المحلية المؤقتة كلما أقفلتها أو أغلقت التطبيق.</translation>
-    </message>
-    <message>
-        <source>No permanent local file is kept; temporary cache is wiped when you lock or close Qafl.</source>
-        <translation>لا يُحتفَظ بملف محلي دائم؛ تُمحى النسخة المؤقتة عند قفل الخزنة أو إغلاق قفل.</translation>
-    </message>
-    <message>
-        <source>Choose local folder for synced vault</source>
-        <translation>اختر مجلدًا محليًا للخزنة المتزامنة</translation>
     </message>
     <message>
         <source>Sign in with browser…</source>
@@ -12864,112 +12716,156 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>تسجيل الدخول عبر المتصفح</translation>
     </message>
     <message>
-        <source>Connect your cloud account now via OAuth 2.0 + PKCE.</source>
-        <translation>اربط حسابك السحابي الآن عبر OAuth 2.0 + PKCE.</translation>
-    </message>
-    <message>
-        <source>Cancel sign-in</source>
-        <translation>إلغاء تسجيل الدخول</translation>
-    </message>
-    <message>
-        <source>Cancel the in-progress browser sign-in.</source>
-        <translation>إلغاء عملية تسجيل الدخول الجارية في المتصفح.</translation>
-    </message>
-    <message>
-        <source>Use custom OAuth app</source>
-        <translation>استخدام تطبيق OAuth مخصّص</translation>
-    </message>
-    <message>
-        <source>Configure a custom OAuth Desktop Client ID and Client Secret.</source>
-        <translation>أعدّ معرّف العميل وسر العميل لتطبيق OAuth مخصّص لسطح المكتب.</translation>
-    </message>
-    <message>
-        <source>Custom OAuth Desktop Client ID (optional if built in)</source>
-        <translation>معرّف عميل OAuth المخصّص لسطح المكتب (اختياري إن كان مدمجًا)</translation>
-    </message>
-    <message>
-        <source>Optional OAuth Desktop Client ID for signing in to this cloud provider.</source>
-        <translation>معرّف عميل OAuth اختياري لتسجيل الدخول إلى مزوّد السحابة هذا.</translation>
-    </message>
-    <message>
-        <source>OAuth Desktop Client Secret (required by Google Desktop OAuth)</source>
-        <translation>سر عميل OAuth لسطح المكتب (مطلوب لمصادقة Google لسطح المكتب)</translation>
-    </message>
-    <message>
-        <source>Stored encrypted with Windows DPAPI and never written to qafl.ini.</source>
-        <translation>يُحفظ مشفّرًا عبر Windows DPAPI ولا يُكتب أبدًا في qafl.ini.</translation>
-    </message>
-    <message>
-        <source>WebDAV folder URL</source>
-        <translation>رابط مجلد WebDAV</translation>
-    </message>
-    <message>
-        <source>HTTPS URL of the WebDAV or Nextcloud folder where your vault will sync.</source>
-        <translation>رابط HTTPS لمجلد WebDAV أو Nextcloud الذي ستتزامن معه خزنتك.</translation>
-    </message>
-    <message>
         <source>Username</source>
         <translation>اسم المستخدم</translation>
-    </message>
-    <message>
-        <source>WebDAV account username.</source>
-        <translation>اسم مستخدم حساب WebDAV.</translation>
     </message>
     <message>
         <source>App password</source>
         <translation>كلمة مرور التطبيق</translation>
     </message>
     <message>
-        <source>WebDAV app password, stored encrypted with Windows DPAPI.</source>
-        <translation>كلمة مرور تطبيق WebDAV، تُحفظ مشفّرة عبر Windows DPAPI.</translation>
-    </message>
-    <message>
-        <source>Network cloud sync is disabled in this build.</source>
-        <translation>المزامنة السحابية عبر الشبكة معطّلة في هذا البناء.</translation>
-    </message>
-    <message>
         <source>Synced Folder</source>
         <translation>مجلد متزامن</translation>
     </message>
     <message>
-        <source>Signed in with your saved %1 account — ready to create and sync.</source>
-        <translation>تم تسجيل الدخول بحساب %1 المحفوظ — جاهز للإنشاء والمزامنة.</translation>
-    </message>
-    <message>
-        <source>Switch %1 account…</source>
-        <translation>تبديل حساب %1…</translation>
-    </message>
-    <message>
-        <source>Sign in to %1 first so Qafl can create and sync your vault immediately.</source>
-        <translation>سجّل الدخول إلى %1 أولًا ليتمكن قفل من إنشاء خزنتك ومزامنتها فورًا.</translation>
-    </message>
-    <message>
-        <source>Sign in to %1…</source>
-        <translation>تسجيل الدخول إلى %1…</translation>
-    </message>
-    <message>
-        <source>Enter an OAuth Desktop Client ID above to sign in with %1.</source>
-        <translation>أدخل معرّف عميل OAuth لسطح المكتب أعلاه لتسجيل الدخول إلى %1.</translation>
-    </message>
-    <message>
-        <source>Google Desktop OAuth requires both Client ID and Client Secret.</source>
-        <translation>يتطلب Google Desktop OAuth عنصر معرّف العميل وسر العميل معًا.</translation>
-    </message>
-    <message>
-        <source>Signed in to %1 — ready to create and sync.</source>
-        <translation>تم تسجيل الدخول إلى %1 — جاهز للإنشاء والمزامنة.</translation>
-    </message>
-    <message>
-        <source>Waiting for browser sign-in… complete authorization in your browser.</source>
-        <translation>بانتظار تسجيل الدخول في المتصفح… أكمل التفويض في متصفحك.</translation>
-    </message>
-    <message>
-        <source>Do not include username or password in the WebDAV URL; enter them in the fields below.</source>
-        <translation>لا تُضمّن اسم المستخدم أو كلمة المرور في رابط WebDAV؛ أدخلهما في الحقلين أدناه.</translation>
-    </message>
-    <message>
         <source>Good</source>
         <translation>جيدة</translation>
+    </message>
+    <message>
+        <source>Create the vault</source>
+        <translation>أنشئ الخزنة</translation>
+    </message>
+    <message>
+        <source>Passwords</source>
+        <translation>كلمات المرور</translation>
+    </message>
+    <message>
+        <source>Choose a password first.</source>
+        <translation>اختر كلمة مرور أولًا.</translation>
+    </message>
+    <message>
+        <source>Creating…</source>
+        <translation>جارٍ الإنشاء…</translation>
+    </message>
+    <message>
+        <source>Name it and pick a place</source>
+        <translation>سمّها واختر مكانها</translation>
+    </message>
+    <message>
+        <source>Choose the one password to remember</source>
+        <translation>اختر كلمة المرور الوحيدة التي ستتذكرها</translation>
+    </message>
+    <message>
+        <source>A few random words are strong and easy to recall. Write them down and keep them somewhere safe: nobody can bring the password back, not even Qafl.</source>
+        <translation>بضع كلمات عشوائية قوية وسهلة التذكّر. اكتبها واحفظها في مكان آمن: لا أحد يستطيع استعادة كلمة المرور، ولا حتى قفل.</translation>
+    </message>
+    <message>
+        <source>Keep a backup</source>
+        <translation>احتفظ بنسخة احتياطية</translation>
+    </message>
+    <message>
+        <source>Each time a vault is saved, the version before it is kept beside it. For every vault on this computer.</source>
+        <translation>مع كل حفظ لخزنة، تبقى النسخة التي قبلها بجوارها. لكل الخزن على هذا الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>Advanced options</source>
+        <translation>خيارات متقدمة</translation>
+    </message>
+    <message>
+        <source>A key file, a hardware key, and how long opening takes.</source>
+        <translation>ملف مفتاح، ومفتاح مادي، والوقت الذي يستغرقه الفتح.</translation>
+    </message>
+    <message>
+        <source>Time to open</source>
+        <translation>مدة الفتح</translation>
+    </message>
+    <message>
+        <source>On this computer, each time. Someone with a copy of the file waits as long for every password they try.</source>
+        <translation>على هذا الكمبيوتر، في كل مرة. ومن لديه نسخة من الملف ينتظر المدة نفسها مع كل كلمة مرور يجرّبها.</translation>
+    </message>
+    <message>
+        <source>Everything is encrypted on this computer. No account, no server.</source>
+        <translation>كل شيء مشفّر على هذا الكمبيوتر. بلا حساب وبلا خادم.</translation>
+    </message>
+    <message>
+        <source>The vault is open but not saved yet, because Qafl could not write to %1. Save it somewhere else.</source>
+        <translation>الخزنة مفتوحة لكنها لم تُحفظ بعد، لأن قفل لم يستطع الكتابة في %1. احفظها في مكان آخر.</translation>
+    </message>
+    <message>
+        <source>The vault is saved on this computer, but sync did not start: %1</source>
+        <translation>حُفظت الخزنة على هذا الكمبيوتر، لكن المزامنة لم تبدأ: %1</translation>
+    </message>
+    <message>
+        <source>Keep it in</source>
+        <translation>احتفظ بها في</translation>
+    </message>
+    <message>
+        <source>This computer</source>
+        <translation>هذا الكمبيوتر</translation>
+    </message>
+    <message>
+        <source>Documents folder</source>
+        <translation>مجلد المستندات</translation>
+    </message>
+    <message>
+        <source>Documents, in %1</source>
+        <translation>المستندات، في %1</translation>
+    </message>
+    <message>
+        <source>Also on your other devices</source>
+        <translation>وعلى أجهزتك الأخرى أيضًا</translation>
+    </message>
+    <message>
+        <source>Cloud account</source>
+        <translation>حساب سحابي</translation>
+    </message>
+    <message>
+        <source>Google Drive, Dropbox, a server</source>
+        <translation>Google Drive أو Dropbox أو خادم</translation>
+    </message>
+    <message>
+        <source>Somewhere else</source>
+        <translation>مكان آخر</translation>
+    </message>
+    <message>
+        <source>Choose a folder</source>
+        <translation>اختر مجلدًا</translation>
+    </message>
+    <message>
+        <source>Which one</source>
+        <translation>أي حساب</translation>
+    </message>
+    <message>
+        <source>Nextcloud or WebDAV</source>
+        <translation>Nextcloud أو WebDAV</translation>
+    </message>
+    <message>
+        <source>Only in %1</source>
+        <translation>في %1 فقط</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>تغيير</translation>
+    </message>
+    <message>
+        <source>Sign in to %1 first.</source>
+        <translation>سجّل الدخول إلى %1 أولًا.</translation>
+    </message>
+    <message>
+        <source>Qafl cannot save in this folder. Choose another one.</source>
+        <translation>لا يستطيع قفل الحفظ في هذا المجلد. اختر مجلدًا آخر.</translation>
+    </message>
+    <message>
+        <source>Keep a copy on this computer</source>
+        <translation>احتفظ بنسخة على هذا الكمبيوتر</translation>
+    </message>
+    <message>
+        <source>Opens without internet too. Off, nothing stays here once the vault is locked.</source>
+        <translation>تُفتح دون إنترنت أيضًا. وعند إيقافه لا يبقى شيء هنا بعد قفل الخزنة.</translation>
+    </message>
+    <message>
+        <source>Choose where to keep the vault</source>
+        <translation>اختر مكان حفظ الخزنة</translation>
     </message>
 </context>
 <context>
@@ -18968,7 +18864,7 @@ The file at %1 stays until you delete it yourself.</source>
     </message>
     <message>
         <source>On this computer, each time. Someone with a copy of the file waits as long for every password they try.</source>
-        <translation>على هذا الجهاز، في كل مرة. ومن معه نسخة من الملف ينتظر المدة نفسها لكل كلمة مرور يجربها.</translation>
+        <translation>على هذا الكمبيوتر، في كل مرة. ومن لديه نسخة من الملف ينتظر المدة نفسها مع كل كلمة مرور يجرّبها.</translation>
     </message>
     <message>
         <source>File format</source>
@@ -20002,68 +19898,16 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>تسجيل الدخول عبر المتصفح</translation>
     </message>
     <message>
-        <source>Cancel sign-in</source>
-        <translation>إلغاء تسجيل الدخول</translation>
-    </message>
-    <message>
-        <source>Cancel the in-progress browser sign-in.</source>
-        <translation>إلغاء عملية تسجيل الدخول الجارية في المتصفح.</translation>
-    </message>
-    <message>
-        <source>Use custom OAuth app</source>
-        <translation>استخدام تطبيق OAuth مخصّص</translation>
-    </message>
-    <message>
-        <source>Custom OAuth Desktop Client ID (optional if built in)</source>
-        <translation>معرّف عميل OAuth المخصّص لسطح المكتب (اختياري إن كان مدمجًا)</translation>
-    </message>
-    <message>
-        <source>Optional OAuth Desktop Client ID for signing in to this cloud provider.</source>
-        <translation>معرّف عميل OAuth اختياري لتسجيل الدخول إلى مزوّد السحابة هذا.</translation>
-    </message>
-    <message>
-        <source>OAuth Desktop Client Secret (required by Google Desktop OAuth)</source>
-        <translation>سر عميل OAuth لسطح المكتب (مطلوب لمصادقة Google لسطح المكتب)</translation>
-    </message>
-    <message>
-        <source>Stored encrypted with Windows DPAPI and never written to qafl.ini.</source>
-        <translation>يُحفظ مشفّرًا عبر Windows DPAPI ولا يُكتب أبدًا في qafl.ini.</translation>
-    </message>
-    <message>
-        <source>WebDAV folder URL</source>
-        <translation>رابط مجلد WebDAV</translation>
-    </message>
-    <message>
         <source>Username</source>
         <translation>اسم المستخدم</translation>
-    </message>
-    <message>
-        <source>WebDAV account username.</source>
-        <translation>اسم مستخدم حساب WebDAV.</translation>
     </message>
     <message>
         <source>App password</source>
         <translation>كلمة مرور التطبيق</translation>
     </message>
     <message>
-        <source>WebDAV app password, stored encrypted with Windows DPAPI.</source>
-        <translation>كلمة مرور تطبيق WebDAV، تُحفظ مشفّرة عبر Windows DPAPI.</translation>
-    </message>
-    <message>
         <source>Refresh</source>
         <translation>تحديث</translation>
-    </message>
-    <message>
-        <source>Cloud + Local (Recommended)</source>
-        <translation>السحابة + الجهاز (موصى به)</translation>
-    </message>
-    <message>
-        <source>Local folder</source>
-        <translation>المجلد المحلي</translation>
-    </message>
-    <message>
-        <source>Folder on this PC where Qafl saves your synced local vault copy.</source>
-        <translation>المجلد على هذا الجهاز الذي يحفظ فيه قفل النسخة المحلية المتزامنة من الخزنة.</translation>
     </message>
     <message>
         <source>Browse…</source>
@@ -20082,32 +19926,8 @@ The file at %1 stays until you delete it yourself.</source>
         <translation>اختر مجلدًا متزامنًا</translation>
     </message>
     <message>
-        <source>Choose local folder for synced vault</source>
-        <translation>اختر مجلدًا محليًا للخزنة المتزامنة</translation>
-    </message>
-    <message>
         <source>Open vault</source>
         <translation>فتح خزنة</translation>
-    </message>
-    <message>
-        <source>Switch %1 account…</source>
-        <translation>تبديل حساب %1…</translation>
-    </message>
-    <message>
-        <source>Sign in to %1…</source>
-        <translation>تسجيل الدخول إلى %1…</translation>
-    </message>
-    <message>
-        <source>Enter an OAuth Desktop Client ID above to sign in with %1.</source>
-        <translation>أدخل معرّف عميل OAuth لسطح المكتب أعلاه لتسجيل الدخول إلى %1.</translation>
-    </message>
-    <message>
-        <source>Google Desktop OAuth requires both Client ID and Client Secret.</source>
-        <translation>يتطلب Google Desktop OAuth عنصر معرّف العميل وسر العميل معًا.</translation>
-    </message>
-    <message>
-        <source>Waiting for browser sign-in… complete authorization in your browser.</source>
-        <translation>بانتظار تسجيل الدخول في المتصفح… أكمل التفويض في متصفحك.</translation>
     </message>
     <message>
         <source>Downloading encrypted vault from %1…</source>
@@ -20304,6 +20124,10 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Replace it</source>
         <translation>استبدلها</translation>
+    </message>
+    <message>
+        <source>Leave your name and password out of the address. They have fields of their own.</source>
+        <translation>لا تكتب اسمك وكلمة المرور في العنوان. لكل منهما خانة خاصة.</translation>
     </message>
 </context>
 <context>
@@ -21930,6 +21754,135 @@ The file at %1 stays until you delete it yourself.</source>
     <message>
         <source>Put back</source>
         <translation>عاد كما كان</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::NewPassword</name>
+    <message>
+        <source>Guessed in seconds. Make it longer.</source>
+        <translation>تُخمَّن في ثوانٍ. اجعلها أطول.</translation>
+    </message>
+    <message>
+        <source>Guessed in minutes. Make it longer.</source>
+        <translation>تُخمَّن في دقائق. اجعلها أطول.</translation>
+    </message>
+    <message>
+        <source>Guessed in hours. Make it longer.</source>
+        <translation>تُخمَّن في ساعات. اجعلها أطول.</translation>
+    </message>
+    <message>
+        <source>Guessed in days. Make it longer.</source>
+        <translation>تُخمَّن في أيام. اجعلها أطول.</translation>
+    </message>
+    <message>
+        <source>Guessed in months. Make it longer.</source>
+        <translation>تُخمَّن في أشهر. اجعلها أطول.</translation>
+    </message>
+    <message>
+        <source>Almost. One or two more words.</source>
+        <translation>اقتربت. كلمة أو كلمتان أخريان.</translation>
+    </message>
+    <message>
+        <source>Strong: centuries to guess</source>
+        <translation>قوية: قرون لتخمينها</translation>
+    </message>
+    <message>
+        <source>Very strong: centuries to guess</source>
+        <translation>قوية جدًا: قرون لتخمينها</translation>
+    </message>
+    <message>
+        <source>Suggest one</source>
+        <translation>اقترح واحدة</translation>
+    </message>
+    <message>
+        <source>Random words that are easy to remember.</source>
+        <translation>كلمات عشوائية يسهل تذكّرها.</translation>
+    </message>
+    <message>
+        <source>The same</source>
+        <translation>متطابقة</translation>
+    </message>
+    <message>
+        <source>Not the same yet</source>
+        <translation>ليست متطابقة بعد</translation>
+    </message>
+    <message>
+        <source>Type it once more, to be sure of it.</source>
+        <translation>اكتبها مرة أخرى للتأكد منها.</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::VaultReady</name>
+    <message>
+        <source>It is kept in %1 and saves itself after every change.</source>
+        <translation>محفوظة في %1، وتُحفظ من نفسها بعد كل تغيير.</translation>
+    </message>
+    <message>
+        <source>It is kept in %1.</source>
+        <translation>محفوظة في %1.</translation>
+    </message>
+    <message>
+        <source>Your vault is ready</source>
+        <translation>خزنتك جاهزة</translation>
+    </message>
+    <message>
+        <source>Worth doing now</source>
+        <translation>يستحق أن تفعله الآن</translation>
+    </message>
+    <message>
+        <source>Fill in your browser</source>
+        <translation>الملء في المتصفح</translation>
+    </message>
+    <message>
+        <source>Qafl puts the username and the password in for you.</source>
+        <translation>يكتب قفل اسم المستخدم وكلمة المرور بدلًا منك.</translation>
+    </message>
+    <message>
+        <source>Print an emergency sheet</source>
+        <translation>اطبع ورقة طوارئ</translation>
+    </message>
+    <message>
+        <source>Where the vault is, and what to do if this computer is lost.</source>
+        <translation>مكان الخزنة، وما تفعله إذا ضاع هذا الكمبيوتر.</translation>
+    </message>
+    <message>
+        <source>Opens the vault with your finger, once you have typed the password here.</source>
+        <translation>يفتح الخزنة ببصمتك، بعد أن تكتب كلمة المرور هنا مرة.</translation>
+    </message>
+    <message>
+        <source>Your face, fingerprint or PIN opens it, once you have typed the password here.</source>
+        <translation>يفتحها وجهك أو بصمتك أو رقمك السري، بعد أن تكتب كلمة المرور هنا مرة.</translation>
+    </message>
+    <message>
+        <source>Go to my vault</source>
+        <translation>إلى خزنتي</translation>
+    </message>
+    <message>
+        <source>Touch ID</source>
+        <translation>Touch ID</translation>
+    </message>
+    <message>
+        <source>Windows Hello</source>
+        <translation>Windows Hello</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Wizards</name>
+    <message>
+        <source>Next</source>
+        <translation>التالي</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>الخطوة %1 من %2</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>رجوع</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
     </message>
 </context>
 </TS>

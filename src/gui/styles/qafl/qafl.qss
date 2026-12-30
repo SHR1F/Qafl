@@ -210,6 +210,9 @@ QAbstractButton[qaflLinkButton="true"]:focus {
 QAbstractButton[qaflLinkButton="true"][qaflUsesKeys="false"]:focus {
     border: 2px solid transparent;
 }
+QAbstractButton[qaflLinkButton="true"]:disabled {
+    color: palette(window-text);
+}
 #qaflUnlockMethods {
     background: palette(light);
     border: 1px solid palette(mid);
@@ -454,7 +457,7 @@ QAbstractScrollArea[qaflFieldFrame="true"]:focus {
     padding: 3px;
 }
 QScrollArea[qaflSettingsPage="true"],
-QScrollArea[qaflSettingsPage="true"] > QWidget > QWidget {
+QScrollArea[qaflSettingsPage="true"] > QWidget#qt_scrollarea_viewport > QWidget {
     background: transparent;
     border: none;
 }

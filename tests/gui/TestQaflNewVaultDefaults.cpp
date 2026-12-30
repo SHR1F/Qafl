@@ -24,10 +24,11 @@
 #include "crypto/Crypto.h"
 #include "crypto/kdf/Argon2Kdf.h"
 #include "gui/Application.h"
+#include "gui/PasswordWidget.h"
 #include "gui/wizard/NewDatabaseWizard.h"
 #include "util/TemporaryFile.h"
 
-#include <QSlider>
+#include <QComboBox>
 #include <QTest>
 #include <QThread>
 
@@ -95,16 +96,17 @@ void TestQaflNewVaultDefaults::testWizardDefaultsMatchUpstream()
     wizard.show();
     QVERIFY(QTest::qWaitForWindowExposed(&wizard));
 
-    // Page 0: name and description, left as they are.
+    // The name and the place, left as they are.
     QCOMPARE(wizard.currentId(), 0);
     wizard.next();
-    // Page 1: encryption settings, left at their defaults. Moving on applies them to the vault.
-    QCOMPARE(wizard.currentId(), 1);
-    auto slider = wizard.currentPage()->findChild<QSlider*>("decryptionTimeSlider");
-    QVERIFY(slider);
-    const int decryptionTimeTarget = slider->value();
-    wizard.next();
     QCOMPARE(wizard.currentId(), 2);
+    const int decryptionTimeTarget = wizard.findChild<QComboBox*>("qaflNewVaultOpeningTime")->currentData().toInt();
+    const auto password = QStringLiteral("felucca mango window seven canyon orbit");
+    for (const auto* field : {"enterPasswordEdit", "repeatPasswordEdit"}) {
+        wizard.findChild<PasswordWidget*>(field)->setText(password);
+    }
+    wizard.accept();
+    QCOMPARE(wizard.result(), static_cast<int>(QDialog::Accepted));
 
     const auto db = wizard.takeDatabase();
     QVERIFY(db);

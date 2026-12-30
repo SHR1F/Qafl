@@ -16,6 +16,7 @@
  */
 
 #include "gui/qafl/vault/QaflOpenFromCloud.h"
+#include "gui/qafl/vault/QaflCloudAccount.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/qafl/shell/QaflLanguage.h"
@@ -44,7 +45,6 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
-#include <QHostAddress>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -55,8 +55,6 @@
 #include <QPushButton>
 #include <QSaveFile>
 #include <QSignalBlocker>
-#include <QStandardPaths>
-#include <QUrl>
 #include <QUuid>
 #include <QVBoxLayout>
 
@@ -85,28 +83,6 @@ namespace Qafl::OpenFromCloud
             return Text::tr("%1 MB").arg(QString::number(double(bytes) / (1024.0 * 1024.0), 'f', 1));
         }
 
-        QString defaultLocalVaultDirectory()
-        {
-            const QString docs = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-            const QString base = docs.isEmpty() ? QDir::homePath() : docs;
-            return QDir(base).filePath(QStringLiteral("Qafl"));
-        }
-
-        bool isRfc1918Host(const QString& host)
-        {
-            QHostAddress addr;
-            if (!addr.setAddress(host)) {
-                return false;
-            }
-            const quint32 ip = addr.toIPv4Address();
-            if (ip == 0) {
-                return false;
-            }
-            return ((ip & 0xFF000000u) == 0x0A000000u)
-                   || ((ip & 0xFFF00000u) == 0xAC100000u)
-                   || ((ip & 0xFFFF0000u) == 0xC0A80000u);
-        }
-
         // One place to look for vaults at a time: a cloud, a server or a folder that a cloud keeps in step.
         class OpenFromCloudDialog final : public QDialog
         {
@@ -114,7 +90,7 @@ namespace Qafl::OpenFromCloud
             explicit OpenFromCloudDialog(QWidget* parent = nullptr)
                 : QDialog(parent)
                 , m_mgr(Cloud::CloudSyncManager::instance())
-                , m_folder(defaultLocalVaultDirectory())
+                , m_folder(defaultVaultFolder())
             {
                 setObjectName(QStringLiteral("qaflOpenFromCloudDialog"));
                 setModal(true);
@@ -147,15 +123,12 @@ namespace Qafl::OpenFromCloud
 
             ~OpenFromCloudDialog() override
             {
-                cancelOAuthSignIn();
-                m_activeTokens.clear();
-                m_clientSecretEdit->clear();
-                m_webdavPassEdit->clear();
+                m_account->wipe();
             }
 
             void reject() override
             {
-                cancelOAuthSignIn();
+                m_account->stop();
                 QDialog::reject();
             }
 
@@ -165,31 +138,6 @@ namespace Qafl::OpenFromCloud
             }
 
         private:
-            static QLineEdit*
-            addField(Windows::Form& form, QWidget* place, const char* objectName, const QString& name, bool secret = false)
-            {
-                auto* field = new QLineEdit(place);
-                field->setObjectName(QLatin1String(objectName));
-                field->setPlaceholderText(name);
-                field->setAccessibleName(name);
-                field->setEchoMode(secret ? QLineEdit::Password : QLineEdit::Normal);
-                Qafl::setLtrText(field);
-                place->layout()->addWidget(field);
-                form.page().tabOrder.append(field);
-                return field;
-            }
-
-            static QWidget* addFields(SettingsPages::Section& where)
-            {
-                auto* fields = new QWidget(where.card);
-                auto* lines = new QVBoxLayout(fields);
-                lines->setContentsMargins(Metrics::margins(14, 12));
-                lines->setSpacing(Metrics::s(Metrics::Space2));
-                SettingsPages::detail::addOptionRow(where, fields, true, true);
-                fields->hide();
-                return fields;
-            }
-
             void addPlace(Windows::Form& form)
             {
                 auto where = form.rows();
@@ -202,54 +150,22 @@ namespace Qafl::OpenFromCloud
                 m_providerCombo->addItem(Text::tr("A synced folder here"), int(Cloud::ProviderType::SyncedFolder));
                 connect(m_providerCombo, &QComboBox::currentIndexChanged, this, [this] { onProviderChanged(); });
 
-                m_account = new ListRow(where.card);
-                m_account->setObjectName(QStringLiteral("qaflOpenCloudAccount"));
-                m_account->setPressable(false);
-                m_oauthSignInBtn = new QPushButton;
-                m_oauthSignInBtn->setObjectName(QStringLiteral("qaflOpenCloudSignInButton"));
-                m_oauthSignInBtn->setAutoDefault(false);
-                m_account->setControl(m_oauthSignInBtn);
-                SettingsPages::detail::addOptionRow(where, m_account, false);
-                form.page().tabOrder.append(m_oauthSignInBtn);
-                connect(m_oauthSignInBtn, &QPushButton::clicked, this, [this] {
-                    if (m_activeOAuth) {
-                        cancelOAuthSignIn();
-                        showAccount();
-                    } else {
-                        startOAuthSignIn();
+                m_account = new CloudAccount(form.page(), where, QStringLiteral("qaflOpenCloud"), this);
+                m_account->complain = [this](const QString& problem) { setFeedback(problem); };
+                m_account->changed = [this] {
+                    if (m_account->signsIn()) {
+                        refreshVaultList();
                     }
-                });
-
-                m_ownApp = SettingsPages::addActionRow(form.page(),
-                                                       where,
-                                                       "qaflOpenCloudCustomOAuthToggle",
-                                                       {},
-                                                       Text::tr("My own Google or Dropbox app"),
-                                                       Text::tr("For people who registered one themselves."));
-                m_ownApp->setEnd(ListRow::End::Unfold);
-                m_ownApp->setCheckable(true);
-                m_ownAppForm = addFields(where);
-                m_clientIdEdit = addField(form, m_ownAppForm, "qaflOpenCloudClientId", Text::tr("Client ID"));
-                m_clientSecretEdit = addField(form, m_ownAppForm, "qaflOpenCloudClientSecret", Text::tr("Client secret"), true);
-                connect(m_ownApp, &ListRow::toggled, this, [this](bool open) {
-                    SettingsPages::setRowShown(m_ownAppForm, open);
-                });
-
-                m_server = addFields(where);
-                m_webdavUrlEdit = addField(form, m_server, "qaflOpenCloudWebDavUrl", Text::tr("Address of the folder"));
-                m_webdavUrlEdit->setPlaceholderText(
-                    QStringLiteral("https://cloud.example.com/remote.php/dav/files/user/Qafl/"));
-                m_webdavUserEdit = addField(form, m_server, "qaflOpenCloudWebDavUser", Text::tr("Username"));
-                m_webdavPassEdit = addField(form, m_server, "qaflOpenCloudWebDavPass", Text::tr("App password"), true);
-                m_webdavListBtn = new QPushButton(Text::tr("Show its vaults"), m_server);
+                };
+                m_webdavListBtn = new QPushButton(Text::tr("Show its vaults"), m_account->serverForm());
                 m_webdavListBtn->setObjectName(QStringLiteral("qaflOpenCloudWebDavListButton"));
                 m_webdavListBtn->setAutoDefault(false);
                 Windows::setLook(m_webdavListBtn, Windows::Look::Other);
                 form.page().tabOrder.append(m_webdavListBtn);
-                m_server->layout()->addWidget(m_webdavListBtn);
-                m_server->layout()->setAlignment(m_webdavListBtn, Qt::AlignLeading);
+                m_account->serverForm()->layout()->addWidget(m_webdavListBtn);
+                m_account->serverForm()->layout()->setAlignment(m_webdavListBtn, Qt::AlignLeading);
                 connect(m_webdavListBtn, &QPushButton::clicked, this, [this] { refreshVaultList(); });
-                connect(m_webdavPassEdit, &QLineEdit::returnPressed, this, [this] { refreshVaultList(); });
+                connect(m_account->serverPassword(), &QLineEdit::returnPressed, this, [this] { refreshVaultList(); });
 
                 m_folderCombo =
                     SettingsPages::addChoice(form.page(), where, "qaflOpenCloudFolderCombo", Text::tr("Folder"), {});
@@ -347,12 +263,6 @@ namespace Qafl::OpenFromCloud
                 return static_cast<Cloud::ProviderType>(m_providerCombo->currentData().toInt());
             }
 
-            bool signsIn() const
-            {
-                const auto kind = selectedProvider();
-                return kind == Cloud::ProviderType::GoogleDrive || kind == Cloud::ProviderType::Dropbox;
-            }
-
             // What went wrong, or what is missing.
             void setFeedback(const QString& text)
             {
@@ -387,24 +297,6 @@ namespace Qafl::OpenFromCloud
                     part->setEnabled(!busy);
                 }
                 updateOpenButtonState();
-            }
-
-            void showAccount()
-            {
-                const auto name = Cloud::providerDisplayName(selectedProvider());
-                const auto say = [&](const QString& detail, const QString& button) {
-                    m_account->setWords(name, detail);
-                    m_oauthSignInBtn->setText(button);
-                };
-                if (m_activeOAuth) {
-                    say(Text::tr("Go on in your browser."), Text::tr("Stop"));
-                } else if (m_hasActiveTokens) {
-                    say(Text::tr("You are signed in."), Text::tr("Another account"));
-                } else {
-                    say(Text::tr("Your browser opens for it. Qafl never sees that password."), Text::tr("Sign in"));
-                }
-                Windows::setLook(m_oauthSignInBtn,
-                                 m_activeOAuth || m_hasActiveTokens ? Windows::Look::Other : Windows::Look::Main);
             }
 
             void populateSyncedFolders()
@@ -444,19 +336,10 @@ namespace Qafl::OpenFromCloud
 
             void onProviderChanged()
             {
-                cancelOAuthSignIn();
                 setFeedback({});
-                m_activeTokens.clear();
-                m_hasActiveTokens = false;
-                m_activeCustomClientId.clear();
-                m_reusedSourceProfileId.clear();
-
                 const auto kind = selectedProvider();
                 const bool folder = kind == Cloud::ProviderType::SyncedFolder;
-                SettingsPages::setRowShown(m_account, signsIn());
-                SettingsPages::setRowShown(m_ownApp, signsIn());
-                SettingsPages::setRowShown(m_ownAppForm, signsIn() && m_ownApp->isChecked());
-                SettingsPages::setRowShown(m_server, kind == Cloud::ProviderType::WebDav);
+                m_account->show(kind);
                 SettingsPages::setRowShown(m_folderRow, folder);
                 SettingsPages::setRowShown(m_otherFolder, folder);
                 m_copy->setVisible(!folder); // the file is here already
@@ -470,134 +353,15 @@ namespace Qafl::OpenFromCloud
                     return;
                 }
 
-                const bool own = (kind == Cloud::ProviderType::GoogleDrive
-                                      ? Cloud::GoogleDriveProvider::effectiveClientId()
-                                      : Cloud::DropboxProvider::effectiveClientId())
-                                     .isEmpty();
-                m_ownApp->setChecked(own); // this build brings no app of its own for the place
-                QString reusableClientId;
-                QString sourceProfileId;
-                if (const auto known = m_mgr->findReusableTokensForProvider(kind, &reusableClientId, &sourceProfileId)) {
-                    m_activeTokens = *known;
-                    m_hasActiveTokens = true;
-                    m_activeCustomClientId = reusableClientId;
-                    m_reusedSourceProfileId = sourceProfileId;
-                }
-                showAccount();
                 refreshVaultList();
-            }
-
-            void cancelOAuthSignIn()
-            {
-                if (m_activeOAuth) {
-                    m_activeOAuth->cancel();
-                    m_activeOAuth->deleteLater();
-                    m_activeOAuth.clear();
-                }
-            }
-
-            void startOAuthSignIn()
-            {
-                if (!signsIn()) {
-                    return;
-                }
-                cancelOAuthSignIn();
-                const auto kind = selectedProvider();
-                const auto customId = m_clientIdEdit->text().trimmed();
-                const auto customSecret = m_clientSecretEdit->text().trimmed().toUtf8();
-                const auto cfg = kind == Cloud::ProviderType::GoogleDrive
-                                     ? Cloud::GoogleDriveProvider::oauthConfig(customId, customSecret)
-                                     : Cloud::DropboxProvider::oauthConfig(customId, customSecret);
-                if (cfg.clientId.isEmpty()
-                    || (kind == Cloud::ProviderType::GoogleDrive && cfg.clientSecret.isEmpty())) {
-                    m_ownApp->setChecked(true);
-                    setFeedback(kind == Cloud::ProviderType::GoogleDrive
-                                    ? Text::tr("Google needs both the client ID and the client secret of your app.")
-                                    : Text::tr("%1 needs the client ID of your app.").arg(Cloud::providerDisplayName(kind)));
-                    m_clientIdEdit->setFocus();
-                    return;
-                }
-
-                auto* flow = new Cloud::OAuthLoopback(m_mgr->networkAccessManager(), this);
-                m_activeOAuth = flow;
-                setFeedback({});
-                showAccount();
-                QPointer<OpenFromCloudDialog> self(this);
-                connect(flow, &Cloud::OAuthLoopback::completed, this, [self, flow, kind, customId](const auto& tokens) {
-                    if (!self) {
-                        return;
-                    }
-                    self->signInEnded(flow);
-                    self->m_clientSecretEdit->clear();
-                    if (self->selectedProvider() == kind) {
-                        self->m_activeTokens = tokens;
-                        self->m_hasActiveTokens = true;
-                        self->m_activeCustomClientId = customId;
-                        self->m_reusedSourceProfileId.clear();
-                        self->m_ownApp->setChecked(false);
-                        self->showAccount();
-                        self->refreshVaultList();
-                    }
-                });
-                connect(flow, &Cloud::OAuthLoopback::failed, this, [self, flow](const QString& error) {
-                    if (self) {
-                        self->signInEnded(flow);
-                        self->setFeedback(error);
-                    }
-                });
-                QString startError;
-                if (!flow->startAuthorization(cfg, &startError)) {
-                    signInEnded(flow);
-                    setFeedback(startError);
-                }
-            }
-
-            void signInEnded(Cloud::OAuthLoopback* flow)
-            {
-                if (m_activeOAuth == flow) {
-                    m_activeOAuth.clear();
-                }
-                flow->deleteLater();
-                if (signsIn()) {
-                    showAccount();
-                }
             }
 
             Qafl::Cloud::SyncProfile buildListProfile(Qafl::Cloud::OAuthTokenSet& tokensOut, QString* errorOut) const
             {
                 Qafl::Cloud::SyncProfile profile;
-                const auto kind = selectedProvider();
-                profile.provider = kind;
-                profile.displayProvider = Qafl::Cloud::providerDisplayName(kind);
-                profile.customClientId = m_activeCustomClientId;
-
-                if (kind == Qafl::Cloud::ProviderType::WebDav) {
-                    const QString rawUrl = m_webdavUrlEdit->text().trimmed();
-                    const QUrl parsed(rawUrl);
-                    if (!parsed.isValid() || rawUrl.isEmpty()) {
-                        if (errorOut) {
-                            *errorOut = Text::tr("This is not the address of a folder. It starts with https://.");
-                        }
-                        return {};
-                    }
-                    bool allowLan = false;
-                    if (parsed.scheme().compare(QLatin1String("http"), Qt::CaseInsensitive) == 0) {
-                        if (!isRfc1918Host(parsed.host())) {
-                            if (errorOut) {
-                                *errorOut = Text::tr("A server on the internet needs an address that starts with https://.");
-                            }
-                            return {};
-                        }
-                        allowLan = true;
-                    }
-                    profile.remoteUrl = rawUrl;
-                    profile.username = m_webdavUserEdit->text().trimmed();
-                    profile.allowInsecureLanHttp = allowLan;
-                    tokensOut.password = m_webdavPassEdit->text().toUtf8();
-                } else if (kind == Qafl::Cloud::ProviderType::SyncedFolder) {
+                m_account->describe(profile, tokensOut, errorOut);
+                if (selectedProvider() == Qafl::Cloud::ProviderType::SyncedFolder) {
                     profile.remotePath = m_folderCombo->currentData().toString();
-                } else {
-                    tokensOut = m_activeTokens;
                 }
                 return profile;
             }
@@ -605,8 +369,8 @@ namespace Qafl::OpenFromCloud
             void refreshVaultList(bool allowTokenRefresh = true)
             {
                 const auto kind = selectedProvider();
-                m_refreshBtn->setVisible(!signsIn() || m_hasActiveTokens);
-                if (signsIn() && !m_hasActiveTokens) {
+                m_refreshBtn->setVisible(!m_account->signsIn() || m_account->isSignedIn());
+                if (m_account->signsIn() && !m_account->isSignedIn()) {
                     setListPlaceholder({});
                     return;
                 }
@@ -643,21 +407,21 @@ namespace Qafl::OpenFromCloud
                         self->m_refreshBtn->setEnabled(!self->m_busy);
 
                         // The sign-in ran out: get a new one quietly, once, and ask again.
-                        if (res.authExpired && allowTokenRefresh && !self->m_activeTokens.refreshToken.isEmpty()
+                        if (res.authExpired && allowTokenRefresh && !self->m_account->tokens().refreshToken.isEmpty()
                             && (kind == Qafl::Cloud::ProviderType::GoogleDrive
                                 || kind == Qafl::Cloud::ProviderType::Dropbox)) {
                             Qafl::Cloud::OAuthEndpointConfig cfg;
                             if (kind == Qafl::Cloud::ProviderType::GoogleDrive) {
                                 cfg = Qafl::Cloud::GoogleDriveProvider::oauthConfig(
-                                    self->m_activeCustomClientId, self->m_activeTokens.clientSecret);
+                                    self->m_account->clientId(), self->m_account->tokens().clientSecret);
                             } else {
                                 cfg = Qafl::Cloud::DropboxProvider::oauthConfig(
-                                    self->m_activeCustomClientId, self->m_activeTokens.clientSecret);
+                                    self->m_account->clientId(), self->m_account->tokens().clientSecret);
                             }
                             Qafl::Cloud::OAuthLoopback::refreshAccessToken(
                                 self->m_mgr->networkAccessManager(),
                                 cfg,
-                                self->m_activeTokens.refreshToken,
+                                self->m_account->tokens().refreshToken,
                                 [self, kind, gen](bool ok,
                                                   const Qafl::Cloud::OAuthTokenSet& refreshed,
                                                   const QString& refreshErr,
@@ -666,9 +430,7 @@ namespace Qafl::OpenFromCloud
                                         return;
                                     }
                                     if (!ok) {
-                                        self->m_hasActiveTokens = false;
-                                        self->m_activeTokens.clear();
-                                        self->showAccount();
+                                        self->m_account->forget();
                                         self->refreshVaultList(false);
                                         self->setFeedback(
                                             refreshErr.isEmpty() ? Text::tr("%1 asks you to sign in again.")
@@ -676,17 +438,7 @@ namespace Qafl::OpenFromCloud
                                                                  : refreshErr);
                                         return;
                                     }
-                                    Qafl::Cloud::OAuthTokenSet merged = refreshed;
-                                    if (merged.refreshToken.isEmpty()) {
-                                        merged.refreshToken = self->m_activeTokens.refreshToken;
-                                    }
-                                    if (merged.clientSecret.isEmpty()) {
-                                        merged.clientSecret = self->m_activeTokens.clientSecret;
-                                    }
-                                    self->m_activeTokens = merged;
-                                    if (!self->m_reusedSourceProfileId.isEmpty()) {
-                                        self->m_mgr->tokenStore()->saveTokens(self->m_reusedSourceProfileId, merged);
-                                    }
+                                    self->m_account->renew(refreshed);
                                     self->refreshVaultList(false);
                                 });
                             return;
@@ -913,16 +665,7 @@ namespace Qafl::OpenFromCloud
             Qafl::Cloud::CloudSyncManager* m_mgr = nullptr;
             QWidget* m_place = nullptr;
             QComboBox* m_providerCombo = nullptr;
-            ListRow* m_account = nullptr;
-            QPushButton* m_oauthSignInBtn = nullptr;
-            ListRow* m_ownApp = nullptr;
-            QWidget* m_ownAppForm = nullptr;
-            QLineEdit* m_clientIdEdit = nullptr;
-            QLineEdit* m_clientSecretEdit = nullptr;
-            QWidget* m_server = nullptr;
-            QLineEdit* m_webdavUrlEdit = nullptr;
-            QLineEdit* m_webdavUserEdit = nullptr;
-            QLineEdit* m_webdavPassEdit = nullptr;
+            CloudAccount* m_account = nullptr;
             QPushButton* m_webdavListBtn = nullptr;
             QWidget* m_folderRow = nullptr;
             QComboBox* m_folderCombo = nullptr;
@@ -937,11 +680,6 @@ namespace Qafl::OpenFromCloud
             QPushButton* m_openBtn = nullptr;
 
             QString m_folder;
-            QPointer<Qafl::Cloud::OAuthLoopback> m_activeOAuth;
-            Qafl::Cloud::OAuthTokenSet m_activeTokens;
-            bool m_hasActiveTokens = false;
-            QString m_activeCustomClientId;
-            QString m_reusedSourceProfileId;
             QList<Qafl::Cloud::RemoteVaultInfo> m_vaults;
             quint64 m_listGeneration = 0;
             bool m_busy = false;

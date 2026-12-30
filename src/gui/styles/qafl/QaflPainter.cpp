@@ -295,6 +295,20 @@ namespace Qafl::Painter
         painter.restore();
     }
 
+    void clearSheetCorner(QPainter& painter, const QRectF& sheet)
+    {
+        const Tokens t = current();
+        const qreal line = isHighContrast() ? 1.5 : 1.0;
+        const qreal radius = Metrics::sf(Metrics::RadiusSheet);
+        QPainterPath shape;
+        shape.addRoundedRect(sheet.adjusted(line / 2.0, line / 2.0, -line / 2.0, -line / 2.0), radius, radius);
+        QPainterPath around;
+        around.addRect(sheet);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.fillPath(around.subtracted(shape), QColor(t.bgWindow));
+        painter.strokePath(shape, QPen(QColor(isHighContrast() ? t.borderStrong : t.borderSubtle), line));
+    }
+
     void drawSheet(QPainter& painter, const QRectF& rect, bool rightToLeft, qreal openTop, qreal openBottom)
     {
         const Tokens t = current();
