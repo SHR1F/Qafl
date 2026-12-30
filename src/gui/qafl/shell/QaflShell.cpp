@@ -17,6 +17,7 @@
 #include "cloud/CloudSyncManager.h"
 #endif
 #include "gui/qafl/home/QaflHome.h"
+#include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "gui/styles/qafl/QaflMenus.h"
 #include "gui/qafl/shell/QaflShortcuts.h"
 
@@ -537,8 +538,10 @@ namespace Qafl::Shell
         auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("More"));
         more->setToolButtonStyle(Qt::ToolButtonIconOnly);
         more->setFixedSize(Metrics::s(ButtonHeight), Metrics::s(ButtonHeight));
-        const auto updateMoreIcon = [more] {
-            QIcon icon = icons()->icon(QStringLiteral("ellipsis"));
+        const auto updateMoreIcon = [more, island] {
+            const bool onDoor = island->isOnDoor() && !isHighContrast();
+            QIcon icon = icons()->icon(
+                QStringLiteral("ellipsis"), true, onDoor ? QColor(brandTokens(isDark()).doorText) : QColor());
             more->setIcon(icon.isNull() ? QIcon(new EllipsisIconEngine()) : icon);
         };
         updateMoreIcon();
@@ -626,7 +629,7 @@ namespace Qafl::Shell
                 QObject::connect(help, &QToolButton::clicked, shortcuts, &QAction::trigger);
             }
             sb->addPermanentWidget(help);
-            const auto applyFooter = [sb, help] {
+            const auto applyFooter = [sb, help, island] {
                 const bool active = isActive();
                 sb->setVisible(active);
                 help->setVisible(active);
@@ -636,7 +639,14 @@ namespace Qafl::Shell
                     sb->setFixedHeight(Metrics::s(24));
                     return;
                 }
-                const auto t = current();
+                auto t = current();
+                if (island->isOnDoor() && !isHighContrast()) {
+                    const auto brand = brandTokens(isDark());
+                    t.bgWindow = brand.door;
+                    t.textSecondary = t.textPrimary = t.borderStrong = brand.doorText;
+                    t.bgControlHover = brand.doorRaised;
+                    t.accent = brand.bolt;
+                }
                 const int side = Metrics::s(20);
                 sb->setFixedHeight(Metrics::s(28));
                 sb->setSizeGripEnabled(false);
@@ -672,6 +682,48 @@ namespace Qafl::Shell
             };
             applyFooter();
             installThemeRefresh(sb, applyFooter);
+
+            // A locked vault is a door as large as the window, so the bars above and below it are green too.
+            const auto paintBars = [toolbar, island, updateMoreIcon, applyFooter] {
+                const bool green = island->isOnDoor() && !isHighContrast();
+                const auto brand = brandTokens(isDark());
+                toolbar->setStyleSheet(
+                    green ? QStringLiteral("QToolBar#toolBar { background: %1; border: none; }"
+                                           "QToolButton#qaflMore:hover { background: %2; }"
+                                           "QToolButton#qaflMore:focus { border: %3px solid %4; }")
+                                .arg(QColor(brand.door).name(), QColor(brand.doorRaised).name(),
+                                     QString::number(focusRingWidth()), QColor(brand.bolt).name())
+                          : QString());
+                updateMoreIcon();
+                applyFooter();
+            };
+            const auto syncDoor = [tabs, island, paintBars] {
+                const auto* vault = tabs->currentDatabaseWidget();
+                const bool onDoor = isActive() && vault && vault->isLocked();
+                if (onDoor != island->isOnDoor()) {
+                    island->setOnDoor(onDoor);
+                    paintBars();
+                }
+            };
+            QObject::connect(tabs, &DatabaseTabWidget::activeDatabaseChanged, island, syncDoor);
+            QObject::connect(tabs, &DatabaseTabWidget::databaseOpened, island, syncDoor);
+            QObject::connect(tabs, &QTabWidget::currentChanged, island, syncDoor);
+            QObject::connect(tabs, &DatabaseTabWidget::databaseUnlocked, island, [tabs, island, syncDoor](DatabaseWidget* vault) {
+                syncDoor();
+                if (vault == tabs->currentDatabaseWidget()) {
+                    Onboarding::openDoor(vault, island->mark());
+                }
+            });
+            QObject::connect(tabs, &DatabaseTabWidget::databaseLocked, island, [syncDoor](DatabaseWidget* vault) {
+                syncDoor();
+                Onboarding::closeDoor(vault);
+            });
+            installThemeRefresh(toolbar, [island, paintBars] {
+                if (island->isOnDoor()) {
+                    paintBars();
+                }
+            });
+            syncDoor();
         }
 
 #ifndef Q_OS_MACOS

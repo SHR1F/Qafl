@@ -85,6 +85,10 @@ namespace Qafl::Shell
         // The vault switcher fills the rest of the island and paints the strip's words for us.
         void setNameButton(QToolButton* button);
         void updateMetrics();
+        // While the vault is locked the whole window is the door, and the door is the logo: the small one
+        // steps back and the vault's name takes the door's colours.
+        void setOnDoor(bool onDoor);
+        bool isOnDoor() const;
 
         void say(const Message& message);
         void quiet(Kind kind);
@@ -120,6 +124,7 @@ namespace Qafl::Shell
         QTimer* const m_leave;
         qreal m_reveal = 0.0;
         bool m_leaving = false;
+        bool m_onDoor = false;
         int m_secondsLeft = 0;
         int m_countdownTotal = 0;
     };

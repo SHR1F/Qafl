@@ -153,22 +153,6 @@ private slots:
         QTRY_COMPARE(palette.windowOpacity(), 1.0);
         palette.hide();
 
-        QWidget card(&window);
-        card.show();
-        QVERIFY(!card.graphicsEffect());
-        Motion::shakeUnlockCard(&card);
-        QVERIFY(!card.graphicsEffect());
-        auto* shake = card.findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly);
-        QCOMPARE(shake != nullptr, enabled);
-        if (shake) {
-            auto* animation = shake->findChild<QAbstractAnimation*>(QStringLiteral("qaflUnlockShake"));
-            QVERIFY(animation);
-            QCOMPARE(animation->duration(), 200);
-            QCOMPARE(animation->state(), QAbstractAnimation::Running);
-        }
-        QTRY_VERIFY(!card.findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly));
-        QVERIFY(!card.graphicsEffect());
-
         Motion::showToast(&window, "Copied");
         const auto toast = window.findChild<QLabel*>("qaflToast");
         QVERIFY(toast && toast->isVisible());

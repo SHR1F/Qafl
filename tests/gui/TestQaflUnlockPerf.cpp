@@ -30,6 +30,7 @@
 #include "gui/Icons.h"
 #include "gui/PasswordWidget.h"
 #include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflDoor.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "keys/CompositeKey.h"
@@ -227,20 +228,20 @@ private slots:
         QVERIFY(spinnerTimer);
         QVERIFY(!spinnerTimer->isActive());
 
-        // Wrong password triggers lightweight QVariantAnimation shake with NO QGraphicsEffect,
-        // keeps the typed password selected, and stops the spinner timer after failure.
+        // While the key is worked out the pins take turns; a wrong password makes them hop, with NO
+        // QGraphicsEffect. It keeps the typed password selected, and stops the spinner timer after failure.
         Qafl::Motion::setEnabledOverride(true);
         const auto restoreMotion = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
         auto* card = open.findChild<QWidget*>(QStringLiteral("formContainer"));
-        QVERIFY(card);
+        auto* door = open.findChild<Qafl::Door::Surface*>();
+        QVERIFY(card && door);
 
         QSignalSpy doneSpy(&open, &DatabaseOpenWidget::openOperationFinished);
-        bool sawShake = false;
-        const auto shakeWatch = connect(&open, &DatabaseOpenWidget::openOperationFinished, this, [&] {
-            sawShake =
-                card->findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly) != nullptr;
+        bool sawPinsMove = false;
+        const auto pinWatch = connect(&open, &DatabaseOpenWidget::openOperationFinished, this, [&] {
+            sawPinsMove = door->isMoving() && !door->isWaiting();
         });
-        const auto disconnectShakeWatch = qScopeGuard([&] { disconnect(shakeWatch); });
+        const auto disconnectPinWatch = qScopeGuard([&] { disconnect(pinWatch); });
         const QString wrongPassword = QStringLiteral("wrong-password");
         edit->setText(wrongPassword);
         okBtn->click();
@@ -252,11 +253,11 @@ private slots:
         QVERIFY(!card->graphicsEffect());
         QCOMPARE(edit->text(), wrongPassword);
         QCOMPARE(edit->selectedText(), wrongPassword);
-        QVERIFY(sawShake);
-        QTRY_VERIFY(!card->findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly));
+        QVERIFY(sawPinsMove);
+        QTRY_VERIFY(!door->isMoving());
 
-        // Reduced motion: no shake and no spinner timer on failure, typed password still kept.
-        sawShake = false;
+        // Reduced motion: no pin moves and no spinner timer on failure, typed password still kept.
+        sawPinsMove = false;
         Qafl::Motion::setEnabledOverride(false);
         edit->setText(wrongPassword);
         okBtn->click();
@@ -265,8 +266,8 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(doneSpy.count(), 2, 10000);
         QVERIFY(!open.unlockingDatabase());
         QVERIFY(!spinnerTimer->isActive());
-        QVERIFY(!sawShake);
-        QVERIFY(!card->findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly));
+        QVERIFY(!sawPinsMove);
+        QVERIFY(!door->isMoving());
         QCOMPARE(edit->text(), wrongPassword);
         Qafl::Motion::setEnabledOverride(true);
 

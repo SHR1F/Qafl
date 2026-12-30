@@ -40,6 +40,17 @@ namespace Qafl::Mark
         constexpr Shape Master{58, 28, {165, 119}, 27, 146, 127, {{141, 51}, {189, 51}}, 17, {106, 32, 118, 38}, 8.5};
         constexpr Shape Small{52, 32, {168, 120}, 24, 144, 124, {{144, 48}, {192, 48}}, 17, {112, 32, 112, 32}, 0};
 
+        QPainterPath bowlPath(const Shape& shape)
+        {
+            const qreal right = shape.ring.x() + shape.ringRadius;
+            QPainterPath bowl(QPointF(right, shape.ring.y()));
+            bowl.lineTo(right, shape.bowlBottom);
+            bowl.arcTo(
+                QRectF(right - 2 * BowlRadius, shape.bowlBottom - BowlRadius, 2 * BowlRadius, 2 * BowlRadius), 0, -180);
+            bowl.lineTo(right - 2 * BowlRadius, shape.bowlTip);
+            return bowl;
+        }
+
         QColor blend(QRgb from, QRgb to, qreal t)
         {
             const auto mix = [t](int a, int b) { return qRound(a + (b - a) * t); };
@@ -79,12 +90,7 @@ namespace Qafl::Mark
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QPen(Qt::white, shape.stroke, Qt::SolidLine, Qt::RoundCap));
         painter.drawEllipse(shape.ring, shape.ringRadius, shape.ringRadius);
-        const qreal right = shape.ring.x() + shape.ringRadius;
-        QPainterPath bowl(QPointF(right, shape.ring.y()));
-        bowl.lineTo(right, shape.bowlBottom);
-        bowl.arcTo(QRectF(right - 2 * BowlRadius, shape.bowlBottom - BowlRadius, 2 * BowlRadius, 2 * BowlRadius), 0, -180);
-        bowl.lineTo(right - 2 * BowlRadius, shape.bowlTip);
-        painter.drawPath(bowl);
+        painter.drawPath(bowlPath(shape));
 
         painter.setPen(Qt::NoPen);
         if (bolt < Locked) {
@@ -121,6 +127,52 @@ namespace Qafl::Mark
             }
         }
         painter.restore();
+    }
+
+    void paintLetter(QPainter& painter, const QColor& ink, qreal ring, qreal bowl)
+    {
+        painter.setBrush(Qt::NoBrush);
+        QPen pen(ink, Master.stroke, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        painter.setPen(pen);
+        if (ring >= 1.0) {
+            painter.drawEllipse(Master.ring, Master.ringRadius, Master.ringRadius);
+        } else if (ring > 0.0) {
+            // The hand starts where the bowl will leave the ring, and goes up and round.
+            const QRectF circle(Master.ring.x() - Master.ringRadius,
+                                Master.ring.y() - Master.ringRadius,
+                                2 * Master.ringRadius,
+                                2 * Master.ringRadius);
+            painter.drawArc(circle, 0, qRound(360 * 16 * ring));
+        }
+        if (bowl > 0.0) {
+            const QPainterPath path = bowlPath(Master);
+            if (bowl < 1.0) {
+                const qreal length = path.length() / Master.stroke;
+                pen.setDashPattern({length * bowl, length * 2});
+                painter.setPen(pen);
+            }
+            painter.drawPath(path);
+        }
+    }
+
+    QPointF rightPin()
+    {
+        return Master.pins[1];
+    }
+
+    QPointF leftPin()
+    {
+        return Master.pins[0];
+    }
+
+    qreal pinRadius()
+    {
+        return Master.pinRadius;
+    }
+
+    qreal cornerShare()
+    {
+        return Master.corner / 256.0;
     }
 
     QIcon lockedIcon()

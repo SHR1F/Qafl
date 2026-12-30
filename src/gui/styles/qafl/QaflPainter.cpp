@@ -289,7 +289,6 @@ namespace Qafl::Painter
         constexpr qreal RadiusSmall = Metrics::RadiusSmall; // checkbox
         constexpr qreal RadiusControl = Metrics::RadiusControl; // buttons, inputs
         constexpr qreal RadiusSearch = 12.0; // the main search box (DESIGN.md section 5)
-        constexpr qreal RadiusUnlock = 14.0;
 
         bool isSearch(const QWidget* widget)
         {
@@ -298,9 +297,6 @@ namespace Qafl::Painter
 
         qreal inputRadius(const QWidget* widget)
         {
-            if (widget && widget->property("qaflUnlockPassword").toBool()) {
-                return RadiusUnlock;
-            }
             return isSearch(widget) ? RadiusSearch : RadiusControl;
         }
         constexpr qreal RadiusContainer = Metrics::RadiusContainer; // group boxes, cards
@@ -334,16 +330,88 @@ namespace Qafl::Painter
         }
 
         // ---------------------------------------------------------------- buttons
+        // Buttons that stand on the door (Door::setButton): the door is green in every theme, so they take
+        // their colours from the brand and not from the page.
+        bool drawDoorButton(const QStyleOptionButton& button, QPainter* p, const QString& kind, bool busy)
+        {
+            const Tokens t = current();
+            const auto brand = brandTokens(isDark());
+            const bool plain = isHighContrast();
+            // It takes no clicks while the key is worked out, but it does not go grey for that moment.
+            const bool enabled = busy || (button.state & QStyle::State_Enabled);
+            const bool hover = !busy && enabled && (button.state & QStyle::State_MouseOver);
+            const bool down = enabled && (button.state & QStyle::State_Sunken);
+            const bool on = button.state & QStyle::State_On;
+            const bool focus = enabled && shouldDrawFocusRing(&button);
+            const bool rtl = button.direction == Qt::RightToLeft;
+            const QColor ring = c(plain ? t.accent : brand.bolt);
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing);
+            QRectF body(button.rect);
+            if (kind == u"go") {
+                // A round button with an arrow; it lies inside the field, on the page's own surface.
+                if (focus) {
+                    const qreal width = focusRingWidth();
+                    p->setPen(QPen(c(t.accent), width));
+                    p->setBrush(Qt::NoBrush);
+                    p->drawEllipse(body.adjusted(width / 2, width / 2, -width / 2, -width / 2));
+                    const qreal inset = width + Metrics::FocusRingOffset;
+                    body.adjust(inset, inset, -inset, -inset);
+                }
+                p->setPen(Qt::NoPen);
+                p->setBrush(c(!enabled ? t.bgControl : hover || down ? t.accentHover : t.accent));
+                p->drawEllipse(body);
+                if (button.icon.isNull()) {
+                    const qreal half = Metrics::sf(6.5);
+                    const qreal head = Metrics::sf(5.5);
+                    p->translate(body.center());
+                    if (rtl) {
+                        p->scale(-1, 1);
+                    }
+                    p->setPen(QPen(
+                        c(enabled ? t.accentOn : t.textDisabled), Metrics::sf(2.0), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                    p->drawLine(QPointF(-half, 0), QPointF(half, 0));
+                    p->drawPolyline(
+                        QPolygonF({QPointF(half - head, -head), QPointF(half, 0), QPointF(half - head, head)}));
+                }
+            } else if (kind == u"main") {
+                if (focus) {
+                    const qreal width = focusRingWidth();
+                    p->setPen(QPen(plain ? ring : QColor(Qt::white), width));
+                    p->setBrush(Qt::NoBrush);
+                    p->drawPath(boltPath(body.adjusted(width / 2, width / 2, -width / 2, -width / 2), rtl));
+                    const qreal inset = width + Metrics::FocusRingOffset;
+                    body.adjust(inset, inset, -inset, -inset);
+                }
+                p->setPen(Qt::NoPen);
+                p->setBrush(!enabled ? c(plain ? t.bgControl : brand.doorRaised) : hover || down ? c(brand.pin) : c(brand.bolt));
+                p->drawPath(boltPath(body, rtl));
+            } else {
+                if (hover || down || on) {
+                    fillRounded(p, body, Metrics::sf(RadiusControl), c(plain ? t.bgControlHover : brand.doorRaised));
+                }
+                if (focus) {
+                    drawFocusRing(*p, body, Metrics::sf(RadiusControl), false, ring);
+                }
+            }
+            p->restore();
+            return true;
+        }
+
         bool drawButtonPanel(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
             auto button = qstyleoption_cast<const QStyleOptionButton*>(option);
             if (!button) {
                 return false; // tool buttons etc. keep the upstream painting for now
             }
+            if (widget) {
+                if (const auto kind = widget->property("qaflDoorButton").toString(); !kind.isEmpty()) {
+                    return drawDoorButton(*button, p, kind, widget->property("qaflUnlockBusy").toBool());
+                }
+            }
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
-            const bool unlock = widget && widget->property("qaflUnlockPrimary").toBool();
-            const bool primary = unlock || (widget && widget->property("qaflPrimaryButton").toBool());
+            const bool primary = (widget && widget->property("qaflPrimaryButton").toBool());
             const bool secondary = widget && widget->property("qaflSecondaryButton").toBool();
             const bool isDefault = (primary || (button->features & QStyleOptionButton::DefaultButton)) && enabled;
             const qreal radius = RadiusControl;
@@ -427,8 +495,17 @@ namespace Qafl::Painter
         }
 
         // ---------------------------------------------------------------- inputs
+        // The password field on the door paints one shape around the text, its icons and the arrow.
+        bool isDoorField(const QWidget* widget)
+        {
+            return widget && widget->property("qaflUnlockPassword").toBool();
+        }
+
         bool drawLineEditFrame(const QStyleOption* option, QPainter* p, const QWidget* widget)
         {
+            if (isDoorField(widget)) {
+                return true;
+            }
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
             // Text inputs always show focus, also after a mouse click: the caret lives there.
@@ -436,15 +513,6 @@ namespace Qafl::Painter
             const bool hover = enabled && (option->state & QStyle::State_MouseOver);
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
-            if (widget && widget->property("qaflUnlockError").toBool()) {
-                if (focus) {
-                    drawFocusRing(*p, QRectF(option->rect), inputRadius(widget), false, c(t.danger));
-                } else {
-                    strokeRounded(p, option->rect, inputRadius(widget), c(t.danger), 1.0);
-                }
-                p->restore();
-                return true;
-            }
             if (!focus && (!isSearch(widget) || isHighContrast())) {
                 const QColor rest = c(enabled ? t.borderInput : t.borderSubtle);
                 strokeRounded(p, option->rect, inputRadius(widget), hover ? c(t.textSecondary) : rest, 1.0);
@@ -464,6 +532,9 @@ namespace Qafl::Painter
             }
             if (widget && widget->objectName() == u"qaflMenuFilterText") {
                 return true; // The menu filter paints the shared background and border.
+            }
+            if (isDoorField(widget)) {
+                return true;
             }
             const Tokens t = current();
             const bool enabled = option->state & QStyle::State_Enabled;
@@ -1595,13 +1666,30 @@ namespace Qafl::Painter
             return option;
         }
         auto button = qstyleoption_cast<const QStyleOptionButton*>(option);
+        if (button && button->styleObject) {
+            if (const auto kind = button->styleObject->property("qaflDoorButton").toString(); !kind.isEmpty()) {
+                storage.button = *button;
+                const Tokens t = current();
+                const auto brand = brandTokens(isDark());
+                QColor text = c(kind == u"main" ? brand.boltText : isHighContrast() ? t.textPrimary : brand.doorText);
+                if (!(button->state & QStyle::State_Enabled)) {
+                    text = c(isHighContrast() ? t.textDisabled : brand.doorText);
+                    text.setAlphaF(kind == u"quiet" ? 0.8F : 0.6F);
+                }
+                storage.button.palette.setColor(QPalette::ButtonText, text);
+                storage.button.palette.setColor(QPalette::WindowText, text);
+                if (kind == u"go") {
+                    storage.button.text.clear();
+                }
+                return &storage.button;
+            }
+        }
         if (!button || !(button->state & QStyle::State_Enabled)) {
             return option;
         }
         const Tokens t = current();
         const bool isDefault = (button->features & QStyleOptionButton::DefaultButton)
-            || (button->styleObject && (button->styleObject->property("qaflUnlockPrimary").toBool()
-                                        || button->styleObject->property("qaflPrimaryButton").toBool()));
+            || (button->styleObject && button->styleObject->property("qaflPrimaryButton").toBool());
         const bool on = button->state & QStyle::State_On;
         if (!isDefault && !on) {
             return option;

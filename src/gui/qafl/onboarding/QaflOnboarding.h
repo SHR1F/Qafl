@@ -29,6 +29,7 @@ class DatabaseWidget;
 class EntryView;
 class QLabel;
 class QSize;
+class QWidget;
 class WelcomeWidget;
 
 namespace Ui
@@ -43,6 +44,10 @@ namespace Qafl::Onboarding
     void setUnlockTitle(Ui::DatabaseOpenWidget& ui, const QString& path, const QString& publicName);
     void setUnlockQuickUnlockState(Ui::DatabaseOpenWidget& ui, bool helloAvailable, const QString& hintText = {});
     void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error = {});
+    // Folds the door of this vault into the logo in the top bar; the vault is already open under it.
+    void openDoor(QWidget* database, QWidget* logo);
+    // The vault was just locked: the bolt slides in over the green that already covers it.
+    void closeDoor(QWidget* database);
     void installEmptyState(DatabaseWidget* database, EntryView* view, QLabel* searchBanner);
     QPainterPath latticeStrokes(const QSize& size);
     // Peak alpha of the mashrabiya lattice over the window background. Halved from the

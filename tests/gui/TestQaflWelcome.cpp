@@ -33,6 +33,8 @@
 #include "gui/PasswordWidget.h"
 #include "gui/WelcomeWidget.h"
 #include "gui/group/GroupView.h"
+#include "gui/styles/qafl/QaflDoor.h"
+#include "gui/styles/qafl/QaflMark.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/qafl/onboarding/QaflOnboarding.h"
 #include "gui/styles/qafl/QaflPalette.h"
@@ -262,77 +264,48 @@ private slots:
         tabs->addDatabaseTab(m_fixture);
         open = tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
         waitForHardwarePoll(open);
-        QCOMPARE(open->findChild<QLabel*>("qaflUnlockGreeting")->text(), QStringLiteral("أهلًا بعودتك"));
+        QCOMPARE(passwordEdit(open)->placeholderText(), QStringLiteral("كلمة المرور الرئيسية"));
         QTRY_COMPARE(open->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->text(),
                      QStringLiteral("افتح الخزنة"));
         QVERIFY(takeShot(window, "unlock-arabic-warm-light.png"));
         QVERIFY(tabs->closeDatabaseTab(0));
     }
 
+    // The unlock page is a door: the deep green in every theme, the locked logo with its bolt running from
+    // edge to edge, and one mint-edged field.
     void unlockPainting()
     {
-        DatabaseOpenWidget open;
-        open.load(m_fixture);
-        open.resize(1000, 700);
-        open.show();
-        auto background = open.findChild<QWidget*>("qaflUnlockBackground");
-        auto card = open.findChild<QWidget*>("formContainer");
-        auto crest = open.findChild<QWidget*>("qaflUnlockCrest");
-        QTRY_COMPARE(card->width(), 400);
-        const auto grab = [](QWidget* widget) {
-            QCoreApplication::processEvents();
-            return widget->grab().toImage().scaled(widget->size());
-        };
-        const auto hasColor = [](const QImage& image, const QRect& region, const QColor& color) {
-            for (int y = region.top(); y <= region.bottom(); ++y) {
-                for (int x = region.left(); x <= region.right(); ++x) {
-                    if (image.pixelColor(x, y) == color) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        };
-        const auto outsideHasPattern = [&] {
-            const auto image = grab(background);
-            const QColor plain(Qafl::current().bgWindow);
-            for (int y = 0; y < 70; ++y) {
-                for (int x = 0; x < 70; ++x) {
-                    if (image.pixelColor(x, y) != plain) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        };
-        QVERIFY(outsideHasPattern());
-        const auto image = grab(background);
-        // Sample the blank gap below the crest inside the elevated .auth-card (32px top padding + 76px crest).
-        const int gapTop = crest->geometry().bottom() + 3;
-        const auto inside = card->geometry().adjusted(1, gapTop, -1, gapTop + 4 - card->height());
-        for (int y = inside.top(); y <= inside.bottom(); ++y) {
-            for (int x = inside.left(); x <= inside.right(); ++x) {
-                QCOMPARE(image.pixelColor(x, y), QColor(Qafl::current().bgSurface));
+        const auto restore = qScopeGuard([] { applyTheme("light"); });
+        for (const QString& theme : {QStringLiteral("light"), QStringLiteral("dark")}) {
+            applyTheme(theme);
+            DatabaseOpenWidget open;
+            open.load(m_fixture);
+            open.resize(1000, 700);
+            open.show();
+            auto* door = open.findChild<Qafl::Door::Surface*>("qaflUnlockBackground");
+            auto* card = open.findChild<QWidget*>("formContainer");
+            auto* field = open.findChild<QWidget*>("qaflUnlockField");
+            QVERIFY(door && card && field);
+            QTRY_COMPARE(card->width(), 400);
+            QTRY_VERIFY(passwordEdit(&open)->hasFocus() || !open.isActiveWindow());
+            const auto brand = Qafl::brandTokens(theme == QLatin1String("dark"));
+            for (const int width : {1000, 599}) {
+                open.resize(width, 700);
+                QCoreApplication::processEvents();
+                const auto image = open.grab().toImage();
+                QCOMPARE(image.pixelColor(2, 2), QColor(brand.door));
+                QCOMPARE(image.pixelColor(2, image.height() - 3), QColor(brand.door));
+                // The bolt reaches both edges at the height of the pins.
+                const auto lock = door->lockBox();
+                const auto pin = Qafl::Mark::rightPin() * (lock.width() / 256.0) + lock.topLeft();
+                QCOMPARE(image.pixelColor(pin.toPoint()), QColor(brand.pin));
+                QCOMPARE(image.pixelColor(1, qRound(pin.y())), image.pixelColor(width - 2, qRound(pin.y())));
+                QVERIFY(image.pixelColor(1, qRound(pin.y())) != QColor(brand.door));
+                // Inside the field is the page's own surface.
+                const auto inside = field->mapTo(&open, QPoint(field->width() / 2, 8));
+                QCOMPARE(image.pixelColor(inside), QColor(Qafl::current().bgSurface));
             }
         }
-
-        open.resize(599, 700);
-        QCOMPARE(open.width(), 599);
-        QVERIFY(!outsideHasPattern());
-        open.resize(600, 700);
-        QVERIFY(outsideHasPattern());
-        QVERIFY(hasColor(grab(crest), QRect(0, 0, 56, 5), QColor(Qafl::current().brass)));
-        applyTheme("dark");
-        QVERIFY(hasColor(grab(crest), QRect(0, 0, 56, 5), QColor(Qafl::current().brass)));
-        Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Cool);
-        const auto cool = grab(crest);
-        for (int y = 0; y < 5; ++y) {
-            for (int x = 0; x < cool.width(); ++x) {
-                QCOMPARE(cool.pixelColor(x, y), QColor(Qafl::current().bgSurface));
-            }
-        }
-        Qafl::Settings::setNeutrals(Qafl::Settings::Neutrals::Warm);
-        applyTheme("light");
     }
 
     // Runs first: later windows stay alive, and a theme switch crashes in Qt with stale hidden windows.
@@ -543,7 +516,7 @@ private slots:
         auto methods = open->findChild<QWidget*>("qaflUnlockMethods");
         auto another = open->findChild<QPushButton*>("qaflUnlockOpenAnother");
         auto crest = open->findChild<QWidget*>("qaflUnlockCrest");
-        auto greeting = open->findChild<QLabel*>("qaflUnlockGreeting");
+        auto field = open->findChild<QWidget*>("qaflUnlockField");
         auto vaultName = open->findChild<QLabel*>("labelHeadline");
         auto path = open->findChild<ElidedLabel*>("fileNameLabel");
         auto label = open->findChild<QLabel*>("passwordLabel");
@@ -551,30 +524,28 @@ private slots:
         QVERIFY(another->isVisible() && another->isEnabled());
         QVERIFY(methods->isHidden());
         QCOMPARE(card->width(), 400);
-        QTRY_COMPARE(unlock->width(), card->width() - 64);
-        QCOMPARE(unlock->height(), 40);
-        const std::array<QWidget*, 9> rows{crest, greeting, vaultName, path, label, edit, unlock, more, another};
-        std::vector<QWidget*> visibleRows;
-        for (auto* row : rows) {
-            if (row->isVisible()) {
-                visibleRows.push_back(row);
-            }
-        }
-        for (size_t i = 1; i < visibleRows.size(); ++i) {
-            const auto previous = visibleRows[i - 1]->mapTo(card, QPoint(0, visibleRows[i - 1]->height()));
-            QVERIFY(previous.y() <= visibleRows[i]->mapTo(card, QPoint()).y());
-        }
-        QCOMPARE(greeting->mapTo(card, QPoint()).y() - crest->mapTo(card, QPoint(0, crest->height())).y(), 12);
-        if (path->isVisible()) {
-            QCOMPARE(label->mapTo(card, QPoint()).y() - path->mapTo(card, QPoint(0, path->height())).y(), 24);
-        } else {
-            // Hidden file-name row collapses; the Space1 and Space6 spacers remain.
-            QCOMPARE(label->mapTo(card, QPoint()).y() - vaultName->mapTo(card, QPoint(0, vaultName->height())).y(),
-                     28);
-        }
+        // One shape holds the password and the arrow that opens; the arrow is round and stays inside it.
+        QTRY_COMPARE(field->width(), card->width());
+        QCOMPARE(field->height(), 54);
+        QCOMPARE(unlock->size(), QSize(42, 42));
+        QVERIFY(field->isAncestorOf(edit) && field->isAncestorOf(unlock));
+        QVERIFY(edit->mapTo(field, QPoint(edit->width(), 0)).x() <= unlock->mapTo(field, QPoint()).x());
+        QVERIFY(QRect(QPoint(), field->size()).contains(QRect(unlock->mapTo(field, QPoint()), unlock->size())));
+        QVERIFY(label->isHidden());
+        QVERIFY(!edit->placeholderText().isEmpty());
+        QCOMPARE(edit->accessibleName(), edit->placeholderText());
         QVERIFY(!path->isVisible());
-        // Centred under "More ways to unlock", like every other element on the card.
-        QVERIFY(qAbs(another->mapTo(card, another->rect().center()).x() - card->rect().center().x()) <= 1);
+        const std::array<QWidget*, 4> rows{crest, vaultName, field, more};
+        for (size_t i = 1; i < rows.size(); ++i) {
+            QTRY_VERIFY2(rows[i - 1]->mapTo(card, QPoint(0, rows[i - 1]->height())).y()
+                             <= rows[i]->mapTo(card, QPoint()).y(),
+                         qPrintable(rows[i]->objectName()));
+        }
+        // The quiet choices share one centred row.
+        QCOMPARE(more->mapTo(card, more->rect().center()).y(), another->mapTo(card, another->rect().center()).y());
+        const int left = more->mapTo(card, QPoint()).x();
+        const int right = another->mapTo(card, QPoint(another->width(), 0)).x();
+        QVERIFY(qAbs(left + right - card->width()) <= 2);
 
         const auto nextTab = [] {
             QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
@@ -761,7 +732,8 @@ private slots:
         auto eye = edit->findChild<QToolButton*>("qaflUnlockEye");
         QVERIFY(eye && eye->geometry().center().x() < edit->rect().center().x());
         QCOMPARE(edit->layoutDirection(), Qt::RightToLeft);
-        QCOMPARE(edit->alignment(), Qt::AlignLeft | Qt::AlignAbsolute);
+        // The words start where Arabic starts, away from the icons; what is typed stays left to right.
+        QCOMPARE(edit->alignment(), Qt::AlignRight | Qt::AlignAbsolute);
         auto path = open->findChild<ElidedLabel*>("fileNameLabel");
         QCOMPARE(path->layoutDirection(), Qt::LeftToRight);
         const auto longPath = QStringLiteral("C:/Folder/") + QString(400, 'x') + "/vault.kdbx";
@@ -792,7 +764,8 @@ private slots:
         card->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok)->click();
         QTRY_VERIFY(open->findChild<QLabel*>("qaflUnlockErrorLabel")->isVisible());
         QVERIFY(!card->graphicsEffect());
-        QVERIFY(!card->findChild<QObject*>("qaflUnlockMotion"));
+        // With motion off the pins do not move either.
+        QVERIFY(!open->findChild<Qafl::Door::Surface*>()->isMoving());
         QVERIFY(tabs->closeDatabaseTab(0));
     }
 

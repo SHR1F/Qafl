@@ -602,7 +602,14 @@ namespace Qafl::Shell
 
             void paintEvent(QPaintEvent*) override
             {
-                const auto colors = current();
+                auto colors = current();
+                if (m_island->isOnDoor() && !isHighContrast()) {
+                    const auto brand = brandTokens(isDark());
+                    colors.textPrimary = 0xFFFFFFFF;
+                    colors.textSecondary = colors.textDisabled = brand.doorText;
+                    colors.bgControlHover = brand.doorRaised;
+                    colors.accent = brand.bolt;
+                }
                 const auto visual = [this](const QRect& bounds) {
                     return QStyle::visualRect(layoutDirection(), rect(), bounds);
                 };

@@ -37,12 +37,40 @@ namespace Qafl::Motion
         constexpr int HoverFade = 100;
         constexpr int Toast = 120;
         constexpr int SegmentSlide = 140;
-        constexpr int UnlockError = 200;
         // The lock's own moves (DESIGN.md section 14). The vault is ready before any of them starts.
         constexpr int Bolt = 420;
         constexpr int Island = 420;
         constexpr int IslandLeave = 180;
     }
+
+    // The lock's parts and how they move (DESIGN.md section 14). Everything here is a plain function of
+    // time, so the phone, the browser and the tests can hold the same numbers against it.
+    namespace Lock
+    {
+        constexpr int Opening = 520;
+        constexpr int Refused = 360;
+        constexpr int Closing = 400;
+        constexpr int Waiting = 1000; // one round of both pins; repeats
+        constexpr int Hop = 360;
+        constexpr int PinFall = 200;
+        constexpr qreal Raised = 48.0; // in the logo's 256-unit box
+
+        struct Pose
+        {
+            qreal right = 0.0; // how high each pin stands above its place
+            qreal left = 0.0;
+            qreal bolt = 0.0; // 0 closed over the pins, 1 out of the door
+            qreal fold = 0.0; // 0 a door as large as the window, 1 the logo
+        };
+
+        qreal rise(qreal ms, qreal at, qreal height, qreal from = 0.0);
+        qreal fall(qreal ms, qreal at, qreal height);
+        Pose waiting(qreal ms);
+        Pose opening(qreal ms, const Pose& from = {});
+        Pose refused(qreal ms, const Pose& from = {});
+        Pose closing(qreal ms);
+        Pose hop(qreal ms);
+    } // namespace Lock
 
     bool enabled();
     // Quick at first, then settling: how a bolt slides home.
@@ -64,7 +92,6 @@ namespace Qafl::Motion
                              const QString& message,
                              const QString& actionText,
                              std::function<void()> action);
-    void shakeUnlockCard(QWidget* card);
 
     class SlidingPill final
     {

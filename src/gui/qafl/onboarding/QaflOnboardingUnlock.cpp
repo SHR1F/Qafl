@@ -24,6 +24,7 @@
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflCards.h"
 #include "gui/qafl/shell/QaflLayout.h"
+#include "gui/styles/qafl/QaflDoor.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #ifdef KPXC_FEATURE_NETWORK
 #include "gui/qafl/vault/QaflOpenFromCloud.h"
@@ -31,6 +32,7 @@
 #endif
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflTokens.h"
 #include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "gui/styles/qafl/QaflType.h"
@@ -59,6 +61,7 @@
 #include <QGuiApplication>
 #include <QInputMethod>
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QLocale>
 #include <QPainter>
 #include <QtMath>
@@ -85,269 +88,128 @@ namespace Qafl
 
     namespace
     {
-        QPixmap buildLatticeTilePixmap(qreal dpr)
-        {
-            constexpr int Tile = 32;
-            constexpr qreal Scale = 4.0 / 3.0;
-            constexpr qreal Half = Tile / 2.0;
-            const int px = qMax(1, qRound(Tile * dpr));
-            QPixmap tile(px, px);
-            tile.setDevicePixelRatio(dpr);
-            tile.fill(Qt::transparent);
+        constexpr int FieldHeight = 54;
+        constexpr int GoSide = 42;
 
-            QPainterPath lattice;
-            lattice.moveTo(Half, 0);
-            lattice.lineTo(Half, Tile);
-            lattice.moveTo(0, Half);
-            lattice.lineTo(Tile, Half);
-            lattice.addEllipse(QPointF(Half, Half), 2.6 * Scale, 2.6 * Scale);
-            for (const int offset : {8, 24}) {
-                lattice.addEllipse(QPointF(offset, Half), 2.2 * Scale, 1.4 * Scale);
-                lattice.addEllipse(QPointF(Half, offset), 1.4 * Scale, 2.2 * Scale);
-            }
-            QPainterPathStroker stroker;
-            stroker.setWidth(1.33);
-            auto strokes = stroker.createStroke(lattice);
-            strokes.setFillRule(Qt::WindingFill);
-
-            QPainter p(&tile);
-            p.setRenderHint(QPainter::Antialiasing);
-            p.fillPath(strokes, Qt::white);
-            return tile;
-        }
-
-        class UnlockBackground : public QWidget
+        // The big lock keeps its share of the door: a quarter of its height, never too small to read.
+        class LockSpace final : public QWidget
         {
         public:
-            UnlockBackground(QWidget* page, QWidget* card)
-                : QWidget(page)
-                , m_card(card)
+            LockSpace(QWidget* door, QWidget* parent)
+                : QWidget(parent)
             {
-                setObjectName("qaflUnlockBackground");
-                setAttribute(Qt::WA_OpaquePaintEvent);
-                card->installEventFilter(this);
-
-                m_resizeTimer.setSingleShot(true);
-                m_resizeTimer.setInterval(80);
-                connect(&m_resizeTimer, &QTimer::timeout, this, [this] {
-                    regenerateCache();
-                    update();
-                });
-                installThemeRefresh(this, [this] {
-                    invalidateCache();
-                    update();
-                });
-            }
-
-            void invalidateCache()
-            {
-                m_cache = QPixmap();
-                m_cacheKey = {};
+                setObjectName(QStringLiteral("qaflUnlockCrest"));
+                setAttribute(Qt::WA_TransparentForMouseEvents);
+                setAttribute(Qt::WA_NoSystemBackground);
+                door->installEventFilter(this);
+                fit(door->height());
             }
 
         protected:
             bool eventFilter(QObject* watched, QEvent* event) override
             {
-                if (watched == m_card) {
-                    const auto type = event->type();
-                    if (type == QEvent::Move || type == QEvent::Resize) {
-                        // Only repaint the card frame margin (shadow included), not the full window.
-                        update(m_card->geometry().adjusted(
-                            Metrics::s(-32), Metrics::s(-32), Metrics::s(32), Metrics::s(40)));
-                    }
+                if (event->type() == QEvent::Resize) {
+                    fit(static_cast<QResizeEvent*>(event)->size().height());
                 }
                 return QWidget::eventFilter(watched, event);
             }
 
-            void resizeEvent(QResizeEvent* event) override
+        private:
+            void fit(int doorHeight)
             {
-                QWidget::resizeEvent(event);
-                if (!m_cache.isNull() && event->size() != m_cacheSize) {
-                    // During live resize, stretch the cached pixmap smoothly and rebuild after 80 ms.
-                    m_resizeTimer.start();
+                const int side = std::clamp(doorHeight * 28 / 100, Metrics::s(88), Metrics::s(208));
+                if (height() != side || minimumHeight() != side) {
+                    setFixedSize(side, side);
                 }
             }
+        };
 
-            void changeEvent(QEvent* event) override
+        // One shape around the password, its icons and the arrow that opens: the bolt, on the door.
+        class DoorField final : public QWidget
+        {
+        public:
+            DoorField(QLineEdit* edit, QWidget* parent)
+                : QWidget(parent)
+                , m_edit(edit)
             {
-                QWidget::changeEvent(event);
+                setObjectName(QStringLiteral("qaflUnlockField"));
+                setFixedHeight(Metrics::s(FieldHeight));
+                setCursor(Qt::IBeamCursor);
+                edit->installEventFilter(this);
+                connect(edit, &QLineEdit::textChanged, this, [this] { fitFont(); });
+                fitFont();
+                fitSide();
+                installThemeRefresh(this, [this] { update(); });
+            }
+
+        protected:
+            bool eventFilter(QObject* watched, QEvent* event) override
+            {
                 switch (event->type()) {
-                case QEvent::PaletteChange:
-                case QEvent::StyleChange:
-                case QEvent::ThemeChange:
-#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
-                case QEvent::DevicePixelRatioChange:
-#endif
-                    invalidateCache();
+                case QEvent::FontChange:
+                    fitFont();
+                    break;
+                case QEvent::LayoutDirectionChange:
+                    fitSide();
+                    break;
+                case QEvent::FocusIn:
+                case QEvent::FocusOut:
+                case QEvent::DynamicPropertyChange:
+                case QEvent::EnabledChange:
                     update();
                     break;
                 default:
                     break;
                 }
+                return QWidget::eventFilter(watched, event);
             }
 
-            void paintEvent(QPaintEvent* event) override
+            void mousePressEvent(QMouseEvent*) override
             {
-                if (!isActive()) {
-                    return;
-                }
+                m_edit->setFocus(Qt::MouseFocusReason);
+            }
 
-                // Fast-path: if the dirty region lies completely inside the opaque auth card,
-                // skip background painting entirely (eliminates Show/Hide & typing repaints).
-                // The card is rounded, so only the area inside its corners is covered.
-                const QRect cardRect = m_card ? m_card->geometry() : QRect();
-                const int corner = qCeil(Metrics::sf(Metrics::RadiusContainer));
-                const QRegion covered = cardRect.isValid() ? QRegion(cardRect.adjusted(corner, 0, -corner, 0))
-                                                                 .united(cardRect.adjusted(0, corner, 0, -corner))
-                                                           : QRegion();
-                const QRegion exposed = event->region().subtracted(covered);
-                if (exposed.isEmpty()) {
-                    return;
-                }
-
-                const auto theme = current();
-                const auto bounds = window()->rect();
-                const bool showPattern = !isHighContrast() && bounds.width() >= 600;
-                const qreal dpr = devicePixelRatioF();
-
+            void paintEvent(QPaintEvent*) override
+            {
+                const auto t = current();
+                const auto brand = brandTokens(isDark());
                 QPainter painter(this);
-                painter.setClipRegion(exposed);
-
-                if (!showPattern) {
-                    painter.fillRect(event->rect(), QColor(theme.bgWindow));
-                } else {
-                    const CacheKey desired{size(), bounds.size(), dpr, theme.bgWindow, theme.accent, isDark()};
-                    if (m_cache.isNull()) {
-                        regenerateCache();
-                    } else if (m_cacheKey.bgWindow != desired.bgWindow || m_cacheKey.accent != desired.accent
-                               || m_cacheKey.dark != desired.dark || !qFuzzyCompare(m_cacheKey.dpr, desired.dpr)) {
-                        regenerateCache();
-                    } else if (m_cacheSize != size() && !m_resizeTimer.isActive()) {
-                        regenerateCache();
-                    }
-
-                    if (!m_cache.isNull()) {
-                        if (m_cacheSize == size()) {
-                            // Blit only the exposed dirty rects from the cached DPR-aware pixmap.
-                            for (const QRect& dirty : exposed) {
-                                const QRectF src(dirty.x() * dpr, dirty.y() * dpr, dirty.width() * dpr, dirty.height() * dpr);
-                                painter.drawPixmap(QRectF(dirty), m_cache, src);
-                            }
-                        } else {
-                            painter.setRenderHint(QPainter::SmoothPixmapTransform);
-                            painter.drawPixmap(rect(), m_cache);
-                        }
-                    } else {
-                        painter.fillRect(event->rect(), QColor(theme.bgWindow));
-                    }
-                }
-
-                // Soft shadow behind the card; the card paints its own fill and 1px border.
-                if (cardRect.isValid()) {
-                    Painter::drawCardShadow(painter, QRectF(cardRect), Metrics::sf(Metrics::RadiusContainer));
-                }
+                painter.setRenderHint(QPainter::Antialiasing);
+                const bool wrong = m_edit->property("qaflUnlockError").toBool();
+                const bool focus = m_edit->hasFocus();
+                const QColor edge(wrong        ? Door::ink(Door::Ink::Error).rgb()
+                                  : !focus     ? (isHighContrast() ? t.borderInput : brand.doorText)
+                                  : isHighContrast() ? t.accent
+                                                     : brand.bolt);
+                const qreal width = wrong || focus ? Metrics::sf(3.0) : 1.0;
+                painter.setPen(QPen(edge, width));
+                painter.setBrush(QColor(t.bgSurface));
+                const QRectF body = QRectF(rect()).adjusted(width / 2, width / 2, -width / 2, -width / 2);
+                painter.drawPath(Painter::boltPath(body, Metrics::sf(14.0), Metrics::sf(27.0), isRightToLeft()));
             }
 
         private:
-            struct CacheKey
+            // The empty field speaks in the interface's font; what is typed keeps the password font.
+            void fitFont()
             {
-                QSize widgetSize;
-                QSize windowSize;
-                qreal dpr = 1.0;
-                QRgb bgWindow = 0;
-                QRgb accent = 0;
-                bool dark = false;
-            };
-
-            void regenerateCache()
-            {
-                m_resizeTimer.stop();
-                const QSize sz = size();
-                if (sz.isEmpty()) {
-                    m_cache = QPixmap();
-                    m_cacheSize = {};
-                    return;
+                const QFont words = Type::body();
+                if (m_edit->font() != words) {
+                    m_secret = m_edit->font();
                 }
-                const auto theme = current();
-                const auto bounds = window()->rect();
-                const qreal dpr = devicePixelRatioF();
-
-                const QSize phys(qMax(1, qRound(sz.width() * dpr)), qMax(1, qRound(sz.height() * dpr)));
-
-                // Render tiled mashrabiya alpha mask from a single 32x32 tile (O(1) path stroker!).
-                QPixmap mask(phys);
-                mask.setDevicePixelRatio(dpr);
-                mask.fill(Qt::transparent);
-                {
-                    const QPixmap tile = buildLatticeTilePixmap(dpr);
-                    QPainter mp(&mask);
-                    mp.fillRect(QRect(QPoint(0, 0), sz), QBrush(tile));
-                    mp.setCompositionMode(QPainter::CompositionMode_SourceIn);
-
-                    const auto center = QPointF(mapFrom(window(), QPoint(0, 0))) + QRectF(bounds).center();
-                    const auto radius = 0.42 * std::hypot(bounds.width(), bounds.height());
-                    const auto opacity = static_cast<float>(Onboarding::latticeOpacity(isDark()));
-                    QColor accent(theme.accent);
-                    QRadialGradient fade(center, radius);
-                    accent.setAlphaF(0);
-                    fade.setColorAt(0, accent);
-                    fade.setColorAt(0.5, accent);
-                    accent.setAlphaF(opacity * 0.5f);
-                    fade.setColorAt(0.8, accent);
-                    accent.setAlphaF(opacity);
-                    fade.setColorAt(1, accent);
-                    mp.fillRect(QRect(QPoint(0, 0), sz), fade);
+                const QFont& wanted = m_edit->text().isEmpty() ? words : m_secret;
+                if (m_edit->font() != wanted) {
+                    m_edit->setFont(wanted);
                 }
-
-                // Composite onto opaque bgWindow backing pixmap.
-                QPixmap baked(phys);
-                baked.setDevicePixelRatio(dpr);
-                baked.fill(QColor(theme.bgWindow));
-                {
-                    QPainter bp(&baked);
-                    bp.drawPixmap(0, 0, mask);
-                }
-
-                m_cache = std::move(baked);
-                m_cacheSize = sz;
-                m_cacheKey = CacheKey{sz, bounds.size(), dpr, theme.bgWindow, theme.accent, isDark()};
             }
 
-            QWidget* const m_card;
-            QPixmap m_cache;
-            QSize m_cacheSize;
-            CacheKey m_cacheKey;
-            QTimer m_resizeTimer;
-        };
-
-        class UnlockCrest : public QWidget
-        {
-        public:
-            explicit UnlockCrest(QWidget* parent)
-                : QWidget(parent)
+            // A password is always written from left to right, but it stands at the side where reading starts.
+            void fitSide()
             {
-                setObjectName("qaflUnlockCrest");
-                setAttribute(Qt::WA_OpaquePaintEvent);
-                setFixedSize(Metrics::s(56), Metrics::s(56));
+                m_edit->setAlignment((m_edit->isRightToLeft() ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignAbsolute);
             }
 
-        protected:
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                painter.fillRect(rect(), QColor(current().bgSurface));
-                if (Settings::neutrals() == Settings::Neutrals::Warm) {
-                    painter.setRenderHint(QPainter::Antialiasing);
-                    const QColor brass(current().favoriteStar);
-                    painter.setPen(QPen(brass, 1.5));
-                    const qreal side = Metrics::sf(53.5);
-                    painter.drawRoundedRect(QRectF(Metrics::sf(1.25), Metrics::sf(1.25), side, side),
-                                            Metrics::sf(14.0),
-                                            Metrics::sf(14.0));
-                }
-                painter.drawPixmap(QPointF(Metrics::sf(6.0), Metrics::sf(6.0)),
-                                   icons()->applicationIcon().pixmap(Metrics::size(44, 44), devicePixelRatioF()));
-            }
+            QLineEdit* const m_edit;
+            QFont m_secret;
         };
 
         // Owns the primary button caption, the Windows Hello primary mode and the busy
@@ -367,7 +229,10 @@ namespace Qafl
                                    QLineEdit* edit,
                                    QPushButton* usePasswordLink,
                                    QPushButton* moreLink,
-                                   QWidget* methodsBox)
+                                   QWidget* methodsBox,
+                                   Door::Surface* door,
+                                   QLayout* inField,
+                                   QLayout* wide)
                 : QObject(box)
                 , m_box(box)
                 , m_unlock(unlock)
@@ -378,6 +243,9 @@ namespace Qafl
                 , m_usePasswordLink(usePasswordLink)
                 , m_moreLink(moreLink)
                 , m_methodsBox(methodsBox)
+                , m_door(door)
+                , m_inField(inField)
+                , m_wide(wide)
                 , m_timer(this)
             {
                 setObjectName(QStringLiteral("qaflUnlockButtonController"));
@@ -508,9 +376,30 @@ namespace Qafl
                 return inHelloMode() ? tr("Unlock with Windows Hello") : tr("Unlock");
             }
 
+            // With a password the button is the arrow inside the field. Windows Hello has no field, so there
+            // it is the door's one main button. The whole button box moves; its buttons never leave it.
+            void placeButton(bool hello)
+            {
+                auto* home = hello ? m_wide : m_inField;
+                if (home->indexOf(m_box) < 0) {
+                    home->addWidget(m_box);
+                }
+                Door::setButton(m_unlock, hello ? "main" : "go");
+                if (hello) {
+                    m_unlock->setMinimumSize(0, Metrics::s(44));
+                    m_unlock->setMaximumSize(QWIDGETSIZE_MAX, Metrics::s(44));
+                    m_box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                } else {
+                    m_unlock->setFixedSize(Metrics::s(GoSide), Metrics::s(GoSide));
+                    m_box->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+                }
+                m_unlock->update();
+            }
+
             void applyMode()
             {
                 const bool hello = inHelloMode();
+                placeButton(hello);
                 if (m_enterComponent) {
                     m_enterComponent->setVisible(!hello);
                 }
@@ -543,6 +432,8 @@ namespace Qafl
                 const QString caption = desiredCaption();
                 if (m_unlock->text() != caption) {
                     m_unlock->setText(caption);
+                    m_unlock->setAccessibleName(caption);
+                    m_unlock->setToolTip(inHelloMode() ? QString() : caption);
                 }
                 // setIcon() always requests a new layout, and a layout request calls apply()
                 // again, so only touch the icon when the mode really changes.
@@ -550,10 +441,15 @@ namespace Qafl
                     const int iconState = inHelloMode() ? 1 : 0;
                     if (iconState != m_iconState) {
                         m_iconState = iconState;
-                        m_unlock->setIcon(iconState ? icons()->icon(QStringLiteral("fingerprint")) : QIcon());
+                        m_unlock->setIcon(iconState ? icons()->icon(QStringLiteral("fingerprint"), true, onButton()) : QIcon());
                     }
                 }
                 if (auto* close = m_box->button(QDialogButtonBox::Close)) {
+                    // Its place is taken by the quiet button under the field; the box shows it again whenever
+                    // it lays itself out.
+                    if (!close->isHidden()) {
+                        close->hide();
+                    }
                     const QString closeText = QCoreApplication::translate("Qafl::Dialogs", "Close");
                     if (close->text() != closeText) {
                         close->setText(closeText);
@@ -577,6 +473,11 @@ namespace Qafl
                 }
             }
 
+            QColor onButton() const
+            {
+                return QColor(inHelloMode() ? brandTokens(isDark()).boltText : current().accentOn);
+            }
+
             QPixmap spinnerPixmap() const
             {
                 const QSize logical = Metrics::size(16, 16);
@@ -587,7 +488,7 @@ namespace Qafl
                 QPainter painter(&pm);
                 painter.setRenderHint(QPainter::Antialiasing);
                 const qreal inset = Metrics::sf(2.0);
-                painter.setPen(QPen(QColor(current().textSecondary), Metrics::sf(2.0), Qt::SolidLine, Qt::RoundCap));
+                painter.setPen(QPen(onButton(), Metrics::sf(2.0), Qt::SolidLine, Qt::RoundCap));
                 painter.setBrush(Qt::NoBrush);
                 const int start = Motion::enabled() ? m_angle * 16 : 0;
                 painter.drawArc(QRectF(inset, inset, logical.width() - inset * 2, logical.height() - inset * 2),
@@ -610,8 +511,24 @@ namespace Qafl
                         m_edit->setReadOnly(busy);
                     }
                     if (busy) {
+                        // A new try starts clean.
+                        if (m_edit) {
+                            m_edit->setProperty("qaflUnlockError", false);
+                        }
+                        if (auto* error = m_page->findChild<QLabel*>(QStringLiteral("qaflUnlockErrorLabel"))) {
+                            error->hide();
+                        }
                         m_angle = 0;
                         m_unlock->setIcon(spinnerPixmap());
+                        m_door->wait();
+                    } else {
+                        // A wrong key and an opened vault move the pins themselves. Anything else, such as a
+                        // cancelled prompt, puts them back.
+                        QTimer::singleShot(0, this, [this] {
+                            if (!m_busy && m_door->isWaiting()) {
+                                m_door->rest();
+                            }
+                        });
                     }
                     m_iconState = -1;
                     apply();
@@ -646,6 +563,9 @@ namespace Qafl
             QPointer<QPushButton> m_usePasswordLink;
             QPointer<QPushButton> m_moreLink;
             QPointer<QWidget> m_methodsBox;
+            Door::Surface* const m_door;
+            QLayout* const m_inField;
+            QLayout* const m_wide;
             QTimer m_timer;
             bool m_helloAvailable = false;
             bool m_passwordChosen = false;
@@ -878,73 +798,6 @@ namespace Qafl
             return false;
         }
 
-        class UnlockCardSurfaceWatcher final : public QObject
-        {
-        public:
-            explicit UnlockCardSurfaceWatcher(QWidget* card)
-                : QObject(card)
-                , m_card(card)
-            {
-                card->installEventFilter(this);
-                installThemeRefresh(card, [this] { applySurface(); });
-                applySurface();
-            }
-
-        protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (watched == m_card) {
-                    const auto type = event->type();
-                    if (type == QEvent::Paint) {
-                        // Rounded card fill with a 1px border; corners stay transparent so
-                        // the painted shadow and background show through.
-                        {
-                            QPainter painter(m_card);
-                            painter.setRenderHint(QPainter::Antialiasing);
-                            const auto colors = current();
-                            const qreal radius = Metrics::sf(Metrics::RadiusContainer);
-                            painter.setBrush(QColor(colors.bgSurface));
-                            painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
-                            painter.drawRoundedRect(QRectF(m_card->rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-                                                    radius,
-                                                    radius);
-                        }
-                        return true;
-                    }
-                    if (type == QEvent::StyleChange || type == QEvent::ThemeChange
-                        || type == QEvent::ApplicationPaletteChange || type == QEvent::PaletteChange
-                        || type == QEvent::Polish || type == QEvent::Show) {
-                        applySurface();
-                    }
-                }
-                return QObject::eventFilter(watched, event);
-            }
-
-        private:
-            void applySurface()
-            {
-                if (!m_card || !isActive() || m_applying) {
-                    return;
-                }
-                m_applying = true;
-                // Clear WA_StyledBackground so qafl.qss's `background: palette(window)` (which
-                // resolves against QApplication::palette() = bgWindow) does not override our
-                // local bgSurface palette on the elevated .auth-card.
-                m_card->setAttribute(Qt::WA_StyledBackground, false);
-                QPalette pal = m_card->palette();
-                const QColor surface(current().bgSurface);
-                if (pal.color(QPalette::Window) != surface) {
-                    pal.setColor(QPalette::Window, surface);
-                    m_card->setPalette(pal);
-                }
-                m_card->setAutoFillBackground(false);
-                m_applying = false;
-            }
-
-            QPointer<QWidget> m_card;
-            bool m_applying = false;
-        };
-
         class UnlockCard
         {
             Q_DECLARE_TR_FUNCTIONS(Qafl::UnlockCard)
@@ -955,59 +808,58 @@ namespace Qafl
                 auto card = ui.formContainer;
                 delete page->layout();
                 delete card->layout();
-                auto background = new UnlockBackground(page, card);
+                auto door = new Door::Surface(page);
+                door->setObjectName(QStringLiteral("qaflUnlockBackground"));
                 auto pageLayout = new QVBoxLayout(page);
                 pageLayout->setContentsMargins(0, 0, 0, 0);
-                pageLayout->addWidget(background);
-                auto centered = new QGridLayout(background);
-                centered->setContentsMargins(Metrics::margins(16, 16));
+                pageLayout->addWidget(door);
+                auto centered = new QGridLayout(door);
+                centered->setContentsMargins(Metrics::margins(Metrics::Space6, Metrics::Space4));
                 centered->setSpacing(0);
-                centered->setRowStretch(0, 1);
-                centered->setRowStretch(2, 1);
+                // A little above the middle, where the eye expects it.
+                centered->setRowStretch(0, 5);
+                centered->setRowStretch(2, 6);
                 centered->setColumnStretch(0, 1);
                 centered->setColumnStretch(1, 100);
                 centered->setColumnStretch(2, 1);
                 card->setProperty("qaflUnlockCard", true);
                 card->setAttribute(Qt::WA_StyledBackground, false);
+                card->setAttribute(Qt::WA_NoSystemBackground);
                 card->setAutoFillBackground(false);
                 card->setMaximumWidth(Metrics::s(400));
                 card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                new UnlockCardSurfaceWatcher(card);
                 centered->addWidget(card, 1, 1);
 
                 auto content = new QVBoxLayout(card);
-                content->setContentsMargins(Metrics::margins(Metrics::Space8,
-                                                              Metrics::Space8,
-                                                              Metrics::Space8,
-                                                              Metrics::Space6));
+                content->setContentsMargins(0, 0, 0, 0);
                 content->setSpacing(0);
                 auto unused = new QWidget(card);
                 unused->hide();
                 ui.dbIconLabel->setParent(unused);
                 ui.addKeyFileLinkLabel->setParent(unused);
-                content->addWidget(new UnlockCrest(card), 0, Qt::AlignHCenter);
-                content->addSpacing(Metrics::s(Metrics::Space3));
-                auto greeting = plainLabel(tr("Welcome back"), true);
-                greeting->setObjectName("qaflUnlockGreeting");
-                greeting->setAlignment(Qt::AlignCenter);
-                Type::apply(greeting, Type::title);
-                content->addWidget(greeting);
-                content->addSpacing(Metrics::s(Metrics::Space2));
+                auto* lock = new LockSpace(door, card);
+                content->addWidget(lock, 0, Qt::AlignHCenter);
+                door->setLockSpace(lock);
+                door->setWords(card);
+                if (auto* vault = qobject_cast<DatabaseWidget*>(page->parentWidget())) {
+                    QObject::connect(vault, &DatabaseWidget::databaseAboutToUnlock, door, &Door::Surface::remember);
+                }
+                content->addSpacing(Metrics::s(Metrics::Space1));
                 ui.labelHeadline->setTextFormat(Qt::PlainText);
                 ui.labelHeadline->setWordWrap(true);
                 ui.labelHeadline->setAlignment(Qt::AlignCenter);
                 ui.labelHeadline->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-                Type::apply(ui.labelHeadline, Type::bodyStrong);
+                Type::apply(ui.labelHeadline, Type::title);
+                Door::setInk(ui.labelHeadline, Door::Ink::Bright);
                 content->addWidget(ui.labelHeadline);
-                content->addSpacing(Metrics::s(Metrics::Space1));
                 ui.fileNameLabel->setTextFormat(Qt::PlainText);
                 ui.fileNameLabel->setLayoutDirection(Qt::LeftToRight);
                 ui.fileNameLabel->setAlignment(Qt::AlignCenter);
                 ui.fileNameLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-                ui.fileNameLabel->setProperty("qaflSecondary", true);
                 Type::apply(ui.fileNameLabel, Type::caption);
+                Door::setInk(ui.fileNameLabel, Door::Ink::Soft);
                 content->addWidget(ui.fileNameLabel);
-                content->addSpacing(Metrics::s(Metrics::Space6));
+                content->addSpacing(Metrics::s(Metrics::Space4));
                 ui.messageWidget->setProperty("qaflUnlockMessages", true);
                 ui.messageWidget->setAnimate(false);
                 ui.messageWidget->setWordWrap(true);
@@ -1017,8 +869,7 @@ namespace Qafl
 
                 auto openAnother = new PageButton(tr("Open another vault"), ui.mainPage);
                 openAnother->setObjectName("qaflUnlockOpenAnother");
-                openAnother->setProperty("qaflUnlockSecondaryLink", true);
-                styleLink(openAnother);
+                styleQuiet(openAnother);
                 if (auto action = page->window()->findChild<QAction*>("actionDatabaseOpen")) {
                     QObject::connect(openAnother, &QPushButton::clicked, action, &QAction::trigger);
                     QObject::connect(action, &QAction::changed, openAnother, [openAnother, action] {
@@ -1029,7 +880,7 @@ namespace Qafl
                     openAnother->hide();
                 }
 
-                installMainPage(page, ui, openAnother);
+                installMainPage(page, ui, openAnother, door);
                 installQuickUnlockPage(ui);
             }
 
@@ -1099,6 +950,15 @@ namespace Qafl
             {
                 return static_cast<UnlockButtonController*>(
                     ui.buttonBox->property("qaflUnlockController").value<void*>());
+            }
+
+            // Words on the door, with a soft shape under the pointer.
+            static void styleQuiet(QPushButton* button)
+            {
+                button->setAutoDefault(false);
+                button->setFixedHeight(Metrics::s(36));
+                Type::apply(button, Type::controlLabelRegular);
+                Door::setButton(button, "quiet");
             }
 
             static void styleLink(QPushButton* button)
@@ -1225,7 +1085,10 @@ namespace Qafl
                 layout->addWidget(ui.noHardwareKeysFoundLabel);
             }
 
-            static void installMainPage(DatabaseOpenWidget* page, Ui::DatabaseOpenWidget& ui, QPushButton* openAnother)
+            static void installMainPage(DatabaseOpenWidget* page,
+                                        Ui::DatabaseOpenWidget& ui,
+                                        QPushButton* openAnother,
+                                        Door::Surface* door)
             {
                 delete ui.mainPage->layout();
                 auto content = new QVBoxLayout(ui.mainPage);
@@ -1233,23 +1096,24 @@ namespace Qafl
                 content->setSpacing(0);
                 ui.enterPasswordComponentLayout->setSpacing(Metrics::s(6));
                 ui.enterPasswordComponentLayout->setContentsMargins(0, 0, 0, 0);
-                ui.passwordLabel->setText(tr("Main password"));
-                ui.passwordLabel->setProperty("qaflSecondary", true);
-                Type::apply(ui.passwordLabel, Type::caption);
-                ui.enterPasswordComponentLayout->removeWidget(ui.passwordLabel);
-                auto* passwordHeader = new QHBoxLayout;
-                passwordHeader->setContentsMargins(0, 0, 0, 0);
-                passwordHeader->setSpacing(Metrics::s(6));
-                passwordHeader->addWidget(ui.passwordLabel);
-                passwordHeader->addStretch(1);
-                ui.enterPasswordComponentLayout->insertLayout(0, passwordHeader);
-
                 ui.editPassword->setProperty("qaflSuppressCapsWarning", true);
                 auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
-                ui.passwordLabel->setBuddy(edit);
+                // The field says what it is for; a label above it would say it twice.
+                ui.passwordLabel->hide();
+                edit->setPlaceholderText(tr("Main password"));
+                edit->setAccessibleName(tr("Main password"));
                 edit->setFixedHeight(Metrics::s(40));
                 edit->setProperty("qaflUnlockPassword", true);
                 setLtrText(edit);
+                ui.enterPasswordComponentLayout->removeWidget(ui.passwordLabel);
+                ui.enterPasswordComponentLayout->removeWidget(ui.editPassword);
+                auto* field = new DoorField(edit, ui.enterPasswordComponent);
+                auto* inField = new QHBoxLayout(field);
+                inField->setContentsMargins(Metrics::margins(6, 6));
+                inField->setSpacing(Metrics::s(4));
+                inField->addSpacing(Metrics::s(4));
+                inField->addWidget(ui.editPassword, 1);
+                ui.enterPasswordComponentLayout->insertWidget(0, field);
 
                 // Keyboard-language indicator inside the field, before the reveal (eye) button.
                 QAction* eyeAction = nullptr;
@@ -1285,49 +1149,28 @@ namespace Qafl
 
                 auto* capsHint = plainLabel(tr("Caps Lock is on"));
                 capsHint->setObjectName(QStringLiteral("qaflUnlockCapsHint"));
-                capsHint->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                capsHint->setAlignment(Qt::AlignCenter);
                 capsHint->setAccessibleName(tr("Caps Lock is on"));
                 Type::apply(capsHint, Type::caption);
                 capsHint->hide();
-                ui.enterPasswordComponentLayout->addWidget(capsHint);
+                // One line stays free under the field, so nothing moves when it has something to say.
+                auto* notes = new QWidget(ui.enterPasswordComponent);
+                notes->setMinimumHeight(Metrics::s(24));
+                auto* notesLayout = new QVBoxLayout(notes);
+                notesLayout->setContentsMargins(0, 0, 0, 0);
+                notesLayout->setSpacing(0);
+                notesLayout->addWidget(capsHint);
+                ui.enterPasswordComponentLayout->addWidget(notes);
 
                 auto* errorLabel = plainLabel({}, true);
                 errorLabel->setObjectName(QStringLiteral("qaflUnlockErrorLabel"));
-                errorLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-                Type::apply(errorLabel, Type::caption);
+                errorLabel->setAlignment(Qt::AlignCenter);
+                Type::apply(errorLabel, Type::body);
                 errorLabel->hide();
-                ui.enterPasswordComponentLayout->addWidget(errorLabel);
+                notesLayout->addWidget(errorLabel);
 
-                const auto colorizeHint = [](QLabel* label, auto token) {
-                    if (!label) {
-                        return;
-                    }
-                    auto pal = label->palette();
-                    const QColor color(token);
-                    pal.setColor(QPalette::All, QPalette::WindowText, color);
-                    pal.setColor(QPalette::All, QPalette::Text, color);
-                    label->setPalette(pal);
-                };
-                colorizeHint(capsHint, current().warning);
-                colorizeHint(errorLabel, current().danger);
-                installThemeRefresh(capsHint, [capsHint = QPointer<QLabel>(capsHint)] {
-                    if (capsHint) {
-                        auto pal = capsHint->palette();
-                        const QColor color(current().warning);
-                        pal.setColor(QPalette::All, QPalette::WindowText, color);
-                        pal.setColor(QPalette::All, QPalette::Text, color);
-                        capsHint->setPalette(pal);
-                    }
-                });
-                installThemeRefresh(errorLabel, [errorLabel = QPointer<QLabel>(errorLabel)] {
-                    if (errorLabel) {
-                        auto pal = errorLabel->palette();
-                        const QColor color(current().danger);
-                        pal.setColor(QPalette::All, QPalette::WindowText, color);
-                        pal.setColor(QPalette::All, QPalette::Text, color);
-                        errorLabel->setPalette(pal);
-                    }
-                });
+                Door::setInk(capsHint, Door::Ink::Warning);
+                Door::setInk(errorLabel, Door::Ink::Error);
 
                 new UnlockInputStatusWatcher(page, ui.editPassword, edit, langAction, capsHint);
                 QObject::connect(edit, &QLineEdit::textEdited, edit, [edit, errorLabel = QPointer<QLabel>(errorLabel)] {
@@ -1360,46 +1203,60 @@ namespace Qafl
 
                 auto* helloHint = plainLabel({}, true);
                 helloHint->setObjectName(QStringLiteral("qaflUnlockHelloHint"));
-                helloHint->setProperty("qaflSecondary", true);
-                helloHint->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                helloHint->setAlignment(Qt::AlignCenter);
                 Type::apply(helloHint, Type::caption);
+                Door::setInk(helloHint, Door::Ink::Soft);
                 helloHint->hide();
-                content->addSpacing(4);
+                content->addSpacing(Metrics::s(Metrics::Space1));
                 content->addWidget(helloHint);
-                content->addSpacing(8);
 
                 auto unlock = ui.buttonBox->button(QDialogButtonBox::Ok);
                 auto close = ui.buttonBox->button(QDialogButtonBox::Close);
-                if (close) {
-                    close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
-                    close->setVisible(openAnother->isHidden());
-                }
-                unlock->setFixedHeight(Metrics::s(40));
-                unlock->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                unlock->setProperty("qaflUnlockPrimary", true);
-                Type::apply(unlock, Type::controlLabelRegular);
-                content->addWidget(ui.buttonBox);
+                Type::apply(unlock, Type::controlLabel);
                 // Keep the original button box and its accepted/rejected signals.
                 ui.buttonBox->setFocusPolicy(Qt::NoFocus);
                 unlock->setFocusPolicy(Qt::StrongFocus);
+                auto* wide = new QHBoxLayout;
+                wide->setContentsMargins(0, 0, 0, 0);
+                content->addLayout(wide);
+                content->addSpacing(Metrics::s(Metrics::Space2));
 
+                auto* others = new QHBoxLayout;
+                others->setContentsMargins(0, 0, 0, 0);
+                others->setSpacing(Metrics::s(Metrics::Space1));
+                others->addStretch();
                 auto* usePasswordLink = new PageButton(tr("Use password instead"), ui.mainPage);
                 usePasswordLink->setObjectName(QStringLiteral("qaflUnlockUsePassword"));
-                styleLink(usePasswordLink);
+                styleQuiet(usePasswordLink);
                 usePasswordLink->hide();
-                content->addSpacing(Metrics::s(Metrics::Space2));
-                content->addWidget(usePasswordLink, 0, Qt::AlignHCenter);
-
+                others->addWidget(usePasswordLink);
                 auto more = new PageButton(tr("More ways to unlock"), ui.mainPage);
                 more->setObjectName("qaflUnlockMore");
                 more->setCheckable(true);
-                styleLink(more);
-                content->addSpacing(8);
-                content->addWidget(more, 0, Qt::AlignHCenter);
+                styleQuiet(more);
+                others->addWidget(more);
+                others->addWidget(openAnother);
+                if (close) {
+                    close->setText(QCoreApplication::translate("Qafl::Dialogs", "Close"));
+                    close->hide();
+                    if (openAnother->isHidden()) {
+                        // A window of its own (a browser or Auto-Type asked) can be left without unlocking.
+                        auto* leave = new PageButton(close->text(), ui.mainPage);
+                        leave->setObjectName(QStringLiteral("qaflUnlockClose"));
+                        styleQuiet(leave);
+                        QObject::connect(leave, &QPushButton::clicked, close, &QPushButton::click);
+                        others->addWidget(leave);
+                    }
+                }
+                others->addStretch();
+                content->addLayout(others);
+                content->addSpacing(Metrics::s(Metrics::Space2));
                 auto box = ui.addAdditionalKeysComponent;
                 delete box->layout();
                 box->setObjectName("qaflUnlockMethods");
                 box->setAttribute(Qt::WA_StyledBackground);
+                // These are ordinary controls, so they stand on the page's own surface.
+                box->setAutoFillBackground(false);
                 auto methods = new QVBoxLayout(box);
                 methods->setContentsMargins(Metrics::margins(14, 12));
                 methods->setSpacing(Metrics::s(Metrics::Space2));
@@ -1417,10 +1274,11 @@ namespace Qafl
                                                               edit,
                                                               usePasswordLink,
                                                               more,
-                                                              box);
+                                                              box,
+                                                              door,
+                                                              inField,
+                                                              wide);
                 ui.buttonBox->setProperty("qaflUnlockController", QVariant::fromValue<void*>(controller));
-                content->addSpacing(Metrics::s(Metrics::Space6));
-                content->addWidget(openAnother, 0, Qt::AlignHCenter);
                 QList<QWidget*> focusOrder{edit,
                                           unlock,
                                           usePasswordLink,
@@ -1443,29 +1301,6 @@ namespace Qafl
                 }
             }
 
-            static QWidget* makeOrDivider(QWidget* parent)
-            {
-                auto* row = new QWidget(parent);
-                row->setObjectName(QStringLiteral("qaflUnlockOrDivider"));
-                auto* layout = new QHBoxLayout(row);
-                layout->setContentsMargins(Metrics::margins(0, 10));
-                layout->setSpacing(Metrics::s(10));
-                auto makeRule = [row] {
-                    auto* line = new QFrame(row);
-                    line->setFrameShape(QFrame::HLine);
-                    line->setFrameShadow(QFrame::Plain);
-                    line->setFixedHeight(1);
-                    return line;
-                };
-                auto* label = plainLabel(tr("or"));
-                label->setProperty("qaflSecondary", true);
-                Type::apply(label, Type::caption);
-                layout->addWidget(makeRule(), 1);
-                layout->addWidget(label, 0, Qt::AlignCenter);
-                layout->addWidget(makeRule(), 1);
-                return row;
-            }
-
             static void installQuickUnlockPage(Ui::DatabaseOpenWidget& ui)
             {
                 if (!ui.quickUnlockPage || !ui.quickUnlockButton || !ui.resetQuickUnlockButton) {
@@ -1477,14 +1312,13 @@ namespace Qafl
                 layout->setSpacing(Metrics::s(Metrics::Space1));
                 ui.quickUnlockButton->setMinimumHeight(Metrics::s(40));
                 ui.quickUnlockButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                ui.quickUnlockButton->setProperty("qaflUnlockPrimary", true);
+                Door::setButton(ui.quickUnlockButton, "main");
                 ui.quickUnlockButton->setIconSize(Metrics::size(20, 20));
                 Type::apply(ui.quickUnlockButton, Type::controlLabelRegular);
                 layout->addWidget(ui.quickUnlockButton);
-                layout->addWidget(makeOrDivider(ui.quickUnlockPage));
                 ui.resetQuickUnlockButton->setMinimumHeight(Metrics::s(40));
                 ui.resetQuickUnlockButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                styleLink(ui.resetQuickUnlockButton);
+                styleQuiet(ui.resetQuickUnlockButton);
                 layout->addWidget(ui.resetQuickUnlockButton, 0, Qt::AlignHCenter);
             }
         };
@@ -1517,6 +1351,27 @@ namespace Qafl
             UnlockCard::setQuickUnlockState(ui, helloAvailable, hintText);
         }
 
+        namespace
+        {
+            Door::Surface* doorOf(QWidget* page)
+            {
+                return page ? page->findChild<Door::Surface*>(QStringLiteral("qaflUnlockBackground")) : nullptr;
+            }
+        } // namespace
+
+        void openDoor(QWidget* database, QWidget* logo)
+        {
+            Door::open(doorOf(database), logo);
+        }
+
+        void closeDoor(QWidget* database)
+        {
+            Door::finishOpening(database->window());
+            if (auto* door = doorOf(database)) {
+                door->shut();
+            }
+        }
+
         void showUnlockFailure(Ui::DatabaseOpenWidget& ui, const QString& error)
         {
             auto edit = ui.editPassword->findChild<QLineEdit*>("passwordEdit");
@@ -1539,7 +1394,9 @@ namespace Qafl
                     edit->setFocus();
                 }
             }
-            Motion::shakeUnlockCard(ui.formContainer);
+            if (auto* door = doorOf(ui.formContainer->parentWidget()->parentWidget())) {
+                door->refuse();
+            }
         }
     } // namespace Onboarding
 } // namespace Qafl

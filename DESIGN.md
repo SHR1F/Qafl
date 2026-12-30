@@ -478,7 +478,7 @@ with the end that comes into view rounded, and it carries its two sockets (radiu
 | **Opening the vault** | While the key is worked out, the pins take turns rising 26 units and falling, once a second. When it is right: both pins rise (0 to 160), the bolt slides out (60 to 280), the door folds into the logo (200 to 520) and the pins fall home in it. | 520 ms after the vault is ready |
 | **Wrong password** | Both pins rise 22 units, find the lock shut and fall back. The bolt, the door and the field stay still; the field's ring turns red and the reason is written under it. | 360 ms |
 | **Locking** | The door covers everything in its first frame. Then the bolt slides in and the pins fall into it. | 400 ms |
-| **A new vault** | The person builds the lock. The first pin falls when the password is strong enough, the second when it was typed the same twice, and creating the vault slides the bolt home and then opens the door. | each on its own |
+| **A new vault** | The person builds the lock. The bolt waits with two empty sockets and the pins hang over it. The first pin falls when the password is strong enough, the second when it was typed the same twice, and creating the vault opens the door. | each on its own |
 | **First start ever** | The ق is written the way a hand writes it: the ring, the bowl, then the two dots fall. Once per device. | 960 ms |
 | **Copied, offline, about to lock** | The bolt comes out of the logo with the words (§23). About to lock: it covers one pin. The copy icon becomes a tick at once and does not travel. | 420 / 180 ms |
 | **Saved** | The two pins in the logo rise 14 units and fall, right then left. | 360 ms |

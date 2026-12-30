@@ -186,6 +186,10 @@ namespace Qafl::Shell
                 if (name.isEmpty()) {
                     name = current ? Text::tr("Untitled vault") : Text::tr("Vaults");
                 }
+                if (current && current->isLocked()) {
+                    // The door itself carries the vault's name, large; up here is the way to the others.
+                    name = Text::tr("Vaults");
+                }
                 QString subtitle;
                 auto status = VaultSwitcherButton::StatusKind::None;
                 if (current && !current->isLocked()) {

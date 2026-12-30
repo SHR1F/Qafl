@@ -38,6 +38,7 @@
 #include <QVariantAnimation>
 #include <QWidget>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -280,90 +281,29 @@ namespace Qafl::Motion
             QWidget* const m_owner;
         };
 
-        class UnlockShake final : public QObject
+        QEasingCurve bezier(qreal x1, qreal y1, qreal x2, qreal y2)
         {
-        public:
-            explicit UnlockShake(QWidget* card)
-                : QObject(card)
-                , m_card(card)
-                , m_animation(new QVariantAnimation(this))
-                , m_basePos(card->pos())
-            {
-                setObjectName(QStringLiteral("qaflUnlockMotion"));
-                m_animation->setObjectName(QStringLiteral("qaflUnlockShake"));
-                m_animation->setStartValue(0.0);
-                m_animation->setEndValue(1.0);
-                m_animation->setDuration(Duration::UnlockError);
-                connect(m_animation, &QVariantAnimation::valueChanged, this, [this] {
-                    if (!m_card || !enabled()) {
-                        finish();
-                        return;
-                    }
-                    const auto progress = m_animation->currentValue().toReal();
-                    constexpr double ThreeCycles = 6 * 3.141592653589793;
-                    const int dx = qRound(8.0 * std::sin(progress * ThreeCycles) * (1.0 - progress));
-                    m_card->move(m_basePos.x() + dx, m_basePos.y());
-                });
-                connect(m_animation, &QVariantAnimation::finished, this, &UnlockShake::finish);
-                card->installEventFilter(this);
-            }
+            QEasingCurve curve(QEasingCurve::BezierSpline);
+            curve.addCubicBezierSegment(QPointF(x1, y1), QPointF(x2, y2), QPointF(1.0, 1.0));
+            return curve;
+        }
 
-            ~UnlockShake() override
-            {
-                restorePosition();
-            }
+        qreal part(qreal ms, qreal at, qreal length)
+        {
+            return std::clamp((ms - at) / length, 0.0, 1.0);
+        }
 
-            void start()
-            {
-                m_animation->start();
-            }
+        // A pin that rises at `up` and falls back at `down`.
+        qreal pin(qreal ms, qreal up, qreal down, qreal height, qreal from = 0.0)
+        {
+            return ms < down ? Lock::rise(ms, up, height, from) : Lock::fall(ms, down, height);
+        }
 
-            void stopAndRestore()
-            {
-                m_animation->stop();
-                restorePosition();
-            }
-
-        protected:
-            bool eventFilter(QObject* watched, QEvent* event) override
-            {
-                if (watched == m_card) {
-                    if (event->type() == QEvent::Hide) {
-                        finish();
-                    } else if (event->type() == QEvent::Resize) {
-                        // Keep base Y synced if layout adjusts height during shake.
-                        m_basePos.setY(m_card->y());
-                    }
-                }
-                return QObject::eventFilter(watched, event);
-            }
-
-        private:
-            void restorePosition()
-            {
-                if (m_card && !m_restored) {
-                    m_restored = true;
-                    m_card->move(m_basePos);
-                }
-            }
-
-            void finish()
-            {
-                if (m_finished) {
-                    return;
-                }
-                m_finished = true;
-                m_animation->stop();
-                restorePosition();
-                deleteLater();
-            }
-
-            QPointer<QWidget> m_card;
-            QVariantAnimation* const m_animation;
-            QPoint m_basePos;
-            bool m_restored = false;
-            bool m_finished = false;
-        };
+        qreal slide(qreal progress)
+        {
+            static const QEasingCurve curve = bezier(0.4, 0.0, 0.1, 1.0);
+            return curve.valueForProgress(progress);
+        }
     } // namespace
 
     bool enabled()
@@ -382,10 +322,67 @@ namespace Qafl::Motion
 
     QEasingCurve settle()
     {
-        QEasingCurve curve(QEasingCurve::BezierSpline);
-        curve.addCubicBezierSegment(QPointF(0.2, 0.9), QPointF(0.25, 1.0), QPointF(1.0, 1.0));
-        return curve;
+        return bezier(0.2, 0.9, 0.25, 1.0);
     }
+
+    namespace Lock
+    {
+        namespace
+        {
+            constexpr qreal RiseMs = 120.0;
+            constexpr qreal DropMs = 120.0;
+            constexpr qreal ReboundMs = PinFall - DropMs;
+            constexpr qreal Rebound = 0.14;
+        } // namespace
+
+        qreal rise(qreal ms, qreal at, qreal height, qreal from)
+        {
+            static const QEasingCurve curve = settle();
+            return from + (height - from) * curve.valueForProgress(part(ms, at, RiseMs));
+        }
+
+        qreal fall(qreal ms, qreal at, qreal height)
+        {
+            static const QEasingCurve curve = bezier(0.5, 0.0, 0.9, 0.5);
+            const qreal x = ms - at;
+            if (x < DropMs) {
+                return height * (1.0 - curve.valueForProgress(part(x, 0.0, DropMs)));
+            }
+            const qreal bounce = part(x, DropMs, ReboundMs);
+            return height * Rebound * 4.0 * bounce * (1.0 - bounce);
+        }
+
+        Pose waiting(qreal ms)
+        {
+            constexpr qreal Try = 26.0;
+            return {pin(ms, 0, 240, Try), pin(ms, 500, 740, Try), 0.0, 0.0};
+        }
+
+        Pose opening(qreal ms, const Pose& from)
+        {
+            return {pin(ms, 0, 280, Raised, from.right),
+                    pin(ms, 40, 320, Raised, from.left),
+                    slide(part(ms, 60, 220)),
+                    slide(part(ms, 200, 320))};
+        }
+
+        Pose refused(qreal ms, const Pose& from)
+        {
+            constexpr qreal Stuck = 22.0;
+            return {pin(ms, 0, 160, Stuck, from.right), pin(ms, 0, 160, Stuck, from.left), 0.0, 0.0};
+        }
+
+        Pose closing(qreal ms)
+        {
+            return {fall(ms, 160, Raised), fall(ms, 200, Raised), 1.0 - slide(part(ms, 0, 220)), 0.0};
+        }
+
+        Pose hop(qreal ms)
+        {
+            constexpr qreal Small = 14.0;
+            return {pin(ms, 0, 120, Small), pin(ms, 40, 160, Small), 1.0, 1.0};
+        }
+    } // namespace Lock
 
     void setEnabledOverride(std::optional<bool> enabled)
     {
@@ -468,19 +465,6 @@ namespace Qafl::Motion
             static_cast<ActionToast*>(child)->dismiss();
         }
         return new ActionToast(owner, message, actionText, std::move(action));
-    }
-
-    void shakeUnlockCard(QWidget* card)
-    {
-        if (!card || !enabled() || !card->isVisible()) {
-            return;
-        }
-        if (auto* existing = card->findChild<QObject*>(QStringLiteral("qaflUnlockMotion"), Qt::FindDirectChildrenOnly)) {
-            static_cast<UnlockShake*>(existing)->stopAndRestore();
-            delete existing;
-        }
-        auto* shake = new UnlockShake(card);
-        shake->start();
     }
 
     SlidingPill::SlidingPill(QWidget* host)

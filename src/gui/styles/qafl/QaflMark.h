@@ -13,7 +13,9 @@
 #ifndef QAFL_MARK_H
 #define QAFL_MARK_H
 
+#include <QColor>
 #include <QIcon>
+#include <QPointF>
 #include <QRectF>
 
 class QPainter;
@@ -31,6 +33,15 @@ namespace Qafl::Mark
     // rim: a thin light edge that keeps the dark locked tile visible on a dark surface.
     void paint(QPainter& painter, const QRectF& rect, qreal bolt, bool rim = false);
     QIcon lockedIcon();
+
+    // The letter by itself, for a door that is one big logo. The painter is already in the logo's 256-unit
+    // box. `ring` and `bowl` run from 0 to 1 while the letter is being written.
+    void paintLetter(QPainter& painter, const QColor& ink, qreal ring = 1.0, qreal bowl = 1.0);
+    QPointF rightPin();
+    QPointF leftPin();
+    qreal pinRadius();
+    // The corner of the logo's tile, as a part of its side.
+    qreal cornerShare();
 } // namespace Qafl::Mark
 
 #endif // QAFL_MARK_H

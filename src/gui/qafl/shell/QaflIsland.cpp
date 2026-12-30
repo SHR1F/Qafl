@@ -113,6 +113,9 @@ namespace Qafl::Shell
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         const auto* island = qobject_cast<const Island*>(parentWidget());
+        if (island && island->isOnDoor()) {
+            return;
+        }
         const bool onDoor = island && island->reveal() > 0.0;
         if (isEnabled() && !onDoor && (underMouse() || isDown())) {
             painter.setPen(Qt::NoPen);
@@ -182,6 +185,23 @@ namespace Qafl::Shell
     QString Island::text() const
     {
         return m_message.text;
+    }
+
+    void Island::setOnDoor(bool onDoor)
+    {
+        if (m_onDoor == onDoor) {
+            return;
+        }
+        m_onDoor = onDoor;
+        m_mark->update();
+        if (m_name) {
+            m_name->update();
+        }
+    }
+
+    bool Island::isOnDoor() const
+    {
+        return m_onDoor;
     }
 
     bool Island::isTalking() const

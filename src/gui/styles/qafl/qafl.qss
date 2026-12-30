@@ -214,20 +214,14 @@ QAbstractButton[qaflLinkButton="true"][qaflAfterIcon="true"] {
 QAbstractButton[qaflLinkButton="true"]:focus {
     border: ${focus.width}px solid palette(highlight);
 }
-QWidget[qaflUnlockCard="true"] {
-    background: palette(window);
-    border: none;
-}
 #qaflUnlockMethods {
+    background: palette(light);
     border: 1px solid palette(mid);
     border-radius: 14px;
 }
 QAbstractButton[qaflUnlockLink="true"] {
     color: palette(highlight);
     padding: 3px 6px;
-}
-QAbstractButton[qaflUnlockSecondaryLink="true"] {
-    color: palette(link-visited);
 }
 QAbstractButton[qaflUnlockLink="true"]:disabled {
     color: palette(window-text);

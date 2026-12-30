@@ -110,6 +110,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflMotion.cpp # QAFL-HOOK: Qafl motion
         gui/styles/qafl/QaflIcons.cpp # QAFL-HOOK: Qafl icon theme
         gui/styles/qafl/QaflMark.cpp # QAFL-HOOK: the live logo
+        gui/styles/qafl/QaflDoor.cpp # QAFL-HOOK: the door and how it opens
         gui/styles/qafl/QaflRows.cpp # QAFL-HOOK: the live logo
         gui/qafl/shell/QaflLayout.cpp # QAFL-HOOK: Qafl layout
         gui/qafl/shell/QaflLayoutPreviewCard.cpp # QAFL-HOOK: Qafl entry preview card construction

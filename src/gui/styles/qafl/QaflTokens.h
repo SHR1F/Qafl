@@ -258,13 +258,15 @@ namespace Qafl
         QRgb pin; // its two dots
         QRgb door, doorRaised, doorText; // the locked logo, and every surface that is part of the lock
         QRgb bolt; // closed over the dots; also the one bright colour on a door surface
+        QRgb boltText; // words on it
         QRgb lamp; // a pin that is still up
+        QRgb doorError; // words about a mistake, on the door
     };
 
     inline constexpr BrandTokens brandTokens(bool dark)
     {
-        return dark ? BrandTokens{0x0B7F63, 0x7CF0D0, 0x0B3D35, 0x14564A, 0xD5F2E7, 0x5FE0BD, 0xFFC94D}
-                    : BrandTokens{0x0B7F63, 0x7CF0D0, 0x0A4A40, 0x12604F, 0xD5F2E7, 0x5FE0BD, 0xFFC94D};
+        return dark ? BrandTokens{0x0B7F63, 0x7CF0D0, 0x0B3D35, 0x14564A, 0xD5F2E7, 0x5FE0BD, 0x04261C, 0xFFC94D, 0xFFC6BE}
+                    : BrandTokens{0x0B7F63, 0x7CF0D0, 0x0A4A40, 0x12604F, 0xD5F2E7, 0x5FE0BD, 0x04261C, 0xFFC94D, 0xFFC6BE};
     }
 
     // Stylized payment card surface tokens (used by QaflTypeCards_p.h).
