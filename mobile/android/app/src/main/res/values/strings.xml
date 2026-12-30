@@ -275,7 +275,6 @@
     <string name="autofill_linked_app">Linked app · %1$s</string>
     <string name="autofill_unlinked_app">Not linked yet · %1$s</string>
     <string name="autofill_search_all">Search all items</string>
-    <string name="autofill_fingerprint_confirms">Fingerprint confirms</string>
     <string name="autofill_fill">Fill</string>
     <string name="autofill_locked">%1$s is locked. Unlock it to fill.</string>
     <string name="autofill_link_question">Use %1$s for %2$s from now on?</string>

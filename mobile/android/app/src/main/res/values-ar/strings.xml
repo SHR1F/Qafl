@@ -275,7 +275,6 @@
     <string name="autofill_linked_app">تطبيق مرتبط · %1$s</string>
     <string name="autofill_unlinked_app">غير مرتبط بعد · %1$s</string>
     <string name="autofill_search_all">ابحث في كل العناصر</string>
-    <string name="autofill_fingerprint_confirms">البصمة تؤكد</string>
     <string name="autofill_fill">املأ</string>
     <string name="autofill_locked">%1$s مقفلة. افتحها للملء.</string>
     <string name="autofill_link_question">استخدام %1$s مع %2$s من الآن؟</string>

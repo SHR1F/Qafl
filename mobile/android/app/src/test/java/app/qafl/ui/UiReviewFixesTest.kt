@@ -144,7 +144,7 @@ class UiReviewFixesTest {
             "mobile/android/app/src/main/java/app/qafl/ui/screens/UnlockScreen.kt",
             "mobile/android/app/src/main/java/app/qafl/ui/screens/FirstRunScreen.kt",
             "mobile/android/app/src/main/java/app/qafl/ui/screens/EditSheets.kt",
-            "mobile/android/app/src/main/java/app/qafl/autofill/AutofillSheet.kt",
+            "mobile/android/app/src/main/java/app/qafl/ui/screens/PromptSheet.kt",
         )
         val bad = Regex("""var\s+(?:password|confirm)\s+by\s+rememberSaveable""")
         for (rel in files) {
