@@ -36,14 +36,18 @@
 #include "keys/PasswordKey.h"
 
 #include <QAbstractAnimation>
+#include <QDebug>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QLabel>
 #include <QLineEdit>
+#include <QMap>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QToolButton>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Qafl;
@@ -153,6 +157,7 @@ private slots:
 
     void aWrongPasswordLeavesTheBoltAlone()
     {
+        const auto before = parts();
         m_edit->setText(QStringLiteral("wrong"));
         m_go->click();
         QVERIFY(m_door->isWaiting());
@@ -162,7 +167,7 @@ private slots:
         QVERIFY(m_door->isMoving());
         while (m_door->isMoving()) {
             QCOMPARE(m_door->pose().bolt, 0.0);
-            QCOMPARE(m_edit->mapTo(m_window.get(), QPoint()), field);
+            QVERIFY2(m_edit->mapTo(m_window.get(), QPoint()) == field, qPrintable(whatMoved(before)));
             QTest::qWait(10);
         }
         QCOMPARE(m_door->pose().right, 0.0);
@@ -187,6 +192,7 @@ private slots:
     {
         const QRect lock = m_door->lockBox().translated(m_door->mapTo(m_window.get(), QPoint())).toRect();
         const int before = middleOfTheLetter(lock);
+        const auto places = parts();
         unlock();
         auto* clock = fold()->findChild<QAbstractAnimation*>();
         QVERIFY(clock);
@@ -194,7 +200,7 @@ private slots:
         clock->pause();
         // The first frame shows the lock where the page had it.
         clock->setCurrentTime(0);
-        QVERIFY(qAbs(middleOfTheLetter(lock) - before) <= 1);
+        QVERIFY2(qAbs(middleOfTheLetter(lock) - before) <= 1, qPrintable(whatMoved(places)));
         const QString shots = qEnvironmentVariable("QAFL_SHOT_DIR");
         if (!shots.isEmpty()) {
             QDir().mkpath(shots);
@@ -367,6 +373,51 @@ private slots:
         database->markAsClean();
     }
 
+    // A vault's own color and icon are one small sign over its name, and nothing where there is neither.
+    void aVaultHasItsSign_data()
+    {
+        QTest::addColumn<QString>("color");
+        QTest::addColumn<int>("icon");
+        QTest::newRow("both") << QStringLiteral("#8855cc") << 3;
+        QTest::newRow("color") << QStringLiteral("#f0d040") << -1;
+        QTest::newRow("icon") << QString() << 12;
+        QTest::newRow("neither") << QString() << -1;
+    }
+
+    void aVaultHasItsSign()
+    {
+        QFETCH(QString, color);
+        QFETCH(int, icon);
+        auto database = QSharedPointer<Database>::create();
+        auto key = QSharedPointer<CompositeKey>::create();
+        key->addKey(QSharedPointer<PasswordKey>::create("fixture"));
+        database->setKey(key, false, false, false);
+        database->setPublicName(QStringLiteral("Family"));
+        database->setPublicColor(color);
+        database->setPublicIcon(icon);
+        const auto path = m_configDir.filePath(QStringLiteral("signed-%1.kdbx").arg(QLatin1String(QTest::currentDataTag())));
+        QVERIFY(database->saveAs(path));
+        m_tabs->addDatabaseTab(path);
+        auto* page = m_tabs->currentDatabaseWidget()->findChild<DatabaseOpenWidget*>();
+        QTRY_VERIFY(page && page->isVisible());
+        auto* sign = page->findChild<QWidget*>("qaflVaultSign");
+        QVERIFY(sign);
+        QCOMPARE(sign->isVisible(), !color.isEmpty() || icon >= 0);
+        const auto labels = page->findChildren<QLabel*>();
+        QVERIFY(std::any_of(labels.cbegin(), labels.cend(), [](const QLabel* label) {
+            return label->isVisible() && label->text() == QStringLiteral("Family");
+        }));
+        if (!color.isEmpty()) {
+            QTest::qWait(50);
+            const auto picture = sign->grab().toImage();
+            int own = 0;
+            for (int x = 0; x < picture.width(); ++x) {
+                own += picture.pixelColor(x, picture.height() / 2) == QColor(color) ? 1 : 0;
+            }
+            QVERIFY2(own > 3, qPrintable(QString::number(own)));
+        }
+    }
+
     void screenshots()
     {
         if (!qEnvironmentVariableIsSet("QAFL_SHOT_DIR")) {
@@ -413,6 +464,33 @@ private:
     QWidget* fold() const
     {
         return m_window->findChild<QWidget*>(QStringLiteral("qaflDoorFold"), Qt::FindDirectChildrenOnly);
+    }
+
+    // Where every part of the page stands, for a failure that says what moved.
+    QMap<QString, QRect> parts() const
+    {
+        QMap<QString, QRect> places;
+        for (const auto* part : m_page->findChildren<QWidget*>()) {
+            if (part->isVisibleTo(m_page)) {
+                const auto name = QStringLiteral("%1 %2").arg(QLatin1String(part->metaObject()->className()), part->objectName());
+                places.insert(name, QRect(part->mapTo(m_window.get(), QPoint()), part->size()));
+            }
+        }
+        places.insert(QStringLiteral("page"), QRect(m_page->mapTo(m_window.get(), QPoint()), m_page->size()));
+        return places;
+    }
+
+    QString whatMoved(const QMap<QString, QRect>& before) const
+    {
+        QString told;
+        QDebug say(&told);
+        const auto now = parts();
+        for (auto it = now.cbegin(); it != now.cend(); ++it) {
+            if (before.value(it.key()) != it.value()) {
+                say << it.key() << before.value(it.key()) << it.value() << "; ";
+            }
+        }
+        return told;
     }
 
     int middleOfTheLetter(const QRect& lock) const

@@ -27,29 +27,42 @@ class ApplicationSettingsWidget;
 class EditWidget;
 class QAbstractButton;
 class QCheckBox;
+class QComboBox;
 class QFrame;
 class QGroupBox;
 class QLabel;
 class QLayout;
 class QListWidget;
+class QPushButton;
 class QScrollArea;
 class QSpinBox;
 class QStackedWidget;
 class QVBoxLayout;
 
+namespace Qafl
+{
+    class ListRow;
+    class Sentence;
+} // namespace Qafl
+
 namespace Qafl::SettingsPages
 {
+    constexpr int NavWidth = 245; // the vault's sidebar and the edge beside it
     constexpr int ColumnMaxWidth = 760;
     constexpr int ColumnMinWidth = 360;
     constexpr int HorizontalPadding = 24;
     constexpr int SectionSpacing = 20;
     constexpr int OptionSpacing = 12;
+    constexpr int RowPadding = 14; // what a ListRow keeps at its sides
+    constexpr int SwitchRoom = 5;
+    constexpr int RowHeight = 44;
+    constexpr int TallRowHeight = 54;
     constexpr int SubOptionIndent = 20;
     constexpr int CheckboxTextIndent = 24;
     constexpr int ToggleTextIndent = 44;
     constexpr int ComboMinWidth = 180;
 
-    // Turns a check box into the animated pill switch used on every settings row.
+    // Turns a check box into the switch used on every settings row.
     void makeToggleSwitch(QAbstractButton* control);
 
     struct CalmPage
@@ -66,6 +79,7 @@ namespace Qafl::SettingsPages
         QWidget* widget = nullptr;
         QFrame* card = nullptr;
         QVBoxLayout* optionsLayout = nullptr;
+        QObject* gaps = nullptr;
         int visibleOptions = 0;
     };
 
@@ -88,12 +102,45 @@ namespace Qafl::SettingsPages
     void updateGroupBoxLayoutMargin(QGroupBox* group);
     void polishUpstreamWidgets(QWidget* root);
     void configureDialogChrome(EditWidget* dialog);
+    void frameDialog(EditWidget* dialog, QStackedWidget* stack);
+    // The way back, on top of the list of pages.
+    QPushButton* addBackLine(QVBoxLayout* rail, QWidget* parent);
+    void showBackArrow(QPushButton* back);
     void configureCategoryList(QListWidget* list);
     void updateSidebarWidth(QListWidget* list);
 
     CalmPage createScrollPage(QStackedWidget* stack, const char* scrollName, const char* columnName);
     Section addSection(CalmPage& page, const QString& title, const char* objectName = nullptr);
+    // A section with no heading and no block around it.
+    Section addPlainSection(CalmPage& page, const char* objectName);
+    // The settings that matter most on a page, said in one line at its top.
+    Sentence* addSentence(CalmPage& page, const char* objectName);
     void finalizeSection(Section& section);
+    // Shows or hides a row for good. A search in progress still decides whether it shows right now.
+    void setRowShown(QWidget* row, bool shown);
+    namespace detail
+    {
+        void addOptionRow(Section& section, QWidget* row, bool indented, bool initiallyHidden = false);
+    }
+    void addSwitch(CalmPage& page,
+                   Section& section,
+                   QCheckBox* control,
+                   const QString& title,
+                   const QString& description,
+                   bool indented = false);
+    // A row with an empty list of choices at its end.
+    QComboBox* addChoice(CalmPage& page,
+                         Section& section,
+                         const char* objectName,
+                         const QString& title,
+                         const QString& description);
+    // A row that opens something.
+    ListRow* addActionRow(CalmPage& page,
+                          Section& section,
+                          const char* objectName,
+                          const QString& icon,
+                          const QString& title,
+                          const QString& description);
     QWidget* addSettingsRow(CalmPage& page,
                             Section& section,
                             const QString& title,

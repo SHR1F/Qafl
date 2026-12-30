@@ -4355,6 +4355,7 @@ QRect BaseStyle::subControlRect(ComplexControl control,
             break;
         }
         rect = visualRect(spinbox->direction, spinbox->rect, rect);
+        rect = Qafl::Painter::numberBoxPart(spinbox, subControl, rect); // QAFL-HOOK: arrows clear of the round corners
         break;
     }
     case CC_GroupBox: {

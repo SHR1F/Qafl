@@ -11481,24 +11481,22 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>Sync</translation>
     </message>
     <message>
-        <source>Looking for synced folders…</source>
-        <translation>Looking for synced folders…</translation>
-    </message>
-    <message>
-        <source>Checking where this vault is stored…</source>
-        <translation>Checking where this vault is stored…</translation>
-    </message>
-    <message>
-        <source>Autofill &amp; browser</source>
-        <translation>Autofill &amp; browser</translation>
-    </message>
-    <message>
-        <source>Color password characters</source>
-        <translation>Color password characters</translation>
-    </message>
-    <message>
         <source>Tray icon color</source>
         <translation>Tray icon color</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n vault(s)</source>
+        <translation>
+            <numerusform>%n vault</numerusform>
+            <numerusform>%n vaults</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s) before</source>
+        <translation>
+            <numerusform>%n day before</numerusform>
+            <numerusform>%n days before</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -11547,6 +11545,40 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>
             <numerusform>%n character</numerusform>
             <numerusform>%n characters</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Picks</name>
+    <message numerus="yes">
+        <source>%n hour(s)</source>
+        <translation>
+            <numerusform>%n hour</numerusform>
+            <numerusform>%n hours</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n minute(s)</source>
+        <translation>
+            <numerusform>%n minute</numerusform>
+            <numerusform>%n minutes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n second</numerusform>
+            <numerusform>%n seconds</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::VaultSettings</name>
+    <message numerus="yes">
+        <source>%n version(s)</source>
+        <translation>
+            <numerusform>%n version</numerusform>
+            <numerusform>%n versions</numerusform>
         </translation>
     </message>
 </context>

@@ -440,17 +440,20 @@ QFrame[qaflSettingsSheet="true"] {
     border: 1px solid palette(mid);
     border-radius: 14px;
 }
-QWidget[qaflSettingsNav="true"] {
-    background: palette(alternate-base);
-    border-radius: 14px;
-}
-QScrollArea[qaflSettingsPage="true"] {
+QAbstractScrollArea[qaflFieldFrame="true"] {
     background: palette(base);
-    border: none;
-    border-radius: 14px;
+    border: 1px solid palette(shadow);
+    border-radius: 10px;
+    padding: 4px;
 }
+QAbstractScrollArea[qaflFieldFrame="true"]:focus {
+    border: ${focus.width}px solid palette(highlight);
+    padding: 3px;
+}
+QScrollArea[qaflSettingsPage="true"],
 QScrollArea[qaflSettingsPage="true"] > QWidget > QWidget {
     background: transparent;
+    border: none;
 }
 QFrame[qaflSettingsCallout="info"],
 QFrame[qaflSettingsCallout="warning"] {
@@ -474,9 +477,19 @@ QAbstractButton[qaflSettingsBack="true"] {
     border-radius: 10px;
     padding: 4px 10px;
 }
+QAbstractButton[qaflSettingsBack="page"] {
+    background: transparent;
+    color: palette(window-text);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 4px 1px;
+}
+QAbstractButton[qaflSettingsBack="page"]:hover {
+    color: palette(highlight);
+}
 QAbstractButton[qaflSettingsBack="true"]:hover {
     background: palette(midlight);
 }
-QAbstractButton[qaflSettingsBack="true"]:focus {
+QAbstractButton[qaflSettingsBack]:focus {
     border: ${focus.border-width}px solid palette(highlight);
 }

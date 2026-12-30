@@ -132,6 +132,8 @@ namespace Qafl::Shell
             return Metrics::s(Metrics::isCompact() ? Metrics::SidebarRowCompact : 36);
         }
         constexpr int TopBarHeight = Metrics::TopBarHeightBase;
+        constexpr int TopBarStart = 4; // the island's mark stands a little in from its own edge
+        constexpr int TopBarEnd = 8; // the sheet's edge
         constexpr int SearchHeight = Metrics::SearchHeightBase;
         constexpr int SearchWidth = 560;
         constexpr int ButtonHeight = Metrics::ButtonHeightBase;

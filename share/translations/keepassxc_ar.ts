@@ -630,7 +630,7 @@
     <message>
         <source> ms</source>
         <comment>Milliseconds</comment>
-        <translation> مل.ثانية</translation>
+        <translation> مللي ثانية</translation>
     </message>
     <message>
         <source>Auto-Type typing delay:</source>
@@ -9904,7 +9904,7 @@ Kernel: %3 %4</source>
     <message numerus="yes">
         <source>%1 ms</source>
         <comment>milliseconds</comment>
-        <translation><numerusform>%1 مل.ثانية</numerusform><numerusform>%1 مل.ثانية</numerusform><numerusform>%1 مل.ثانية</numerusform><numerusform>%1 مل.ثانية</numerusform><numerusform>%1 مل.ثانية</numerusform><numerusform>%1 مِلّي.ثانية</numerusform></translation>
+        <translation><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform><numerusform>%1 مللي ثانية</numerusform></translation>
     </message>
     <message numerus="yes">
         <source>%1 s</source>
@@ -12343,7 +12343,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>1Password, Bitwarden, a browser or a CSV file</source>
-        <translation>1Password أو Bitwarden أو متصفح أو ملف CSV</translation>
+        <translation>\u200F1Password أو Bitwarden أو متصفح أو ملف CSV</translation>
     </message>
     <message>
         <source>A .kdbx file on this computer</source>
@@ -12355,7 +12355,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Google Drive, Dropbox, WebDAV or a synced folder</source>
-        <translation>Google Drive أو Dropbox أو WebDAV أو مجلد متزامن</translation>
+        <translation>\u200FGoogle Drive أو Dropbox أو WebDAV أو مجلد متزامن</translation>
     </message>
     <message>
         <source>Welcome to Qafl</source>
@@ -14664,292 +14664,28 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>حول</translation>
     </message>
     <message>
-        <source>Startup and tray</source>
-        <translation>بدء التشغيل وصينية النظام</translation>
-    </message>
-    <message>
-        <source>Keep Qafl in the notification area so you can open or lock your vault quickly.</source>
-        <translation>أبقِ قفل في منطقة الإشعارات لتتمكن من فتح خزنتك أو قفلها بسرعة.</translation>
-    </message>
-    <message>
-        <source>Hide the window to the notification area instead of the taskbar when minimized.</source>
-        <translation>أخفِ النافذة في منطقة الإشعارات بدلًا من شريط المهام عند تصغيرها.</translation>
-    </message>
-    <message>
-        <source>Keep Qafl running in the background when you close the main window.</source>
-        <translation>أبقِ قفل يعمل في الخلفية عند إغلاق النافذة الرئيسية.</translation>
-    </message>
-    <message>
-        <source>Open Qafl automatically when you sign in to your computer.</source>
-        <translation>افتح قفل تلقائيًا عند تسجيل الدخول إلى جهازك.</translation>
-    </message>
-    <message>
-        <source>Start Qafl minimized in the background.</source>
-        <translation>ابدأ تشغيل قفل مصغّرًا في الخلفية.</translation>
-    </message>
-    <message>
-        <source>Vaults and saving</source>
-        <translation>الخزائن والحفظ</translation>
-    </message>
-    <message>
-        <source>Keep a list of recently opened vaults on the welcome screen and in the menu.</source>
-        <translation>احتفظ بقائمة الخزائن المفتوحة مؤخرًا في شاشة الترحيب وفي القائمة.</translation>
-    </message>
-    <message>
-        <source>Reopen the vaults that were open the last time you closed Qafl.</source>
-        <translation>أعِد فتح الخزائن التي كانت مفتوحة في آخر مرة أغلقت فيها قفل.</translation>
-    </message>
-    <message>
-        <source>Pre-fill the last key file or hardware key used to unlock each vault.</source>
-        <translation>املأ مسبقًا آخر ملف مفتاح أو مفتاح عتادي استُخدم لفتح كل خزنة.</translation>
-    </message>
-    <message>
-        <source>Write changes to your vault file right away so edits are never lost.</source>
-        <translation>احفظ التغييرات في ملف خزنتك فورًا حتى لا تضيع تعديلاتك أبدًا.</translation>
-    </message>
-    <message>
-        <source>Save pending changes before locking or closing a vault.</source>
-        <translation>احفظ التغييرات المعلّقة قبل قفل الخزنة أو إغلاقها.</translation>
-    </message>
-    <message>
-        <source>Create a backup copy of your vault file before every save.</source>
-        <translation>أنشئ نسخة احتياطية من ملف خزنتك قبل كل عملية حفظ.</translation>
-    </message>
-    <message>
-        <source>Folder and filename pattern for automatic backups. Use {DB_FILENAME} for the vault name.</source>
-        <translation>مجلد ونمط اسم الملف للنسخ الاحتياطية التلقائية. استخدم {DB_FILENAME} لاسم الخزنة.</translation>
-    </message>
-    <message>
         <source>Language</source>
         <translation>اللغة</translation>
-    </message>
-    <message>
-        <source>Choose the display language for Qafl. Restart Qafl to apply a language change.</source>
-        <translation>اختر لغة العرض في قفل. أعِد تشغيل قفل لتطبيق تغيير اللغة.</translation>
     </message>
     <message>
         <source>Keyboard shortcuts</source>
         <translation>اختصارات لوحة المفاتيح</translation>
     </message>
     <message>
-        <source>Fill in the last window from anywhere on your computer using global Auto-Type.</source>
-        <translation>املأ البيانات في آخر نافذة من أي مكان على جهازك باستخدام الكتابة التلقائية العامة.</translation>
-    </message>
-    <message>
-        <source>Theme and palette</source>
-        <translation>السِمة والألوان</translation>
-    </message>
-    <message>
         <source>System</source>
         <translation>النظام</translation>
-    </message>
-    <message>
-        <source>High contrast light</source>
-        <translation>فاتحة عالية التباين</translation>
-    </message>
-    <message>
-        <source>High contrast dark</source>
-        <translation>داكنة عالية التباين</translation>
-    </message>
-    <message>
-        <source>Follow your system appearance, including high contrast, or choose a theme.</source>
-        <translation>اتبع مظهر النظام، بما في ذلك التباين العالي، أو اختر سِمة.</translation>
-    </message>
-    <message>
-        <source>Switch between warm sand and night teal or cool grey and charcoal surfaces.</source>
-        <translation>بدّل بين الأسطح الرملية الدافئة والزرقاء الليلية أو الرمادية الباردة والفحمية.</translation>
-    </message>
-    <message>
-        <source>Adjust the size of text across Qafl.</source>
-        <translation>اضبط حجم النص في جميع أنحاء قفل.</translation>
-    </message>
-    <message>
-        <source>Vault list and icons</source>
-        <translation>قائمة الخزنة والأيقونات</translation>
-    </message>
-    <message>
-        <source>Display items as two-line cards with a side details panel, or as classic columns.</source>
-        <translation>اعرض العناصر كبطاقات من سطرين مع لوحة تفاصيل جانبية، أو كأعمدة كلاسيكية.</translation>
-    </message>
-    <message>
-        <source>Use Qafl's monochrome outline icons or KeePassXC's classic colored icons.</source>
-        <translation>استخدم أيقونات قفل الخطية أحادية اللون أو أيقونات KeePassXC الكلاسيكية الملوّنة.</translation>
-    </message>
-    <message>
-        <source>Show colored monogram tiles for items that do not have a custom icon.</source>
-        <translation>اعرض بطاقات حروف ملوّنة للعناصر التي ليس لها أيقونة مخصّصة.</translation>
-    </message>
-    <message>
-        <source>Window and display</source>
-        <translation>النافذة والعرض</translation>
-    </message>
-    <message>
-        <source>Choose how the notification area icon adapts to your taskbar.</source>
-        <translation>اختر كيفية تكيّف أيقونة منطقة الإشعارات مع شريط المهام.</translation>
-    </message>
-    <message>
-        <source>Choose whether toolbar buttons show icons, text, or both in classic mode.</source>
-        <translation>اختر ما إذا كانت أزرار شريط الأدوات تعرض الأيقونات أو النص أو كليهما في الوضع الكلاسيكي.</translation>
-    </message>
-    <message>
-        <source>Show the main toolbar at the top of the window.</source>
-        <translation>اعرض شريط الأدوات الرئيسي أعلى النافذة.</translation>
-    </message>
-    <message>
-        <source>Allow dragging the classic toolbar to a different edge of the window.</source>
-        <translation>اسمح بسحب شريط الأدوات الكلاسيكي إلى حافة أخرى من النافذة.</translation>
-    </message>
-    <message>
-        <source>Keep the classic menu bar visible instead of revealing it with Alt.</source>
-        <translation>أبقِ شريط القوائم الكلاسيكي ظاهرًا بدلًا من إظهاره بمفتاح Alt.</translation>
-    </message>
-    <message>
-        <source>Highlight letters, digits, and symbols in different colors so passwords are easier to read.</source>
-        <translation>ميّز الحروف والأرقام والرموز بألوان مختلفة لتسهيل قراءة كلمات المرور.</translation>
-    </message>
-    <message>
-        <source>Display item notes in a fixed-width font for aligned text and recovery codes.</source>
-        <translation>اعرض ملاحظات العناصر بخط ثابت العرض لمحاذاة النصوص ورموز الاسترداد.</translation>
-    </message>
-    <message>
-        <source>Clipboard and locking</source>
-        <translation>الحافظة والقفل</translation>
-    </message>
-    <message>
-        <source>Erase copied usernames and passwords from the clipboard after this many seconds.</source>
-        <translation>امسح أسماء المستخدمين وكلمات المرور المنسوخة من الحافظة بعد هذا العدد من الثواني.</translation>
-    </message>
-    <message>
-        <source>Lock all open vaults after you stop using your computer for this long.</source>
-        <translation>اقفل جميع الخزائن المفتوحة بعد توقّفك عن استخدام جهازك لهذه المدة.</translation>
-    </message>
-    <message>
-        <source>Lock your vaults immediately when your computer locks, sleeps, or you close the lid.</source>
-        <translation>اقفل خزائنك فورًا عند قفل جهازك أو دخوله وضع السكون أو إغلاق الغطاء.</translation>
-    </message>
-    <message>
-        <source>Lock your vaults when switching to another user account.</source>
-        <translation>اقفل خزائنك عند التبديل إلى حساب مستخدم آخر.</translation>
-    </message>
-    <message>
-        <source>Lock open vaults whenever you minimize Qafl.</source>
-        <translation>اقفل الخزائن المفتوحة كلما صغّرت نافذة قفل.</translation>
-    </message>
-    <message>
-        <source>Unlock an already-opened vault with Windows Hello or Touch ID instead of retyping your master password.</source>
-        <translation>افتح خزنة مفتوحة مسبقًا باستخدام Windows Hello أو Touch ID بدلًا من إعادة كتابة كلمة المرور الرئيسية.</translation>
-    </message>
-    <message>
-        <source>Privacy and confirmations</source>
-        <translation>الخصوصية والتأكيدات</translation>
-    </message>
-    <message>
-        <source>Keep passwords masked by default while creating or editing an item.</source>
-        <translation>أبقِ كلمات المرور مخفية افتراضيًا أثناء إنشاء عنصر أو تعديله.</translation>
-    </message>
-    <message>
-        <source>Hide passwords in the details card until you reveal them.</source>
-        <translation>أخفِ كلمات المرور في بطاقة التفاصيل حتى تكشفها.</translation>
-    </message>
-    <message>
-        <source>Hide one-time verification codes in the details card until you reveal them.</source>
-        <translation>أخفِ رموز التحقق لمرة واحدة في بطاقة التفاصيل حتى تكشفها.</translation>
-    </message>
-    <message>
-        <source>Hide item notes in the details card until you choose to view them.</source>
-        <translation>أخفِ ملاحظات العنصر في بطاقة التفاصيل حتى تختار عرضها.</translation>
-    </message>
-    <message>
-        <source>Ask before moving an item to the recycle bin.</source>
-        <translation>اطلب التأكيد قبل نقل عنصر إلى سلة المحذوفات.</translation>
     </message>
     <message>
         <source>Browser integration is not included in this build.</source>
         <translation>تكامل المتصفح غير مضمّن في هذا الإصدار.</translation>
     </message>
     <message>
-        <source>Switch to General, Keyboard shortcuts to change the global Auto-Type shortcut.</source>
-        <translation>انتقل إلى عام، اختصارات لوحة المفاتيح لتغيير اختصار الكتابة التلقائية العام.</translation>
-    </message>
-    <message>
-        <source>Global Auto-Type shortcut: %1</source>
-        <translation>اختصار الكتابة التلقائية العام: %1</translation>
-    </message>
-    <message>
-        <source>Change in General › Keyboard shortcuts</source>
-        <translation>غيّره في عام › اختصارات لوحة المفاتيح</translation>
-    </message>
-    <message>
-        <source>Auto-Type is not available on this platform.</source>
-        <translation>الكتابة التلقائية غير متاحة على هذا النظام.</translation>
-    </message>
-    <message>
-        <source>Confirmation and matching</source>
-        <translation>التأكيد والمطابقة</translation>
-    </message>
-    <message>
-        <source>Show a confirmation dialog before typing credentials into another window.</source>
-        <translation>اعرض مربع حوار للتأكيد قبل كتابة بيانات الدخول في نافذة أخرى.</translation>
-    </message>
-    <message>
-        <source>Type right away when you trigger Auto-Type directly from the Qafl window.</source>
-        <translation>اكتب مباشرة عند تشغيل الكتابة التلقائية من نافذة قفل.</translation>
-    </message>
-    <message>
-        <source>Match items whose title appears in the target window's title bar.</source>
-        <translation>طابق العناصر التي يظهر عنوانها في شريط عنوان النافذة المستهدفة.</translation>
-    </message>
-    <message>
-        <source>Match items whose website address appears in the target window's title.</source>
-        <translation>طابق العناصر التي يظهر عنوان موقعها في عنوان النافذة المستهدفة.</translation>
-    </message>
-    <message>
-        <source>Exclude expired items when picking a match for Auto-Type.</source>
-        <translation>استبعد العناصر منتهية الصلاحية عند اختيار تطابق للكتابة التلقائية.</translation>
-    </message>
-    <message>
-        <source>Lock the vault again automatically if it was unlocked only to complete Auto-Type.</source>
-        <translation>أعِد قفل الخزنة تلقائيًا إذا كانت قد فُتحت فقط لإتمام الكتابة التلقائية.</translation>
-    </message>
-    <message>
         <source>Timing</source>
         <translation>التوقيت</translation>
     </message>
     <message>
-        <source>Wait this many milliseconds after switching windows before typing begins.</source>
-        <translation>انتظر هذا العدد من أجزاء الثانية بعد التبديل بين النوافذ قبل بدء الكتابة.</translation>
-    </message>
-    <message>
-        <source>Pause this many milliseconds between each typed keystroke.</source>
-        <translation>انتظر هذا العدد من أجزاء الثانية بين كل ضغطة مفتاح.</translation>
-    </message>
-    <message>
-        <source>Allow repeating the last Auto-Type item within this many seconds.</source>
-        <translation>اسمح بتكرار آخر عنصر للكتابة التلقائية خلال هذا العدد من الثواني.</translation>
-    </message>
-    <message>
         <source>Desktop portals</source>
         <translation>بوابات سطح المكتب</translation>
-    </message>
-    <message>
-        <source>Use the Wayland desktop portal backend instead of X11 for Auto-Type.</source>
-        <translation>استخدم بوابة سطح المكتب Wayland بدلًا من X11 للكتابة التلقائية.</translation>
-    </message>
-    <message>
-        <source>Keep the remote desktop portal session open after Auto-Type finishes.</source>
-        <translation>أبقِ جلسة بوابة سطح المكتب البعيد مفتوحة بعد انتهاء الكتابة التلقائية.</translation>
-    </message>
-    <message>
-        <source>Use the remote desktop portal when accessing the clipboard during Auto-Type.</source>
-        <translation>استخدم بوابة سطح المكتب البعيد للوصول إلى الحافظة أثناء الكتابة التلقائية.</translation>
-    </message>
-    <message>
-        <source>Choose how long the desktop remembers your remote desktop permission.</source>
-        <translation>اختر المدة التي يتذكر فيها سطح المكتب إذن سطح المكتب البعيد.</translation>
-    </message>
-    <message>
-        <source>Power settings from KeePassXC. Most people never need these.</source>
-        <translation>إعدادات متقدمة من KeePassXC. لا يحتاج إليها معظم المستخدمين.</translation>
     </message>
     <message>
         <source>Extra</source>
@@ -14968,22 +14704,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>مبني على KeePassXC %1</translation>
     </message>
     <message>
-        <source>Open your encrypted KeePassXC-compatible vault offline, without a Qafl account.</source>
-        <translation>تقدر تفتح خزنتك المشفّرة المتوافقة مع KeePassXC من غير إنترنت أو حساب قفل.</translation>
-    </message>
-    <message>
-        <source>How Qafl keeps you safe</source>
-        <translation>إزاي قفل بيحافظ على بياناتك</translation>
-    </message>
-    <message>
-        <source>Fetching site logos can contact websites. Turn off Fetch site logos in General if you do not want those requests. Browser integration shares approved entries with the connected extension.</source>
-        <translation>جلب شعارات المواقع ممكن يتصل بالمواقع. اقفل خيار جلب شعارات المواقع في الإعدادات العامة لو مش عايز الاتصالات دي. ربط المتصفح بيشارك العناصر اللي وافقت عليها مع الإضافة المتصلة.</translation>
-    </message>
-    <message>
-        <source>Windows beta: keep a separate backup of your vault. Start with sample entries.</source>
-        <translation>نسخة ويندوز التجريبية: احتفظ بنسخة احتياطية منفصلة من خزنتك، وابدأ بعناصر تجريبية.</translation>
-    </message>
-    <message>
         <source>Links</source>
         <translation>روابط</translation>
     </message>
@@ -15000,54 +14720,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>دعم KeePassXC (المشروع الأصلي)</translation>
     </message>
     <message>
-        <source>Credits and license…</source>
-        <translation>المساهمون والترخيص…</translation>
-    </message>
-    <message>
-        <source>Open the full About dialog with contributors, license, and debug information.</source>
-        <translation>افتح مربع حوار «حول» الكامل لعرض المساهمين والترخيص ومعلومات التشخيص.</translation>
-    </message>
-    <message>
-        <source>Choose what you see after you unlock a vault.</source>
-        <translation>اختر ما تراه بعد فتح الخزنة.</translation>
-    </message>
-    <message>
-        <source>Sidebar shows</source>
-        <translation>العرض في الشريط الجانبي</translation>
-    </message>
-    <message>
-        <source>Built-in searches (classic)</source>
-        <translation>عمليات البحث المدمجة (كلاسيكي)</translation>
-    </message>
-    <message>
-        <source>Use the font drawn for Qafl, or your system font.</source>
-        <translation>استخدم الخط المصمّم لقفل أو خط النظام.</translation>
-    </message>
-    <message>
-        <source>Download missing website logos for items in the current vault.</source>
-        <translation>تنزيل شعارات المواقع الناقصة للعناصر في الخزنة الحالية.</translation>
-    </message>
-    <message>
-        <source>Show built-in saved searches such as Expired and Weak in the sidebar.</source>
-        <translation>إظهار عمليات البحث المحفوظة المدمجة مثل منتهي الصلاحية وضعيف في الشريط الجانبي.</translation>
-    </message>
-    <message>
-        <source>Clear cached logos</source>
-        <translation>مسح الشعارات المخزنة مؤقتًا</translation>
-    </message>
-    <message>
-        <source>Cleared cached logos</source>
-        <translation>تم مسح الشعارات المخزنة</translation>
-    </message>
-    <message>
-        <source>Remove website logos stored locally in the 30-day cache.</source>
-        <translation>إزالة شعارات المواقع المحفوظة محليًا في ذاكرة التخزين لمدة 30 يومًا.</translation>
-    </message>
-    <message>
-        <source>Search settings...</source>
-        <translation>ابحث في الإعدادات...</translation>
-    </message>
-    <message>
         <source>Use the light appearance.</source>
         <translation>استخدام المظهر الفاتح.</translation>
     </message>
@@ -15058,10 +14730,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Follow your system appearance.</source>
         <translation>اتباع مظهر النظام تلقائيًا.</translation>
-    </message>
-    <message>
-        <source>Fetching site logos can contact websites. Turn off Fetch site logos in Security if you do not want those requests. Browser integration shares approved entries with the connected extension.</source>
-        <translation>قد يؤدي جلب شعارات المواقع إلى الاتصال بالمواقع الإلكترونية. أوقف خيار «جلب شعارات المواقع» في قسم الأمان إن لم ترغب في إرسال هذه الطلبات. كما يشارك تكامل المتصفح العناصر المعتمدة فقط مع الإضافة المتصلة.</translation>
     </message>
     <message>
         <source>%1 B</source>
@@ -15112,50 +14780,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>إعادة تكبير الواجهة إلى 100%.</translation>
     </message>
     <message>
-        <source>Try a website address</source>
-        <translation>جرّب عنوان موقع إلكتروني</translation>
-    </message>
-    <message>
-        <source>Test how Qafl matches a website address to a built-in logo offline without contacting any server.</source>
-        <translation>اختبر كيف يطابق قفل عنوان الموقع مع الشعارات المدمجة دون اتصال ودون التواصل مع أي خادم.</translation>
-    </message>
-    <message>
-        <source>Test %1 in the offline logo lab.</source>
-        <translation>اختبار %1 في معمل الشعارات دون اتصال.</translation>
-    </message>
-    <message>
-        <source>Enter a website address to trace logo resolution.</source>
-        <translation>أدخل عنوان موقع لتتبع كيفية اختيار الشعار.</translation>
-    </message>
-    <message>
-        <source>Private or intranet address — skipped (never fetched).</source>
-        <translation>عنوان خاص أو شبكة داخلية — تم تخطيه (لا يُجلب أبدًا).</translation>
-    </message>
-    <message>
-        <source>Fallback: letter tile.</source>
-        <translation>البديل: أيقونة حرفية.</translation>
-    </message>
-    <message>
-        <source>Exact catalog match: %1</source>
-        <translation>مطابقة تامة في الدليل المدمج: %1</translation>
-    </message>
-    <message>
-        <source>Parent domain match (%1): %2</source>
-        <translation>مطابقة النطاق الرئيسي (%1): %2</translation>
-    </message>
-    <message>
-        <source>No built-in catalog match (look-alike and unknown domains are not guessed).</source>
-        <translation>لا توجد مطابقة في الدليل المدمج (لا يتم تخمين النطاقات المجهولة أو المتشابهة).</translation>
-    </message>
-    <message>
-        <source>Ask before moving an item to Recently deleted.</source>
-        <translation>اسأل قبل نقل العنصر إلى سلة المحذوفات.</translation>
-    </message>
-    <message>
-        <source>Theme and personalization</source>
-        <translation>المظهر والتخصيص</translation>
-    </message>
-    <message>
         <source>Teal</source>
         <translation>فيروزي</translation>
     </message>
@@ -15176,140 +14800,28 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>استخدام اللون %1 كلون تمييز لقفل.</translation>
     </message>
     <message>
-        <source>Accent color</source>
-        <translation>لون التمييز</translation>
-    </message>
-    <message>
-        <source>Teal is Qafl&apos;s identity; all presets pass WCAG contrast checks in Light and Dark themes.</source>
-        <translation>اللون الفيروزي هو هوية قفل؛ وتجتاز جميع الألوان معايير التباين WCAG في المظهرين الفاتح والداكن.</translation>
-    </message>
-    <message>
         <source>Comfortable</source>
         <translation>مريح</translation>
-    </message>
-    <message>
-        <source>Use two-line item rows with generous spacing.</source>
-        <translation>استخدام صفوف من سطرين بمسافات مريحة.</translation>
-    </message>
-    <message>
-        <source>Use two-line item rows with calm, even spacing.</source>
-        <translation>استخدام صفوف من سطرين بمسافات هادئة ومتوازنة.</translation>
     </message>
     <message>
         <source>Compact</source>
         <translation>مضغوط</translation>
     </message>
     <message>
-        <source>Show more items on screen with tighter spacing.</source>
-        <translation>عرض عناصر أكثر على الشاشة بمسافات أضيق.</translation>
-    </message>
-    <message>
         <source>Density</source>
         <translation>كثافة العرض</translation>
-    </message>
-    <message>
-        <source>Choose comfortable two-line rows or a tighter compact layout.</source>
-        <translation>اختر صفوفًا مريحة من سطرين أو تخطيطًا مضغوطًا.</translation>
-    </message>
-    <message>
-        <source>Scale text and controls across Qafl. Shortcuts: Ctrl++ / Ctrl+- / Ctrl+0.</source>
-        <translation>تغيير حجم النصوص وعناصر التحكم في قفل. الاختصارات: Ctrl++ / Ctrl+- / Ctrl+0.</translation>
-    </message>
-    <message>
-        <source>List, icons and typography</source>
-        <translation>القائمة والأيقونات والخطوط</translation>
-    </message>
-    <message>
-        <source>Base text size offset combined with Interface zoom.</source>
-        <translation>إزاحة حجم النص الأساسي بالتكامل مع تكبير الواجهة.</translation>
-    </message>
-    <message>
-        <source>Show custom folder icons</source>
-        <translation>إظهار أيقونات المجلدات المخصصة</translation>
-    </message>
-    <message>
-        <source>Use imported or custom folder icons in the sidebar instead of Qafl&apos;s clean outline folders.</source>
-        <translation>استخدام أيقونات المجلدات المستوردة أو المخصصة في الشريط الجانبي بدلًا من أيقونات قفل الخطية النظيفة.</translation>
-    </message>
-    <message>
-        <source>Security &amp; privacy</source>
-        <translation>الأمان والخصوصية</translation>
-    </message>
-    <message>
-        <source>Privacy and masking</source>
-        <translation>الخصوصية والإخفاء</translation>
-    </message>
-    <message>
-        <source>About quantum computers</source>
-        <translation>حول الحواسيب الكمومية</translation>
-    </message>
-    <message>
-        <source>Your vault file uses symmetric encryption (AES-256 or ChaCha20 with Argon2id). Known quantum attacks do not break these at this key size, so there is nothing to change.</source>
-        <translation>يستخدم ملف خزنتك تشفيرًا متماثلًا (AES-256 أو ChaCha20 مع Argon2id). لا تكسر الهجمات الكمومية المعروفة هذا الحجم من المفاتيح، لذا لا يلزم تغيير أي شيء.</translation>
     </message>
     <message>
         <source>Site logos</source>
         <translation>شعارات المواقع</translation>
     </message>
     <message>
-        <source>Logo sources</source>
-        <translation>مصادر الشعارات</translation>
-    </message>
-    <message>
-        <source>Always on (offline)</source>
-        <translation>مفعّل دائمًا (دون اتصال)</translation>
-    </message>
-    <message>
-        <source>Show logos from Qafl&apos;s built-in catalog</source>
-        <translation>عرض الشعارات من دليل قفل المدمج</translation>
-    </message>
-    <message>
-        <source>Offline. Matches website addresses on this device without contacting any server.</source>
-        <translation>دون اتصال. يطابق عناوين المواقع على هذا الجهاز دون التواصل مع أي خادم.</translation>
-    </message>
-    <message>
-        <source>Download missing logos</source>
-        <translation>تنزيل الشعارات المفقودة</translation>
-    </message>
-    <message>
-        <source>Fetch logos for items in the active vault that have no built-in match.</source>
-        <translation>جلب الشعارات للعناصر في الخزنة المفتوحة التي ليس لها شعار مدمج.</translation>
-    </message>
-    <message>
-        <source>Cached website logos</source>
-        <translation>شعارات المواقع المخزّنة مؤقتًا</translation>
-    </message>
-    <message>
-        <source>Fetched logos are stored locally for 30 days, then checked again.</source>
-        <translation>تُحفظ الشعارات المجلبة محليًا لمدة 30 يومًا ثم يُعاد التحقق منها.</translation>
-    </message>
-    <message>
         <source>Browser &amp; passkeys</source>
         <translation>المتصفح ومفاتيح المرور</translation>
     </message>
     <message>
-        <source>Backups &amp; sync</source>
-        <translation>النسخ الاحتياطي والمزامنة</translation>
-    </message>
-    <message>
         <source>Automatic backups</source>
         <translation>النسخ الاحتياطي التلقائي</translation>
-    </message>
-    <message>
-        <source>Reload your vault automatically when it changes on disk from another device.</source>
-        <translation>إعادة تحميل الخزنة تلقائيًا عند تغيّرها على القرص من جهاز آخر.</translation>
-    </message>
-    <message>
-        <source>Recent backups</source>
-        <translation>النسخ الاحتياطية الأخيرة</translation>
-    </message>
-    <message>
-        <source>Local backup files found for the current vault.</source>
-        <translation>ملفات النسخ الاحتياطي المحلية الموجودة للخزنة الحالية.</translation>
-    </message>
-    <message>
-        <source>Restore as a copy…</source>
-        <translation>استعادة كنسخة…</translation>
     </message>
     <message>
         <source>Restore as a copy</source>
@@ -15318,22 +14830,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Could not copy the backup. Check that the vault&apos;s folder allows saving and has free space.</source>
         <translation>تعذر نسخ النسخة الاحتياطية. تأكد أن مجلد الخزنة يسمح بالحفظ وأن به مساحة كافية.</translation>
-    </message>
-    <message>
-        <source>Open the selected backup as a separate copy without modifying your current vault.</source>
-        <translation>فتح النسخة الاحتياطية المحددة كنسخة منفصلة دون تعديل خزنتك الحالية.</translation>
-    </message>
-    <message>
-        <source>Non-destructive restore</source>
-        <translation>استعادة غير متلفة</translation>
-    </message>
-    <message>
-        <source>Opens the chosen backup next to your current vault so nothing is overwritten.</source>
-        <translation>تفتح النسخة الاحتياطية المختارة بجانب خزنتك الحالية دون استبدال أي بيانات.</translation>
-    </message>
-    <message>
-        <source>Cloud sync and synced folders</source>
-        <translation>المزامنة السحابية والمجلدات المتزامنة</translation>
     </message>
     <message>
         <source>Sync now</source>
@@ -15346,10 +14842,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Sync provider</source>
         <translation>مزوّد المزامنة</translation>
-    </message>
-    <message>
-        <source>Synced folder (OneDrive, Dropbox, Google Drive)</source>
-        <translation>مجلد متزامن (OneDrive أو Dropbox أو Google Drive)</translation>
     </message>
     <message>
         <source>Google Drive</source>
@@ -15368,14 +14860,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>WebDAV / Nextcloud</translation>
     </message>
     <message>
-        <source>Use synced folder</source>
-        <translation>استخدام المجلد المتزامن</translation>
-    </message>
-    <message>
-        <source>Signs in through your default browser using OAuth 2.0 + PKCE. Tokens are stored encrypted with your OS keychain (Windows DPAPI).</source>
-        <translation>تسجيل الدخول عبر متصفحك الافتراضي باستخدام OAuth 2.0 وPKCE. تُحفظ الرموز مشفّرة داخل سلسلة مفاتيح النظام (Windows DPAPI).</translation>
-    </message>
-    <message>
         <source>Custom OAuth Desktop Client ID (optional if built in)</source>
         <translation>معرّف عميل OAuth مخصص لسطح المكتب (اختياري إن كان مدمجًا)</translation>
     </message>
@@ -15392,124 +14876,32 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>كلمة مرور التطبيق</translation>
     </message>
     <message>
-        <source>Connect WebDAV</source>
-        <translation>ربط WebDAV</translation>
-    </message>
-    <message>
-        <source>Zero-knowledge sync: only your encrypted KDBX 4 vault file is uploaded. Cloud providers cannot read your passwords, and KeePassDX or Strongbox on mobile can open the same vault.</source>
-        <translation>مزامنة بمعرفة صفرية: يُرفع ملف خزنة KDBX 4 المشفّر فقط. لا يمكن لمزوّدي السحابة قراءة كلمات مرورك، ويمكن لـ KeePassDX أو Strongbox على الهاتف فتح نفس الخزنة.</translation>
-    </message>
-    <message>
         <source>Sign in to %1…</source>
         <translation>تسجيل الدخول إلى %1…</translation>
-    </message>
-    <message>
-        <source>No synced folder detected on this PC</source>
-        <translation>لم يُكتشف أي مجلد متزامن على هذا الجهاز</translation>
     </message>
     <message>
         <source>No unlocked vault</source>
         <translation>لا توجد خزنة مفتوحة</translation>
     </message>
     <message>
-        <source>Open and unlock a saved vault to configure cloud sync.</source>
-        <translation>افتح خزنة محفوظة وأزل قفلها لإعداد المزامنة السحابية.</translation>
-    </message>
-    <message>
         <source>Offline</source>
         <translation>دون اتصال</translation>
-    </message>
-    <message>
-        <source>Warning: Windows reports this vault is cloud-only. Right-click it in File Explorer and choose Always keep on this device.</source>
-        <translation>تحذير: يُشير Windows إلى أن هذه الخزنة سحابية فقط. انقر عليها بزر الفأرة الأيمن في مستكشف الملفات واختر «الاحتفاظ دائمًا على هذا الجهاز».</translation>
-    </message>
-    <message>
-        <source>Local copy is pinned on this device.</source>
-        <translation>النسخة المحلية مثبّتة على هذا الجهاز.</translation>
-    </message>
-    <message>
-        <source>Keep your vault folder marked Always keep on this device for offline access.</source>
-        <translation>أبقِ مجلد خزنتك مضبوطًا على «الاحتفاظ دائمًا على هذا الجهاز» لضمان الوصول دون اتصال.</translation>
     </message>
     <message>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <source>Last synced %1</source>
-        <translation>آخر مزامنة %1</translation>
-    </message>
-    <message>
-        <source>Ready to sync</source>
-        <translation>جاهز للمزامنة</translation>
-    </message>
-    <message>
         <source>Connected</source>
         <translation>متصل</translation>
-    </message>
-    <message>
-        <source>Stored locally on this PC. Choose a provider below to enable sync.</source>
-        <translation>محفوظة محليًا على هذا الجهاز. اختر مزوّدًا أدناه لتفعيل المزامنة.</translation>
-    </message>
-    <message>
-        <source>Detected inside your %1 folder. Connect below to enable conflict-safe cloud sync monitoring.</source>
-        <translation>تم اكتشافها داخل مجلد %1. اربطها أدناه لتفعيل مراقبة المزامنة الآمنة ضد التعارض.</translation>
     </message>
     <message>
         <source>Local only</source>
         <translation>محلية فقط</translation>
     </message>
     <message>
-        <source>Sync started…</source>
-        <translation>بدأت المزامنة…</translation>
-    </message>
-    <message>
-        <source>Cloud sync disconnected. Your local vault file was kept.</source>
-        <translation>تم فصل المزامنة السحابية مع الاحتفاظ بملف خزنتك المحلي.</translation>
-    </message>
-    <message>
         <source>Synced Folder</source>
         <translation>مجلد متزامن</translation>
-    </message>
-    <message>
-        <source>Synced folder connected.</source>
-        <translation>تم ربط المجلد المتزامن.</translation>
-    </message>
-    <message>
-        <source>Enter a valid https:// WebDAV URL.</source>
-        <translation>أدخل عنوان WebDAV صالحًا يبدأ بـ https://.</translation>
-    </message>
-    <message>
-        <source>WebDAV connected. Credentials encrypted with OS keychain.</source>
-        <translation>تم ربط WebDAV وتشفير بيانات الاعتماد في سلسلة مفاتيح النظام.</translation>
-    </message>
-    <message>
-        <source>This build does not bundle a %1 Client ID. Enter a custom OAuth Desktop Client ID above, or use Synced folder / WebDAV.</source>
-        <translation>لا يتضمن هذا الإصدار معرّف عميل مدمجًا لـ %1. أدخل معرّف عميل OAuth مخصصًا أعلاه، أو استخدم المجلد المتزامن أو WebDAV.</translation>
-    </message>
-    <message>
-        <source>Connected to %1.</source>
-        <translation>تم الاتصال بـ %1.</translation>
-    </message>
-    <message>
-        <source>Opened browser to sign in. Complete authorization in your browser…</source>
-        <translation>تم فتح المتصفح لتسجيل الدخول. أكمل التفويض في متصفحك…</translation>
-    </message>
-    <message>
-        <source>• Let one device finish saving before editing on another.
-• If both change, Qafl offers to merge instead of overwriting silently.
-• Keep your vault folder marked Always keep on this device.</source>
-        <translation>• اترك أحد الأجهزة ينتهي من الحفظ قبل التعديل على جهاز آخر.
-• إذا تغيّر الملف على جهازين، يعرض قفل دمج التغييرات بدلًا من الكتابة فوقها بصمت.
-• أبقِ مجلد خزنتك مضبوطًا على «الاحتفاظ دائمًا على هذا الجهاز».</translation>
-    </message>
-    <message>
-        <source>Import &amp; export</source>
-        <translation>الاستيراد والتصدير</translation>
-    </message>
-    <message>
-        <source>Vault data</source>
-        <translation>بيانات الخزنة</translation>
     </message>
     <message>
         <source>Import…</source>
@@ -15520,128 +14912,16 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>استيراد من تطبيق آخر</translation>
     </message>
     <message>
-        <source>Import passwords from 1Password, Bitwarden, Proton Pass, Chrome, Edge, Firefox, or CSV.</source>
-        <translation>استورد كلمات المرور من 1Password أو Bitwarden أو Proton Pass أو Chrome أو Edge أو Firefox أو CSV.</translation>
-    </message>
-    <message>
-        <source>Bring in items from 1Password, Bitwarden, Proton Pass, browsers, or KeePass.</source>
-        <translation>اجلب عناصر من 1Password أو Bitwarden أو Proton Pass أو المتصفحات أو KeePass.</translation>
-    </message>
-    <message>
-        <source>Save copy…</source>
-        <translation>حفظ نسخة…</translation>
-    </message>
-    <message>
-        <source>Save encrypted vault copy</source>
-        <translation>حفظ نسخة مشفّرة من الخزنة</translation>
-    </message>
-    <message>
-        <source>Save a full encrypted .kdbx backup copy of your open vault.</source>
-        <translation>حفظ نسخة احتياطية كاملة ومشفّرة بصيغة .kdbx من خزنتك المفتوحة.</translation>
-    </message>
-    <message>
-        <source>Encrypted vault copy (.kdbx)</source>
-        <translation>نسخة مشفّرة من الخزنة (.kdbx)</translation>
-    </message>
-    <message>
-        <source>Recommended for moving your vault or archiving an encrypted backup.</source>
-        <translation>موصى بها لنقل خزنتك أو حفظ نسخة احتياطية مشفّرة.</translation>
-    </message>
-    <message>
-        <source>Export CSV…</source>
-        <translation>تصدير CSV…</translation>
-    </message>
-    <message>
-        <source>Export unencrypted CSV</source>
-        <translation>تصدير ملف CSV غير مشفّر</translation>
-    </message>
-    <message>
-        <source>CSV exports are not encrypted. Anyone with the file can read every password.</source>
-        <translation>ملفات CSV غير مشفّرة. يمكن لأي شخص يملك الملف قراءة جميع كلمات المرور.</translation>
-    </message>
-    <message>
-        <source>Unencrypted CSV export</source>
-        <translation>تصدير CSV غير مشفّر</translation>
-    </message>
-    <message>
-        <source>CSV files are not encrypted. Delete the file as soon as you finish using it.</source>
-        <translation>ملفات CSV غير مشفّرة. احذف الملف فور الانتهاء من استخدامه.</translation>
-    </message>
-    <message>
-        <source>Application settings file</source>
-        <translation>ملف إعدادات التطبيق</translation>
-    </message>
-    <message>
-        <source>Load Qafl application preferences from an exported .ini file.</source>
-        <translation>تحميل تفضيلات تطبيق قفل من ملف .ini مُصدَّر.</translation>
-    </message>
-    <message>
         <source>Import settings</source>
         <translation>استيراد الإعدادات</translation>
-    </message>
-    <message>
-        <source>Restore application preferences from a saved .ini file.</source>
-        <translation>استعادة تفضيلات التطبيق من ملف .ini محفوظ.</translation>
-    </message>
-    <message>
-        <source>Save current Qafl application preferences to an .ini file.</source>
-        <translation>حفظ تفضيلات تطبيق قفل الحالية في ملف .ini.</translation>
     </message>
     <message>
         <source>Export settings</source>
         <translation>تصدير الإعدادات</translation>
     </message>
     <message>
-        <source>Save your application preferences to an .ini file.</source>
-        <translation>حفظ تفضيلات التطبيق في ملف .ini.</translation>
-    </message>
-    <message>
-        <source>Reset all Qafl application preferences back to their defaults.</source>
-        <translation>إعادة جميع تفضيلات تطبيق قفل إلى القيم الافتراضية.</translation>
-    </message>
-    <message>
-        <source>Reset all settings</source>
-        <translation>إعادة ضبط جميع الإعدادات</translation>
-    </message>
-    <message>
-        <source>Restore all application preferences to default values. Your vaults are untouched.</source>
-        <translation>استعادة جميع تفضيلات التطبيق إلى القيم الافتراضية دون المساس بخزناتك.</translation>
-    </message>
-    <message>
-        <source>Display language</source>
-        <translation>لغة العرض</translation>
-    </message>
-    <message>
-        <source>Switch Qafl display language to English.</source>
-        <translation>تحويل لغة عرض قفل إلى الإنجليزية.</translation>
-    </message>
-    <message>
-        <source>Switch Qafl display language to Arabic.</source>
-        <translation>تحويل لغة عرض قفل إلى العربية.</translation>
-    </message>
-    <message>
-        <source>Quick switch</source>
-        <translation>تبديل سريع</translation>
-    </message>
-    <message>
-        <source>Qafl is designed natively for English (LTR) and Arabic (RTL).</source>
-        <translation>صُمّم قفل أصلًا للغتين الإنجليزية (من اليسار لليمين) والعربية (من اليمين لليسار).</translation>
-    </message>
-    <message>
-        <source>Choose any supported display language. Restart Qafl to apply a language change.</source>
-        <translation>اختر أي لغة عرض مدعومة. أعد تشغيل قفل لتطبيق تغيير اللغة.</translation>
-    </message>
-    <message>
-        <source>Restart Qafl to apply the new display language.</source>
-        <translation>أعد تشغيل قفل لتطبيق لغة العرض الجديدة.</translation>
-    </message>
-    <message>
         <source>Restart now</source>
         <translation>إعادة التشغيل الآن</translation>
-    </message>
-    <message>
-        <source>Restart Qafl immediately to switch display language.</source>
-        <translation>إعادة تشغيل قفل فورًا لتبديل لغة العرض.</translation>
     </message>
     <message>
         <source>Restart Qafl now to apply the new language?</source>
@@ -15652,116 +14932,12 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>إمكانية الوصول</translation>
     </message>
     <message>
-        <source>Motion and focus</source>
-        <translation>الحركة والتركيز</translation>
-    </message>
-    <message>
-        <source>Reduce motion</source>
-        <translation>تقليل الحركة</translation>
-    </message>
-    <message>
-        <source>Turn off toggle animations, fades, and the unlock shake. Also follows Windows animation settings.</source>
-        <translation>إيقاف حركات التبديل والتلاشي واهتزاز القفل. يتبع أيضًا إعدادات الحركة في Windows.</translation>
-    </message>
-    <message>
-        <source>Always show focus rings</source>
-        <translation>إظهار حلقات التركيز دائمًا</translation>
-    </message>
-    <message>
-        <source>Keep keyboard focus outlines visible on controls even after clicking with a mouse.</source>
-        <translation>إبقاء حدود تركيز لوحة المفاتيح ظاهرة على عناصر التحكم حتى بعد النقر بالفأرة.</translation>
-    </message>
-    <message>
-        <source>Contrast and text size</source>
-        <translation>التباين وحجم النص</translation>
-    </message>
-    <message>
-        <source>Follow system high-contrast settings automatically.</source>
-        <translation>اتباع إعدادات التباين العالي للنظام تلقائيًا.</translation>
-    </message>
-    <message>
-        <source>Use Qafl&apos;s AAA high-contrast light palette.</source>
-        <translation>استخدام لوحة قفل الفاتحة عالية التباين (AAA).</translation>
-    </message>
-    <message>
-        <source>Use Qafl&apos;s AAA high-contrast dark palette.</source>
-        <translation>استخدام لوحة قفل الداكنة عالية التباين (AAA).</translation>
-    </message>
-    <message>
         <source>High contrast</source>
         <translation>تباين عالٍ</translation>
     </message>
     <message>
-        <source>Windows contrast themes switch Qafl automatically, or override high contrast here.</source>
-        <translation>تُبدّل سمات التباين في Windows مظهر قفل تلقائيًا، أو يمكنك ضبط التباين العالي هنا.</translation>
-    </message>
-    <message>
-        <source>Text size and zoom</source>
-        <translation>حجم النص والتكبير</translation>
-    </message>
-    <message>
-        <source>Adjust overall interface scale between 85% and 150%.</source>
-        <translation>ضبط مقياس الواجهة بالكامل بين 85% و150%.</translation>
-    </message>
-    <message>
         <source>Back to Advanced</source>
         <translation>العودة إلى الإعدادات المتقدمة</translation>
-    </message>
-    <message>
-        <source>Return to the Advanced power tools overview.</source>
-        <translation>العودة إلى نظرة عامة على الأدوات المتقدمة.</translation>
-    </message>
-    <message>
-        <source>Specialist KeePassXC features. Nothing here is needed for everyday use.</source>
-        <translation>ميزات KeePassXC المتقدمة. لا يلزم شيء هنا للاستخدام اليومي.</translation>
-    </message>
-    <message>
-        <source>Global shortcut, window matching, and keystroke timing.</source>
-        <translation>الاختصار العام ومطابقة النوافذ وتوقيت الكتابة.</translation>
-    </message>
-    <message>
-        <source>Vault settings &amp; encryption</source>
-        <translation>إعدادات الخزنة والتشفير</translation>
-    </message>
-    <message>
-        <source>Cipher, Argon2id rounds, key files, and vault maintenance.</source>
-        <translation>التشفير وجولات Argon2id وملفات المفاتيح وصيانة الخزنة.</translation>
-    </message>
-    <message>
-        <source>Classic UI &amp; file mechanics</source>
-        <translation>الواجهة الكلاسيكية وآليات الملفات</translation>
-    </message>
-    <message>
-        <source>Atomic saves, updates, double-click actions, and classic toolbars.</source>
-        <translation>الحفظ الذرّي وإجراءات النقر المزدوج وأشرطة الأدوات الكلاسيكية.</translation>
-    </message>
-    <message>
-        <source>Search timeout &amp; advanced security</source>
-        <translation>مهلة البحث والأمان المتقدم</translation>
-    </message>
-    <message>
-        <source>Auto-clear search, empty placeholders, and favicon fallback.</source>
-        <translation>المسح التلقائي للبحث والعناصر البديلة واحتياطي الأيقونات.</translation>
-    </message>
-    <message>
-        <source>Shortcuts, SSH Agent &amp; KeeShare</source>
-        <translation>الاختصارات ووكيل SSH وKeeShare</translation>
-    </message>
-    <message>
-        <source>Custom shortcuts, SSH keys, KeeShare groups, and Secret Service.</source>
-        <translation>الاختصارات المخصصة ومفاتيح SSH ومجموعات KeeShare وخدمة الأسرار.</translation>
-    </message>
-    <message>
-        <source>Power settings</source>
-        <translation>إعدادات متقدمة</translation>
-    </message>
-    <message>
-        <source>About Qafl &amp; credits</source>
-        <translation>حول قفل وحقوق المشروع</translation>
-    </message>
-    <message>
-        <source>Version, KeePassXC attribution, safety notes, and GPL license.</source>
-        <translation>الإصدار والإسناد إلى KeePassXC وملاحظات الأمان ورخصة GPL.</translation>
     </message>
     <message>
         <source>About Qafl</source>
@@ -15772,24 +14948,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>اختصار لوحة المفاتيح</translation>
     </message>
     <message>
-        <source>Fetching site logos can contact websites. Turn off Fetch site logos in Site logos if you do not want those requests. Browser integration shares approved entries with the connected extension.</source>
-        <translation>قد يؤدي جلب شعارات المواقع إلى الاتصال بالمواقع الإلكترونية. أوقف خيار «جلب شعارات المواقع» في قسم «شعارات المواقع» إن لم ترغب في إرسال هذه الطلبات. كما يشارك تكامل المتصفح العناصر المعتمدة فقط مع الإضافة المتصلة.</translation>
-    </message>
-    <message>
-        <source>Credits and license</source>
-        <translation>الحقوق والرخصة</translation>
-    </message>
-    <message>
         <source>High contrast themes use their own accessible accent color.</source>
         <translation>تستخدم سمات التباين العالي لون تمييز خاصًا بها لضمان الوضوح.</translation>
-    </message>
-    <message>
-        <source>Open a vault to see its local backup history.</source>
-        <translation>افتح خزنة لعرض سجل نسخها الاحتياطية المحلية.</translation>
-    </message>
-    <message>
-        <source>No local backup files found next to this vault yet.</source>
-        <translation>لم يُعثر على ملفات نسخ احتياطي محلية بجوار هذه الخزنة بعد.</translation>
     </message>
     <message>
         <source>Back to vault</source>
@@ -15798,10 +14958,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Close settings and return to your vault.</source>
         <translation>إغلاق الإعدادات والعودة إلى خزنتك.</translation>
-    </message>
-    <message>
-        <source>Find a setting</source>
-        <translation>ابحث عن إعداد</translation>
     </message>
     <message>
         <source>Filter settings across all categories.</source>
@@ -15816,28 +14972,12 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>وضع التخزين</translation>
     </message>
     <message>
-        <source>Keep this vault strictly on this PC with no cloud sync.</source>
-        <translation>إبقاء هذه الخزنة على هذا الجهاز فقط دون مزامنة سحابية.</translation>
-    </message>
-    <message>
         <source>Cloud + Local</source>
         <translation>السحابة + الجهاز</translation>
     </message>
     <message>
-        <source>Recommended: instant local vault plus automatic zero-knowledge cloud sync.</source>
-        <translation>موصى به: خزنة محلية فورية مع مزامنة سحابية تلقائية بمعرفة صفرية.</translation>
-    </message>
-    <message>
         <source>Cloud only</source>
         <translation>السحابة فقط</translation>
-    </message>
-    <message>
-        <source>Keep this vault in your cloud provider and wipe temporary local cache on lock.</source>
-        <translation>إبقاء هذه الخزنة لدى مزوّد السحابة ومحو النسخة المؤقتة المحلية عند القفل.</translation>
-    </message>
-    <message>
-        <source>Detected on this PC — instant sync with no sign-in setup required.</source>
-        <translation>مكتشف على هذا الجهاز — مزامنة فورية دون الحاجة لإعداد تسجيل الدخول.</translation>
     </message>
     <message>
         <source>Cancel sign-in</source>
@@ -15848,92 +14988,12 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>إلغاء عملية تسجيل الدخول الجارية عبر المتصفح.</translation>
     </message>
     <message>
-        <source>OAuth app credentials</source>
-        <translation>بيانات اعتماد تطبيق OAuth</translation>
-    </message>
-    <message>
-        <source>Configure a custom OAuth Desktop Client ID and Client Secret for this provider.</source>
-        <translation>إعداد معرّف عميل OAuth لسطح المكتب وسر العميل المخصص لهذا المزوّد.</translation>
-    </message>
-    <message>
         <source>OAuth Desktop Client Secret (required by Google Desktop OAuth)</source>
         <translation>سر عميل OAuth لسطح المكتب (مطلوب لـ Google Desktop OAuth)</translation>
     </message>
     <message>
-        <source>Stored encrypted with Windows DPAPI and never saved in plaintext configuration files.</source>
-        <translation>يُحفظ مشفّرًا عبر Windows DPAPI ولا يُكتب أبدًا كنص عادي في ملفات الإعدادات.</translation>
-    </message>
-    <message>
-        <source>Google Desktop OAuth requires both Client ID and Client Secret. Credentials are stored encrypted with Windows DPAPI and never written to qafl.ini.</source>
-        <translation>يتطلب Google Desktop OAuth كلًا من معرّف العميل وسر العميل. تُحفظ بيانات الاعتماد مشفّرة عبر Windows DPAPI ولا تُكتب أبدًا في qafl.ini.</translation>
-    </message>
-    <message>
-        <source>Local only: your vault stays strictly on this PC with no cloud sync.</source>
-        <translation>الجهاز فقط: تبقى خزنتك على هذا الجهاز فقط دون مزامنة سحابية.</translation>
-    </message>
-    <message>
-        <source>Cloud + Local (Recommended): instant offline local copy plus automatic zero-knowledge cloud sync.</source>
-        <translation>السحابة + الجهاز (موصى به): نسخة محلية فورية دون اتصال مع مزامنة سحابية تلقائية بمعرفة صفرية.</translation>
-    </message>
-    <message>
-        <source>Cloud only: vault stays in your cloud provider; temporary local cache is securely wiped whenever you lock or close the vault.</source>
-        <translation>السحابة فقط: تبقى الخزنة لدى مزوّد السحابة؛ وتُمحى النسخة المؤقتة المحلية بشكل آمن كلما أقفلت الخزنة أو أغلقتها.</translation>
-    </message>
-    <message>
-        <source>Detected %1 on this PC — instant sync with no sign-in setup needed.</source>
-        <translation>تم اكتشاف %1 على هذا الجهاز — مزامنة فورية دون الحاجة لإعداد تسجيل الدخول.</translation>
-    </message>
-    <message>
-        <source>Connect %1</source>
-        <translation>ربط %1</translation>
-    </message>
-    <message>
-        <source>Save permanent local copy of your vault</source>
-        <translation>حفظ نسخة محلية دائمة من خزنتك</translation>
-    </message>
-    <message>
         <source>KeePass 2 Database (*.kdbx)</source>
         <translation>قاعدة بيانات KeePass 2 (*.kdbx)</translation>
-    </message>
-    <message>
-        <source>Switched to Local only. Your vault stays safely on this PC.</source>
-        <translation>تم التبديل إلى «الجهاز فقط». تبقى خزنتك محفوظة بأمان على هذا الجهاز.</translation>
-    </message>
-    <message>
-        <source>Connect a cloud provider below to enable %1.</source>
-        <translation>اربط مزوّد سحابة أدناه لتفعيل وضع «%1».</translation>
-    </message>
-    <message>
-        <source>Choose where to keep your local vault copy</source>
-        <translation>اختر مكان حفظ النسخة المحلية من خزنتك</translation>
-    </message>
-    <message>
-        <source>Switched to Cloud + Local. Offline access is enabled.</source>
-        <translation>تم التبديل إلى «السحابة + الجهاز». الوصول دون اتصال مفعّل الآن.</translation>
-    </message>
-    <message>
-        <source>Switch to Cloud only?</source>
-        <translation>هل تريد التبديل إلى «السحابة فقط»؟</translation>
-    </message>
-    <message>
-        <source>In Cloud only mode, Qafl uses a temporary encrypted cache while the vault is open and securely wipes that cache when you lock or close the vault. You will need internet access to unlock next time.
-
-Your existing file at %1 will not be deleted automatically until you remove it yourself. Continue?</source>
-        <translation>في وضع «السحابة فقط»، يستخدم قفل نسخة مؤقتة مشفّرة أثناء فتح الخزنة ويمحوها بأمان عند قفل الخزنة أو إغلاقها. ستحتاج إلى اتصال بالإنترنت لفتحها في المرة القادمة.
-
-لن يُحذف ملفك الحالي في %1 تلقائيًا حتى تحذفه بنفسك. هل تريد المتابعة؟</translation>
-    </message>
-    <message>
-        <source>Switched to Cloud only. Temporary local cache will be wiped on lock.</source>
-        <translation>تم التبديل إلى «السحابة فقط». ستُمحى النسخة المؤقتة المحلية عند القفل.</translation>
-    </message>
-    <message>
-        <source>Browser sign-in canceled.</source>
-        <translation>تم إلغاء تسجيل الدخول عبر المتصفح.</translation>
-    </message>
-    <message>
-        <source>Google Desktop OAuth requires a Client Secret alongside the Client ID. Paste it under OAuth app credentials above.</source>
-        <translation>يتطلب Google Desktop OAuth إدخال سر العميل إلى جانب معرّف العميل. الصقه ضمن «بيانات اعتماد تطبيق OAuth» أعلاه.</translation>
     </message>
     <message>
         <source>Waiting for browser sign-in… complete authorization in your browser.</source>
@@ -15944,40 +15004,12 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>استخدام تطبيق OAuth مخصص</translation>
     </message>
     <message>
-        <source>Open vault from cloud…</source>
-        <translation>فتح خزنة من السحابة…</translation>
-    </message>
-    <message>
         <source>Open vault from cloud</source>
         <translation>فتح خزنة من السحابة</translation>
     </message>
     <message>
-        <source>Sign in to Google Drive, Dropbox, WebDAV, or a synced folder and open an existing .kdbx vault.</source>
-        <translation>سجّل الدخول إلى Google Drive أو Dropbox أو WebDAV أو مجلد متزامن لفتح خزنة .kdbx موجودة.</translation>
-    </message>
-    <message>
-        <source>Open an existing cloud vault</source>
-        <translation>فتح خزنة سحابية موجودة</translation>
-    </message>
-    <message>
-        <source>Download and open an encrypted .kdbx vault already stored in your cloud provider.</source>
-        <translation>نزّل وافتح خزنة .kdbx مشفّرة مخزّنة بالفعل لدى مزوّد السحابة.</translation>
-    </message>
-    <message>
         <source>Check for updates</source>
         <translation>التحقق من التحديثات</translation>
-    </message>
-    <message>
-        <source>Check GitHub Releases for a newer SHA-256 verified version of Qafl.</source>
-        <translation>التحقق من إصدارات GitHub بحثًا عن نسخة أحدث من قفل موثّقة ببصمة SHA-256.</translation>
-    </message>
-    <message>
-        <source>Hide Qafl to the system tray when you close the window so browser autofill and cloud sync stay active. Choose Quit Qafl from the tray or menu to exit.</source>
-        <translation>إخفاء قفل في شريط النظام عند إغلاق النافذة ليبقى الملء التلقائي للمتصفح والمزامنة السحابية نشطَين. اختر «إنهاء قفل» من شريط النظام أو القائمة للخروج.</translation>
-    </message>
-    <message>
-        <source>Unlock and Windows Hello</source>
-        <translation>الفتح وWindows Hello</translation>
     </message>
     <message>
         <source>Convenient</source>
@@ -15992,52 +15024,12 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>صارم</translation>
     </message>
     <message>
-        <source>Unlock policy</source>
-        <translation>سياسة الفتح</translation>
-    </message>
-    <message>
-        <source>Unlock with Windows Hello after closing or locking Qafl. Master password required only after PC reboot or Windows sign-out.</source>
-        <translation>الفتح عبر Windows Hello بعد إغلاق قفل أو قفله. تُطلب كلمة المرور الرئيسية فقط بعد إعادة تشغيل الجهاز أو تسجيل الخروج من ويندوز.</translation>
-    </message>
-    <message>
-        <source>Unlock with Windows Hello for quick access, and confirm your master password every 24 hours or after PC reboot.</source>
-        <translation>الفتح عبر Windows Hello للوصول السريع، مع تأكيد كلمة المرور الرئيسية كل 24 ساعة أو بعد إعادة تشغيل الجهاز.</translation>
-    </message>
-    <message>
-        <source>Always require your master password whenever a vault is locked or Qafl is reopened.</source>
-        <translation>طلب كلمة المرور الرئيسية دائمًا كلما أُقفلت الخزنة أو أُعيد فتح قفل.</translation>
-    </message>
-    <message>
-        <source>Touch ID is not set up on this Mac. Set up Touch ID in System Settings to use Convenient or Balanced unlock.</source>
-        <translation>لم يتم إعداد Touch ID على جهاز Mac هذا. أعدّ Touch ID من إعدادات النظام لاستخدام وضع الفتح المريح أو المتوازن.</translation>
-    </message>
-    <message>
-        <source>Windows Hello is not set up on this PC. Set up a PIN or fingerprint in Windows Settings to use Convenient or Balanced unlock.</source>
-        <translation>لم يتم إعداد Windows Hello على هذا الجهاز. أعدّ رمز PIN أو بصمة الإصبع من إعدادات ويندوز لاستخدام وضع الفتح المريح أو المتوازن.</translation>
-    </message>
-    <message>
         <source>Startup</source>
         <translation>بدء التشغيل</translation>
     </message>
     <message>
-        <source>Open to</source>
-        <translation>الفتح عند</translation>
-    </message>
-    <message>
-        <source>Start when you sign in</source>
-        <translation>البدء عند تسجيل الدخول</translation>
-    </message>
-    <message>
-        <source>Show in system tray</source>
-        <translation>إظهار في علبة النظام</translation>
-    </message>
-    <message>
         <source>Keep running when closed</source>
         <translation>الاستمرار في العمل عند الإغلاق</translation>
-    </message>
-    <message>
-        <source>Browser autofill and cloud sync keep working. Quit from the tray.</source>
-        <translation>يستمر الملء التلقائي في المتصفح ومزامنة السحابة في العمل. اختر الخروج من علبة النظام.</translation>
     </message>
     <message>
         <source>Saving</source>
@@ -16048,60 +15040,16 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>حفظ التغييرات تلقائيًا</translation>
     </message>
     <message>
-        <source>Ask before deleting items</source>
-        <translation>السؤال قبل حذف العناصر</translation>
-    </message>
-    <message>
-        <source>Remember recent vaults</source>
-        <translation>تذكّر الخزنات الأخيرة</translation>
-    </message>
-    <message>
-        <source>Reopen them at startup</source>
-        <translation>إعادة فتحها عند بدء التشغيل</translation>
-    </message>
-    <message>
         <source>Theme</source>
         <translation>المظهر</translation>
-    </message>
-    <message>
-        <source>Follow your system, or choose a theme.</source>
-        <translation>اتبع النظام، أو اختر مظهرًا.</translation>
-    </message>
-    <message>
-        <source>Surface style</source>
-        <translation>نمط الأسطح</translation>
-    </message>
-    <message>
-        <source>Restart Qafl to apply a language change.</source>
-        <translation>أعد تشغيل قفل لتطبيق تغيير اللغة.</translation>
-    </message>
-    <message>
-        <source>Always show focus outlines</source>
-        <translation>إظهار إطارات التركيز دائمًا</translation>
-    </message>
-    <message>
-        <source>Follow your system, or override with a high-contrast theme.</source>
-        <translation>اتبع النظام، أو تجاوز بمظهر عالي التباين.</translation>
     </message>
     <message>
         <source>Unlock</source>
         <translation>إلغاء القفل</translation>
     </message>
     <message>
-        <source>Unlock with Touch ID</source>
-        <translation>إلغاء القفل بـ Touch ID</translation>
-    </message>
-    <message>
         <source>Unlock with Windows Hello</source>
         <translation>إلغاء القفل بـ Windows Hello</translation>
-    </message>
-    <message>
-        <source>Open a locked vault with your face, fingerprint or PIN.</source>
-        <translation>افتح خزنة مقفلة بوجهك أو بصمة إصبعك أو رمز PIN.</translation>
-    </message>
-    <message>
-        <source>Open a locked vault with your fingerprint.</source>
-        <translation>افتح خزنة مقفلة ببصمة إصبعك.</translation>
     </message>
     <message>
         <source>Clear clipboard after</source>
@@ -16112,36 +15060,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>القفل بعد الخمول</translation>
     </message>
     <message>
-        <source>Lock when the computer locks</source>
-        <translation>القفل عند قفل الكمبيوتر</translation>
-    </message>
-    <message>
         <source>Locking and privacy</source>
         <translation>القفل والخصوصية</translation>
-    </message>
-    <message>
-        <source>Lock when switching users</source>
-        <translation>القفل عند تبديل المستخدمين</translation>
-    </message>
-    <message>
-        <source>Lock when minimized</source>
-        <translation>القفل عند التصغير</translation>
-    </message>
-    <message>
-        <source>Mask passwords while editing</source>
-        <translation>إخفاء كلمات المرور أثناء التحرير</translation>
-    </message>
-    <message>
-        <source>Hide passwords in item details</source>
-        <translation>إخفاء كلمات المرور في تفاصيل العنصر</translation>
-    </message>
-    <message>
-        <source>Hide one-time codes in item details</source>
-        <translation>إخفاء الرموز لمرة واحدة في تفاصيل العنصر</translation>
-    </message>
-    <message>
-        <source>Hide notes in item details</source>
-        <translation>إخفاء الملاحظات في تفاصيل العنصر</translation>
     </message>
     <message>
         <source>Back up before every save</source>
@@ -16152,48 +15072,8 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>موقع النسخ الاحتياطي</translation>
     </message>
     <message>
-        <source>Use {DB_FILENAME} for the vault name.</source>
-        <translation>استخدم {DB_FILENAME} لاسم الخزنة.</translation>
-    </message>
-    <message>
-        <source>Opens a copy; your current vault is untouched.</source>
-        <translation>يفتح نسخة؛ لا تتأثر خزنتك الحالية.</translation>
-    </message>
-    <message>
-        <source>Your vault stays on this PC.</source>
-        <translation>تبقى خزنتك على هذا الكمبيوتر.</translation>
-    </message>
-    <message>
-        <source>Recommended. Works offline and syncs automatically.</source>
-        <translation>موصى به. يعمل دون إنترنت ويتزامن تلقائيًا.</translation>
-    </message>
-    <message>
-        <source>Kept in your cloud; the local cache is wiped on lock.</source>
-        <translation>محفوظ في سحابتك؛ تُمحى الذاكرة المؤقتة المحلية عند القفل.</translation>
-    </message>
-    <message>
         <source>Only your encrypted vault file is uploaded.</source>
         <translation>يُرفع فقط ملف خزنتك المشفّر.</translation>
-    </message>
-    <message>
-        <source>From 1Password, Bitwarden, Proton Pass, browsers or KeePass.</source>
-        <translation>من 1Password وBitwarden وProton Pass والمتصفحات أو KeePass.</translation>
-    </message>
-    <message>
-        <source>Save a full encrypted .kdbx copy of your open vault.</source>
-        <translation>احفظ نسخة .kdbx مشفّرة كاملة من خزنتك المفتوحة.</translation>
-    </message>
-    <message>
-        <source>Startup and saving</source>
-        <translation>بدء التشغيل والحفظ</translation>
-    </message>
-    <message>
-        <source>Hide to tray when minimized</source>
-        <translation>الإخفاء في العلبة عند التصغير</translation>
-    </message>
-    <message>
-        <source>Start minimized</source>
-        <translation>البدء مصغّرًا</translation>
     </message>
     <message>
         <source>Save before locking</source>
@@ -16208,14 +15088,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>العرض</translation>
     </message>
     <message>
-        <source>Font family</source>
-        <translation>عائلة الخط</translation>
-    </message>
-    <message>
-        <source>Use Qafl&apos;s bundled font, or your system font.</source>
-        <translation>استخدم خط قفل المرفق أو خط نظامك.</translation>
-    </message>
-    <message>
         <source>Font size</source>
         <translation>حجم الخط</translation>
     </message>
@@ -16224,76 +15096,12 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>نمط القائمة</translation>
     </message>
     <message>
-        <source>Cards with a details panel, or classic columns.</source>
-        <translation>بطاقات مع لوحة تفاصيل، أو أعمدة كلاسيكية.</translation>
-    </message>
-    <message>
-        <source>Icon style</source>
-        <translation>نمط الأيقونات</translation>
-    </message>
-    <message>
-        <source>Qafl outline icons, or classic coloured icons.</source>
-        <translation>أيقونات قفل المحددة، أو أيقونات كلاسيكية ملوّنة.</translation>
-    </message>
-    <message>
         <source>Letter tiles</source>
         <translation>مربعات الحروف</translation>
     </message>
     <message>
-        <source>Show letter tiles for items without a custom icon.</source>
-        <translation>إظهار مربعات الحروف للعناصر بلا أيقونة مخصصة.</translation>
-    </message>
-    <message>
-        <source>Use imported folder icons instead of outline folders.</source>
-        <translation>استخدم أيقونات مجلدات مستوردة بدل المجلدات المحددة.</translation>
-    </message>
-    <message>
-        <source>Colour password characters</source>
-        <translation>تلوين أحرف كلمة المرور</translation>
-    </message>
-    <message>
-        <source>Highlight letters, digits and symbols in different colours.</source>
-        <translation>تمييز الحروف والأرقام والرموز بألوان مختلفة.</translation>
-    </message>
-    <message>
-        <source>Monospace notes</source>
-        <translation>ملاحظات بخط ثابت العرض</translation>
-    </message>
-    <message>
-        <source>Show notes in a fixed-width font.</source>
-        <translation>إظهار الملاحظات بخط ثابت العرض.</translation>
-    </message>
-    <message>
-        <source>Built-in saved searches</source>
-        <translation>عمليات بحث محفوظة مدمجة</translation>
-    </message>
-    <message>
-        <source>Show built-in saved searches in the sidebar.</source>
-        <translation>إظهار عمليات البحث المحفوظة المدمجة في الشريط الجانبي.</translation>
-    </message>
-    <message>
         <source>Files</source>
         <translation>الملفات</translation>
-    </message>
-    <message>
-        <source>Reload when the file changes on disk</source>
-        <translation>إعادة التحميل عند تغيّر الملف على القرص</translation>
-    </message>
-    <message>
-        <source>Application settings</source>
-        <translation>إعدادات التطبيق</translation>
-    </message>
-    <message>
-        <source>Restore preferences from a saved .ini file.</source>
-        <translation>استعادة التفضيلات من ملف .ini محفوظ.</translation>
-    </message>
-    <message>
-        <source>Restore defaults. Your vaults are untouched.</source>
-        <translation>استعادة القيم الافتراضية. لا تتأثر خزناتك.</translation>
-    </message>
-    <message>
-        <source>More in Advanced</source>
-        <translation>المزيد في المتقدم</translation>
     </message>
     <message>
         <source>Quick Access</source>
@@ -16320,64 +15128,20 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>لمتصفح مثبَّت في مكان لا يوجد فيه مجلده المعتاد.</translation>
     </message>
     <message>
-        <source>For the browser's own sign-in boxes (HTTP Basic Auth).</source>
-        <translation>لنوافذ تسجيل الدخول التي يعرضها المتصفح نفسه (HTTP Basic Auth).</translation>
-    </message>
-    <message>
-        <source>Give new items their folder's icon</source>
-        <translation>منح العناصر الجديدة أيقونة مجلدها</translation>
-    </message>
-    <message>
-        <source>Give up on a website's icon after this many seconds.</source>
-        <translation>التوقف عن جلب أيقونة الموقع بعد هذا العدد من الثواني.</translation>
-    </message>
-    <message>
         <source>Only when you download an icon yourself. It tells DuckDuckGo the website's name.</source>
         <translation>فقط عندما تنزّل أيقونة بنفسك، ويُرسَل اسم الموقع إلى DuckDuckGo.</translation>
-    </message>
-    <message>
-        <source>A connected browser can read item titles and websites, never passwords.</source>
-        <translation>يستطيع المتصفح المتصل قراءة عناوين العناصر ومواقعها، ولا يقرأ كلمات المرور أبدًا.</translation>
     </message>
     <message>
         <source>A login saved for an https:// address is offered only on https:// pages.</source>
         <translation>بيانات الدخول المحفوظة لعنوان ⁦https://⁩ تُعرض فقط في صفحات ⁦https://⁩.</translation>
     </message>
     <message>
-        <source>A new item starts with the icon of the folder it is created in.</source>
-        <translation>يبدأ العنصر الجديد بأيقونة المجلد الذي يُنشأ فيه.</translation>
-    </message>
-    <message>
-        <source>After you unlock, list items that expire within this many days.</source>
-        <translation>بعد فتح القفل، اعرض العناصر التي تنتهي صلاحيتها خلال هذا العدد من الأيام.</translation>
-    </message>
-    <message>
         <source>Allow passkeys on localhost</source>
         <translation>السماح بمفاتيح المرور على localhost</translation>
     </message>
     <message>
-        <source>Also fill custom fields whose names begin with the KPH: prefix.</source>
-        <translation>املأ أيضًا الحقول المخصصة التي تبدأ أسماؤها بالبادئة KPH:</translation>
-    </message>
-    <message>
-        <source>Also offer pre-release versions. They may have bugs.</source>
-        <translation>اعرض الإصدارات التجريبية أيضًا، وقد تحتوي على أخطاء.</translation>
-    </message>
-    <message>
-        <source>Ask first when you move an item to the recycle bin.</source>
-        <translation>اسأل أولًا عند نقل عنصر إلى سلة المحذوفات.</translation>
-    </message>
-    <message>
-        <source>Ask to unlock</source>
-        <translation>طلب فتح القفل</translation>
-    </message>
-    <message>
         <source>Brave</source>
         <translation>Brave</translation>
-    </message>
-    <message>
-        <source>Bring up the unlock screen when the vault is locked.</source>
-        <translation>اعرض شاشة فتح القفل عندما تكون الخزنة مقفلة.</translation>
     </message>
     <message>
         <source>Browser filling</source>
@@ -16392,16 +15156,12 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>المتصفحات</translation>
     </message>
     <message>
-        <source>Choose whether a double-click opens the website or copies its address.</source>
-        <translation>اختر هل يفتح النقر المزدوج الموقع أم ينسخ عنوانه.</translation>
-    </message>
-    <message>
         <source>Choose…</source>
         <translation>اختر…</translation>
     </message>
     <message>
         <source>Chrome, Brave and Vivaldi</source>
-        <translation>Chrome وBrave وVivaldi</translation>
+        <translation>\u200FChrome وBrave وVivaldi</translation>
     </message>
     <message>
         <source>Chromium</source>
@@ -16424,180 +15184,48 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>نسخ الحقل بالنقر المزدوج عليه</translation>
     </message>
     <message>
-        <source>Copy the address</source>
-        <translation>نسخ العنوان</translation>
-    </message>
-    <message>
         <source>Custom extension ID</source>
         <translation>هوية امتداد خاصة</translation>
-    </message>
-    <message>
-        <source>Custom setup</source>
-        <translation>إعداد مخصص</translation>
-    </message>
-    <message>
-        <source>Days before expiry</source>
-        <translation>الأيام قبل انتهاء الصلاحية</translation>
     </message>
     <message>
         <source>Double-clicking a website</source>
         <translation>النقر المزدوج على موقع</translation>
     </message>
     <message>
-        <source>Edit the item</source>
-        <translation>تعديل العنصر</translation>
-    </message>
-    <message>
-        <source>Empty the search box after it has not been used for a while.</source>
-        <translation>أفرغ مربع البحث بعد مدة من عدم استخدامه.</translation>
-    </message>
-    <message>
-        <source>Files and startup</source>
-        <translation>الملفات وبدء التشغيل</translation>
-    </message>
-    <message>
-        <source>Fill in a new random password when you create a login.</source>
-        <translation>املأ كلمة مرور عشوائية جديدة عند إنشاء بيانات دخول.</translation>
-    </message>
-    <message>
-        <source>Fill logins in your browser</source>
-        <translation>ملء بيانات الدخول في متصفحك</translation>
-    </message>
-    <message>
-        <source>Fill sign-in pop-ups without asking</source>
-        <translation>ملء نوافذ تسجيل الدخول دون سؤال</translation>
-    </message>
-    <message>
         <source>Firefox and Tor Browser</source>
-        <translation>Firefox ومتصفح تور</translation>
+        <translation>\u200FFirefox ومتصفح تور</translation>
     </message>
     <message>
         <source>Firefox</source>
         <translation>Firefox</translation>
     </message>
     <message>
-        <source>Follow your system, or choose light, dark or a high-contrast theme.</source>
-        <translation>اتبع نظامك، أو اختر سمة فاتحة أو داكنة أو عالية التباين.</translation>
-    </message>
-    <message>
         <source>For a copy of the extension you built yourself.</source>
         <translation>لنسخة من الامتداد بنيتها بنفسك.</translation>
-    </message>
-    <message>
-        <source>For web developers testing passkeys on their own computer.</source>
-        <translation>لمطوري الويب الذين يختبرون مفاتيح المرور على حواسيبهم.</translation>
-    </message>
-    <message>
-        <source>Get Qafl out of the way when it opens a website in your browser.</source>
-        <translation>أبعد قفل عن طريقك عندما يفتح موقعًا في متصفحك.</translation>
     </message>
     <message>
         <source>Google Chrome</source>
         <translation>Google Chrome</translation>
     </message>
     <message>
-        <source>Hide Qafl after copying</source>
-        <translation>إخفاء قفل بعد النسخ</translation>
-    </message>
-    <message>
-        <source>Hide whether an item has a password in the columns list.</source>
-        <translation>أخفِ في قائمة الأعمدة هل للعنصر كلمة مرور أم لا.</translation>
-    </message>
-    <message>
-        <source>How Qafl writes the file when the alternative method is on.</source>
-        <translation>طريقة كتابة قفل للملف عند تشغيل الطريقة البديلة.</translation>
-    </message>
-    <message>
-        <source>How much space rows get. Compact shows more items at once.</source>
-        <translation>مقدار المساحة لكل صف. الوضع المضغوط يعرض عناصر أكثر في وقت واحد.</translation>
-    </message>
-    <message>
         <source>Icon download time limit</source>
         <translation>مهلة تنزيل الأيقونة</translation>
-    </message>
-    <message>
-        <source>In the columns list, double-click a username or password to copy it.</source>
-        <translation>في قائمة الأعمدة، انقر نقرًا مزدوجًا على اسم المستخدم أو كلمة المرور لنسخها.</translation>
-    </message>
-    <message>
-        <source>Include logins whose expiry date has passed.</source>
-        <translation>أدرج بيانات الدخول التي انتهى تاريخ صلاحيتها.</translation>
-    </message>
-    <message>
-        <source>Include test versions</source>
-        <translation>تضمين الإصدارات التجريبية</translation>
-    </message>
-    <message>
-        <source>Item list</source>
-        <translation>قائمة العناصر</translation>
     </message>
     <message>
         <source>Items</source>
         <translation>العناصر</translation>
     </message>
     <message>
-        <source>Keep a Qafl icon by the clock for quick locking and opening.</source>
-        <translation>أبقِ أيقونة قفل بجانب الساعة للقفل والفتح بسرعة.</translation>
-    </message>
-    <message>
-        <source>Keep a copy of the previous version each time the vault is saved.</source>
-        <translation>احتفظ بنسخة من الإصدار السابق في كل مرة تُحفظ فيها الخزنة.</translation>
-    </message>
-    <message>
         <source>Keep http and https apart</source>
         <translation>الفصل بين http وhttps</translation>
-    </message>
-    <message>
-        <source>Keep things like expanded folders even when no item changed.</source>
-        <translation>احتفظ بأشياء مثل المجلدات المفتوحة حتى إن لم يتغير أي عنصر.</translation>
-    </message>
-    <message>
-        <source>Leave out logins whose website matches less closely.</source>
-        <translation>استبعد بيانات الدخول التي يطابق موقعها بدرجة أقل.</translation>
     </message>
     <message>
         <source>Let a browser list all items</source>
         <translation>السماح للمتصفح بسرد كل العناصر</translation>
     </message>
     <message>
-        <source>Lets the Qafl browser extension find, fill and save your logins.</source>
-        <translation>يتيح لامتداد قفل في المتصفح إيجاد بيانات دخولك وملأها وحفظها.</translation>
-    </message>
-    <message>
-        <source>List this many recently opened vaults on the start screen.</source>
-        <translation>اعرض هذا العدد من الخزنات المفتوحة مؤخرًا في شاشة البدء.</translation>
-    </message>
-    <message>
-        <source>Lock your vaults when the screen locks or the computer goes to sleep.</source>
-        <translation>اقفل خزناتك عندما تُقفل الشاشة أو يدخل الحاسوب في وضع السكون.</translation>
-    </message>
-    <message>
-        <source>Lock your vaults when you have not used your computer for this long.</source>
-        <translation>اقفل خزناتك إذا لم تستخدم حاسوبك طوال هذه المدة.</translation>
-    </message>
-    <message>
         <source>Locking</source>
         <translation>القفل</translation>
-    </message>
-    <message>
-        <source>Look for a new version once a day when Qafl starts.</source>
-        <translation>ابحث عن إصدار جديد مرة يوميًا عند بدء قفل.</translation>
-    </message>
-    <message>
-        <source>Look in all unlocked vaults, not only the one in front.</source>
-        <translation>ابحث في كل الخزنات المفتوحة، وليس في الخزنة الحالية فقط.</translation>
-    </message>
-    <message>
-        <source>Make all text in Qafl larger or smaller.</source>
-        <translation>كبّر كل النصوص في قفل أو صغّرها.</translation>
-    </message>
-    <message>
-        <source>Make everything in Qafl bigger or smaller.</source>
-        <translation>كبّر كل شيء في قفل أو صغّره.</translation>
-    </message>
-    <message>
-        <source>Menus and toolbar</source>
-        <translation>القوائم وشريط الأدوات</translation>
     </message>
     <message>
         <source>Microsoft Edge</source>
@@ -16608,72 +15236,16 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>التصغير بعد فتح القفل</translation>
     </message>
     <message>
-        <source>Minimize the window</source>
-        <translation>تصغير النافذة</translation>
-    </message>
-    <message>
         <source>Minimize when opening a website</source>
         <translation>التصغير عند فتح موقع</translation>
-    </message>
-    <message>
-        <source>Minimizing hides the window to the tray instead of the taskbar.</source>
-        <translation>يُخفي التصغير النافذة في علبة النظام بدلًا من شريط المهام.</translation>
-    </message>
-    <message>
-        <source>Move it behind other windows</source>
-        <translation>نقلها خلف النوافذ الأخرى</translation>
-    </message>
-    <message>
-        <source>Never ask before giving a login</source>
-        <translation>عدم السؤال قبل إعطاء بيانات الدخول</translation>
-    </message>
-    <message>
-        <source>Never ask before updating a login</source>
-        <translation>عدم السؤال قبل تحديث بيانات الدخول</translation>
-    </message>
-    <message>
-        <source>Number of recent vaults</source>
-        <translation>عدد الخزنات الأخيرة</translation>
     </message>
     <message>
         <source>Offer expired logins</source>
         <translation>عرض بيانات الدخول المنتهية</translation>
     </message>
     <message>
-        <source>Offer only the best matches</source>
-        <translation>عرض أفضل التطابقات فقط</translation>
-    </message>
-    <message>
-        <source>Offer usernames and website addresses you have used before.</source>
-        <translation>اقترح أسماء المستخدمين وعناوين المواقع التي استخدمتها من قبل.</translation>
-    </message>
-    <message>
         <source>Only if you moved the keepassxc-proxy program somewhere else.</source>
         <translation>فقط إذا نقلت برنامج keepassxc-proxy إلى مكان آخر.</translation>
-    </message>
-    <message>
-        <source>Open Qafl when you sign in to this computer.</source>
-        <translation>افتح قفل عند تسجيل الدخول إلى هذا الحاسوب.</translation>
-    </message>
-    <message>
-        <source>Open it in your browser</source>
-        <translation>فتحه في متصفحك</translation>
-    </message>
-    <message>
-        <source>Open the vaults you had open last time when Qafl starts.</source>
-        <translation>افتح الخزنات التي كانت مفتوحة في المرة السابقة عند بدء قفل.</translation>
-    </message>
-    <message>
-        <source>Opening Qafl again brings the running window to the front.</source>
-        <translation>فتح قفل مرة أخرى يُظهر النافذة المفتوحة في المقدمة.</translation>
-    </message>
-    <message>
-        <source>Options most people never need. The defaults are a good choice.</source>
-        <translation>خيارات لا يحتاجها معظم الناس. القيم الافتراضية اختيار جيد.</translation>
-    </message>
-    <message>
-        <source>Outline the focused control even when you use the mouse.</source>
-        <translation>أظهر إطار التركيز حول العنصر المحدد حتى عند استخدام الفأرة.</translation>
     </message>
     <message>
         <source>Permissions</source>
@@ -16684,10 +15256,6 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>اختر الأيقونة الأوضح على لوحتك.</translation>
     </message>
     <message>
-        <source>Press the shortcut in any app to search your vault and fill or copy.</source>
-        <translation>اضغط الاختصار في أي تطبيق للبحث في خزنتك والملء أو النسخ.</translation>
-    </message>
-    <message>
         <source>Profile folder</source>
         <translation>مجلد الملف الشخصي</translation>
     </message>
@@ -16696,56 +15264,16 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>موقع برنامج الوكيل</translation>
     </message>
     <message>
-        <source>Qafl connects itself to the browsers you turn on here.</source>
-        <translation>يتصل قفل بالمتصفحات التي تفعّلها هنا.</translation>
-    </message>
-    <message>
         <source>Recent vaults</source>
         <translation>الخزنات الأخيرة</translation>
-    </message>
-    <message>
-        <source>Remove a copied password or code from the clipboard after this many seconds.</source>
-        <translation>احذف كلمة المرور أو الرمز المنسوخ من الحافظة بعد هذا العدد من الثواني.</translation>
-    </message>
-    <message>
-        <source>Repair browser connections at startup</source>
-        <translation>إصلاح اتصالات المتصفح عند بدء التشغيل</translation>
-    </message>
-    <message>
-        <source>Rewrite the files that link your browsers to Qafl each time it starts.</source>
-        <translation>أعد كتابة الملفات التي تربط متصفحاتك بقفل في كل مرة يبدأ فيها.</translation>
     </message>
     <message>
         <source>Run only one copy of Qafl</source>
         <translation>تشغيل نسخة واحدة فقط من قفل</translation>
     </message>
     <message>
-        <source>Save a changed password from the browser without asking. Less safe.</source>
-        <translation>احفظ كلمة المرور المتغيرة من المتصفح دون سؤال. أقل أمانًا.</translation>
-    </message>
-    <message>
-        <source>Save unsaved changes before a vault locks or closes.</source>
-        <translation>احفظ التغييرات غير المحفوظة قبل أن تُقفل الخزنة أو تُغلق.</translation>
-    </message>
-    <message>
-        <source>Save view changes when locking</source>
-        <translation>حفظ تغييرات العرض عند القفل</translation>
-    </message>
-    <message>
-        <source>Saving method</source>
-        <translation>طريقة الحفظ</translation>
-    </message>
-    <message>
-        <source>Search and icons</source>
-        <translation>البحث والأيقونات</translation>
-    </message>
-    <message>
         <source>Search every open vault</source>
         <translation>البحث في كل خزنة مفتوحة</translation>
-    </message>
-    <message>
-        <source>Search from anywhere</source>
-        <translation>البحث من أي مكان</translation>
     </message>
     <message>
         <source>Send fields named KPH:</source>
@@ -16756,60 +15284,12 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>إظهار نقاط لكلمات المرور الفارغة</translation>
     </message>
     <message>
-        <source>Show items that expire soon</source>
-        <translation>إظهار العناصر التي تنتهي صلاحيتها قريبًا</translation>
-    </message>
-    <message>
-        <source>Show the classic File, Edit and View menus at the top of the window.</source>
-        <translation>أظهر قوائم ملف وتحرير وعرض الكلاسيكية أعلى النافذة.</translation>
-    </message>
-    <message>
         <source>Show the menu bar</source>
         <translation>إظهار شريط القوائم</translation>
     </message>
     <message>
-        <source>Showing secrets</source>
-        <translation>إظهار الأسرار</translation>
-    </message>
-    <message>
-        <source>Skip the confirmation when a browser asks for a login. Less safe.</source>
-        <translation>تجاوز التأكيد عندما يطلب المتصفح بيانات دخول. أقل أمانًا.</translation>
-    </message>
-    <message>
-        <source>Start in the background instead of opening the window.</source>
-        <translation>ابدأ في الخلفية بدلًا من فتح النافذة.</translation>
-    </message>
-    <message>
-        <source>Step out of the way after you copy a username or password.</source>
-        <translation>ابتعد عن طريقك بعد نسخ اسم مستخدم أو كلمة مرور.</translation>
-    </message>
-    <message>
-        <source>Suggest a strong password for new items</source>
-        <translation>اقتراح كلمة مرور قوية للعناصر الجديدة</translation>
-    </message>
-    <message>
-        <source>Suggest usernames and websites while typing</source>
-        <translation>اقتراح أسماء المستخدمين والمواقع أثناء الكتابة</translation>
-    </message>
-    <message>
         <source>Text</source>
         <translation>النص</translation>
-    </message>
-    <message>
-        <source>The browser family the custom folder belongs to.</source>
-        <translation>عائلة المتصفح التي ينتمي إليها المجلد المخصص.</translation>
-    </message>
-    <message>
-        <source>The colour of backgrounds and panels behind your items.</source>
-        <translation>لون الخلفيات واللوحات خلف عناصرك.</translation>
-    </message>
-    <message>
-        <source>The colour of buttons, links and selected items.</source>
-        <translation>لون الأزرار والروابط والعناصر المحددة.</translation>
-    </message>
-    <message>
-        <source>The first screen you see after unlocking a vault.</source>
-        <translation>أول شاشة تراها بعد فتح قفل الخزنة.</translation>
     </message>
     <message>
         <source>The keepassxc-proxy file your browsers start.</source>
@@ -16820,52 +15300,12 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>متصفح تور</translation>
     </message>
     <message>
-        <source>Tray icon colour</source>
-        <translation>لون أيقونة العلبة</translation>
-    </message>
-    <message>
-        <source>Try this only if saving fails on a network drive or a synced folder.</source>
-        <translation>جرّب هذا فقط إذا فشل الحفظ على محرك شبكة أو مجلد متزامن.</translation>
-    </message>
-    <message>
-        <source>Turn off the small fades and slides between screens.</source>
-        <translation>أوقف التلاشي والانزلاق الخفيف بين الشاشات.</translation>
-    </message>
-    <message>
-        <source>Use a custom browser profile folder</source>
-        <translation>استخدام مجلد ملف شخصي مخصص للمتصفح</translation>
-    </message>
-    <message>
-        <source>Use a custom proxy program</source>
-        <translation>استخدام برنامج وكيل مخصص</translation>
-    </message>
-    <message>
-        <source>Use the alternative saving method</source>
-        <translation>استخدام طريقة الحفظ البديلة</translation>
-    </message>
-    <message>
-        <source>Useful when you unlock only so browser filling can work.</source>
-        <translation>مفيد عندما تفتح القفل فقط ليعمل الملء في المتصفح.</translation>
-    </message>
-    <message>
         <source>Vivaldi</source>
         <translation>Vivaldi</translation>
     </message>
     <message>
-        <source>When a browser asks for a login</source>
-        <translation>عندما يطلب المتصفح بيانات دخول</translation>
-    </message>
-    <message>
         <source>Where that browser keeps its native messaging files.</source>
         <translation>المكان الذي يحفظ فيه ذلك المتصفح ملفات المراسلة الأصلية.</translation>
-    </message>
-    <message>
-        <source>Window and tray</source>
-        <translation>النافذة والعلبة</translation>
-    </message>
-    <message>
-        <source>Write every change to the vault file right away.</source>
-        <translation>اكتب كل تغيير في ملف الخزنة فورًا.</translation>
     </message>
     <message>
         <source>Backup</source>
@@ -16876,24 +15316,1594 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>المزامنة</translation>
     </message>
     <message>
-        <source>Looking for synced folders…</source>
-        <translation>جارٍ البحث عن المجلدات المتزامنة…</translation>
-    </message>
-    <message>
-        <source>Checking where this vault is stored…</source>
-        <translation>جارٍ التحقق من مكان حفظ هذه الخزنة…</translation>
-    </message>
-    <message>
-        <source>Autofill &amp; browser</source>
-        <translation>التعبئة التلقائية والمتصفح</translation>
-    </message>
-    <message>
-        <source>Color password characters</source>
-        <translation>تلوين أحرف كلمة المرور</translation>
-    </message>
-    <message>
         <source>Tray icon color</source>
         <translation>لون أيقونة شريط المهام</translation>
+    </message>
+    <message>
+        <source>What is new</source>
+        <translation>ما الجديد</translation>
+    </message>
+    <message>
+        <source>Every version and what changed in it.</source>
+        <translation>كل إصدار وما تغيّر فيه.</translation>
+    </message>
+    <message>
+        <source>All of them on one page.</source>
+        <translation>كلها في صفحة واحدة.</translation>
+    </message>
+    <message>
+        <source>Copy details for a bug report</source>
+        <translation>انسخ تفاصيل للإبلاغ عن مشكلة</translation>
+    </message>
+    <message>
+        <source>Versions only. No names, no passwords.</source>
+        <translation>أرقام الإصدارات فقط، بلا أسماء ولا كلمات مرور.</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>نسخ</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>نُسخ</translation>
+    </message>
+    <message>
+        <source>On Qafl&apos;s page on GitHub.</source>
+        <translation>في صفحة قفل على GitHub.</translation>
+    </message>
+    <message>
+        <source>Built on KeePassXC</source>
+        <translation>مبني على KeePassXC</translation>
+    </message>
+    <message>
+        <source>Everyone who made it</source>
+        <translation>كل من شارك في صنعه</translation>
+    </message>
+    <message>
+        <source>Free software under the GPL. Based on KeePassXC %1.</source>
+        <translation>برنامج حر برخصة GPL، مبني على ⁦KeePassXC %1⁩.</translation>
+    </message>
+    <message>
+        <source>Support KeePassXC</source>
+        <translation>ادعم KeePassXC</translation>
+    </message>
+    <message>
+        <source>The people whose work keeps Qafl safe.</source>
+        <translation>الناس الذين يحفظ عملهم أمان قفل.</translation>
+    </message>
+    <message>
+        <source>Qafl has no accounts and no servers. It uses the internet only for what you turn on: updates, site logos, the leak check and sync.</source>
+        <translation>ليس لقفل حسابات ولا خوادم. يستخدم الإنترنت فقط لما تشغّله أنت: التحديثات وشعارات المواقع وفحص التسريب والمزامنة.</translation>
+    </message>
+    <message>
+        <source>Qafl</source>
+        <translation>قفل</translation>
+    </message>
+    <message>
+        <source>Easier to use</source>
+        <translation>سهولة الاستخدام</translation>
+    </message>
+    <message>
+        <source>Less motion</source>
+        <translation>حركة أقل</translation>
+    </message>
+    <message>
+        <source>The lock opens and closes at once. Follows the computer unless you turn it on.</source>
+        <translation>القفل يفتح ويغلق فورًا. يتبع إعداد الجهاز ما لم تشغّله هنا.</translation>
+    </message>
+    <message>
+        <source>Always outline the focused control</source>
+        <translation>حدّد العنصر المختار بإطار دائمًا</translation>
+    </message>
+    <message>
+        <source>Also while you use the mouse.</source>
+        <translation>حتى وأنت تستخدم الفأرة.</translation>
+    </message>
+    <message>
+        <source>Stronger colors and lines around everything.</source>
+        <translation>ألوان أقوى وخطوط حول كل شيء.</translation>
+    </message>
+    <message>
+        <source>Like the computer</source>
+        <translation>مثل الجهاز</translation>
+    </message>
+    <message>
+        <source>Always, light</source>
+        <translation>دائمًا، فاتح</translation>
+    </message>
+    <message>
+        <source>Always, dark</source>
+        <translation>دائمًا، داكن</translation>
+    </message>
+    <message>
+        <source>Things most people never need. They are fine as they are.</source>
+        <translation>أشياء لا يحتاجها معظم الناس، وهي مناسبة كما هي.</translation>
+    </message>
+    <message>
+        <source>More</source>
+        <translation>المزيد</translation>
+    </message>
+    <message>
+        <source>Choose your own keys for every command.</source>
+        <translation>اختر مفاتيحك بنفسك لكل أمر.</translation>
+    </message>
+    <message>
+        <source>Keys for servers, from items in your vault.</source>
+        <translation>مفاتيح للخوادم من عناصر خزنتك.</translation>
+    </message>
+    <message>
+        <source>Share a folder with someone through a file.</source>
+        <translation>شارك مجلدًا مع شخص عن طريق ملف.</translation>
+    </message>
+    <message>
+        <source>Lets other Linux apps ask Qafl for passwords.</source>
+        <translation>يسمح لتطبيقات لينكس الأخرى بطلب كلمات المرور من قفل.</translation>
+    </message>
+    <message>
+        <source>Auto-Type does not work on this computer.</source>
+        <translation>الكتابة التلقائية لا تعمل على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Ask before typing</source>
+        <translation>اسأل قبل الكتابة</translation>
+    </message>
+    <message>
+        <source>Shows what will be typed, and where.</source>
+        <translation>يعرض ما سيُكتب وأين.</translation>
+    </message>
+    <message>
+        <source>But not when I start it from Qafl</source>
+        <translation>لكن ليس عندما أبدأها من قفل</translation>
+    </message>
+    <message>
+        <source>You have already chosen the item there.</source>
+        <translation>لأنك اخترت العنصر هناك بالفعل.</translation>
+    </message>
+    <message>
+        <source>Find items by their title</source>
+        <translation>ابحث عن العناصر بعنوانها</translation>
+    </message>
+    <message>
+        <source>When the window&apos;s title has the item&apos;s title in it.</source>
+        <translation>عندما يظهر عنوان العنصر في عنوان النافذة.</translation>
+    </message>
+    <message>
+        <source>Find items by their website</source>
+        <translation>ابحث عن العناصر بموقعها</translation>
+    </message>
+    <message>
+        <source>When the window&apos;s title has the website in it.</source>
+        <translation>عندما يظهر الموقع في عنوان النافذة.</translation>
+    </message>
+    <message>
+        <source>Leave out expired items</source>
+        <translation>استبعد العناصر المنتهية</translation>
+    </message>
+    <message>
+        <source>The ones whose end date has passed.</source>
+        <translation>التي مرّ تاريخ انتهائها.</translation>
+    </message>
+    <message>
+        <source>Lock again afterwards</source>
+        <translation>اقفلها مرة أخرى بعدها</translation>
+    </message>
+    <message>
+        <source>If the vault was opened only to type.</source>
+        <translation>إذا فُتحت الخزنة للكتابة فقط.</translation>
+    </message>
+    <message>
+        <source>Auto-Type&apos;s pace</source>
+        <translation>سرعة الكتابة التلقائية</translation>
+    </message>
+    <message>
+        <source>Wait before typing</source>
+        <translation>انتظر قبل الكتابة</translation>
+    </message>
+    <message>
+        <source>Time for the other window to come to the front.</source>
+        <translation>وقت كافٍ لتظهر النافذة الأخرى في المقدمة.</translation>
+    </message>
+    <message>
+        <source>Wait between keys</source>
+        <translation>انتظر بين الحروف</translation>
+    </message>
+    <message>
+        <source>Longer for programs that miss letters.</source>
+        <translation>أطول للبرامج التي تفوتها بعض الحروف.</translation>
+    </message>
+    <message>
+        <source>Remember the last item</source>
+        <translation>تذكّر آخر عنصر</translation>
+    </message>
+    <message>
+        <source>Pressing the shortcut again within this time types the same item.</source>
+        <translation>الضغط على الاختصار مرة أخرى خلال هذه المدة يكتب العنصر نفسه.</translation>
+    </message>
+    <message>
+        <source>Type through the desktop portal</source>
+        <translation>اكتب عبر بوابة سطح المكتب</translation>
+    </message>
+    <message>
+        <source>For Wayland. Still an experiment.</source>
+        <translation>لنظام Wayland. ما زالت تجربة.</translation>
+    </message>
+    <message>
+        <source>Keep the portal open</source>
+        <translation>أبقِ البوابة مفتوحة</translation>
+    </message>
+    <message>
+        <source>So that the desktop does not ask each time.</source>
+        <translation>حتى لا يسأل سطح المكتب كل مرة.</translation>
+    </message>
+    <message>
+        <source>Clipboard through the portal</source>
+        <translation>الحافظة عبر البوابة</translation>
+    </message>
+    <message>
+        <source>Only while Auto-Type works.</source>
+        <translation>أثناء عمل الكتابة التلقائية فقط.</translation>
+    </message>
+    <message>
+        <source>Remember the permission</source>
+        <translation>تذكّر الإذن</translation>
+    </message>
+    <message>
+        <source>How long the desktop lets Qafl type without asking.</source>
+        <translation>المدة التي يسمح فيها سطح المكتب لقفل بالكتابة دون سؤال.</translation>
+    </message>
+    <message>
+        <source>Types your username and password into the window you were in, from any app.</source>
+        <translation>تكتب اسم المستخدم وكلمة المرور في النافذة التي كنت فيها، من أي تطبيق.</translation>
+    </message>
+    <message>
+        <source>Global shortcut</source>
+        <translation>اختصار يعمل في كل مكان</translation>
+    </message>
+    <message>
+        <source>Look</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>الخلفية</translation>
+    </message>
+    <message>
+        <source>The shade behind your items, in light and in dark.</source>
+        <translation>درجة اللون خلف عناصرك، في الفاتح والداكن.</translation>
+    </message>
+    <message>
+        <source>Warm</source>
+        <translation>دافئة</translation>
+    </message>
+    <message>
+        <source>Cool</source>
+        <translation>باردة</translation>
+    </message>
+    <message>
+        <source>List and icons</source>
+        <translation>القائمة والأيقونات</translation>
+    </message>
+    <message>
+        <source>Columns shows every field in a table.</source>
+        <translation>الأعمدة تعرض كل الحقول في جدول.</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation>الصفوف</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>أعمدة</translation>
+    </message>
+    <message>
+        <source>Letters as icons</source>
+        <translation>الحروف كأيقونات</translation>
+    </message>
+    <message>
+        <source>The first letters of the title, on a color of its own.</source>
+        <translation>أول حروف العنوان على لون خاص به.</translation>
+    </message>
+    <message>
+        <source>When there is no logo</source>
+        <translation>عندما لا يوجد شعار</translation>
+    </message>
+    <message>
+        <source>Always</source>
+        <translation>دائمًا</translation>
+    </message>
+    <message>
+        <source>Never</source>
+        <translation>أبدًا</translation>
+    </message>
+    <message>
+        <source>Color digits and symbols</source>
+        <translation>لوّن الأرقام والرموز</translation>
+    </message>
+    <message>
+        <source>Easier to read a shown password.</source>
+        <translation>لتسهل قراءة كلمة المرور عند إظهارها.</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>فاتح</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>داكن</translation>
+    </message>
+    <message>
+        <source>Like Windows</source>
+        <translation>مثل ويندوز</translation>
+    </message>
+    <message>
+        <source>Accent</source>
+        <translation>اللون المميز</translation>
+    </message>
+    <message>
+        <source>Teal is Qafl&apos;s own.</source>
+        <translation>الفيروزي هو لون قفل.</translation>
+    </message>
+    <message>
+        <source>Small</source>
+        <translation>صغير</translation>
+    </message>
+    <message>
+        <source>Show more items at once.</source>
+        <translation>لتظهر عناصر أكثر معًا.</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>متوسط</translation>
+    </message>
+    <message>
+        <source>Calm, even spacing.</source>
+        <translation>مسافات هادئة ومتساوية.</translation>
+    </message>
+    <message>
+        <source>Large</source>
+        <translation>كبير</translation>
+    </message>
+    <message>
+        <source>Roomy rows.</source>
+        <translation>صفوف واسعة.</translation>
+    </message>
+    <message>
+        <source>How tall they are.</source>
+        <translation>ارتفاعها.</translation>
+    </message>
+    <message>
+        <source>Zoom</source>
+        <translation>التكبير</translation>
+    </message>
+    <message>
+        <source>Text, rows and pictures together.</source>
+        <translation>النص والصفوف والصور معًا.</translation>
+    </message>
+    <message>
+        <source>Text and list</source>
+        <translation>النص والقائمة</translation>
+    </message>
+    <message>
+        <source>Qafl&apos;s own</source>
+        <translation>خط قفل</translation>
+    </message>
+    <message>
+        <source>The computer&apos;s</source>
+        <translation>خط الجهاز</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>الخط</translation>
+    </message>
+    <message>
+        <source>The letters Qafl is written in.</source>
+        <translation>الحروف المكتوب بها قفل.</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>حجم النص</translation>
+    </message>
+    <message>
+        <source>Text alone. Zoom, on the Look page, takes everything with it.</source>
+        <translation>النص وحده. التكبير في صفحة المظهر يكبّر كل شيء معه.</translation>
+    </message>
+    <message>
+        <source>Notes in even letters</source>
+        <translation>الملاحظات بحروف متساوية</translation>
+    </message>
+    <message>
+        <source>Every letter as wide as the next, for code and tables.</source>
+        <translation>كل حرف بعرض الآخر، للأكواد والجداول.</translation>
+    </message>
+    <message>
+        <source>Built-in icons</source>
+        <translation>الأيقونات المدمجة</translation>
+    </message>
+    <message>
+        <source>Qafl&apos;s outlines, or the colored ones of KeePass.</source>
+        <translation>أيقونات قفل الخطية، أو أيقونات KeePass الملوّنة.</translation>
+    </message>
+    <message>
+        <source>Folders keep their own icons</source>
+        <translation>المجلدات تحتفظ بأيقوناتها</translation>
+    </message>
+    <message>
+        <source>The ones they had in KeePass, in place of the outline folder.</source>
+        <translation>التي كانت لها في KeePass، بدلًا من المجلد الخطي.</translation>
+    </message>
+    <message>
+        <source>KeePassXC&apos;s saved searches</source>
+        <translation>عمليات البحث المحفوظة من KeePassXC</translation>
+    </message>
+    <message>
+        <source>List them in the sidebar too.</source>
+        <translation>اعرضها في الشريط الجانبي أيضًا.</translation>
+    </message>
+    <message>
+        <source>Backup and sync</source>
+        <translation>النسخ الاحتياطي والمزامنة</translation>
+    </message>
+    <message>
+        <source>When what you change is written to the vault&apos;s file.</source>
+        <translation>متى يُكتب ما تغيّره في ملف الخزنة.</translation>
+    </message>
+    <message>
+        <source>Whether the version before each save is kept.</source>
+        <translation>هل يُحتفظ بالنسخة السابقة لكل حفظ.</translation>
+    </message>
+    <message>
+        <source>at once</source>
+        <translation>فورًا</translation>
+    </message>
+    <message>
+        <source>when you press Save</source>
+        <translation>عندما تضغط حفظ</translation>
+    </message>
+    <message>
+        <source>keeps a backup</source>
+        <translation>يحتفظ بنسخة احتياطية</translation>
+    </message>
+    <message>
+        <source>keeps no backup</source>
+        <translation>لا يحتفظ بنسخة احتياطية</translation>
+    </message>
+    <message>
+        <source>Changes are saved %1. Before each save, Qafl %2.</source>
+        <translation>تُحفظ التغييرات %1. وقبل كل حفظ، قفل %2.</translation>
+    </message>
+    <message>
+        <source>Open a vault that is already in the cloud</source>
+        <translation>افتح خزنة موجودة في السحابة</translation>
+    </message>
+    <message>
+        <source>One you put there from another device.</source>
+        <translation>وضعتها هناك من جهاز آخر.</translation>
+    </message>
+    <message>
+        <source>Backups</source>
+        <translation>النسخ الاحتياطية</translation>
+    </message>
+    <message>
+        <source>Where they go</source>
+        <translation>مكان حفظها</translation>
+    </message>
+    <message>
+        <source>{DB_FILENAME} stands for the vault&apos;s own name.</source>
+        <translation>يعني {DB_FILENAME} اسم الخزنة نفسها.</translation>
+    </message>
+    <message>
+        <source>Open a copy</source>
+        <translation>افتح نسخة</translation>
+    </message>
+    <message>
+        <source>Emergency sheet</source>
+        <translation>ورقة الطوارئ</translation>
+    </message>
+    <message>
+        <source>One printed page for someone you trust.</source>
+        <translation>صفحة واحدة مطبوعة لشخص تثق به.</translation>
+    </message>
+    <message>
+        <source>The vault&apos;s file</source>
+        <translation>ملف الخزنة</translation>
+    </message>
+    <message>
+        <source>Take changes from other devices</source>
+        <translation>خذ التغييرات من الأجهزة الأخرى</translation>
+    </message>
+    <message>
+        <source>When the file changes, Qafl reads it again and merges. Nothing is overwritten.</source>
+        <translation>عندما يتغير الملف، يقرؤه قفل من جديد ويدمج. لا يُمسح شيء.</translation>
+    </message>
+    <message>
+        <source>Whatever is not saved yet.</source>
+        <translation>كل ما لم يُحفظ بعد.</translation>
+    </message>
+    <message>
+        <source>Not needed while changes are saved at once.</source>
+        <translation>لا حاجة إليه ما دامت التغييرات تُحفظ فورًا.</translation>
+    </message>
+    <message>
+        <source>Vault settings</source>
+        <translation>إعدادات الخزنة</translation>
+    </message>
+    <message>
+        <source>Its name, master password and encryption.</source>
+        <translation>اسمها وكلمة المرور الرئيسية والتشفير.</translation>
+    </message>
+    <message>
+        <source>No open vault</source>
+        <translation>لا توجد خزنة مفتوحة</translation>
+    </message>
+    <message>
+        <source>Open a vault to see its backups.</source>
+        <translation>افتح خزنة لترى نسخها الاحتياطية.</translation>
+    </message>
+    <message>
+        <source>No backups yet</source>
+        <translation>لا توجد نسخ احتياطية بعد</translation>
+    </message>
+    <message>
+        <source>The first one is made with the next save.</source>
+        <translation>تُنشأ أول نسخة مع الحفظ القادم.</translation>
+    </message>
+    <message>
+        <source>Browsers and passkeys</source>
+        <translation>المتصفحات ومفاتيح المرور</translation>
+    </message>
+    <message>
+        <source>Fill in my browsers</source>
+        <translation>املأ البيانات في متصفحاتي</translation>
+    </message>
+    <message>
+        <source>The Qafl extension can find, fill and save your logins while the vault is open.</source>
+        <translation>تستطيع إضافة قفل إيجاد بيانات دخولك وملأها وحفظها ما دامت الخزنة مفتوحة.</translation>
+    </message>
+    <message>
+        <source>When a site asks</source>
+        <translation>عندما يطلب موقع</translation>
+    </message>
+    <message>
+        <source>Ask me to open the vault</source>
+        <translation>اطلب مني فتح الخزنة</translation>
+    </message>
+    <message>
+        <source>When it is locked, Qafl comes to the front.</source>
+        <translation>إذا كانت مقفلة، يظهر قفل في المقدمة.</translation>
+    </message>
+    <message>
+        <source>Save changed passwords without asking</source>
+        <translation>احفظ كلمات المرور المتغيّرة دون سؤال</translation>
+    </message>
+    <message>
+        <source>Less safe: a page could replace a saved password.</source>
+        <translation>أقل أمانًا: قد تستبدل صفحة كلمة مرور محفوظة.</translation>
+    </message>
+    <message>
+        <source>A connected browser can read titles and websites, never passwords.</source>
+        <translation>يستطيع متصفح متصل قراءة العناوين والمواقع، ولا يقرأ كلمات المرور أبدًا.</translation>
+    </message>
+    <message>
+        <source>Matching</source>
+        <translation>المطابقة</translation>
+    </message>
+    <message>
+        <source>Best match only</source>
+        <translation>أفضل تطابق فقط</translation>
+    </message>
+    <message>
+        <source>Leaves out logins whose website matches less closely.</source>
+        <translation>يستبعد بيانات الدخول التي يتطابق موقعها بدرجة أقل.</translation>
+    </message>
+    <message>
+        <source>Not only the one in front.</source>
+        <translation>وليس التي في المقدمة فقط.</translation>
+    </message>
+    <message>
+        <source>Special setups</source>
+        <translation>إعدادات خاصة</translation>
+    </message>
+    <message>
+        <source>Repair the connection at start</source>
+        <translation>أصلح الاتصال عند البدء</translation>
+    </message>
+    <message>
+        <source>Writes the files that link your browsers to Qafl again each time it starts.</source>
+        <translation>يكتب الملفات التي تربط متصفحاتك بقفل من جديد كلما بدأ.</translation>
+    </message>
+    <message>
+        <source>For people who build websites.</source>
+        <translation>لمن يصنعون المواقع.</translation>
+    </message>
+    <message>
+        <source>Also fills custom fields whose names begin with KPH:</source>
+        <translation>يملأ أيضًا الحقول المخصصة التي يبدأ اسمها بـ KPH:</translation>
+    </message>
+    <message>
+        <source>Use my own proxy program</source>
+        <translation>استخدم برنامج وسيط خاص بي</translation>
+    </message>
+    <message>
+        <source>Where it is</source>
+        <translation>مكانه</translation>
+    </message>
+    <message>
+        <source>Use my own browser folder</source>
+        <translation>استخدم مجلد متصفح خاص بي</translation>
+    </message>
+    <message>
+        <source>The browser family the folder belongs to.</source>
+        <translation>عائلة المتصفح التي يتبعها المجلد.</translation>
+    </message>
+    <message>
+        <source>Search settings</source>
+        <translation>ابحث في الإعدادات</translation>
+    </message>
+    <message>
+        <source>Start with Windows</source>
+        <translation>البدء مع ويندوز</translation>
+    </message>
+    <message>
+        <source>Whether Qafl opens by itself when you sign in to this computer.</source>
+        <translation>هل يفتح قفل وحده عندما تسجّل الدخول إلى هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>First page</source>
+        <translation>أول صفحة</translation>
+    </message>
+    <message>
+        <source>The first page you see after unlocking a vault.</source>
+        <translation>أول صفحة تراها بعد فتح خزنة.</translation>
+    </message>
+    <message>
+        <source>with Windows</source>
+        <translation>مع ويندوز</translation>
+    </message>
+    <message>
+        <source>when you open it</source>
+        <translation>عندما تفتحه</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>اليوم</translation>
+    </message>
+    <message>
+        <source>Qafl starts %1 and opens on %2.</source>
+        <translation>يبدأ قفل %1، وأول ما تراه صفحة %2.</translation>
+    </message>
+    <message>
+        <source>Window</source>
+        <translation>النافذة</translation>
+    </message>
+    <message>
+        <source>Browser filling and sync keep working. Quit from the icon by the clock.</source>
+        <translation>يستمر الملء في المتصفح والمزامنة. للخروج استخدم الأيقونة بجانب الساعة.</translation>
+    </message>
+    <message>
+        <source>Show by the clock</source>
+        <translation>أظهره بجانب الساعة</translation>
+    </message>
+    <message>
+        <source>A small icon that shows whether the vault is open.</source>
+        <translation>أيقونة صغيرة تبيّن هل الخزنة مفتوحة.</translation>
+    </message>
+    <message>
+        <source>Hide there when minimized</source>
+        <translation>أخفه هناك عند التصغير</translation>
+    </message>
+    <message>
+        <source>The window leaves the taskbar too.</source>
+        <translation>تختفي النافذة من شريط المهام أيضًا.</translation>
+    </message>
+    <message>
+        <source>Start hidden</source>
+        <translation>ابدأ مخفيًا</translation>
+    </message>
+    <message>
+        <source>Qafl starts without opening its window.</source>
+        <translation>يبدأ قفل دون فتح نافذته.</translation>
+    </message>
+    <message>
+        <source>Remember the last vaults</source>
+        <translation>تذكّر آخر الخزائن</translation>
+    </message>
+    <message>
+        <source>They wait on the first screen, ready to open.</source>
+        <translation>تنتظرك في أول شاشة، جاهزة للفتح.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>لا شيء</translation>
+    </message>
+    <message>
+        <source>Another number…</source>
+        <translation>عدد آخر…</translation>
+    </message>
+    <message>
+        <source>vaults</source>
+        <translation>خزائن</translation>
+    </message>
+    <message>
+        <source>Reopen them at start</source>
+        <translation>أعد فتحها عند البدء</translation>
+    </message>
+    <message>
+        <source>The vaults that were open last time, locked until you open them.</source>
+        <translation>الخزائن التي كانت مفتوحة آخر مرة، وتبقى مقفلة حتى تفتحها.</translation>
+    </message>
+    <message>
+        <source>Only where the file is or which key it was, never what is in it.</source>
+        <translation>مكان الملف أو أي مفتاح كان فقط، وليس ما بداخله أبدًا.</translation>
+    </message>
+    <message>
+        <source>Search from any app</source>
+        <translation>ابحث من أي تطبيق</translation>
+    </message>
+    <message>
+        <source>Opens Quick Access, wherever you are.</source>
+        <translation>يفتح الوصول السريع أينما كنت.</translation>
+    </message>
+    <message>
+        <source>Import and export</source>
+        <translation>الاستيراد والتصدير</translation>
+    </message>
+    <message>
+        <source>Bring in</source>
+        <translation>أدخِل إلى قفل</translation>
+    </message>
+    <message>
+        <source>From another app</source>
+        <translation>من تطبيق آخر</translation>
+    </message>
+    <message>
+        <source>1Password, Bitwarden, Proton Pass, a browser, CSV</source>
+        <translation>‏1Password أو Bitwarden أو Proton Pass أو متصفح أو CSV</translation>
+    </message>
+    <message>
+        <source>Merge another vault</source>
+        <translation>ادمج خزنة أخرى</translation>
+    </message>
+    <message>
+        <source>Its items join the open vault. Nothing is lost on either side.</source>
+        <translation>تنضم عناصرها إلى الخزنة المفتوحة، ولا يضيع شيء من الطرفين.</translation>
+    </message>
+    <message>
+        <source>Take out</source>
+        <translation>أخرِج من قفل</translation>
+    </message>
+    <message>
+        <source>Encrypted copy</source>
+        <translation>نسخة مشفّرة</translation>
+    </message>
+    <message>
+        <source>Opens with the same master password.</source>
+        <translation>تفتح بكلمة المرور الرئيسية نفسها.</translation>
+    </message>
+    <message>
+        <source>Plain CSV file</source>
+        <translation>ملف CSV غير مشفّر</translation>
+    </message>
+    <message>
+        <source>Anyone who finds it can read everything. Delete it once you are done.</source>
+        <translation>من يجده يستطيع قراءة كل شيء. احذفه فور انتهائك.</translation>
+    </message>
+    <message>
+        <source>Plain page to print</source>
+        <translation>صفحة غير مشفّرة للطباعة</translation>
+    </message>
+    <message>
+        <source>An HTML file with every password in it.</source>
+        <translation>ملف HTML فيه كل كلمات المرور.</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>الإعدادات</translation>
+    </message>
+    <message>
+        <source>Copy settings to a file</source>
+        <translation>انسخ الإعدادات إلى ملف</translation>
+    </message>
+    <message>
+        <source>Your choices, without anything from a vault.</source>
+        <translation>اختياراتك فقط، دون أي شيء من الخزنة.</translation>
+    </message>
+    <message>
+        <source>Take settings from a file</source>
+        <translation>خذ الإعدادات من ملف</translation>
+    </message>
+    <message>
+        <source>One that you copied before, here or on another computer.</source>
+        <translation>نسخته من قبل، هنا أو على جهاز آخر.</translation>
+    </message>
+    <message>
+        <source>Start again with default settings</source>
+        <translation>ابدأ من جديد بالإعدادات الأصلية</translation>
+    </message>
+    <message>
+        <source>Your vault is not touched.</source>
+        <translation>لا تتأثر خزنتك.</translation>
+    </message>
+    <message>
+        <source>Changes once Qafl starts again.</source>
+        <translation>تتغير عندما يبدأ قفل من جديد.</translation>
+    </message>
+    <message>
+        <source>The new language is ready</source>
+        <translation>اللغة الجديدة جاهزة</translation>
+    </message>
+    <message>
+        <source>Qafl closes and opens again. It asks first if something isn&apos;t saved.</source>
+        <translation>يغلق قفل ويفتح من جديد. ويسألك أولًا إذا كان هناك شيء لم يُحفظ.</translation>
+    </message>
+    <message>
+        <source>Ask before deleting</source>
+        <translation>اسأل قبل الحذف</translation>
+    </message>
+    <message>
+        <source>You can always put a deleted item back.</source>
+        <translation>تستطيع دائمًا إرجاع عنصر محذوف.</translation>
+    </message>
+    <message>
+        <source>Suggest a strong password</source>
+        <translation>اقترح كلمة مرور قوية</translation>
+    </message>
+    <message>
+        <source>For every new login.</source>
+        <translation>لكل تسجيل دخول جديد.</translation>
+    </message>
+    <message>
+        <source>Suggest usernames as I type</source>
+        <translation>اقترح أسماء المستخدمين وأنا أكتب</translation>
+    </message>
+    <message>
+        <source>The ones you have used before, and websites too.</source>
+        <translation>التي استخدمتها من قبل، والمواقع أيضًا.</translation>
+    </message>
+    <message>
+        <source>Tell me before items expire</source>
+        <translation>نبّهني قبل انتهاء العناصر</translation>
+    </message>
+    <message>
+        <source>A list of them right after you unlock.</source>
+        <translation>قائمة بها فور فتح الخزنة.</translation>
+    </message>
+    <message>
+        <source>Once they expired</source>
+        <translation>بعد أن تنتهي</translation>
+    </message>
+    <message>
+        <source>Don&apos;t tell me</source>
+        <translation>لا تنبّهني</translation>
+    </message>
+    <message>
+        <source>days</source>
+        <translation>أيام</translation>
+    </message>
+    <message>
+        <source>In the columns list, on a username or a password.</source>
+        <translation>في قائمة الأعمدة، على اسم مستخدم أو كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>Opens it</source>
+        <translation>يفتحه</translation>
+    </message>
+    <message>
+        <source>Copies its address</source>
+        <translation>ينسخ عنوانه</translation>
+    </message>
+    <message>
+        <source>Edits the item</source>
+        <translation>يعدّل العنصر</translation>
+    </message>
+    <message>
+        <source>In the columns list.</source>
+        <translation>في قائمة الأعمدة.</translation>
+    </message>
+    <message>
+        <source>So that the browser is in front.</source>
+        <translation>ليكون المتصفح في المقدمة.</translation>
+    </message>
+    <message>
+        <source>Minimizes</source>
+        <translation>يتصغّر</translation>
+    </message>
+    <message>
+        <source>Goes behind other windows</source>
+        <translation>يذهب خلف النوافذ الأخرى</translation>
+    </message>
+    <message>
+        <source>After copying, Qafl</source>
+        <translation>بعد النسخ، قفل</translation>
+    </message>
+    <message>
+        <source>To get back to where you want to paste.</source>
+        <translation>لتعود إلى المكان الذي تريد اللصق فيه.</translation>
+    </message>
+    <message>
+        <source>When you unlock only so that browser filling works.</source>
+        <translation>عندما تفتحها ليعمل الملء في المتصفح فقط.</translation>
+    </message>
+    <message>
+        <source>Files and updates</source>
+        <translation>الملفات والتحديثات</translation>
+    </message>
+    <message>
+        <source>Save in another way</source>
+        <translation>احفظ بطريقة أخرى</translation>
+    </message>
+    <message>
+        <source>Only if saving fails on a network drive or in a synced folder.</source>
+        <translation>فقط إذا فشل الحفظ على قرص شبكة أو في مجلد متزامن.</translation>
+    </message>
+    <message>
+        <source>Through a temporary file</source>
+        <translation>عبر ملف مؤقت</translation>
+    </message>
+    <message>
+        <source>Straight into the vault file</source>
+        <translation>مباشرة في ملف الخزنة</translation>
+    </message>
+    <message>
+        <source>Which way</source>
+        <translation>أي طريقة</translation>
+    </message>
+    <message>
+        <source>Straight into the file is the riskier one: keep backups on.</source>
+        <translation>الحفظ المباشر في الملف أكثر خطورة: أبقِ النسخ الاحتياطية مفعّلة.</translation>
+    </message>
+    <message>
+        <source>Save view changes too</source>
+        <translation>احفظ تغييرات العرض أيضًا</translation>
+    </message>
+    <message>
+        <source>Open folders and the like, even when no item changed.</source>
+        <translation>مثل المجلدات المفتوحة، حتى لو لم يتغير أي عنصر.</translation>
+    </message>
+    <message>
+        <source>Opening Qafl again brings its window to the front.</source>
+        <translation>فتح قفل مرة أخرى يُظهر نافذته في المقدمة.</translation>
+    </message>
+    <message>
+        <source>Look for a new version</source>
+        <translation>ابحث عن إصدار جديد</translation>
+    </message>
+    <message>
+        <source>Once a day, when Qafl starts.</source>
+        <translation>مرة في اليوم، عند بدء قفل.</translation>
+    </message>
+    <message>
+        <source>Test versions too</source>
+        <translation>الإصدارات التجريبية أيضًا</translation>
+    </message>
+    <message>
+        <source>Sooner, and with more bugs.</source>
+        <translation>أسرع وصولًا، وفيها أخطاء أكثر.</translation>
+    </message>
+    <message>
+        <source>Window and search</source>
+        <translation>النافذة والبحث</translation>
+    </message>
+    <message>
+        <source>KeePassXC&apos;s menus at the top of the window.</source>
+        <translation>قوائم KeePassXC أعلى النافذة.</translation>
+    </message>
+    <message>
+        <source>minutes</source>
+        <translation>دقائق</translation>
+    </message>
+    <message>
+        <source>hours</source>
+        <translation>ساعات</translation>
+    </message>
+    <message>
+        <source>When it has not been used for a while.</source>
+        <translation>عندما لا يُستخدم لفترة.</translation>
+    </message>
+    <message>
+        <source>Nobody can tell from the columns list which items have none.</source>
+        <translation>فلا يعرف أحد من قائمة الأعمدة أي العناصر بلا كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>Qafl gives up on a website&apos;s icon after this long.</source>
+        <translation>يتوقف قفل عن محاولة جلب أيقونة الموقع بعد هذه المدة.</translation>
+    </message>
+    <message>
+        <source>Only after the computer restarts or you sign out of it.</source>
+        <translation>فقط بعد إعادة تشغيل الجهاز أو تسجيل خروجك منه.</translation>
+    </message>
+    <message>
+        <source>Once a day and after a restart, so that you never forget it.</source>
+        <translation>مرة في اليوم وبعد إعادة التشغيل، حتى لا تنساها أبدًا.</translation>
+    </message>
+    <message>
+        <source>Every time a vault opens.</source>
+        <translation>كلما فُتحت خزنة.</translation>
+    </message>
+    <message>
+        <source>Also lock when</source>
+        <translation>اقفل أيضًا عندما</translation>
+    </message>
+    <message>
+        <source>The computer locks</source>
+        <translation>يُقفل الجهاز</translation>
+    </message>
+    <message>
+        <source>Or goes to sleep.</source>
+        <translation>أو يدخل وضع السكون.</translation>
+    </message>
+    <message>
+        <source>Qafl is minimized</source>
+        <translation>يُصغَّر قفل</translation>
+    </message>
+    <message>
+        <source>Every time you put its window away.</source>
+        <translation>كلما أبعدت نافذته.</translation>
+    </message>
+    <message>
+        <source>Another user signs in</source>
+        <translation>يدخل مستخدم آخر</translation>
+    </message>
+    <message>
+        <source>On the same computer.</source>
+        <translation>على الجهاز نفسه.</translation>
+    </message>
+    <message>
+        <source>Hide until I ask</source>
+        <translation>أخفِ حتى أطلب</translation>
+    </message>
+    <message>
+        <source>Passwords</source>
+        <translation>كلمات المرور</translation>
+    </message>
+    <message>
+        <source>Dots on an item&apos;s page, until you press the eye.</source>
+        <translation>نقاط في صفحة العنصر حتى تضغط العين.</translation>
+    </message>
+    <message>
+        <source>Passwords while I edit</source>
+        <translation>كلمات المرور أثناء التعديل</translation>
+    </message>
+    <message>
+        <source>Dots while you write or change one.</source>
+        <translation>نقاط وأنت تكتب كلمة أو تغيّرها.</translation>
+    </message>
+    <message>
+        <source>One-time codes</source>
+        <translation>رموز الدخول المؤقتة</translation>
+    </message>
+    <message>
+        <source>They can still be copied while hidden.</source>
+        <translation>يمكن نسخها وهي مخفية.</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>الملاحظات</translation>
+    </message>
+    <message>
+        <source>For notes that hold secrets.</source>
+        <translation>للملاحظات التي فيها أسرار.</translation>
+    </message>
+    <message>
+        <source>How long the computer can wait unused before your vaults lock.</source>
+        <translation>المدة التي يبقى فيها الجهاز دون استخدام قبل قفل خزائنك.</translation>
+    </message>
+    <message>
+        <source>Clear the clipboard</source>
+        <translation>مسح الحافظة</translation>
+    </message>
+    <message>
+        <source>How long a copied password or code stays on the clipboard.</source>
+        <translation>المدة التي تبقى فيها كلمة مرور أو رمز منسوخ في الحافظة.</translation>
+    </message>
+    <message>
+        <source>until you lock it</source>
+        <translation>حتى تقفلها</translation>
+    </message>
+    <message>
+        <source>until you copy something else</source>
+        <translation>حتى تنسخ شيئًا آخر</translation>
+    </message>
+    <message>
+        <source>The vault locks after %1 without use.</source>
+        <translation>تُقفل الخزنة بعد %1 دون استخدام.</translation>
+    </message>
+    <message>
+        <source>The vault stays open %1.</source>
+        <translation>تبقى الخزنة مفتوحة %1.</translation>
+    </message>
+    <message>
+        <source>What you copy is cleared after %2.</source>
+        <translation>وما تنسخه يُمسح بعد %2.</translation>
+    </message>
+    <message>
+        <source>What you copy stays %2.</source>
+        <translation>وما تنسخه يبقى %2.</translation>
+    </message>
+    <message>
+        <source>Opening</source>
+        <translation>الفتح</translation>
+    </message>
+    <message>
+        <source>Touch ID</source>
+        <translation>Touch ID</translation>
+    </message>
+    <message>
+        <source>Open a locked vault with your finger.</source>
+        <translation>افتح خزنة مقفلة بإصبعك.</translation>
+    </message>
+    <message>
+        <source>Windows Hello</source>
+        <translation>Windows Hello</translation>
+    </message>
+    <message>
+        <source>Face, fingerprint or PIN. The key stays in this computer&apos;s security chip.</source>
+        <translation>الوجه أو البصمة أو رقم سري. ويبقى المفتاح في شريحة الأمان في هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>After a restart</source>
+        <translation>بعد إعادة التشغيل</translation>
+    </message>
+    <message>
+        <source>Once a day</source>
+        <translation>مرة في اليوم</translation>
+    </message>
+    <message>
+        <source>Every time</source>
+        <translation>كل مرة</translation>
+    </message>
+    <message>
+        <source>Ask for the master password</source>
+        <translation>اطلب كلمة المرور الرئيسية</translation>
+    </message>
+    <message>
+        <source>Qafl&apos;s window in screenshots</source>
+        <translation>نافذة قفل في لقطات الشاشة</translation>
+    </message>
+    <message>
+        <source>And in recordings and shared screens. Hidden again each time Qafl starts.</source>
+        <translation>وفي التسجيلات ومشاركة الشاشة. تختفي من جديد كلما بدأ قفل.</translation>
+    </message>
+    <message>
+        <source>Every time, because Touch ID is not set up on this Mac.</source>
+        <translation>كل مرة، لأن Touch ID غير معدّ على هذا الماك.</translation>
+    </message>
+    <message>
+        <source>Every time, because Windows Hello is not set up on this computer.</source>
+        <translation>كل مرة، لأن Windows Hello غير معدّ على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Ask websites for the logos Qafl doesn&apos;t have</source>
+        <translation>اطلب من المواقع الشعارات غير الموجودة في قفل</translation>
+    </message>
+    <message>
+        <source>Hundreds are built in and need no internet. For the others Qafl asks the website itself, after you save an item. Only its name is used.</source>
+        <translation>مئات الشعارات مدمجة ولا تحتاج إنترنت. أما غيرها فيطلبها قفل من الموقع نفسه بعد حفظ العنصر، ولا يُستخدم إلا اسم الموقع.</translation>
+    </message>
+    <message>
+        <source>Get them now</source>
+        <translation>اجلبها الآن</translation>
+    </message>
+    <message>
+        <source>Get the missing logos of the open vault.</source>
+        <translation>اجلب الشعارات الناقصة للخزنة المفتوحة.</translation>
+    </message>
+    <message>
+        <source>Missing logos</source>
+        <translation>الشعارات الناقصة</translation>
+    </message>
+    <message>
+        <source>For the items that are already in the open vault.</source>
+        <translation>للعناصر الموجودة في الخزنة المفتوحة.</translation>
+    </message>
+    <message>
+        <source>Delete them</source>
+        <translation>احذفها</translation>
+    </message>
+    <message>
+        <source>Delete the logos that were downloaded to this computer.</source>
+        <translation>احذف الشعارات التي نُزّلت على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Deleted</source>
+        <translation>حُذفت</translation>
+    </message>
+    <message>
+        <source>Downloaded logos</source>
+        <translation>الشعارات المنزّلة</translation>
+    </message>
+    <message>
+        <source>Kept on this computer for 30 days, then asked for again.</source>
+        <translation>تبقى على هذا الجهاز 30 يومًا ثم تُطلب من جديد.</translation>
+    </message>
+    <message>
+        <source>Keep a copy on this computer</source>
+        <translation>أبقِ نسخة على هذا الجهاز</translation>
+    </message>
+    <message>
+        <source>Opens without internet too. Off, nothing stays here once the vault is locked.</source>
+        <translation>تفتح دون إنترنت أيضًا. وعند إيقافه لا يبقى شيء هنا بعد قفل الخزنة.</translation>
+    </message>
+    <message>
+        <source>Stop syncing</source>
+        <translation>أوقف المزامنة</translation>
+    </message>
+    <message>
+        <source>The vault stays on this computer.</source>
+        <translation>تبقى الخزنة على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Nextcloud or another WebDAV server</source>
+        <translation>‏Nextcloud أو خادم WebDAV آخر</translation>
+    </message>
+    <message>
+        <source>With its address and a password it made for apps.</source>
+        <translation>بعنوانه وكلمة مرور أنشأها للتطبيقات.</translation>
+    </message>
+    <message>
+        <source>My own Google or Dropbox app</source>
+        <translation>تطبيق Google أو Dropbox خاص بي</translation>
+    </message>
+    <message>
+        <source>For people who registered one themselves.</source>
+        <translation>لمن سجّلوا تطبيقًا بأنفسهم.</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>العنوان</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>اتصال</translation>
+    </message>
+    <message>
+        <source>The service your app was registered with.</source>
+        <translation>الخدمة التي سُجّل فيها تطبيقك.</translation>
+    </message>
+    <message>
+        <source>Client ID</source>
+        <translation>معرّف العميل</translation>
+    </message>
+    <message>
+        <source>Client secret</source>
+        <translation>سر العميل</translation>
+    </message>
+    <message>
+        <source>From an app of the desktop kind. Google needs both, Dropbox only the ID.</source>
+        <translation>من تطبيق من نوع سطح المكتب. تحتاج Google الاثنين، وتحتاج Dropbox المعرّف فقط.</translation>
+    </message>
+    <message>
+        <source>Windows keeps this vault only online</source>
+        <translation>يحتفظ ويندوز بهذه الخزنة على الإنترنت فقط</translation>
+    </message>
+    <message>
+        <source>To open it without internet, right-click it in File Explorer and choose Always keep on this device.</source>
+        <translation>لتفتحها دون إنترنت، انقر عليها بالزر الأيمن في مستكشف الملفات واختر «الاحتفاظ دائمًا على هذا الجهاز».</translation>
+    </message>
+    <message>
+        <source>In step since %1.</source>
+        <translation>متطابقة منذ %1.</translation>
+    </message>
+    <message>
+        <source>Ready. The first sync has not happened yet.</source>
+        <translation>جاهزة. لم تحدث أول مزامنة بعد.</translation>
+    </message>
+    <message>
+        <source>Syncing…</source>
+        <translation>جارٍ المزامنة…</translation>
+    </message>
+    <message>
+        <source>No internet now. It goes on by itself.</source>
+        <translation>لا يوجد إنترنت الآن. ستكمل وحدها.</translation>
+    </message>
+    <message>
+        <source>%1 asks you to sign in again.</source>
+        <translation>يطلب %1 تسجيل الدخول من جديد.</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>تسجيل الدخول</translation>
+    </message>
+    <message>
+        <source>The last sync did not work.</source>
+        <translation>لم تنجح آخر مزامنة.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>أعد المحاولة</translation>
+    </message>
+    <message>
+        <source>Open a saved vault to choose where else to keep it.</source>
+        <translation>افتح خزنة محفوظة لتختار مكانًا آخر تُحفظ فيه.</translation>
+    </message>
+    <message>
+        <source>Only on this computer</source>
+        <translation>على هذا الجهاز فقط</translation>
+    </message>
+    <message>
+        <source>To have it on your other devices, choose where else to keep it.</source>
+        <translation>لتكون على أجهزتك الأخرى، اختر مكانًا آخر تُحفظ فيه.</translation>
+    </message>
+    <message>
+        <source>Its file is in your %1 folder. Choose %1 below, and changes from two devices will be merged.</source>
+        <translation>ملفها في مجلد %1. اختر %1 بالأسفل، وستُدمج التغييرات من الجهازين.</translation>
+    </message>
+    <message>
+        <source>Its folder is on this computer. No sign-in needed.</source>
+        <translation>مجلده على هذا الجهاز. لا حاجة إلى تسجيل الدخول.</translation>
+    </message>
+    <message>
+        <source>Go on in your browser.</source>
+        <translation>أكمل في متصفحك.</translation>
+    </message>
+    <message>
+        <source>Sign in with your browser.</source>
+        <translation>سجّل الدخول من متصفحك.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Could not connect to %1</source>
+        <translation>تعذّر الاتصال بـ %1</translation>
+    </message>
+    <message>
+        <source>Connected to %1</source>
+        <translation>متصل بـ %1</translation>
+    </message>
+    <message>
+        <source>Check the address</source>
+        <translation>راجع العنوان</translation>
+    </message>
+    <message>
+        <source>It has to begin with https://</source>
+        <translation>يجب أن يبدأ بـ https://</translation>
+    </message>
+    <message>
+        <source>Qafl has no key of its own for %1 yet</source>
+        <translation>ليس لقفل مفتاح خاص به لـ %1 بعد</translation>
+    </message>
+    <message>
+        <source>Put in one you registered yourself, or choose a folder or a server.</source>
+        <translation>أدخل مفتاحًا سجّلته بنفسك، أو اختر مجلدًا أو خادمًا.</translation>
+    </message>
+    <message>
+        <source>Could not sign in to %1</source>
+        <translation>تعذّر تسجيل الدخول إلى %1</translation>
+    </message>
+    <message>
+        <source>Go on in your browser</source>
+        <translation>أكمل في متصفحك</translation>
+    </message>
+    <message>
+        <source>Qafl connects as soon as you have signed in there.</source>
+        <translation>يتصل قفل فور تسجيل دخولك هناك.</translation>
+    </message>
+    <message>
+        <source>Choose where to keep the copy</source>
+        <translation>اختر مكان حفظ النسخة</translation>
+    </message>
+    <message>
+        <source>Keep nothing on this computer?</source>
+        <translation>ألا يبقى شيء على هذا الجهاز؟</translation>
+    </message>
+    <message>
+        <source>Nothing was changed</source>
+        <translation>لم يتغير شيء</translation>
+    </message>
+    <message>
+        <source>Choose where to keep your vault from now on</source>
+        <translation>اختر أين تُحفظ خزنتك من الآن</translation>
+    </message>
+    <message>
+        <source>Syncing has stopped</source>
+        <translation>توقفت المزامنة</translation>
+    </message>
+    <message>
+        <source>The vault is on this computer. The copy in the other place was not deleted.</source>
+        <translation>الخزنة على هذا الجهاز. ولم تُحذف النسخة في المكان الآخر.</translation>
+    </message>
+    <message>
+        <source>Each time you open the vault, Qafl fetches it, and it erases what it fetched when you lock. Without internet it won&apos;t open here.
+
+The file at %1 stays until you delete it yourself.</source>
+        <translation>في كل مرة تفتح فيها الخزنة يجلبها قفل، ثم يمسح ما جلبه عندما تقفلها. ومن دون إنترنت لن تفتح هنا.
+
+يبقى الملف الموجود في %1 حتى تحذفه بنفسك.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n vault(s)</source>
+        <translation>
+            <numerusform>لا خزائن</numerusform>
+            <numerusform>خزنة واحدة</numerusform>
+            <numerusform>خزنتان</numerusform>
+            <numerusform>%n خزائن</numerusform>
+            <numerusform>%n خزنة</numerusform>
+            <numerusform>%n خزنة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s) before</source>
+        <translation>
+            <numerusform>في اليوم نفسه</numerusform>
+            <numerusform>قبلها بيوم</numerusform>
+            <numerusform>قبلها بيومين</numerusform>
+            <numerusform>قبلها بـ %n أيام</numerusform>
+            <numerusform>قبلها بـ %n يومًا</numerusform>
+            <numerusform>قبلها بـ %n يوم</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Hand keys to the SSH agent</source>
+        <translation>سلّم المفاتيح إلى وكيل SSH</translation>
+    </message>
+    <message>
+        <source>The ones in your items, for as long as the vault is open.</source>
+        <translation>المفاتيح الموجودة في عناصرك، ما دامت الخزنة مفتوحة.</translation>
+    </message>
+    <message>
+        <source>If the agent is somewhere else</source>
+        <translation>إذا كان الوكيل في مكان آخر</translation>
+    </message>
+    <message>
+        <source>Where the agent listens. Leave it empty to use what the system says.</source>
+        <translation>المكان الذي يستقبل فيه الوكيل. اتركه فارغًا لاستخدام ما يحدده النظام.</translation>
+    </message>
+    <message>
+        <source>For keys on a security key. Leave it empty to use what the system says.</source>
+        <translation>للمفاتيح الموجودة على مفتاح أمان. اتركه فارغًا لاستخدام ما يحدده النظام.</translation>
+    </message>
+    <message>
+        <source>The one in Windows</source>
+        <translation>الموجود في ويندوز</translation>
+    </message>
+    <message>
+        <source>Pageant, from PuTTY</source>
+        <translation>‏Pageant من PuTTY</translation>
+    </message>
+    <message>
+        <source>Both</source>
+        <translation>الاثنان</translation>
+    </message>
+    <message>
+        <source>Which agent</source>
+        <translation>أي وكيل</translation>
+    </message>
+    <message>
+        <source>The program that signs in to servers for you.</source>
+        <translation>البرنامج الذي يسجّل الدخول إلى الخوادم بدلًا منك.</translation>
+    </message>
+    <message>
+        <source>Take in what others share with me</source>
+        <translation>خذ ما يشاركه الآخرون معي</translation>
+    </message>
+    <message>
+        <source>Their changes come in whenever the file changes.</source>
+        <translation>تصل تغييراتهم كلما تغير الملف.</translation>
+    </message>
+    <message>
+        <source>Send out what I share</source>
+        <translation>أرسل ما أشاركه</translation>
+    </message>
+    <message>
+        <source>The shared file is written again each time you save.</source>
+        <translation>يُكتب الملف المشترك من جديد كلما حفظت.</translation>
+    </message>
+    <message>
+        <source>Only tell me when something goes wrong</source>
+        <translation>نبّهني فقط عندما يحدث خطأ</translation>
+    </message>
+    <message>
+        <source>Say nothing each time a shared folder is in step.</source>
+        <translation>دون رسالة في كل مرة يتطابق فيها مجلد مشترك.</translation>
+    </message>
+    <message>
+        <source>Your signature on shared files</source>
+        <translation>توقيعك على الملفات المشتركة</translation>
+    </message>
+    <message>
+        <source>Your name</source>
+        <translation>اسمك</translation>
+    </message>
+    <message>
+        <source>KeePassXC 2.6 and older show it to the person you share with.</source>
+        <translation>تعرضه إصدارات ⁦KeePassXC 2.6⁩ وما قبلها لمن تشارك معه.</translation>
+    </message>
+    <message>
+        <source>Fingerprint</source>
+        <translation>البصمة</translation>
+    </message>
+    <message>
+        <source>They can compare it with the one they see.</source>
+        <translation>يستطيعون مقارنتها بالتي تظهر لهم.</translation>
+    </message>
+    <message>
+        <source>Make a new one</source>
+        <translation>أنشئ واحدًا جديدًا</translation>
+    </message>
+    <message>
+        <source>New signature</source>
+        <translation>توقيع جديد</translation>
+    </message>
+    <message>
+        <source>If someone else may have used this computer.</source>
+        <translation>إذا كان من المحتمل أن شخصًا آخر استخدم هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>KeeShare: share a folder with someone through a file.</source>
+        <translation>‏KeeShare: شارك مجلدًا مع شخص عن طريق ملف.</translation>
+    </message>
+    <message>
+        <source>Shared folders</source>
+        <translation>المجلدات المشتركة</translation>
+    </message>
+    <message>
+        <source>Answer other apps on this computer</source>
+        <translation>أجب التطبيقات الأخرى على هذا الجهاز</translation>
+    </message>
+    <message>
+        <source>Through the Secret Service, in place of the desktop&apos;s own keyring.</source>
+        <translation>عن طريق Secret Service، بدلًا من حافظة المفاتيح في سطح المكتب.</translation>
+    </message>
+    <message>
+        <source>Ask me before an app gets a password</source>
+        <translation>اسألني قبل أن يحصل تطبيق على كلمة مرور</translation>
+    </message>
+    <message>
+        <source>Apps can always see the names of the items you let them reach.</source>
+        <translation>تستطيع التطبيقات دائمًا رؤية أسماء العناصر التي تسمح لها بالوصول إليها.</translation>
+    </message>
+    <message>
+        <source>Ask me before an app deletes an item</source>
+        <translation>اسألني قبل أن يحذف تطبيق عنصرًا</translation>
+    </message>
+    <message>
+        <source>Also when Qafl itself deletes without asking.</source>
+        <translation>حتى لو كان قفل نفسه يحذف دون سؤال.</translation>
+    </message>
+    <message>
+        <source>Tell me when an app took a password</source>
+        <translation>نبّهني عندما يأخذ تطبيق كلمة مرور</translation>
+    </message>
+    <message>
+        <source>With a short message by the clock.</source>
+        <translation>برسالة قصيرة بجانب الساعة.</translation>
+    </message>
+    <message>
+        <source>Ask me to open the vault when an app searches</source>
+        <translation>اطلب مني فتح الخزنة عندما يبحث تطبيق</translation>
+    </message>
+    <message>
+        <source>Some apps need it. Others give up after about 25 seconds.</source>
+        <translation>تحتاجه بعض التطبيقات. وغيرها يتوقف بعد نحو 25 ثانية.</translation>
+    </message>
+    <message>
+        <source>Other Linux apps</source>
+        <translation>تطبيقات لينكس الأخرى</translation>
+    </message>
+    <message>
+        <source>New items take their folder&apos;s icon</source>
+        <translation>العناصر الجديدة تأخذ أيقونة مجلدها</translation>
+    </message>
+    <message>
+        <source>When the folder has one other than the usual.</source>
+        <translation>إذا كانت للمجلد أيقونة غير المعتادة.</translation>
+    </message>
+    <message>
+        <source>Asks GitHub for the newest version of Qafl.</source>
+        <translation>يسأل GitHub عن أحدث إصدار من قفل.</translation>
+    </message>
+    <message>
+        <source>KeePassXC&apos;s own look</source>
+        <translation>مظهر KeePassXC الأصلي</translation>
+    </message>
+    <message>
+        <source>The old windows and menus. The way back is there under View, Theme.</source>
+        <translation>النوافذ والقوائم القديمة. وطريق العودة هناك من قائمة عرض ثم السمة.</translation>
+    </message>
+    <message>
+        <source>Press the keys</source>
+        <translation>اضغط المفاتيح</translation>
     </message>
 </context>
 <context>
@@ -18357,112 +18367,20 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>الصيانة</translation>
     </message>
     <message>
-        <source>Vault details</source>
-        <translation>تفاصيل الخزنة</translation>
-    </message>
-    <message>
-        <source>Name shown in the vault switcher and window title.</source>
-        <translation>الاسم الذي يظهر في مبدّل الخزنات وعنوان النافذة.</translation>
-    </message>
-    <message>
-        <source>Optional notes about what this vault is used for.</source>
-        <translation>ملاحظات اختيارية حول الغرض من هذه الخزنة.</translation>
-    </message>
-    <message>
-        <source>Pre-filled as the username when you create a new item.</source>
-        <translation>يُعبّأ تلقائيًا كاسم مستخدم عند إنشاء عنصر جديد.</translation>
-    </message>
-    <message>
-        <source>Unlock screen display</source>
-        <translation>العرض على شاشة الفتح</translation>
-    </message>
-    <message>
-        <source>Visible before you unlock the vault, such as on the unlock screen.</source>
-        <translation>يظهر قبل فتح الخزنة، مثل شاشة الفتح.</translation>
-    </message>
-    <message>
-        <source>Accent color shown for this vault before it is unlocked.</source>
-        <translation>لون التمييز الذي يظهر لهذه الخزنة قبل فتحها.</translation>
-    </message>
-    <message>
-        <source>Database public display icon chooser</source>
-        <translation>منتقي أيقونة العرض العامة للخزنة</translation>
-    </message>
-    <message>
-        <source>Icon shown for this vault before it is unlocked.</source>
-        <translation>الأيقونة التي تظهر لهذه الخزنة قبل فتحها.</translation>
-    </message>
-    <message>
-        <source>Recycle bin and history</source>
-        <translation>سلة المحذوفات والسجل</translation>
-    </message>
-    <message>
-        <source>Move deleted items to the recycle bin instead of removing them right away.</source>
-        <translation>نقل العناصر المحذوفة إلى سلة المحذوفات بدلًا من حذفها فورًا.</translation>
-    </message>
-    <message>
-        <source>Keep up to this many previous versions of each item when you edit it.</source>
-        <translation>الاحتفاظ بهذا العدد الأقصى من النسخ السابقة لكل عنصر عند تعديله.</translation>
-    </message>
-    <message>
-        <source>Remove the oldest item history when an item's history exceeds this size.</source>
-        <translation>إزالة أقدم سجل للعنصر عندما يتجاوز حجم سجله هذا الحد.</translation>
-    </message>
-    <message>
-        <source>Saving and storage</source>
-        <translation>الحفظ والتخزين</translation>
-    </message>
-    <message>
-        <source>Compress vault data with GZip to keep the file smaller.</source>
-        <translation>ضغط بيانات الخزنة باستخدام GZip لإبقاء حجم الملف أصغر.</translation>
-    </message>
-    <message>
-        <source>Wait this many minutes after a change before saving automatically.</source>
-        <translation>الانتظار هذا العدد من الدقائق بعد أي تغيير قبل الحفظ التلقائي.</translation>
-    </message>
-    <message>
-        <source>Database credentials</source>
-        <translation>بيانات اعتماد الخزنة</translation>
-    </message>
-    <message>
         <source>Password</source>
         <translation>كلمة المرور</translation>
-    </message>
-    <message>
-        <source>Primary way to unlock this vault.</source>
-        <translation>الطريقة الأساسية لفتح هذه الخزنة.</translation>
     </message>
     <message>
         <source>Key file</source>
         <translation>ملف المفتاح</translation>
     </message>
     <message>
-        <source>An extra file required alongside your password to unlock this vault.</source>
-        <translation>ملف إضافي مطلوب إلى جانب كلمة المرور لفتح هذه الخزنة.</translation>
-    </message>
-    <message>
         <source>Hardware key</source>
-        <translation>مفتاح العتاد</translation>
-    </message>
-    <message>
-        <source>A YubiKey or OnlyKey programmed for challenge-response.</source>
-        <translation>مفتاح YubiKey أو OnlyKey مبرمج للاستجابة للتحدي.</translation>
+        <translation>المفتاح العتادي</translation>
     </message>
     <message>
         <source>Set</source>
         <translation>مُعيّن</translation>
-    </message>
-    <message>
-        <source>Not set</source>
-        <translation>غير مُعيّن</translation>
-    </message>
-    <message>
-        <source>Remove this credential from the vault key.</source>
-        <translation>إزالة بيانات الاعتماد هذه من مفتاح الخزنة.</translation>
-    </message>
-    <message>
-        <source>Discard changes to this credential.</source>
-        <translation>تجاهل التغييرات على بيانات الاعتماد هذه.</translation>
     </message>
     <message>
         <source>Key file path</source>
@@ -18473,148 +18391,491 @@ Your existing file at %1 will not be deleted automatically until you remove it y
         <translation>تنسيق الخزنة</translation>
     </message>
     <message>
-        <source>Use KDBX 4 unless you need to open this vault in an older app.</source>
-        <translation>استخدم KDBX 4 ما لم تحتج إلى فتح هذه الخزنة في تطبيق أقدم.</translation>
-    </message>
-    <message>
-        <source>Encryption settings</source>
-        <translation>إعدادات التشفير</translation>
-    </message>
-    <message>
-        <source>Changing these can make your vault slower to open or unreadable by other apps.</source>
-        <translation>قد يؤدي تغيير هذه الإعدادات إلى إبطاء فتح خزنتك أو تعذّر قراءتها في تطبيقات أخرى.</translation>
-    </message>
-    <message>
-        <source>Target time spent deriving your vault key each time you unlock.</source>
-        <translation>الوقت المستهدف لاشتقاق مفتاح خزنتك في كل مرة تفتحها.</translation>
-    </message>
-    <message>
-        <source>Browser actions</source>
-        <translation>إجراءات المتصفح</translation>
-    </message>
-    <message>
-        <source>Disconnect all paired browsers so they must pair with this vault again.</source>
-        <translation>فصل جميع المتصفحات المقترنة بحيث يلزم إقرانها بهذه الخزنة مجددًا.</translation>
-    </message>
-    <message>
-        <source>Clear saved site-specific browser permissions from every item in this vault.</source>
-        <translation>مسح أذونات المتصفح المحفوظة الخاصة بالمواقع من كل عنصر في هذه الخزنة.</translation>
-    </message>
-    <message>
-        <source>Generate a new root group ID if this vault is a copy and the browser extension cannot connect.</source>
-        <translation>إنشاء معرّف جديد للمجموعة الجذرية إذا كانت هذه الخزنة نسخة وتعذّر اتصال إضافة المتصفح.</translation>
-    </message>
-    <message>
         <source>Stored browser keys</source>
         <translation>مفاتيح المتصفح المحفوظة</translation>
-    </message>
-    <message>
-        <source>Encryption keys shared with connected browser extensions.</source>
-        <translation>مفاتيح التشفير المشتركة مع إضافات المتصفح المتصلة.</translation>
-    </message>
-    <message>
-        <source>Remove the selected browser encryption key from this vault.</source>
-        <translation>إزالة مفتاح تشفير المتصفح المحدد من هذه الخزنة.</translation>
     </message>
     <message>
         <source>Custom icons</source>
         <translation>الأيقونات المخصصة</translation>
     </message>
     <message>
-        <source>Manage custom icons stored inside this vault.</source>
-        <translation>إدارة الأيقونات المخصصة المخزّنة داخل هذه الخزنة.</translation>
-    </message>
-    <message>
-        <source>Delete the selected custom icons from this vault.</source>
-        <translation>حذف الأيقونات المخصصة المحددة من هذه الخزنة.</translation>
-    </message>
-    <message>
-        <source>Remove all custom icons not currently used by any item or folder.</source>
-        <translation>إزالة جميع الأيقونات المخصصة غير المستخدمة حاليًا في أي عنصر أو مجلد.</translation>
-    </message>
-    <message>
         <source>Remote sync</source>
         <translation>المزامنة عن بُعد</translation>
-    </message>
-    <message>
-        <source>Configure commands to download and upload this vault to a remote server.</source>
-        <translation>إعداد أوامر تنزيل هذه الخزنة ورفعها إلى خادم بعيد.</translation>
-    </message>
-    <message>
-        <source>Sync command name</source>
-        <translation>اسم أمر المزامنة</translation>
-    </message>
-    <message>
-        <source>Download timeout</source>
-        <translation>مهلة التنزيل</translation>
-    </message>
-    <message>
-        <source>Upload timeout</source>
-        <translation>مهلة الرفع</translation>
     </message>
     <message>
         <source>KeeShare</source>
         <translation>KeeShare</translation>
     </message>
     <message>
-        <source>Groups in this vault that are configured for KeeShare sharing.</source>
-        <translation>المجموعات في هذه الخزنة المُعدّة للمشاركة عبر KeeShare.</translation>
-    </message>
-    <message>
-        <source>Shared groups</source>
-        <translation>المجموعات المشتركة</translation>
-    </message>
-    <message>
         <source>Secret Service integration</source>
         <translation>تكامل خدمة الأسرار</translation>
     </message>
     <message>
-        <source>Choose whether this vault exposes a group through the desktop Secret Service.</source>
-        <translation>اختر ما إذا كانت هذه الخزنة تتيح مجموعة عبر خدمة الأسرار في سطح المكتب.</translation>
+        <source>Take away</source>
+        <translation>إزالة</translation>
     </message>
     <message>
-        <source>Sync and mobile</source>
-        <translation>المزامنة والهاتف</translation>
+        <source>Another number…</source>
+        <translation>عدد آخر…</translation>
     </message>
     <message>
-        <source>Backup history</source>
-        <translation>سجل النسخ الاحتياطية</translation>
+        <source>This vault</source>
+        <translation>هذه الخزنة</translation>
     </message>
     <message>
-        <source>Merge another copy…</source>
-        <translation>دمج نسخة أخرى…</translation>
+        <source>Name</source>
+        <translation>الاسم</translation>
     </message>
     <message>
-        <source>Open backup as copy…</source>
-        <translation>فتح النسخة الاحتياطية كنسخة…</translation>
+        <source>What you see at the top of the window.</source>
+        <translation>ما تراه أعلى النافذة.</translation>
     </message>
     <message>
-        <source>Cryptographic and post-quantum posture</source>
-        <translation>الوضع التشفيري ومقاومة الحوسبة الكمية</translation>
+        <source>Description</source>
+        <translation>الوصف</translation>
     </message>
     <message>
-        <source>Save this vault in your OneDrive, Dropbox, or Google Drive folder to keep an encrypted copy synced across devices.</source>
-        <translation>احفظ هذه الخزنة داخل مجلد OneDrive أو Dropbox أو Google Drive لإبقاء نسخة مشفّرة متزامنة عبر أجهزتك.</translation>
+        <source>A note to yourself about what it is for.</source>
+        <translation>ملاحظة لنفسك عن الغرض منها.</translation>
     </message>
     <message>
-        <source>Tier 1 Cloud Sync active via %1. Your encrypted .kdbx file syncs automatically with conflict-safe entry merging.</source>
-        <translation>المزامنة السحابية نشطة عبر %1. يتزامن ملف .kdbx المشفّر تلقائيًا مع دمج آمن للعناصر عند التعارض.</translation>
+        <source>Username for new items</source>
+        <translation>اسم المستخدم للعناصر الجديدة</translation>
     </message>
     <message>
-        <source>Mobile companions: open the same .kdbx vault with KeePassDX (Android) or Strongbox (iOS).</source>
-        <translation>تطبيقات الهاتف المرافقة: افتح نفس خزنة .kdbx باستخدام KeePassDX (أندرويد) أو Strongbox (آيفون).</translation>
+        <source>Written for you when you add a login.</source>
+        <translation>يُكتب لك عندما تضيف تسجيل دخول.</translation>
     </message>
     <message>
-        <source>No local backup files found next to this vault yet.</source>
-        <translation>لم يُعثر على ملفات نسخ احتياطي محلية بجوار هذه الخزنة بعد.</translation>
+        <source>Before it is open</source>
+        <translation>قبل أن تُفتح</translation>
     </message>
     <message>
-        <source>KDBX 4 protects your vault with symmetric encryption (AES-256 or ChaCha20), Argon2 key derivation, and HMAC-SHA-256 via Botan 3 (~128-bit post-quantum symmetric security margin against Grover&apos;s algorithm). Fully compatible with KeePassXC, KeePassDX, and Strongbox.</source>
-        <translation>يحمي تنسيق KDBX 4 خزنتك بتشفير متماثل (AES-256 أو ChaCha20) واشتقاق مفتاح Argon2 والتحقق بـ HMAC-SHA-256 عبر Botan 3 (بهامش أمان متماثل ما بعد الكم ~128 بت ضد خوارزمية غروفر). متوافق بالكامل مع KeePassXC وKeePassDX وStrongbox.</translation>
+        <source>Name on the lock screen</source>
+        <translation>الاسم على شاشة القفل</translation>
     </message>
     <message>
-        <source>Checking for local backups…</source>
-        <translation>جارٍ البحث عن نسخ احتياطية محلية…</translation>
+        <source>Not a secret: whoever has the file can read it, and the two below.</source>
+        <translation>ليس سرًا: من معه الملف يستطيع قراءته، هو والاثنين بالأسفل.</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>اللون</translation>
+    </message>
+    <message>
+        <source>A small sign over the name, to tell your vaults apart.</source>
+        <translation>علامة صغيرة فوق الاسم لتميّز بين خزائنك.</translation>
+    </message>
+    <message>
+        <source>Icon</source>
+        <translation>الأيقونة</translation>
+    </message>
+    <message>
+        <source>In the middle of the sign.</source>
+        <translation>في وسط العلامة.</translation>
+    </message>
+    <message>
+        <source>Deleted items and old versions</source>
+        <translation>العناصر المحذوفة والنسخ القديمة</translation>
+    </message>
+    <message>
+        <source>Keep deleted items</source>
+        <translation>احتفظ بالعناصر المحذوفة</translation>
+    </message>
+    <message>
+        <source>In the recycle bin, until you empty it. Off, deleting is for good.</source>
+        <translation>في سلة المحذوفات حتى تفرغها. وعند إيقافه يكون الحذف نهائيًا.</translation>
+    </message>
+    <message>
+        <source>Old versions of an item</source>
+        <translation>النسخ القديمة للعنصر</translation>
+    </message>
+    <message>
+        <source>Each change keeps the item as it was before.</source>
+        <translation>كل تغيير يحتفظ بالعنصر كما كان قبله.</translation>
+    </message>
+    <message>
+        <source>All of them</source>
+        <translation>كلها</translation>
+    </message>
+    <message>
+        <source>versions</source>
+        <translation>نسخ</translation>
+    </message>
+    <message>
+        <source>Room for old versions</source>
+        <translation>مساحة النسخ القديمة</translation>
+    </message>
+    <message>
+        <source>For each item. The oldest go first when it runs out.</source>
+        <translation>لكل عنصر. ويُحذف الأقدم أولًا عندما تمتلئ.</translation>
+    </message>
+    <message>
+        <source>No limit</source>
+        <translation>بلا حد</translation>
+    </message>
+    <message>
+        <source>%1 MB</source>
+        <translation>%1 ميجابايت</translation>
+    </message>
+    <message>
+        <source>MB</source>
+        <translation>ميجابايت</translation>
+    </message>
+    <message>
+        <source>Saving</source>
+        <translation>الحفظ</translation>
+    </message>
+    <message>
+        <source>Wait before saving</source>
+        <translation>انتظر قبل الحفظ</translation>
+    </message>
+    <message>
+        <source>Several quick changes become one save, when Qafl saves by itself.</source>
+        <translation>عدة تغييرات سريعة تصبح حفظًا واحدًا، عندما يحفظ قفل وحده.</translation>
+    </message>
+    <message>
+        <source>Don&apos;t wait</source>
+        <translation>لا تنتظر</translation>
+    </message>
+    <message>
+        <source>minutes</source>
+        <translation>دقائق</translation>
+    </message>
+    <message>
+        <source>Make the file smaller</source>
+        <translation>اجعل الملف أصغر</translation>
+    </message>
+    <message>
+        <source>Nothing is lost by it. Quicker to sync.</source>
+        <translation>لا يضيع شيء، والمزامنة أسرع.</translation>
+    </message>
+    <message>
+        <source>Keep what you changed here?</source>
+        <translation>هل تحتفظ بما غيّرته هنا؟</translation>
+    </message>
+    <message>
+        <source>It is not saved yet.</source>
+        <translation>لم يُحفظ بعد.</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Drop it</source>
+        <translation>تجاهله</translation>
+    </message>
+    <message>
+        <source>Go on here</source>
+        <translation>أكمل هنا</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>متقدم</translation>
+    </message>
+    <message>
+        <source>Browsers</source>
+        <translation>المتصفحات</translation>
+    </message>
+    <message>
+        <source>Forget what websites may use</source>
+        <translation>انسَ ما يُسمح للمواقع باستخدامه</translation>
+    </message>
+    <message>
+        <source>Qafl asks again the next time a website wants a login.</source>
+        <translation>يسألك قفل من جديد عندما يطلب موقع بيانات دخول.</translation>
+    </message>
+    <message>
+        <source>This vault is a copy of another</source>
+        <translation>هذه الخزنة نسخة من خزنة أخرى</translation>
+    </message>
+    <message>
+        <source>Gives it an identity of its own, when a browser mixes the two up.</source>
+        <translation>يعطيها هوية خاصة بها، عندما يخلط متصفح بين الاثنتين.</translation>
+    </message>
+    <message>
+        <source>Connected %1</source>
+        <translation>متصل منذ %1</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>قطع الاتصال</translation>
+    </message>
+    <message>
+        <source>Icons</source>
+        <translation>الأيقونات</translation>
+    </message>
+    <message>
+        <source>No pictures of its own</source>
+        <translation>لا صور خاصة بها</translation>
+    </message>
+    <message>
+        <source>Icons that you add to items and folders are kept here.</source>
+        <translation>تُحفظ هنا الأيقونات التي تضيفها إلى العناصر والمجلدات.</translation>
+    </message>
+    <message>
+        <source>Choose the ones to delete.</source>
+        <translation>اختر ما تريد حذفه.</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>حذف</translation>
+    </message>
+    <message>
+        <source>Deletes the chosen icons from this vault.</source>
+        <translation>يحذف الأيقونات المختارة من هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>Delete the unused ones</source>
+        <translation>احذف غير المستخدمة</translation>
+    </message>
+    <message>
+        <source>Deletes icons that no item and no folder has.</source>
+        <translation>يحذف الأيقونات التي لا يستخدمها أي عنصر أو مجلد.</translation>
+    </message>
+    <message>
+        <source>Sharing</source>
+        <translation>المشاركة</translation>
+    </message>
+    <message>
+        <source>Shared folders</source>
+        <translation>المجلدات المشتركة</translation>
+    </message>
+    <message>
+        <source>No shared folders</source>
+        <translation>لا توجد مجلدات مشتركة</translation>
+    </message>
+    <message>
+        <source>You share a folder with someone in the folder&apos;s own settings.</source>
+        <translation>تشارك مجلدًا مع شخص من إعدادات المجلد نفسه.</translation>
+    </message>
+    <message>
+        <source>The folders of this vault that you share through a file.</source>
+        <translation>مجلدات هذه الخزنة التي تشاركها عن طريق ملف.</translation>
+    </message>
+    <message>
+        <source>Other Linux apps</source>
+        <translation>تطبيقات لينكس الأخرى</translation>
+    </message>
+    <message>
+        <source>Which folder they may take passwords from.</source>
+        <translation>المجلد الذي يُسمح لها بأخذ كلمات المرور منه.</translation>
+    </message>
+    <message>
+        <source>Sync with commands</source>
+        <translation>المزامنة بالأوامر</translation>
+    </message>
+    <message>
+        <source>Commands of your own</source>
+        <translation>أوامر خاصة بك</translation>
+    </message>
+    <message>
+        <source>Programs such as scp that fetch this vault and send it back.</source>
+        <translation>برامج مثل scp تجلب هذه الخزنة وترسلها.</translation>
+    </message>
+    <message>
+        <source>Name of the command</source>
+        <translation>اسم الأمر</translation>
+    </message>
+    <message>
+        <source>How long fetching may take</source>
+        <translation>أقصى مدة للجلب</translation>
+    </message>
+    <message>
+        <source>How long sending may take</source>
+        <translation>أقصى مدة للإرسال</translation>
+    </message>
+    <message>
+        <source>Half a second</source>
+        <translation>نصف ثانية</translation>
+    </message>
+    <message>
+        <source>%1 seconds</source>
+        <translation>%1 ثانية</translation>
+    </message>
+    <message>
+        <source>It opens with your master password.</source>
+        <translation>تفتح بكلمة المرور الرئيسية.</translation>
+    </message>
+    <message>
+        <source>It opens with your master password and a key file.</source>
+        <translation>تفتح بكلمة المرور الرئيسية وملف مفتاح.</translation>
+    </message>
+    <message>
+        <source>It opens with your master password and a hardware key.</source>
+        <translation>تفتح بكلمة المرور الرئيسية ومفتاح عتادي.</translation>
+    </message>
+    <message>
+        <source>It opens with your master password, a key file and a hardware key.</source>
+        <translation>تفتح بكلمة المرور الرئيسية وملف مفتاح ومفتاح عتادي.</translation>
+    </message>
+    <message>
+        <source>It opens with a key file, without a password.</source>
+        <translation>تفتح بملف مفتاح، دون كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>It opens with a hardware key, without a password.</source>
+        <translation>تفتح بمفتاح عتادي، دون كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>It opens with a key file and a hardware key, without a password.</source>
+        <translation>تفتح بملف مفتاح ومفتاح عتادي، دون كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>Nothing protects it yet. Add a password.</source>
+        <translation>لا شيء يحميها بعد. أضف كلمة مرور.</translation>
+    </message>
+    <message>
+        <source>Opening this vault</source>
+        <translation>فتح هذه الخزنة</translation>
+    </message>
+    <message>
+        <source>Master password</source>
+        <translation>كلمة المرور الرئيسية</translation>
+    </message>
+    <message>
+        <source>The one password you have to remember. Nobody can bring it back.</source>
+        <translation>كلمة المرور الوحيدة التي عليك تذكرها. لا يستطيع أحد استرجاعها.</translation>
+    </message>
+    <message>
+        <source>A file you keep apart from the vault. Without it, the vault stays closed.</source>
+        <translation>ملف تحفظه بعيدًا عن الخزنة. ومن دونه لا تفتح.</translation>
+    </message>
+    <message>
+        <source>A YubiKey or OnlyKey that you plug in to open the vault.</source>
+        <translation>مفتاح YubiKey أو OnlyKey توصّله لفتح الخزنة.</translation>
+    </message>
+    <message>
+        <source>Opening</source>
+        <translation>الفتح</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>إضافة</translation>
+    </message>
+    <message>
+        <source>Change</source>
+        <translation>تغيير</translation>
+    </message>
+    <message>
+        <source>The vault then opens without it.</source>
+        <translation>بعدها تفتح الخزنة من دونه.</translation>
+    </message>
+    <message>
+        <source>Leave as it is</source>
+        <translation>اتركه كما هو</translation>
+    </message>
+    <message>
+        <source>Forgets what you typed here.</source>
+        <translation>يتجاهل ما كتبته هنا.</translation>
+    </message>
+    <message>
+        <source>Against guessing</source>
+        <translation>ضد التخمين</translation>
+    </message>
+    <message>
+        <source>Time to open</source>
+        <translation>مدة الفتح</translation>
+    </message>
+    <message>
+        <source>On this computer, each time. Someone with a copy of the file waits as long for every password they try.</source>
+        <translation>على هذا الجهاز، في كل مرة. ومن معه نسخة من الملف ينتظر المدة نفسها لكل كلمة مرور يجربها.</translation>
+    </message>
+    <message>
+        <source>File format</source>
+        <translation>صيغة الملف</translation>
+    </message>
+    <message>
+        <source>KDBX 4, unless an old app has to open this vault.</source>
+        <translation>‏KDBX 4، إلا إذا كان تطبيق قديم سيفتح هذه الخزنة.</translation>
+    </message>
+    <message>
+        <source>What the vault is locked with.</source>
+        <translation>ما تُقفل به الخزنة.</translation>
+    </message>
+    <message>
+        <source>Key derivation</source>
+        <translation>اشتقاق المفتاح</translation>
+    </message>
+    <message>
+        <source>How the password becomes a key. Argon2 is the newer kind.</source>
+        <translation>كيف تصبح كلمة المرور مفتاحًا. النوع الأحدث هو Argon2.</translation>
+    </message>
+    <message>
+        <source>Measure one second</source>
+        <translation>قِس ثانية واحدة</translation>
+    </message>
+    <message>
+        <source>Finds the rounds that take one second on this computer.</source>
+        <translation>يحسب عدد الدورات التي تستغرق ثانية على هذا الجهاز.</translation>
+    </message>
+    <message>
+        <source>Rounds</source>
+        <translation>الدورات</translation>
+    </message>
+    <message>
+        <source>More rounds take longer to try.</source>
+        <translation>كلما زادت الدورات طالت كل محاولة.</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>الذاكرة</translation>
+    </message>
+    <message>
+        <source>Every device that opens the vault needs this much.</source>
+        <translation>يحتاج كل جهاز يفتح الخزنة إلى هذا القدر.</translation>
+    </message>
+    <message>
+        <source>Threads</source>
+        <translation>المسارات</translation>
+    </message>
+    <message>
+        <source>How many the work is spread over.</source>
+        <translation>عدد المسارات التي يُقسم عليها العمل.</translation>
+    </message>
+    <message>
+        <source>As it is now</source>
+        <translation>كما هي الآن</translation>
+    </message>
+    <message>
+        <source>Set the numbers myself</source>
+        <translation>أحدد الأرقام بنفسي</translation>
+    </message>
+    <message>
+        <source>Something in this vault only fits in KDBX 4, so it stays.</source>
+        <translation>في هذه الخزنة شيء لا تتسع له إلا صيغة KDBX 4، لذلك تبقى كما هي.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n version(s)</source>
+        <translation>
+            <numerusform>لا نسخ</numerusform>
+            <numerusform>نسخة واحدة</numerusform>
+            <numerusform>نسختان</numerusform>
+            <numerusform>%n نسخ</numerusform>
+            <numerusform>%n نسخة</numerusform>
+            <numerusform>%n نسخة</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>New password</source>
+        <translation>كلمة المرور الجديدة</translation>
+    </message>
+    <message>
+        <source>Once more</source>
+        <translation>مرة أخرى</translation>
+    </message>
+    <message>
+        <source>Choose a file, or make a new one.</source>
+        <translation>اختر ملفًا، أو أنشئ واحدًا جديدًا.</translation>
+    </message>
+    <message>
+        <source>It has to be a file that never changes. If it changes, the vault stays closed.</source>
+        <translation>يجب أن يكون ملفًا لا يتغير أبدًا. إذا تغيّر، فلن تفتح الخزنة.</translation>
+    </message>
+    <message>
+        <source>Make a new one</source>
+        <translation>أنشئ واحدًا جديدًا</translation>
     </message>
 </context>
 <context>
@@ -20635,6 +20896,74 @@ Replace it with the encrypted copy from %3?</source>
     <message>
         <source>Open the item</source>
         <translation>افتح العنصر</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Picks</name>
+    <message>
+        <source>Unit</source>
+        <translation>الوحدة</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>حفظ</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Stays open</source>
+        <translation>يبقى مفتوحًا</translation>
+    </message>
+    <message>
+        <source>Another time…</source>
+        <translation>مدة أخرى…</translation>
+    </message>
+    <message>
+        <source>seconds</source>
+        <translation>ثوانٍ</translation>
+    </message>
+    <message>
+        <source>minutes</source>
+        <translation>دقائق</translation>
+    </message>
+    <message>
+        <source>hours</source>
+        <translation>ساعات</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n hour(s)</source>
+        <translation>
+            <numerusform>0 ساعة</numerusform>
+            <numerusform>ساعة</numerusform>
+            <numerusform>ساعتان</numerusform>
+            <numerusform>%n ساعات</numerusform>
+            <numerusform>%n ساعة</numerusform>
+            <numerusform>%n ساعة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n minute(s)</source>
+        <translation>
+            <numerusform>0 دقيقة</numerusform>
+            <numerusform>دقيقة</numerusform>
+            <numerusform>دقيقتان</numerusform>
+            <numerusform>%n دقائق</numerusform>
+            <numerusform>%n دقيقة</numerusform>
+            <numerusform>%n دقيقة</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>0 ثانية</numerusform>
+            <numerusform>ثانية</numerusform>
+            <numerusform>ثانيتان</numerusform>
+            <numerusform>%n ثوانٍ</numerusform>
+            <numerusform>%n ثانية</numerusform>
+            <numerusform>%n ثانية</numerusform>
+        </translation>
     </message>
 </context>
 </TS>

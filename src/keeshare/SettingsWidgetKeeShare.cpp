@@ -46,6 +46,7 @@ void SettingsWidgetKeeShare::loadSettings()
     const auto active = KeeShare::active();
     m_ui->enableExportCheckBox->setChecked(active.out);
     m_ui->enableImportCheckBox->setChecked(active.in);
+    m_ui->quietSuccessCheckBox->setChecked(config()->get(Config::KeeShare_QuietSuccess).toBool()); // QAFL-HOOK: it was saved but never read back
 
     m_own = KeeShare::own();
     updateOwnCertificate();
@@ -73,8 +74,7 @@ void SettingsWidgetKeeShare::saveSettings()
 
 void SettingsWidgetKeeShare::setVerificationExporter(const QString& signer)
 {
-    m_own.certificate.signer = signer;
-    m_ui->ownCertificateSignerEdit->setText(m_own.certificate.signer);
+    m_own.certificate.signer = signer; // QAFL-HOOK: writing it back sent the cursor to the end at every letter
 }
 
 void SettingsWidgetKeeShare::generateCertificate()

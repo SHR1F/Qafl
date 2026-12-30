@@ -419,12 +419,12 @@ void DatabaseOpenWidget::refreshPublicHeaders()
     }
     m_ui->labelHeadline->setText(label);
     if (Qafl::isActive()) {
-        Qafl::Onboarding::setUnlockTitle(*m_ui, m_filename, m_db->publicName()); // QAFL-HOOK: display the public vault name and path
+        Qafl::Onboarding::setUnlockTitle(*m_ui, m_filename, *m_db); // QAFL-HOOK: display the public vault name, sign and path
     }
 
     // Apply the public color to the central unlock stack if defined
     auto color = m_db->publicColor();
-    if (!color.isEmpty()) {
+    if (!color.isEmpty() && !Qafl::isActive()) { // QAFL-HOOK: the color is on the sign over the name
         m_ui->centralStack->setStyleSheet(QStringLiteral("QStackedWidget {border: 4px solid %1}").arg(color));
     } else {
         m_ui->centralStack->setStyleSheet(QString());

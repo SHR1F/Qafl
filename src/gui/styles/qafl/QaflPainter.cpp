@@ -403,6 +403,8 @@ namespace Qafl::Painter
         }
         constexpr qreal RadiusContainer = Metrics::RadiusContainer; // group boxes, cards
         constexpr int SelectionBarWidth = 3;
+        constexpr int ArrowsWidth = 20; // the two arrows of a number box
+        constexpr int ArrowsGap = 4; // between them and the frame's round corner
 
         QColor c(QRgb rgb)
         {
@@ -679,14 +681,6 @@ namespace Qafl::Painter
             const bool focus = enabled && shouldDrawFocusRing(option);
             const bool rtl = option->direction == Qt::RightToLeft;
 
-            qreal progress = checked ? 1.0 : 0.0;
-            if (widget) {
-                const QVariant prop = widget->property("qaflToggleProgress");
-                if (prop.isValid()) {
-                    progress = qBound<qreal>(0.0, prop.toReal(), 1.0);
-                }
-            }
-
             const qreal ringPad = focusRingWidth() + Metrics::FocusRingOffset + 0.5;
             const QRectF bounds(option->rect);
             const qreal trackW = qMin(Metrics::sf(40.0), qMax<qreal>(16.0, bounds.width() - ringPad * 2.0));
@@ -698,16 +692,9 @@ namespace Qafl::Painter
             QRectF track(0.0, 0.0, trackW, trackH);
             track.moveCenter(QRectF(option->rect).center());
 
-            auto lerpColor = [](const QColor& a, const QColor& b, qreal f) {
-                return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * f,
-                                        a.greenF() + (b.greenF() - a.greenF()) * f,
-                                        a.blueF() + (b.blueF() - a.blueF()) * f,
-                                        a.alphaF() + (b.alphaF() - a.alphaF()) * f);
-            };
-
             const QColor offTrack = c(!enabled ? t.bgControl : (hover ? t.textSecondary : t.borderInput));
             const QColor onTrack = c(!enabled ? t.borderStrong : (hover ? t.accentHover : t.accent));
-            const QColor trackFill = lerpColor(offTrack, onTrack, progress);
+            const QColor trackFill = checked ? onTrack : offTrack;
 
             p->save();
             p->setRenderHint(QPainter::Antialiasing);
@@ -723,8 +710,7 @@ namespace Qafl::Painter
             }
 
             const qreal travel = trackW - thumbSize - thumbInset * 2.0;
-            const qreal visualProgress = rtl ? (1.0 - progress) : progress;
-            const qreal thumbX = track.left() + thumbInset + travel * visualProgress;
+            const qreal thumbX = track.left() + thumbInset + (checked != rtl ? travel : 0.0);
             const qreal thumbY = track.top() + thumbInset;
             const QRectF thumbRect(thumbX, thumbY, thumbSize, thumbSize);
 
@@ -738,9 +724,8 @@ namespace Qafl::Painter
             const QColor offThumb = isDark() ? c(enabled ? t.bgWindow : t.textDisabled)
                                              : c(enabled ? t.bgElevated : t.bgSurface2);
             const QColor onThumb = c(enabled ? t.accentOn : t.bgSurface2);
-            const QColor thumbFill = lerpColor(offThumb, onThumb, progress);
             p->setPen(isHighContrast() ? QPen(c(t.textPrimary), 1.0) : Qt::NoPen);
-            p->setBrush(thumbFill);
+            p->setBrush(checked ? onThumb : offThumb);
             p->drawEllipse(thumbRect);
 
             if (focus) {
@@ -1211,7 +1196,10 @@ namespace Qafl::Painter
                     }
                     auto viewport = area->viewport();
                     if (viewport && viewport->autoFillBackground()) {
-                        return viewport->palette().color(viewport->backgroundRole());
+                        const auto color = viewport->palette().color(viewport->backgroundRole());
+                        if (color.alpha() == 255) {
+                            return color;
+                        }
                     }
                     // A see-through view (Settings pages, cards) shows whatever is behind it, and its
                     // palette can say black. Use the first ancestor that really paints a background.
@@ -1241,7 +1229,10 @@ namespace Qafl::Painter
                 (bar->activeSubControls & QStyle::SC_ScrollBarSlider) && (option->state & QStyle::State_Sunken);
             const bool active = enabled && (dragging || (option->state & QStyle::State_MouseOver));
 
-            p->fillRect(option->rect, scrollTrackColor(option, widget));
+            // On a sheet the bar runs along round corners, so there the sheet itself shows through it.
+            if (!widget || !widget->property("qaflSeeThrough").toBool()) {
+                p->fillRect(option->rect, scrollTrackColor(option, widget));
+            }
             if (!(bar->subControls & QStyle::SC_ScrollBarSlider) || bar->minimum == bar->maximum) {
                 return true;
             }
@@ -1682,8 +1673,9 @@ namespace Qafl::Painter
         switch (type) {
         case QStyle::CT_PushButton:
         case QStyle::CT_ComboBox:
-        case QStyle::CT_SpinBox:
             break;
+        case QStyle::CT_SpinBox:
+            return {size.width() + Metrics::s(ArrowsGap), qMax(size.height(), Metrics::buttonHeight())};
         case QStyle::CT_LineEdit:
             // An editor inside a spin box, a combo box or a table row gets its size from there.
             if (qobject_cast<const QAbstractSpinBox*>(widget->parentWidget())
@@ -1696,6 +1688,37 @@ namespace Qafl::Painter
             return size;
         }
         return {size.width(), qMax(size.height(), Metrics::buttonHeight())};
+    }
+
+    QRect numberBoxPart(const QStyleOptionSpinBox* box, QStyle::SubControl part, const QRect& usual)
+    {
+        if (!isActive() || !box || !box->frame) {
+            return usual;
+        }
+        const QRect inside = box->rect.marginsRemoved(Metrics::margins(3, 3, 3, 3));
+        const bool arrows = box->buttonSymbols != QAbstractSpinBox::NoButtons;
+        const QRect both(inside.right() + 1 - Metrics::s(ArrowsWidth + ArrowsGap),
+                         inside.top(),
+                         Metrics::s(ArrowsWidth),
+                         inside.height());
+        QRect rect;
+        switch (part) {
+        case QStyle::SC_SpinBoxEditField:
+            rect = inside;
+            if (arrows) {
+                rect.setRight(both.left() - 1);
+            }
+            break;
+        case QStyle::SC_SpinBoxUp:
+            rect = arrows ? both.adjusted(0, 0, 0, -(both.height() - both.height() / 2)) : QRect();
+            break;
+        case QStyle::SC_SpinBoxDown:
+            rect = arrows ? both.adjusted(0, both.height() / 2, 0, 0) : QRect();
+            break;
+        default:
+            return usual;
+        }
+        return QStyle::visualRect(box->direction, box->rect, rect);
     }
 
     bool drawComplexControl(QStyle::ComplexControl control,

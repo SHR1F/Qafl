@@ -131,6 +131,10 @@ namespace Qafl::Painter
     // lower than Metrics::buttonHeight(), so they line up in every dialog.
     QSize controlSize(QStyle::ContentsType type, const QSize& size, const QWidget* widget);
 
+    // Called for the parts of a number box in BaseStyle::subControlRect (QAFL-HOOK): the field stays
+    // inside the frame, and the arrows clear its round corners.
+    QRect numberBoxPart(const QStyleOptionSpinBox* box, QStyle::SubControl part, const QRect& usual);
+
     // Called first in BaseStyle::drawComplexControl (QAFL-HOOK). Returns true when Qafl drew
     // the control (scrollbars). `style` is the calling style, for sub-control geometry.
     bool drawComplexControl(QStyle::ComplexControl control,

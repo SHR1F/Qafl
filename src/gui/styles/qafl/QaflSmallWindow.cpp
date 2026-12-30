@@ -94,7 +94,7 @@ namespace Qafl
         m_title->setObjectName(QStringLiteral("qaflSmallWindowTitle"));
         m_title->setTextFormat(Qt::PlainText);
         m_title->setWordWrap(true);
-        m_title->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        Type::startWithLanguage(m_title);
         Type::apply(m_title, Type::pageTitle);
         sheet->addWidget(m_title);
         m_body->setContentsMargins(0, 0, 0, 0);
@@ -145,7 +145,7 @@ namespace Qafl
         auto* label = new QLabel(text, this);
         label->setTextFormat(Qt::PlainText);
         label->setWordWrap(true);
-        label->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+        Type::startWithLanguage(label, Qt::AlignTop);
         Type::apply(label, Type::body);
         color(label, current().textSecondary);
         installThemeRefresh(label, [label] { color(label, current().textSecondary); });

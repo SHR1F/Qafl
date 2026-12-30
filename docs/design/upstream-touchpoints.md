@@ -45,6 +45,9 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/DatabaseTabWidget.cpp` | `#include "gui/styles/qafl/QaflIcons.h"`, `watchPublicTabIcons` in the constructor | refresh public database icons in tabs |
 | `src/gui/DatabaseOpenWidget.cpp` | `#include "gui/styles/qafl/QaflIcons.h"`, `watchPublicUnlockIcon` after UI setup | refresh the public database icon on the unlock screen |
 | `src/gui/DatabaseOpenWidget.cpp` | `QaflOnboarding.h` and `QaflPalette.h` includes, `installUnlock` at the end of construction, `setUnlockTitle` in `load`, and `showUnlockFailure` after the existing error banner | restyle and arrange the original unlock controls, display public vault information, and mark the failure visually |
+| `src/gui/DatabaseOpenWidget.cpp` | `!Qafl::isActive()` beside the test for a public color in `refreshPublicHeaders` | a vault's own color is on the sign over its name, not a frame around the page |
+| `src/keeshare/SettingsWidgetKeeShare.cpp` | `setChecked` for `quietSuccessCheckBox` in `loadSettings` | the choice was saved but never read back |
+| `src/keeshare/SettingsWidgetKeeShare.cpp` | `setVerificationExporter` no longer writes the name back | the cursor jumped to the end at every letter |
 | `src/gui/DatabaseWidget.cpp` | `Qafl::Shell::keepNothingChosen` in `search` when it refreshes the list | the Today page stays open when the browser saves a login behind it |
 | `src/gui/DatabaseWidget.cpp` | `QaflOnboarding.h` and `QaflPalette.h` includes, and `installEmptyState` beside the search banner setup | show empty vault, group, and search states in the Qafl cards view |
 | `src/gui/dbsettings/DatabaseSettingsWidgetGeneral.cpp` | `#include "gui/styles/qafl/QaflIcons.h"`, `watchPublicIconButton` after UI setup | refresh the public icon button in database settings |
@@ -95,6 +98,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawControl` + `adjustControlOption` at the top of `drawControl` | tab, splitter, and menu bar painting and control label colors |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::drawComplexControl` at the top of `drawComplexControl` | slim scrollbars |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::controlSize` at the end of `sizeFromContents` | one minimum height for buttons, fields and lists |
+| `src/gui/styles/base/BaseStyle.cpp` | `Qafl::Painter::numberBoxPart` for `CC_SpinBox` in `subControlRect` | a number box's field stays inside the frame, and its arrows clear the round corners |
 | `src/gui/styles/base/BaseStyle.cpp` | `Qafl::adjustAppStyleSheet` in `polish(QApplication*)` | skip upstream `QPushButton` QSS rules so Qafl can paint (and later animate) buttons |
 | `src/gui/styles/StateColorPalette.cpp` | `Qafl::fillStateColors` | status colors from Qafl tokens |
 | `src/gui/Icons.cpp` | `Qafl::IconTheme::name()` in the two `setThemeName` calls | use the `qafl` icon theme (inherits `application`, so unreplaced icons stay upstream) |

@@ -132,40 +132,62 @@ namespace Qafl::SettingsPages
             Q_DECLARE_TR_FUNCTIONS(Qafl::SettingsPages)
         };
     } // namespace
-
-    namespace detail
-    {
-            void SettingsController::buildAccessibilitySection(CalmPage& page)
-            {
-                auto accessSection = addSection(page, Text::tr("Accessibility"), "qaflSectionAccessMotion");
-                m_reduceMotionCheck = new QCheckBox(Text::tr("Reduce motion"), accessSection.card);
-                m_reduceMotionCheck->setObjectName(QStringLiteral("qaflReduceMotionCheckBox"));
-                m_reduceMotionCheck->setChecked(Settings::reduceMotion());
-                connect(m_reduceMotionCheck, &QCheckBox::toggled, this, &Settings::setReduceMotion);
-                connect(&Settings::changes(), &Settings::Changes::reduceMotionChanged, m_reduceMotionCheck, [this] {
-                    const QSignalBlocker blocker(m_reduceMotionCheck);
-                    m_reduceMotionCheck->setChecked(Settings::reduceMotion());
-                });
-                addCheckOption(page,
-                               accessSection,
-                               m_reduceMotionCheck,
-                               Text::tr("Turn off the small fades and slides between screens."));
-
-                m_focusRingsCheck = new QCheckBox(Text::tr("Always show focus outlines"), accessSection.card);
-                m_focusRingsCheck->setObjectName(QStringLiteral("qaflAlwaysShowFocusRingsCheckBox"));
-                m_focusRingsCheck->setChecked(Settings::alwaysShowFocusRings());
-                connect(m_focusRingsCheck, &QCheckBox::toggled, this, &Settings::setAlwaysShowFocusRings);
-                connect(&Settings::changes(), &Settings::Changes::accessibilityChanged, m_focusRingsCheck, [this] {
-                    const QSignalBlocker blocker(m_focusRingsCheck);
-                    m_focusRingsCheck->setChecked(Settings::alwaysShowFocusRings());
-                });
-                addCheckOption(page,
-                               accessSection,
-                               m_focusRingsCheck,
-                               Text::tr("Outline the focused control even when you use the mouse."));
-
-                // High contrast is one of the themes in Appearance › Theme; it is not repeated here.
-                finalizeSection(accessSection);
-            }
-    } // namespace detail
 } // namespace Qafl::SettingsPages
+
+namespace Qafl::SettingsPages::detail
+{
+    void SettingsController::buildAccessibilitySection(CalmPage& page)
+    {
+        auto section = addSection(page, Text::tr("Easier to use"), "qaflSectionAccessMotion");
+        m_reduceMotionCheck = new QCheckBox(section.card);
+        m_reduceMotionCheck->setObjectName(QStringLiteral("qaflReduceMotionCheckBox"));
+        m_reduceMotionCheck->setChecked(Settings::reduceMotion());
+        connect(m_reduceMotionCheck, &QCheckBox::toggled, this, &Settings::setReduceMotion);
+        connect(&Settings::changes(), &Settings::Changes::reduceMotionChanged, m_reduceMotionCheck, [this] {
+            const QSignalBlocker blocker(m_reduceMotionCheck);
+            m_reduceMotionCheck->setChecked(Settings::reduceMotion());
+        });
+        addSwitch(page,
+                  section,
+                  m_reduceMotionCheck,
+                  Text::tr("Less motion"),
+                  Text::tr("The lock opens and closes at once. Follows the computer unless you turn it on."));
+
+        m_focusRingsCheck = new QCheckBox(section.card);
+        m_focusRingsCheck->setObjectName(QStringLiteral("qaflAlwaysShowFocusRingsCheckBox"));
+        m_focusRingsCheck->setChecked(Settings::alwaysShowFocusRings());
+        connect(m_focusRingsCheck, &QCheckBox::toggled, this, &Settings::setAlwaysShowFocusRings);
+        connect(&Settings::changes(), &Settings::Changes::accessibilityChanged, m_focusRingsCheck, [this] {
+            const QSignalBlocker blocker(m_focusRingsCheck);
+            m_focusRingsCheck->setChecked(Settings::alwaysShowFocusRings());
+        });
+        addSwitch(page,
+                  section,
+                  m_focusRingsCheck,
+                  Text::tr("Always outline the focused control"),
+                  Text::tr("Also while you use the mouse."));
+
+        m_highContrastCombo = addChoice(page,
+                                        section,
+                                        "qaflHighContrast",
+                                        Text::tr("High contrast"),
+                                        Text::tr("Stronger colors and lines around everything."));
+        m_highContrastCombo->addItem(Text::tr("Like the computer"), int(Settings::ThemeOverride::None));
+        m_highContrastCombo->addItem(Text::tr("Always, light"), int(Settings::ThemeOverride::HighContrastLight));
+        m_highContrastCombo->addItem(Text::tr("Always, dark"), int(Settings::ThemeOverride::HighContrastDark));
+        const auto read = [this] {
+            const QSignalBlocker blocker(m_highContrastCombo);
+            m_highContrastCombo->setCurrentIndex(m_highContrastCombo->findData(int(Settings::themeOverride())));
+        };
+        read();
+        connect(&Settings::changes(), &Settings::Changes::themeOverrideChanged, m_highContrastCombo, read);
+        connect(m_highContrastCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+            Settings::setThemeOverride(
+                static_cast<Settings::ThemeOverride>(m_highContrastCombo->itemData(index).toInt()));
+            if (kpxcApp) {
+                kpxcApp->applyTheme();
+            }
+        });
+        finalizeSection(section);
+    }
+} // namespace Qafl::SettingsPages::detail
