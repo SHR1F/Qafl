@@ -38,10 +38,11 @@
 #include "gui/dbsettings/DatabaseSettingsWidgetDatabaseKey.h"
 #include "gui/dbsettings/DatabaseSettingsWidgetEncryption.h"
 
-#include <QCoreApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDialogButtonBox>
+#include <QEvent>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>

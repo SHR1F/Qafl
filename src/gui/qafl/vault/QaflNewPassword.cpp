@@ -16,8 +16,10 @@
 #include "gui/styles/qafl/QaflType.h"
 
 #include <QAccessible>
+#include <QAccessibleEvent>
 #include <QAction>
 #include <QCoreApplication>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>

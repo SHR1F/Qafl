@@ -29,6 +29,8 @@
 #include <QStandardPaths>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace Qafl::NewVault
 {
     using namespace SettingsPages;

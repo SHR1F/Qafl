@@ -40,8 +40,10 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
+#include <QFileInfo>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMetaProperty>
 #include <QPushButton>
 #include <QRegularExpression>

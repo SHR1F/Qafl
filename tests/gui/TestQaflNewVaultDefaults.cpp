@@ -29,6 +29,8 @@
 #include "util/TemporaryFile.h"
 
 #include <QComboBox>
+#include <QDialog>
+#include <QLocale>
 #include <QTest>
 #include <QThread>
 
