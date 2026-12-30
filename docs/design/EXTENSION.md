@@ -75,7 +75,7 @@ The popup opens small and answers "sign me in here". It grows to two columns onl
 - *Make a password*, *New login* (+) and *Settings*. There is no overflow menu
 - messages appear beside the logo, in place of the name: "Password copied, clears in 30 seconds" with the seconds counting down, "Saved", or why something did not happen. There are no toasts
 
-**Search**, under the header, always focused. "Search all {n} items" when the vault has fewer than 50, else "Search all your items". The words beside it say what Enter does now ("Enter fills Example").
+**Search**, under the header, always focused. "Search all {n} items" when the vault has fewer than 50, else "Search all your items". Screen readers hear what Enter does now ("Enter fills Example"); on screen the green button or the chosen row carries the ↵.
 
 **Home**, with no query:
 - **This page's login** as a card: tile, name, account, the one-time code with its time, one green **Fill this page**, and **Username** and **Password** to copy. It is the best match, or the account being signed in to
@@ -86,7 +86,7 @@ The popup opens small and answers "sign me in here". It grows to two columns onl
 
 **Rows**, 56 px, are the buttons: a press opens the item. The chosen row says what Enter does, *Fill* or *Open*. A row's copy buttons show while it is chosen or under the pointer.
 
-**Search results** replace the home, best matches first over the whole vault, with the chosen item beside them. Nothing found offers to add what was typed. When nothing matches, the same keys are tried on the other keyboard layout (Arabic and English), and the list says so.
+**Search results** replace the home, best matches first over the whole vault. Nothing found offers to add what was typed. When nothing matches, the same keys are tried on the other keyboard layout (Arabic and English), and the list says so.
 
 **An item**:
 - the tile, the name and the site; the pencil opens it in the Qafl app, which is where items are edited

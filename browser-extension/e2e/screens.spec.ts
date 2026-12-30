@@ -63,7 +63,7 @@ async function dress(page: Page, look: Look): Promise<void> {
 }
 
 /** A popup state the fake host cannot reach on its own, set by rewriting the background's replies. */
-type PopupState = 'live' | 'disconnected' | 'unassociated' | 'empty';
+type PopupState = 'live' | 'disconnected' | 'unassociated' | 'empty' | 'waiting';
 
 async function forceState(page: Page, state: PopupState): Promise<void> {
   if (state === 'live') return;
@@ -74,10 +74,11 @@ async function forceState(page: Page, state: PopupState): Promise<void> {
     const send = runtime?.sendMessage?.bind(runtime);
     if (!runtime || !send) return;
     runtime.sendMessage = async (message: unknown) => {
+      if (wanted === 'waiting' && (message as { type?: string } | null)?.type === 'unlock') return new Promise(() => {});
       const reply = await send(message) as { ok?: boolean; value?: Record<string, unknown> } | undefined;
       const type = (message as { type?: string } | null)?.type;
       if (!reply?.ok || !reply.value) return reply;
-      if ((type === 'getSession' || type === 'connect') && wanted !== 'empty') {
+      if ((type === 'getSession' || type === 'connect') && wanted !== 'empty' && wanted !== 'waiting') {
         const connection = wanted === 'disconnected'
           ? { kind: 'disconnected', reason: 'noHost' }
           : { kind: 'unassociated', databaseName: 'Personal' };
@@ -331,9 +332,6 @@ for (const look of LOOKS) {
       await openPopup(popup, look);
       await expect(popup.locator('body')).toHaveAttribute('data-state', 'locked', { timeout: 15_000 });
       await popupShot(popup, `popup-locked-${look}`);
-      await popup.locator('#state-action').click();
-      await expect(popup.locator('#state-cancel')).toBeVisible({ timeout: 10_000 });
-      await popupShot(popup, `popup-waiting-${look}`);
       // The app opens the vault: the door folds into the logo.
       setHostLocked(false);
       await expect(popup.locator('body')).toHaveAttribute('data-state', 'unlocked', { timeout: 15_000 });
@@ -342,6 +340,22 @@ for (const look of LOOKS) {
       setHostLocked(true);
       await popup.locator('#popup-mark').click();
       await expect(popup.locator('body')).toHaveAttribute('data-state', 'locked', { timeout: 15_000 });
+    } finally {
+      await popup.close();
+      setHostLocked(false);
+    }
+  });
+}
+
+for (const look of LOOKS) {
+  test(`screens: popup waiting for the app (${look})`, async ({ extContext }) => {
+    setHostLocked(true);
+    const popup = await extContext.newPage();
+    try {
+      await openPopup(popup, look, 'waiting');
+      await popup.locator('#state-action').click();
+      await expect(popup.locator('#state-cancel')).toBeVisible({ timeout: 10_000 });
+      await popupShot(popup, `popup-waiting-${look}`);
     } finally {
       await popup.close();
       setHostLocked(false);
