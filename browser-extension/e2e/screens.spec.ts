@@ -333,7 +333,7 @@ for (const look of LOOKS) {
       await expect(popup.locator('body')).toHaveAttribute('data-state', 'locked', { timeout: 15_000 });
       await popupShot(popup, `popup-locked-${look}`);
       // The app opens the vault: the door folds into the logo.
-      setHostLocked(false);
+      await popup.locator('#state-action').click();
       await expect(popup.locator('body')).toHaveAttribute('data-state', 'unlocked', { timeout: 15_000 });
       await expect(popup.locator('.door-layer')).toHaveCount(0, { timeout: 5_000 });
       // The logo locks it again.
