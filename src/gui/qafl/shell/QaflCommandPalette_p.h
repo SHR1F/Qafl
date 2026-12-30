@@ -11,6 +11,7 @@
 #define QAFL_COMMAND_PALETTE_P_H
 
 #include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/qafl/shell/QaflSearchRow.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflCards.h"
@@ -42,7 +43,9 @@
 #include <QAction>
 #include <QApplication>
 #include <QCursor>
+#include <QCoreApplication>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QHelpEvent>
 #include <QImage>
@@ -50,6 +53,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -77,27 +81,60 @@ namespace Qafl
 {
     namespace detail
     {
-    constexpr int PopoverTileSize = 22;
     constexpr int MaximumQueryItems = 6;
+    constexpr int MaximumQueryCommands = 6;
     constexpr int MaximumVisibleRows = 10;
-    constexpr int MaximumRecent = 8;
+    constexpr int MaximumOften = 8; // favorites, then the newest, before anything is typed
+    constexpr int MaximumOftenFavorites = 6;
 
-    enum class RowKind { Heading, Entry, Action, FooterAction };
-    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll, ToggleTheme, Language, Website, Choose2fa, Zoom, ToggleSidebar };
+    enum class RowKind { Heading, Entry, Action, Note, Nothing };
+    enum class Command { None, SwitchStyle, Unlock, NewItemNamed, ShowAll, ToggleTheme, Language, Website, Choose2fa, Zoom, ToggleSidebar, AllCommands, OpenMenu };
+    // What a command is about, in the order the list shows them.
+    enum class Area { Item, Vault, Folder, Tools, Look, App };
 
-    inline int rowHeight(RowKind kind)
+    inline bool isPickable(RowKind kind)
+    {
+        return kind == RowKind::Entry || kind == RowKind::Action;
+    }
+
+    // The room around the text of a note: the strip's own edge, then its padding.
+    inline int noteSide()
+    {
+        return Metrics::s(6 + 12);
+    }
+
+    inline int rowHeight(RowKind kind, const QString& title = {}, const QString& detail = {}, int width = 0)
     {
         switch (kind) {
         case RowKind::Heading:
-            return qMax(Metrics::s(26), QFontMetrics(Qafl::Type::caption()).height() + Metrics::s(10));
+            return qMax(Metrics::s(30), QFontMetrics(Type::captionStrong()).height() + Metrics::s(14));
         case RowKind::Entry:
-            return qMax(Metrics::s(40), QFontMetrics(Qafl::Type::bodyStrong()).height() + Metrics::s(16));
+            return itemRowHeight();
         case RowKind::Action:
-            return qMax(Metrics::s(36), QFontMetrics(Qafl::Type::body()).height() + Metrics::s(14));
-        case RowKind::FooterAction:
-            return qMax(Metrics::s(40), QFontMetrics(Qafl::Type::caption()).height() + Metrics::s(22));
+            return qMax(Metrics::s(40), QFontMetrics(Type::body()).height() + Metrics::s(16));
+        case RowKind::Note:
+            return noteHeight(title, width);
+        case RowKind::Nothing:
+            return wrappedHeight(Type::subtitle(), title, width - 2 * noteSide())
+                   + wrappedHeight(Type::caption(), detail, width - 2 * noteSide()) + Metrics::s(18 + 6 + 14);
         }
         return Metrics::s(40);
+    }
+
+    // A menu's own text, without its mnemonic and its tab.
+    inline QString plainText(const QString& text)
+    {
+        QString out;
+        for (qsizetype i = 0; i < text.size(); ++i) {
+            if (text.at(i) == QLatin1Char('\t')) {
+                break;
+            }
+            if (text.at(i) == QLatin1Char('&') && (++i >= text.size())) {
+                break;
+            }
+            out += text.at(i);
+        }
+        return out;
     }
 
     struct Row
@@ -106,63 +143,92 @@ namespace Qafl
         QString title;
         QString username;
         QString host;
-        QString hint;
+        QString hint; // shown where a shortcut would be
+        QString detail; // the sentence under a title that says nothing was found
         QString prefillTitle;
-        QStringList keywords;
+        QStringList keys; // what finds a command, already folded for searching
         QList<int> highlights;
         QPointer<Entry> entry;
         QPointer<QAction> action;
+        QPointer<QMenu> menu;
         QIcon icon;
         // Shown for synthetic rows backed by a QShortcut rather than a QAction.
         QKeySequence shortcut;
         Command command = Command::None;
-        // Long-tail actions only match a plain search at the start of a word, so typing an
-        // item name does not fill the list with loose subsequence hits. Command mode (">")
-        // still matches them loosely.
-        bool wordStartOnly = false;
+        Area area = Area::App;
+        bool common = false;
+        // Most commands only match a plain search at the start of a word, so typing an item name does not
+        // fill the list with loose subsequence hits. Command mode (">") still matches them loosely.
+        bool loose = false;
     };
 
-    enum Role { UsernameRole = Qt::UserRole, HostRole, HighlightsRole, ShortcutRole, KindRole, HintRole, CopyCapabilitiesRole };
+    enum Role { UsernameRole = Qt::UserRole, HostRole, HighlightsRole, ShortcutRole, KindRole, DetailRole, CopyCapabilitiesRole, SourceRole };
 
     enum CopyCapability { PasswordCopy = 1, TotpCopy = 2 };
 
-    struct QuickAction
+    inline QString formatTotpCode(const QString& code)
     {
-        CopyCapability capability;
-        const char* label;
-        const char* icon;
-    };
-
-    constexpr QuickAction quickActions[] = {
-        {TotpCopy, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Copy one-time code"), "totp-copy"},
-        {PasswordCopy, QT_TRANSLATE_NOOP("Qafl::QaflCommandPalette", "Copy Password"), "password-copy"},
-    };
-
-    inline QRect quickActionRect(QRect row, CopyCapability capability, int capabilities)
-    {
-        // Follow the app zoom like every other palette measurement.
-        const int buttonWidth = Metrics::s(28);
-        const int gap = Metrics::s(4);
-        const int offset = capability == PasswordCopy && (capabilities & TotpCopy) ? buttonWidth + gap : 0;
-        return QRect(row.right() - Metrics::s(10) - buttonWidth - offset, row.center().y() - buttonWidth / 2,
-                     buttonWidth, buttonWidth);
+        if (code.size() == 6) {
+            return code.left(3) + QLatin1Char(' ') + code.mid(3);
+        }
+        if (code.size() == 8) {
+            return code.left(4) + QLatin1Char(' ') + code.mid(4);
+        }
+        return code;
     }
 
-    inline const QuickAction* hitQuickAction(QListView* view, const QModelIndex& index, const QPoint& point)
+    // The two things an item under the mouse or the selection can do from its end: copy the code, copy the
+    // password. Measured as if the text ran left to right; painting and clicking mirror the same rectangles.
+    struct RowEnds
     {
-        if (!index.isValid()) {
-            return nullptr;
+        QRect code;
+        QRect copy;
+        bool words = false; // "Copy password" fits beside its keys
+        int textRight = 0;
+    };
+
+    inline RowEnds rowEnds(const QRect& row, int capabilities, const Entry* entry)
+    {
+        RowEnds ends;
+        const int height = Metrics::s(28);
+        const int top = row.center().y() - height / 2;
+        int right = row.right() - Metrics::s(8);
+        if (capabilities & PasswordCopy) {
+            const int words = QFontMetrics(Type::caption())
+                                  .horizontalAdvance(QCoreApplication::translate("Qafl::QaflCommandPalette", "Copy password"));
+            ends.words = row.width() >= Metrics::s(capabilities & TotpCopy ? 480 : 380);
+            const int width = Metrics::s(8)
+                              + (ends.words ? words + Metrics::s(8) + keycapWidth(copyPasswordKeys()) : Metrics::s(16))
+                              + Metrics::s(ends.words ? 4 : 8);
+            ends.copy = QRect(right - width + 1, top, width, height);
+            right = ends.copy.left() - Metrics::s(6);
         }
-        const auto rect = view->visualRect(index).adjusted(Metrics::s(6), 1, Metrics::s(-6), -1);
-        const int capabilities = index.data(CopyCapabilitiesRole).toInt();
-        for (const auto& action : quickActions) {
-            if ((capabilities & action.capability)
-                && QStyle::visualRect(view->layoutDirection(), rect,
-                                      quickActionRect(rect, action.capability, capabilities)).contains(point)) {
-                return &action;
+        if ((capabilities & TotpCopy) && entry) {
+            // The width of a code is the width of its digits, so the button never moves as the code changes.
+            const auto settings = entry->totpSettings();
+            const QString digits(settings ? int(settings->digits) : 6, QLatin1Char('0'));
+            const int width = Metrics::s(8 + 12 + 6) + QFontMetrics(Type::mono()).horizontalAdvance(formatTotpCode(digits))
+                              + Metrics::s(10);
+            if (right - width - row.left() >= Metrics::s(170)) {
+                ends.code = QRect(right - width + 1, top, width, height);
+                right = ends.code.left() - Metrics::s(6);
             }
         }
-        return nullptr;
+        ends.textRight = right;
+        return ends;
+    }
+
+    inline int copyUnder(QListView* view, const QModelIndex& index, const Entry* entry, const QPoint& point)
+    {
+        if (!index.isValid() || !entry) {
+            return 0;
+        }
+        const auto row = rowBody(view->visualRect(index));
+        const auto ends = rowEnds(row, index.data(CopyCapabilitiesRole).toInt(), entry);
+        const auto holds = [&](const QRect& logical) {
+            return !logical.isNull() && QStyle::visualRect(view->layoutDirection(), row, logical).contains(point);
+        };
+        return holds(ends.copy) ? PasswordCopy : holds(ends.code) ? TotpCopy : 0;
     }
 
     struct SearchItem
@@ -178,49 +244,6 @@ namespace Qafl
         qint64 modified;
         bool favorite;
     };
-
-    // Keep a map back to UTF-16 positions in the original title for the delegate.
-    inline QString normalized(const QString& text, QList<int>* offsets = nullptr)
-    {
-        QString result;
-        result.reserve(text.size());
-        for (int i = 0; i < text.size();) {
-            const auto character = text.at(i);
-            const int length = character.isHighSurrogate() && i + 1 < text.size() && text.at(i + 1).isLowSurrogate()
-                ? 2
-                : 1;
-            if (character.unicode() < 128) {
-                result += character.toLower();
-                if (offsets) {
-                    offsets->append(i);
-                }
-                ++i;
-                continue;
-            }
-
-            const auto folded = text.mid(i, length).normalized(QString::NormalizationForm_D).toCaseFolded();
-            for (auto part : folded) {
-                const auto category = part.category();
-                if (category == QChar::Mark_NonSpacing || category == QChar::Mark_SpacingCombining
-                    || category == QChar::Mark_Enclosing) {
-                    continue;
-                }
-                switch (part.unicode()) {
-                case 0x0629: part = QChar(0x0647); break;
-                case 0x0649: part = QChar(0x064A); break;
-                case 0x0671: part = QChar(0x0627); break;
-                case 0x0640: continue; // Tatweel is decorative.
-                default: break;
-                }
-                result += part;
-                if (offsets) {
-                    offsets->append(i);
-                }
-            }
-            i += length;
-        }
-        return result;
-    }
 
     constexpr int NoMatch = -1;
 
@@ -267,24 +290,6 @@ namespace Qafl
         return false;
     }
 
-    inline QString publicAttribute(const Entry* entry, const QString& key, bool vaultProtected)
-    {
-        // The raw attribute is deliberate. Resolving a reference could read a password or another secret.
-        const auto attributes = entry->attributes();
-        return vaultProtected || attributes->isProtected(key) ? QString{} : attributes->value(key);
-    }
-
-    inline QString urlHost(const QString& url)
-    {
-        if (url.isEmpty()) {
-            return {};
-        }
-        if (!url.contains(QStringLiteral("://")) && !url.startsWith(QStringLiteral("//"))) {
-            return QUrl(QStringLiteral("//") + url, QUrl::StrictMode).host();
-        }
-        return QUrl(url, QUrl::StrictMode).host();
-    }
-
     inline void indexGroup(const Group* group, const Metadata* metadata, std::vector<SearchItem>& items)
     {
         if (group == metadata->recycleBin()) {
@@ -294,7 +299,7 @@ namespace Qafl
             SearchItem item;
             item.entry = entry;
             item.title = publicAttribute(entry, EntryAttributes::TitleKey, metadata->protectTitle());
-            item.username = publicAttribute(entry, EntryAttributes::UserNameKey, metadata->protectUsername());
+            item.username = publicUsername(entry, metadata->protectUsername());
             item.host = urlHost(publicAttribute(entry, EntryAttributes::URLKey, metadata->protectUrl()));
             item.titleKey = normalized(item.title);
             item.usernameKey = normalized(item.username);
@@ -315,103 +320,34 @@ namespace Qafl
         }
     }
 
-    inline void drawTintedIcon(QPainter* painter, const QIcon& icon, const QRect& rect, const QColor& color)
+    // A code with the ring that counts it down. Painted straight from the item, never kept in the model.
+    inline void drawLiveCode(QPainter* painter, const QRectF& chip, const QString& code, int remaining, int step, bool hovered)
     {
-        if (icon.isNull() || rect.isEmpty()) {
-            return;
-        }
-        const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-        const int physW = qMax(1, qRound(rect.width() * dpr));
-        const int physH = qMax(1, qRound(rect.height() * dpr));
-        const QString cacheKey = QStringLiteral("qafl-cp-icon:%1:%2x%3:%4")
-                                     .arg(icon.cacheKey())
-                                     .arg(physW)
-                                     .arg(physH)
-                                     .arg(color.rgba(), 0, 16);
-        QPixmap colored;
-        if (!QPixmapCache::find(cacheKey, &colored)) {
-            QPixmap pm = icon.pixmap(rect.size(), dpr, QIcon::Normal);
-            if (pm.isNull()) {
-                return;
-            }
-            QImage tinted = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
-            {
-                QPainter tp(&tinted);
-                tp.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                tp.fillRect(tinted.rect(), color);
-            }
-            colored = QPixmap::fromImage(tinted);
-            colored.setDevicePixelRatio(pm.devicePixelRatio());
-            QPixmapCache::insert(cacheKey, colored);
-        }
-        painter->drawPixmap(rect, colored);
-    }
-
-    inline QString formatTotpCode(const QString& code)
-    {
-        if (code.size() == 6) {
-            return code.left(3) + QLatin1Char(' ') + code.mid(3);
-        }
-        if (code.size() == 8) {
-            return code.left(4) + QLatin1Char(' ') + code.mid(4);
-        }
-        return code;
-    }
-
-    inline void drawLiveTotpChip(QPainter* painter,
-                          const QRect& rect,
-                          const QString& code,
-                          int remainingSec,
-                          int stepSec,
-                          bool selected,
-                          const Qafl::Tokens& colors)
-    {
-        if (code.isEmpty() || rect.width() < 24) {
-            return;
-        }
-        const QString formatted = formatTotpCode(code);
-        const QFont monoFont = Qafl::Type::mono();
-        const bool urgent = remainingSec <= 5;
-        const QColor ringColor(selected ? colors.accentOn : (urgent ? colors.danger : colors.accent));
-        // On the selected (accent) row, tint from accentOn so the chip keeps contrast in light
-        // and dark themes alike (dark teal rows take dark text, light teal rows take white).
-        QColor selectedTrack(colors.accentOn);
-        selectedTrack.setAlpha(64);
-        QColor selectedFill(colors.accentOn);
-        selectedFill.setAlpha(32);
-        const QColor trackColor = selected ? selectedTrack : QColor(colors.borderSubtle);
-        const QColor textColor(selected ? colors.accentOn : (urgent ? colors.danger : colors.textSecondary));
-
-        // Scale with the app zoom so the chip keeps its proportions at 90-150%.
-        const qreal RingSize = Metrics::sf(12);
-        const qreal PadX = Metrics::sf(6);
-        const qreal Gap = Metrics::sf(5);
-        const qreal pillHeight = Metrics::sf(20);
-        const QRectF pillRect(rect.left(), rect.center().y() - pillHeight / 2.0, rect.width(), pillHeight);
+        const auto colors = current();
+        const bool urgent = remaining <= 5;
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         painter->setPen(Qt::NoPen);
-        painter->setBrush(selected ? selectedFill : QColor(colors.bgControl));
-        painter->drawRoundedRect(pillRect, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
+        painter->setBrush(QColor(hovered ? colors.bgControlHover : colors.bgSurface));
+        painter->drawRoundedRect(chip, Metrics::sf(Metrics::RadiusSmall + 2), Metrics::sf(Metrics::RadiusSmall + 2));
 
-        const QRectF ringRect(pillRect.left() + PadX, pillRect.center().y() - RingSize / 2.0, RingSize, RingSize);
+        const qreal side = Metrics::sf(12);
+        const qreal stroke = Metrics::sf(2);
+        const QRectF ring = QRectF(chip.left() + Metrics::sf(8), chip.center().y() - side / 2, side, side)
+                                .adjusted(stroke / 2, stroke / 2, -stroke / 2, -stroke / 2);
         painter->setBrush(Qt::NoBrush);
-        const qreal ringStroke = Metrics::sf(1.8);
-        painter->setPen(QPen(trackColor, ringStroke));
-        painter->drawEllipse(ringRect.adjusted(1.0, 1.0, -1.0, -1.0));
+        painter->setPen(QPen(QColor(colors.borderSubtle), stroke));
+        painter->drawEllipse(ring);
+        const qreal left = step > 0 ? qBound(0.0, qreal(remaining) / step, 1.0) : 1.0;
+        painter->setPen(QPen(QColor(urgent ? colors.danger : colors.accent), stroke, Qt::SolidLine, Qt::RoundCap));
+        painter->drawArc(ring, 90 * 16, -qRound(left * 360.0 * 16.0));
 
-        const qreal fraction = stepSec > 0 ? qBound(0.0, qreal(remainingSec) / qreal(stepSec), 1.0) : 1.0;
-        painter->setPen(QPen(ringColor, ringStroke, Qt::SolidLine, Qt::RoundCap));
-        // Start at 12 o'clock (90 deg * 16) and sweep clockwise.
-        painter->drawArc(ringRect.adjusted(1.0, 1.0, -1.0, -1.0), 90 * 16, -qRound(fraction * 360.0 * 16.0));
-
-        const QRectF codeRect(ringRect.right() + Gap, pillRect.top(),
-                              pillRect.right() - PadX - (ringRect.right() + Gap), pillRect.height());
-        painter->setFont(monoFont);
-        painter->setPen(textColor);
-        // Codes keep Latin digit order in Arabic.
-        painter->drawText(codeRect, Qt::AlignAbsolute | Qt::AlignLeft | Qt::AlignVCenter | Qt::TextForceLeftToRight,
-                          formatted);
+        painter->setFont(Type::mono());
+        painter->setPen(QColor(urgent ? colors.danger : colors.textPrimary));
+        // Codes keep their order in Arabic.
+        painter->drawText(QRectF(chip.left() + Metrics::sf(8 + 12 + 6), chip.top(), chip.width(), chip.height()),
+                          Qt::AlignAbsolute | Qt::AlignLeft | Qt::AlignVCenter | Qt::TextForceLeftToRight,
+                          formatTotpCode(code));
         painter->restore();
     }
 
@@ -451,6 +387,12 @@ namespace Qafl
     struct QaflCommandPalette::Snapshot
     {
         std::vector<SearchItem> entries;
+        QList<Row> commands; // what can be done now, collected when the list opens
+        QString reading; // the text on the other keyboard, while the results are for that
+        bool browsing = false; // opened to look through the commands
+        bool everything = false; // all of them, not the short list
+        QString placeholder; // the field's own, while it says something else
+        QElapsedTimer pressedAway; // since a press on the button that opened the commands closed them
         QSharedPointer<Totp::Settings> pastedTotp;
         bool choosingTotpTarget = false;
         // Warm snapshot tracking: reused across palette opens until database modifies/locks/changes.
@@ -504,7 +446,7 @@ namespace Qafl
             if (!index.isValid()) {
                 return Qt::NoItemFlags;
             }
-            return row(index).kind == RowKind::Heading ? Qt::ItemIsEnabled : Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+            return isPickable(row(index).kind) ? Qt::ItemIsEnabled | Qt::ItemIsSelectable : Qt::ItemFlags(Qt::ItemIsEnabled);
         }
 
         QVariant data(const QModelIndex& index, int role) const override
@@ -527,26 +469,24 @@ namespace Qafl
                         return QaflCommandPalette::tr("%1, %2").arg(item.title, item.host);
                     }
                 }
-                return item.title;
+                return item.detail.isEmpty() ? item.title : item.title + QLatin1Char(' ') + item.detail;
             case Qt::DecorationRole:
                 if (item.entry) {
-                    const auto database = item.entry->database();
-                    if (!database || database->metadata()->protectTitle()
-                        || item.entry->attributes()->isProtected(EntryAttributes::TitleKey)) {
-                        // The regular resolver reads the title for its letter tile.
-                        return Icons::entryIconPixmap(item.entry, IconSize::Medium);
-                    }
-                    return IconTheme::entryIconPixmap(item.entry, IconSize::Medium, m_palette, PopoverTileSize);
+                    return itemPicture(item.entry, m_palette);
                 }
                 return (item.action && !item.action->icon().isNull()) ? item.action->icon() : item.icon;
             case UsernameRole: return item.username;
             case HostRole: return item.host;
             case HighlightsRole: return QVariant::fromValue(item.highlights);
             case ShortcutRole:
+                if (!item.hint.isEmpty()) {
+                    return item.hint;
+                }
                 return item.action ? item.action->shortcut().toString(QKeySequence::NativeText)
                                    : item.shortcut.toString(QKeySequence::NativeText);
             case KindRole: return static_cast<int>(item.kind);
-            case HintRole: return item.hint;
+            case DetailRole: return item.detail;
+            case SourceRole: return item.action ? item.action->objectName() : item.menu ? item.menu->objectName() : QString();
             case CopyCapabilitiesRole:
                 return item.entry && !m_palette->m_snapshot->choosingTotpTarget
                            ? ((!item.entry->password().isEmpty() ? PasswordCopy : 0)

@@ -171,35 +171,12 @@ namespace Qafl::Menus
             qsizetype mnemonic = -1;
         };
 
-        MenuLabel menuLabel(const QAction* action, QStringView text, const QMenu* menu = nullptr)
+        MenuLabel menuLabel(const QAction* action, QStringView text)
         {
             if (action) {
                 const auto name = actionName(action);
                 if (name == QLatin1String("menuEntryCopyAttribute")) {
                     return {Text::tr("More to copy")};
-                }
-                if (menu && menu->objectName() == QLatin1String("qaflMoreMenu")) {
-                    if (name == QLatin1String("actionDatabaseNew")) {
-                        return {Text::tr("New vault…")};
-                    }
-                    if (name == QLatin1String("actionDatabaseOpen")) {
-                        return {Text::tr("Open vault…")};
-                    }
-                    if (name == QLatin1String("actionSettings")) {
-                        return {Text::tr("Settings…")};
-                    }
-                    if (name == QLatin1String("actionShowGroupPanel")) {
-                        return {action->isChecked() ? Text::tr("Hide sidebar") : Text::tr("Show sidebar")};
-                    }
-                    if (name == QLatin1String("actionKeyboardShortcuts")) {
-                        return {Text::tr("Keyboard shortcuts")};
-                    }
-                    if (name == QLatin1String("actionDatabaseClose")) {
-                        return {Text::tr("Close vault")};
-                    }
-                    if (name == QLatin1String("actionQuit")) {
-                        return {Text::tr("Quit")};
-                    }
                 }
             }
             MenuLabel label;
@@ -956,7 +933,7 @@ namespace Qafl::Menus
                     const bool command = !action->isSeparator() && !qobject_cast<QWidgetAction*>(action);
                     if (command && action->isVisible()) {
                         ++total;
-                        const auto text = menuLabel(action, withoutShortcut(action->text()), m_menu).text;
+                        const auto text = menuLabel(action, withoutShortcut(action->text())).text;
                         if (!fold(text).contains(m_query)) {
                             m_menu->removeAction(action);
                             continue;
@@ -1178,7 +1155,7 @@ namespace Qafl::Menus
                                 }
                             }
                         }
-                        const auto label = menuLabel(action, withoutShortcut(item->text), menu);
+                        const auto label = menuLabel(action, withoutShortcut(item->text));
                         const int textWidth = QFontMetrics(item->font).horizontalAdvance(label.text);
                         const int shortcutWidth = item->text.contains(u'\t')
                             ? QFontMetrics(Type::caption()).horizontalAdvance(item->text.section(u'\t', 1))
@@ -1289,17 +1266,7 @@ namespace Qafl::Menus
                 const int iconSide = Metrics::s(IconSize);
                 const QRect iconRect = visual(QRect(rect.x() + Metrics::s(12),
                                                     rect.y() + (rect.height() - iconSide) / 2, iconSide, iconSide));
-                const bool moreMenuAction = menu && menu->objectName() == QLatin1String("qaflMoreMenu") && action;
-                const bool overflowMenuAction =
-                    menu && menu->objectName() == QLatin1String("qaflMoreOverflowMenu") && action;
-                const bool hideCheck = moreMenuAction
-                                       && (action->objectName() == QLatin1String("actionShowGroupPanel")
-                                           || action->objectName() == QLatin1String("actionSettings")
-                                           || action->objectName() == QLatin1String("actionPasswordGenerator")
-                                           || action->objectName() == QLatin1String("actionDatabaseSettings"));
-                const bool focusIcon = (moreMenuAction || overflowMenuAction) && !item->checked
-                                       && action->objectName() == QLatin1String("qaflFocusMode");
-                if (!hideCheck && !focusIcon && item->checkType != QStyleOptionMenuItem::NotCheckable) {
+                if (item->checkType != QStyleOptionMenuItem::NotCheckable) {
                     if (item->checked) {
                         drawGlyph(painter, iconRect, textColor, true, rtl);
                     }
@@ -1339,7 +1306,7 @@ namespace Qafl::Menus
                                       shortcut);
                 }
                 const auto labelStart = rect.x() + Metrics::s(10) + Metrics::s(IconColumn);
-                auto label = menuLabel(action, withoutShortcut(item->text), menu);
+                auto label = menuLabel(action, withoutShortcut(item->text));
                 if (!styleHint(SH_UnderlineShortcut, item, menu, nullptr)) {
                     label.mnemonic = -1;
                 }

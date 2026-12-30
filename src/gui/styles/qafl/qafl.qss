@@ -141,11 +141,6 @@ QLabel#qaflCommandHint {
     color: palette(link-visited);
     padding: 6px 14px;
 }
-QLabel#qaflCommandFooter {
-    color: palette(link-visited);
-    border-top: 1px solid palette(mid);
-    padding: 7px 14px 4px 14px;
-}
 
 QFrame#qaflShortcutsCard {
     background: transparent;

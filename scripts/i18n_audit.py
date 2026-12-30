@@ -334,6 +334,10 @@ def extract_translation_calls(file_paths: list[Path]) -> list[dict]:
                             ctx = preceding[-1]
                         elif path.stem in file_default_qobject:
                             ctx = file_default_qobject[path.stem]
+                        elif any(path.stem.startswith(stem) for stem in file_default_qobject):
+                            # QaflCommandPaletteLifecycle.cpp holds more of the class in QaflCommandPalette.h.
+                            longest = max((s for s in file_default_qobject if path.stem.startswith(s)), key=len)
+                            ctx = file_default_qobject[longest]
                         elif local_qobjs:
                             ctx = local_qobjs[-1][2]
                         elif file_namespaces:

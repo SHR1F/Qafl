@@ -1149,6 +1149,9 @@ namespace Qafl::Painter
                     // A see-through view (Settings pages, cards) shows whatever is behind it, and its
                     // palette can say black. Use the first ancestor that really paints a background.
                     for (auto behind = area->parentWidget(); behind; behind = behind->parentWidget()) {
+                        if (behind->isWindow() && behind->testAttribute(Qt::WA_TranslucentBackground)) {
+                            return c(current().bgElevated); // a popover, which paints its own card
+                        }
                         if (behind->autoFillBackground() || behind->isWindow()) {
                             return behind->palette().color(behind->backgroundRole());
                         }

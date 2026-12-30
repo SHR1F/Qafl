@@ -33,16 +33,26 @@ class DatabaseTabWidget;
 class DatabaseWidget;
 class Entry;
 class QEvent;
-class QFrame;
+class QKeyEvent;
 class QLabel;
 class QLineEdit;
+class QMouseEvent;
 class QPushButton;
 class QScrollArea;
-class QVBoxLayout;
 class MainWindow;
 
 namespace Qafl
 {
+    namespace Quick
+    {
+        class ActionRow;
+        class Bolt;
+        class Hint;
+        class ItemHeader;
+        class ResultList;
+        struct Row;
+    } // namespace Quick
+
     // Ctrl+Shift+Space search panel: a frameless always-on-top card that suggests the
     // account for the window behind it and fills/copies without bringing up the main window.
     class QaflQuickAccess final : public QWidget
@@ -84,20 +94,17 @@ namespace Qafl
 
         Entry* selectedEntry() const;
         QStringList resultTitles() const;
+        // The page with everything that can be done with the chosen item is open.
+        bool isShowingActions() const;
 
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override;
         void changeEvent(QEvent* event) override;
         void showEvent(QShowEvent* event) override;
+        void mousePressEvent(QMouseEvent* event) override;
         void paintEvent(QPaintEvent* event) override;
 
     private:
-        struct ResultItem
-        {
-            QPointer<Entry> entry;
-            QString sequence;
-        };
-
         struct IndexedEntry
         {
             QPointer<Entry> entry;
@@ -108,66 +115,76 @@ namespace Qafl
         };
 
         void buildUi();
-        void alignWithUi(QLabel* label) const;
-        void applyStaticStyles();
+        void refreshLook();
         void collectUnlocked();
         void rebuildIndex();
-        void rebuildResults();
-        void updateGeometryForScreen();
-        void moveSelection(int offset);
+        void forget();
+        void present();
+        // Every vault is locked: the small unlock window comes first, then the panel.
+        bool askToUnlock();
+        void unlockAnswered(bool accepted, DatabaseWidget* widget);
+
+        Quick::Row rowFor(Entry* entry, const QString& sequence, const QStringList& marked = {}) const;
+        QList<Quick::Row> suggestedRows() const;
+        QList<Quick::Row> matchingRows(const QString& query) const;
+        QList<Quick::Row> rowsFor(const QString& query);
+        void updateResults();
+        void chosenChanged();
+        void showActions();
+        void showResults();
+        QList<Quick::ActionRow*> shownActions() const;
+        void focusAction(int index);
+
+        void placeWindow();
+        void arrange();
+
+        void runChosen();
         void fillSelected();
-        void copyFromSelected(const QString& kind);
+        void copyFromSelected(Motion::CopiedField field);
         void openSelectedUrl();
-        void showCopiedToast(Motion::CopiedField field);
+        void showInQafl();
+        void createItem(const QString& title);
+        void say(const QString& text);
         void restoreCapturedWindow();
         void hideAndRestoreFocus();
+        bool handleKey(QKeyEvent* event);
         bool registerWithRegistrar(const QKeySequence& sequence, QString* error);
         QString vaultNameFor(DatabaseWidget* widget) const;
+        DatabaseWidget* widgetFor(const Entry* entry) const;
         DatabaseWidget* firstUnlockedWidget() const;
-        DatabaseWidget* firstLockedWidget() const;
-        QWidget* makeSectionLabel(const QString& text);
-        QWidget* makeRow(const ResultItem& item, int itemIndex, bool selected, bool best);
-        QWidget* makeBestCard(const ResultItem& item, int itemIndex, bool selected);
-        QWidget* makeResultRow(const ResultItem& item, int itemIndex, bool selected);
-        QWidget* makeActionButtons(const ResultItem& item);
-        QPushButton* makeActionButton(const QString& objectName,
-                                      const QString& text,
-                                      const QString& keycap,
-                                      const std::function<void()>& activate);
-        QLabel* makeKeycap(const QString& text, const QString& objectName = {});
-        QLabel* makeTile(const ResultItem& item, int tileSize);
-        void clearResultsLayout();
 
         QPointer<MainWindow> m_window;
         QPointer<DatabaseTabWidget> m_tabs;
-        QFrame* m_card = nullptr;
+        QRect m_cardRect; // the visible panel inside this window; the rest is its shadow and room to grow
+        int m_bodyRoom = 0;
+        bool m_footerFits = true;
         QLineEdit* m_search = nullptr;
-        QLabel* m_vaultLabel = nullptr;
-        QScrollArea* m_scroll = nullptr;
-        QWidget* m_resultsHost = nullptr;
-        QVBoxLayout* m_resultsLayout = nullptr;
-        // The selected item's action chips, kept across keystrokes while their set of chips
-        // and direction stay the same: rebuilding and polishing them was most of a keystroke.
-        QPointer<QWidget> m_actionBar;
-        int m_actionBarShape = -1;
+        QLabel* m_context = nullptr;
+        Quick::Bolt* m_bolt = nullptr;
+        Quick::ResultList* m_results = nullptr;
+        QScrollArea* m_actionsArea = nullptr;
+        QWidget* m_actionsPage = nullptr;
+        Quick::ItemHeader* m_header = nullptr;
+        QList<Quick::ActionRow*> m_actions;
         QWidget* m_footer = nullptr;
-        QWidget* m_footerContent = nullptr;
-        QLabel* m_footerShortcut = nullptr;
-        QLabel* m_toast = nullptr;
-        QTimer m_toastTimer;
+        Quick::Hint* m_actionsHint = nullptr;
+        Quick::Hint* m_copyHint = nullptr;
+        Quick::Hint* m_closeHint = nullptr;
+        Quick::Hint* m_backHint = nullptr;
+        QTimer m_closeSoon;
 
         QList<QSharedPointer<Database>> m_unlockedDatabases;
-        QList<DatabaseWidget*> m_unlockedWidgets;
+        QList<QPointer<DatabaseWidget>> m_unlockedWidgets;
         QList<IndexedEntry> m_index;
         QList<AutoTypeMatch> m_windowMatches;
-        QList<ResultItem> m_items;
-        int m_selectedIndex = -1;
-        bool m_bestMode = false;
 
         QString m_windowTitle;
         WId m_windowId = 0;
         QPointer<QWidget> m_previousWindow;
         QPointer<QWidget> m_previousFocusWidget;
+        // Unlocked for this panel: locked again after filling, when the setting for Auto-Type says so.
+        QPointer<DatabaseWidget> m_unlockedHere;
+        bool m_unlocking = false;
         bool m_showing = false;
         bool m_seenActive = false;
         bool m_pendingActivation = false;
@@ -177,7 +194,6 @@ namespace Qafl
         GlobalShortcutRegistrar m_registrar;
         QKeySequence m_registeredSequence;
         QString m_lastRegistrationError;
-        quint64 m_styledGeneration = 0;
     };
 } // namespace Qafl
 

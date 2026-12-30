@@ -57,6 +57,7 @@
 #include <QSignalBlocker>
 #include <QStyledItemDelegate>
 #include <QTextLayout>
+#include <QScrollBar>
 #include <QTimer>
 #include <QToolBar>
 #include <QToolTip>
@@ -181,7 +182,21 @@ namespace Qafl
                                       "performRequestedSearch",
                                       Qt::DirectConnection,
                                       Q_ARG(QString, trimmed));
+            offerToKeepSearch();
         }
+    }
+
+    // A search can be kept in the sidebar once the list shows it. While words are only being typed there is
+    // nothing to keep, and the button would stand in the way.
+    void QaflCommandPalette::offerToKeepSearch()
+    {
+        auto* save = m_searchWidget ? m_searchWidget->findChild<QAction*>(QStringLiteral("saveIcon")) : nullptr;
+        if (!save || !isActive() || !m_tabs) {
+            return;
+        }
+        auto* database = m_tabs->currentDatabaseWidget();
+        save->setVisible(database && database->isSearchActive() && !m_search->text().isEmpty()
+                         && database->getCurrentSearch() == m_search->text());
     }
 
     bool QaflCommandPalette::applyListSearchIfNeeded(const QString& query)
@@ -220,39 +235,12 @@ namespace Qafl
                 connect(database, &DatabaseWidget::databaseLockRequested, this, &QaflCommandPalette::dismiss),
                 connect(database, &DatabaseWidget::databaseLocked, this, &QaflCommandPalette::dismiss),
                 connect(database, &DatabaseWidget::databaseReplaced, this, &QaflCommandPalette::dismiss),
-                connect(database, &DatabaseWidget::databaseModified, this, &QaflCommandPalette::dismiss)
+                connect(database, &DatabaseWidget::databaseModified, this, &QaflCommandPalette::followVault)
             };
-            if (!database->isLocked()) {
-                const auto db = database->database();
-                const bool cacheMatches = !m_snapshot->dirty && m_snapshot->indexedWidget == database
-                                          && m_snapshot->indexedDb == db.data();
-                if (!cacheMatches) {
-                    m_snapshot->clearCacheConnections();
-                    m_snapshot->entries.clear();
-                    indexGroup(db->rootGroup(), db->metadata(), m_snapshot->entries);
-                    std::stable_sort(m_snapshot->entries.begin(), m_snapshot->entries.end(),
-                                     [](const SearchItem& a, const SearchItem& b) { return a.modified > b.modified; });
-                    m_snapshot->indexedWidget = database;
-                    m_snapshot->indexedDb = db.data();
-                    m_snapshot->dirty = false;
-
-                    const auto markDirty = [this] { m_snapshot->dirty = true; };
-                    const auto clearOnLock = [this] { m_snapshot->invalidate(true); };
-                    m_snapshot->cacheConnections = {
-                        connect(database, &DatabaseWidget::databaseLocked, this, clearOnLock),
-                        connect(database, &DatabaseWidget::databaseLockRequested, this, clearOnLock),
-                        connect(database, &DatabaseWidget::databaseReplaced, this, clearOnLock),
-                        connect(database, &DatabaseWidget::databaseModified, this, markDirty),
-                        connect(db.data(), &ModifiableObject::modified, this, markDirty),
-                        connect(db.data(), &Database::databaseDiscarded, this, clearOnLock),
-                        connect(db.data(), &Database::groupAdded, this, markDirty),
-                        connect(db.data(), &Database::groupRemoved, this, markDirty),
-                        connect(db.data(), &Database::groupMoved, this, markDirty),
-                        connect(db->metadata(), &ModifiableObject::modified, this, markDirty),
-                    };
-                }
-            } else {
+            if (database->isLocked()) {
                 m_snapshot->invalidate(true);
+            } else {
+                indexVault();
             }
         } else {
             m_snapshot->invalidate(true);
@@ -263,12 +251,81 @@ namespace Qafl
         viewportPalette.setColor(QPalette::Base, QColor(current().bgElevated));
         m_results->viewport()->setPalette(viewportPalette);
         setLayoutDirection(m_window->layoutDirection());
+        collectCommands();
+        if (m_snapshot->browsing) {
+            browse();
+        }
         updateResults();
         qApp->installEventFilter(this);
         show();
         if (QGuiApplication::focusWindow() == windowHandle()) {
             m_window->activateWindow();
             m_search->setFocus(Qt::OtherFocusReason);
+        }
+    }
+
+    void QaflCommandPalette::indexVault()
+    {
+        auto* database = m_database.data();
+        const auto db = database->database();
+        if (!m_snapshot->dirty && m_snapshot->indexedWidget == database && m_snapshot->indexedDb == db.data()) {
+            return;
+        }
+        m_snapshot->clearCacheConnections();
+        m_snapshot->entries.clear();
+        indexGroup(db->rootGroup(), db->metadata(), m_snapshot->entries);
+        std::stable_sort(m_snapshot->entries.begin(),
+                         m_snapshot->entries.end(),
+                         [](const SearchItem& a, const SearchItem& b) { return a.modified > b.modified; });
+        m_snapshot->indexedWidget = database;
+        m_snapshot->indexedDb = db.data();
+        m_snapshot->dirty = false;
+
+        const auto markDirty = [this] { m_snapshot->dirty = true; };
+        const auto clearOnLock = [this] { m_snapshot->invalidate(true); };
+        m_snapshot->cacheConnections = {
+            connect(database, &DatabaseWidget::databaseLocked, this, clearOnLock),
+            connect(database, &DatabaseWidget::databaseLockRequested, this, clearOnLock),
+            connect(database, &DatabaseWidget::databaseReplaced, this, clearOnLock),
+            connect(database, &DatabaseWidget::databaseModified, this, markDirty),
+            connect(db.data(), &ModifiableObject::modified, this, markDirty),
+            connect(db.data(), &Database::databaseDiscarded, this, clearOnLock),
+            connect(db.data(), &Database::groupAdded, this, markDirty),
+            connect(db.data(), &Database::groupRemoved, this, markDirty),
+            connect(db.data(), &Database::groupMoved, this, markDirty),
+            connect(db->metadata(), &ModifiableObject::modified, this, markDirty),
+        };
+    }
+
+    // The browser can save a login while someone searches. The list takes the change in and keeps its place.
+    void QaflCommandPalette::followVault()
+    {
+        if (!isVisible() || !m_database || m_database->isLocked()) {
+            return;
+        }
+        const auto before = m_results->currentIndex();
+        const auto chosen = before.isValid() ? m_model->row(before) : Row();
+        const int offset = m_results->verticalScrollBar()->value();
+        m_snapshot->dirty = true;
+        indexVault();
+        updateResults();
+        for (int i = 0; before.isValid() && i < m_model->rowCount(); ++i) {
+            const auto& row = m_model->row(m_model->index(i));
+            if (row.kind == chosen.kind && row.entry == chosen.entry && (row.entry || row.title == chosen.title)) {
+                m_results->setCurrentIndex(m_model->index(i));
+                m_results->verticalScrollBar()->setValue(offset);
+                break;
+            }
+        }
+    }
+
+    // The field says that it takes commands now; it goes back to its own words when the list closes.
+    void QaflCommandPalette::browse()
+    {
+        m_snapshot->browsing = true;
+        if (m_snapshot->placeholder.isEmpty()) {
+            m_snapshot->placeholder = m_search->placeholderText();
+            m_search->setPlaceholderText(tr("Type a command"));
         }
     }
 
@@ -279,6 +336,11 @@ namespace Qafl
 
     void QaflCommandPalette::dismissWith(DismissReason reason)
     {
+        m_snapshot->browsing = false;
+        m_snapshot->everything = false;
+        if (const auto own = std::exchange(m_snapshot->placeholder, {}); !own.isEmpty() && m_search) {
+            m_search->setPlaceholderText(own);
+        }
         if (isHidden()) {
             return;
         }
@@ -311,6 +373,8 @@ namespace Qafl
         m_pressedQuickAction = 0;
         m_pressedQuickIndex = QPersistentModelIndex();
         m_model->replace({});
+        m_snapshot->commands.clear();
+        m_snapshot->reading.clear();
 
         if (reason != DismissReason::External && hadWindowFocus && m_window && m_window->isVisible()
             && !QApplication::activeModalWidget()) {
@@ -345,24 +409,23 @@ namespace Qafl
         const int cardWidth = qMax(Metrics::s(240), m_search->width());
         m_card->resize(cardWidth, m_card->height());
 
-        int bodyHeight = 0;
-        int items = 0;
-        for (int row = 0; row < m_model->rowCount() && items < MaximumVisibleRows; ++row) {
-            const auto kind = m_model->row(m_model->index(row)).kind;
-            bodyHeight += rowHeight(kind);
-            if (kind != RowKind::Heading) {
-                ++items;
-            }
-        }
         const auto* layout = m_card->layout();
         if (!layout) {
             return;
         }
         const auto margins = layout->contentsMargins();
         const int contentWidth = qMax(0, cardWidth - margins.left() - margins.right());
+        int bodyHeight = 0;
+        int items = 0;
+        for (int at = 0; at < m_model->rowCount() && items < MaximumVisibleRows; ++at) {
+            const auto& row = m_model->row(m_model->index(at));
+            bodyHeight += rowHeight(row.kind, row.title, row.detail, contentWidth);
+            if (isPickable(row.kind)) {
+                ++items;
+            }
+        }
         const int hintHeight = m_hint->isHidden() ? 0 : m_hint->heightForWidth(contentWidth) + layout->spacing();
-        const int footerHeight = m_footer->isHidden() ? 0 : m_footer->heightForWidth(contentWidth) + layout->spacing();
-        const int chrome = margins.top() + margins.bottom() + hintHeight + footerHeight;
+        const int chrome = margins.top() + margins.bottom() + hintHeight;
 
         const QPoint fieldBottomLeft = m_search->mapToGlobal(QPoint(0, m_search->height() + Metrics::s(4)));
         const int windowBottom = m_window->mapToGlobal(QPoint(0, m_window->height())).y();

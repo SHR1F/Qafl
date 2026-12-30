@@ -56,6 +56,7 @@
 #include <QDateTime>
 #include <QDialog>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QAbstractItemView>
 #include <QDateTimeEdit>
 #include <QLineEdit>
@@ -668,6 +669,111 @@ private slots:
         shot(window.get(), QStringLiteral("edit-narrow"));
     }
 
+    // The search under the top bar, the list of commands, and the small window over other apps.
+    void searchPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("search.kdbx"));
+        {
+            auto db = makeSampleVault(arabic);
+            for (int i = 0; i < 3; ++i) {
+                auto* entry = new Entry();
+                entry->setUuid(QUuid::createUuid());
+                entry->setTitle(arabic ? QString::fromUtf8("الحساب الطويل جدًا لبوابة خدمات الطلاب والخريجين في الجامعة الأهلية رقم %1").arg(i)
+                                       : QStringLiteral("Averylong account of the students and graduates portal of the public university number %1").arg(i));
+                entry->setUsername(QStringLiteral("a.very.long.user.name.that.does.not.fit.anywhere.at.all@students.university.example"));
+                entry->setUrl(QStringLiteral("https://portal.students.and.graduates.university.example"));
+                entry->setPassword(QStringLiteral("fixture"));
+                entry->setGroup(db->rootGroup());
+            }
+            QVERIFY(writeVault(db, path));
+        }
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(800);
+        auto* field = window->findChild<QLineEdit*>(QStringLiteral("searchEdit"));
+        auto* sheet = window->findChild<QWidget*>(QStringLiteral("qaflCommandPalette"));
+        QVERIFY(field && sheet);
+        const auto look = [&](const QString& typed, const char* name) {
+            field->setFocus();
+            field->setText(QStringLiteral("x"));
+            field->setText(typed);
+            settle(200);
+            QVERIFY(sheet->isVisible());
+            shotWith(window.get(), sheet, QStringLiteral("search-") + QLatin1String(name));
+        };
+        look({}, "empty");
+        look(arabic ? QString::fromUtf8("لومن") : QStringLiteral("lumen"), "items");
+        look(arabic ? QStringLiteral("g,lk") : QString::fromUtf8("معةثى"), "layout");
+        look(arabic ? QString::fromUtf8("زرافة") : QStringLiteral("giraffe"), "nothing");
+        look(arabic ? QString::fromUtf8("الطويل") : QStringLiteral("averylong"), "long");
+        look(QString(60, QLatin1Char('w')), "longwords");
+        look(QStringLiteral(">"), "commands");
+        look(arabic ? QString::fromUtf8("نسخ") : QStringLiteral("copy"), "words");
+        field->clear();
+        QTest::keyClick(field, Qt::Key_Escape);
+        settle(100);
+
+        auto* quick = window->findChild<Qafl::QaflQuickAccess*>();
+        QVERIFY(quick);
+        const auto small = [&](const QString& typed, const char* name) {
+            if (auto* search = quick->findChild<QLineEdit*>()) {
+                search->setText(typed);
+            }
+            settle(200);
+            shot(quick, QStringLiteral("quick-") + QLatin1String(name));
+        };
+        quick->showForWindowTitle(QStringLiteral("Lumen Bank - Google Chrome"));
+        settle(200);
+        small({}, "empty");
+        small(arabic ? QString::fromUtf8("نور") : QStringLiteral("noor"), "items");
+        small(arabic ? QStringLiteral("g,lk") : QString::fromUtf8("معةثى"), "layout");
+        small(arabic ? QString::fromUtf8("زرافة") : QStringLiteral("giraffe"), "nothing");
+        small(arabic ? QString::fromUtf8("الطويل") : QStringLiteral("averylong"), "long");
+        small(QString(60, QLatin1Char('w')), "longwords");
+        small(arabic ? QString::fromUtf8("لومن") : QStringLiteral("lumen"), "one");
+        auto* typed = quick->findChild<QLineEdit*>();
+        QTest::keyClick(typed, Qt::Key_Tab);
+        settle(100);
+        shot(quick, QStringLiteral("quick-actions"));
+        QTest::keyClick(typed, Qt::Key_C, Qt::ControlModifier);
+        settle(150);
+        shot(quick, QStringLiteral("quick-copying"));
+        settle(500);
+        shot(quick, QStringLiteral("quick-copied"));
+        if (qEnvironmentVariableIsSet("QAFL_SCREENS_FRAMES")) {
+            // The bolt frame by frame: out, said again half way, and what happens when the panel goes.
+            settle(2500);
+            quick->showForWindowTitle(QStringLiteral("Lumen Bank - Google Chrome"));
+            settle(200);
+            typed->setText(arabic ? QString::fromUtf8("لومن") : QStringLiteral("lumen"));
+            settle(100);
+            QElapsedTimer clock;
+            clock.start();
+            QTest::keyClick(typed, Qt::Key_C, Qt::ControlModifier);
+            bool again = false;
+            while (clock.elapsed() < 2500 && quick->isVisible()) {
+                shot(quick, QStringLiteral("frame-%1").arg(clock.elapsed(), 5, 10, QLatin1Char('0')));
+                if (!again && clock.elapsed() > 180) {
+                    again = true;
+                    QTest::keyClick(typed, Qt::Key_B, Qt::ControlModifier);
+                }
+                settle(16);
+            }
+        }
+        quick->hidePanel();
+        for (auto* database : window->findChildren<DatabaseWidget*>()) {
+            database->lock();
+        }
+        settle(400);
+        quick->showForWindowTitle(QStringLiteral("Lumen Bank - Google Chrome"));
+        settle(300);
+        if (auto* question = QApplication::activeModalWidget()) {
+            shot(question, QStringLiteral("quick-locked"));
+            question->close();
+        }
+    }
+
     void settingsPages()
     {
         auto window = newWindow();
@@ -744,7 +850,7 @@ private:
                 }
             }
         }
-        for (const auto* name : {"qaflTypeFilter", "qaflMore"}) {
+        for (const auto* name : {"qaflTypeFilter"}) {
             if (auto* button = window->findChild<QAbstractButton*>(QLatin1String(name))) {
                 QTimer::singleShot(150, this, [this, vault, name] {
                     if (auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
@@ -814,6 +920,16 @@ private:
         picture.save(QDir(outDir()).filePath(prefix() + name + QStringLiteral(".png")));
         over->close();
         settle(100);
+    }
+
+    // The window with another of ours over it, as the screen shows them.
+    void shotWith(QWidget* window, QWidget* over, const QString& name)
+    {
+        auto picture = window->grab();
+        QPainter painter(&picture);
+        painter.drawPixmap(over->mapToGlobal(QPoint()) - window->mapToGlobal(QPoint()), over->grab());
+        painter.end();
+        picture.save(QDir(outDir()).filePath(prefix() + name + QStringLiteral(".png")));
     }
 
     void shot(QWidget* widget, const QString& name)

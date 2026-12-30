@@ -24,6 +24,8 @@
 #include "gui/entry/EntryView.h"
 #include "gui/group/GroupView.h"
 #include "gui/qafl/shell/QaflCommandPalette.h"
+#include "gui/qafl/shell/QaflCommandPalette_p.h"
+#include "gui/qafl/shell/QaflKeyboardLayout.h"
 #include "gui/qafl/shell/QaflIsland.h"
 #include "gui/qafl/settings/QaflSettings.h"
 #include "keys/CompositeKey.h"
@@ -267,8 +269,7 @@ private slots:
         auto* resultView = results();
         QVERIFY(resultView);
         QCOMPARE(itemTitles(), QStringList({"GitHub", "Graph Hub"}));
-        QCOMPARE(titles(), QStringList({"GitHub", "Graph Hub", "Emergency sheet…",
-                                        QStringLiteral("New item named “GH”"), "Show all 2 matching items"}));
+        QCOMPARE(titles(), QStringList({"GitHub", "Graph Hub", QStringLiteral("New item “GH”")}));
         auto model = resultView->model();
         for (int row = 0; row < model->rowCount(); ++row) {
             const auto index = model->index(row, 0);
@@ -376,13 +377,15 @@ private slots:
 
         QTest::keyClicks(search(), "Cedar");
         QVERIFY(palette()->isVisible());
-        // Up to 6 rows in "Items", plus "New item named ..." in "Actions" and "Show all 8 matching items".
+        // Six items, a way to all eight right under them, and a new item under the commands.
         QCOMPARE(itemTitles().size(), 6);
-        QVERIFY(titles().contains(QStringLiteral("New item named “Cedar”")));
+        QVERIFY(titles().contains(QStringLiteral("New item “Cedar”")));
         QVERIFY(titles().contains(QStringLiteral("Show all 8 matching items")));
 
         // Pressing Enter on "Show all 8 matching items" applies the normal list search.
-        QTest::keyClick(search(), Qt::Key_End);
+        for (int i = 0; i < 6; ++i) {
+            QTest::keyClick(search(), Qt::Key_Down);
+        }
         QCOMPARE(results()->currentIndex().data().toString(), QStringLiteral("Show all 8 matching items"));
         QTest::keyClick(search(), Qt::Key_Return);
         QVERIFY(!palette()->isVisible());
@@ -412,7 +415,7 @@ private slots:
         QTest::keyClicks(search(), "Brand New Login");
         QVERIFY(palette()->isVisible());
         QVERIFY(itemTitles().isEmpty());
-        QCOMPARE(results()->currentIndex().data().toString(), QStringLiteral("New item named “Brand New Login”"));
+        QCOMPARE(results()->currentIndex().data().toString(), QStringLiteral("New item “Brand New Login”"));
         QTest::keyClick(search(), Qt::Key_Return);
         QVERIFY(!palette()->isVisible());
         QTRY_VERIFY(widget->isEntryEditActive());
@@ -442,10 +445,9 @@ private slots:
         QVERIFY(widget->isSearchActive());
         search()->clear();
         QVERIFY(openPalette());
-        QCOMPARE(titles().mid(0, 9), QStringList({"Pinned credential", "Credential 12", "Credential 11",
-                                                  "Credential 10", "Credential 09", "Credential 08",
-                                                  "Credential 07", "Credential 06", "Credential 05"}));
-        QVERIFY(!titles().contains("Credential 04"));
+        QCOMPARE(titles(), QStringList({"Pinned credential", "Credential 12", "Credential 11", "Credential 10",
+                                        "Credential 09", "Credential 08", "Credential 07", "Credential 06",
+                                        "Look through the commands"}));
         auto current = [this] { return results()->currentIndex().data().toString(); };
         QCOMPARE(current(), QString("Pinned credential"));
         QTest::keyClick(search(), Qt::Key_Down);
@@ -453,7 +455,7 @@ private slots:
         QTest::keyClick(search(), Qt::Key_Up);
         QCOMPARE(current(), QString("Pinned credential"));
         QTest::keyClick(search(), Qt::Key_End);
-        QCOMPARE(current(), QString("Switch list style to Columns"));
+        QCOMPARE(current(), QString("Look through the commands"));
         QTest::keyClick(search(), Qt::Key_Home);
         QCOMPARE(current(), QString("Pinned credential"));
         QTest::keyClick(search(), Qt::Key_Return);
@@ -532,14 +534,16 @@ private slots:
         config()->set(Config::Security_ClearClipboard, true);
         config()->set(Config::Security_ClearClipboardTimeout, 10);
 
-        const auto verifyClick = [&](int trailingInset, const QString& text) {
+        const auto verifyClick = [&](int capability, const QString& text) {
             QVERIFY(openPalette());
             search()->setText(entry->title());
             auto* view = results();
             const auto item = view->currentIndex();
             QCOMPARE(item.data().toString(), entry->title());
-            const auto row = view->visualRect(item);
-            const QPoint target(row.right() - trailingInset, row.center().y());
+            const auto row = Qafl::detail::rowBody(view->visualRect(item));
+            const auto ends = Qafl::detail::rowEnds(
+                row, item.data(Qafl::detail::CopyCapabilitiesRole).toInt(), entry);
+            const QPoint target = (capability == Qafl::detail::PasswordCopy ? ends.copy : ends.code).center();
             QVERIFY(view->viewport()->rect().contains(target));
             QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, target);
             QVERIFY(!palette()->isVisible());
@@ -549,8 +553,8 @@ private slots:
             }
             clipboard()->clearCopiedText();
         };
-        verifyClick(62, entry->password());
-        verifyClick(30, entry->totp());
+        verifyClick(Qafl::detail::PasswordCopy, entry->password());
+        verifyClick(Qafl::detail::TotpCopy, entry->totp());
     }
 
     void smartPasteAndCommandKeywords()
@@ -562,7 +566,7 @@ private slots:
         for (const auto* keyword : {"safety", "theme", "arabic", "backup", "lock", "gen"}) {
             search()->setText(QLatin1String(keyword));
             QVERIFY(results()->currentIndex().isValid());
-            QVERIFY(!results()->currentIndex().data().toString().startsWith("New item named"));
+            QVERIFY(!results()->currentIndex().data().toString().startsWith("New item"));
         }
 
         search()->setText("otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP");
@@ -585,6 +589,33 @@ private slots:
         QCOMPARE(title->text(), QStringLiteral("example.test"));
         cancelButton->click();
         QTRY_VERIFY(!widget->isEntryEditActive());
+    }
+
+    void listFollowsTheVault()
+    {
+        // The browser saves a login while someone is searching: the list stays, with the change in it.
+        const auto database = makeDatabase();
+        addEntry(database->rootGroup(), "Cedar bank");
+        auto* second = addEntry(database->rootGroup(), "Cedar mail");
+        auto* gone = addEntry(database->rootGroup(), "Cedar old");
+        addTab(database);
+        QVERIFY(openPalette());
+        search()->setText("cedar");
+        while (results()->currentIndex().data().toString() != second->title()) {
+            const int row = results()->currentIndex().row();
+            QTest::keyClick(search(), Qt::Key_Down);
+            QVERIFY(results()->currentIndex().row() > row);
+        }
+        addEntry(database->rootGroup(), "Cedar garden");
+        second->setTitle("Cedar post");
+        delete gone;
+        QTRY_VERIFY(titles().contains("Cedar garden"));
+        QVERIFY(palette()->isVisible());
+        QVERIFY(titles().contains("Cedar post"));
+        QVERIFY(!titles().contains("Cedar mail"));
+        QVERIFY(!titles().contains("Cedar old"));
+        QCOMPARE(results()->currentIndex().data().toString(), QStringLiteral("Cedar post"));
+        QCOMPARE(search()->text(), QStringLiteral("cedar"));
     }
 
     void everyActionReachable()
@@ -632,7 +663,7 @@ private slots:
         }
         // Command mode still matches them loosely.
         search()->setText(">mrgvlt");
-        QVERIFY(titles().contains(QStringLiteral("Merge from another vault…")));
+        QVERIFY(titles().contains(QStringLiteral("Merge another vault…")));
         QTest::keyClick(search(), Qt::Key_Escape);
     }
 
@@ -641,16 +672,18 @@ private slots:
         QVERIFY(!search()->isVisible());
         QVERIFY(openPalette());
         QTRY_VERIFY(search()->hasFocus());
-        QStringList expected{"Password generator", "Settings", "Open vault", "Import…",
-                             "Keyboard shortcuts", "Focus mode"};
-        if (const auto* capture = m_window->findChild<QAction*>("actionAllowScreenCapture");
-            capture && capture->isVisible() && capture->isEnabled()) {
-            expected << QStringLiteral("Allow screen capture");
-        }
-        expected << QStringLiteral("Switch list style to Columns");
+        // With no vault open the list is the commands people look for, and the way to a vault comes first.
+        const QStringList expected{"Open vault…", "New vault…", "Bring in passwords…", "Make a password",
+                                   "Keyboard shortcuts", "Switch to dark theme", "Settings", "Help", "Every command"};
         QCOMPARE(titles(), expected);
         QVERIFY(!palette()->findChild<QLabel*>("qaflCommandHint")->isHidden());
         QTest::keyClick(search(), Qt::Key_End);
+        QTest::keyClick(search(), Qt::Key_Return);
+        QVERIFY(palette()->isVisible());
+        QVERIFY(titles().contains(QStringLiteral("Show the list in columns")));
+        QVERIFY(titles().size() > expected.size());
+        search()->setText("columns");
+        QCOMPARE(results()->currentIndex().data().toString(), QStringLiteral("Show the list in columns"));
         QTest::keyClick(search(), Qt::Key_Return);
         QCOMPARE(Qafl::Settings::listStyle(), Qafl::Settings::ListStyle::Columns);
         QVERIFY(!search()->isVisible());
@@ -664,11 +697,12 @@ private slots:
         QVERIFY(openPalette());
         QTRY_VERIFY(search()->hasFocus());
         QStringList expectedLocked = expected;
-        expectedLocked.prepend(QStringLiteral("Unlock vault"));
+        expectedLocked = QStringList{"Open this vault", "Bring in passwords…", "Make a password", "Keyboard shortcuts",
+                                     "Switch to dark theme", "Settings", "Help", "Every command"};
         QCOMPARE(titles(), expectedLocked);
         const auto hint = palette()->findChild<QLabel*>("qaflCommandHint");
         QCOMPARE(hint->text(), QString("Unlock this vault to search its items."));
-        QCOMPARE(results()->model()->index(0, 0).data().toString(), QString("Actions"));
+        QCOMPARE(results()->model()->index(0, 0).data().toString(), QString("This vault"));
         if (qEnvironmentVariableIsSet("QAFL_SHOT_DIR")) {
             QVERIFY(takeShot("palette-locked-light.png"));
         }
@@ -682,7 +716,7 @@ private slots:
         QSignalSpy triggered(generator, &QAction::triggered);
         QVERIFY(openPalette());
         search()->setText("psgen");
-        QCOMPARE(titles(), QStringList({"Password generator"}));
+        QCOMPARE(titles().first(), QStringLiteral("Make a password"));
         QTest::keyClick(search(), Qt::Key_Return);
         QVERIFY(!palette()->isVisible());
         QCOMPARE(triggered.size(), 1);
@@ -698,44 +732,125 @@ private slots:
         });
         QVERIFY(openPalette());
         search()->setText("imp");
-        QCOMPARE(titles(), QStringList({"Import…"}));
-        const auto importIcon = results()->model()->index(1, 0).data(Qt::DecorationRole).value<QIcon>();
+        QCOMPARE(titles().first(), QStringLiteral("Bring in passwords…"));
+        const auto importIcon = results()->currentIndex().data(Qt::DecorationRole).value<QIcon>();
         QVERIFY(!importIcon.isNull());
         QTest::keyClick(search(), Qt::Key_Escape);
         search()->clear();
 
         importAction->setEnabled(false);
         QVERIFY(openPalette());
-        QVERIFY(!titles().contains("Import…"));
+        QVERIFY(!titles().contains("Bring in passwords…"));
         search()->setText("imp");
-        QVERIFY(titles().isEmpty());
+        QVERIFY(!titles().contains("Bring in passwords…"));
         QTest::keyClick(search(), Qt::Key_Escape);
         search()->clear();
     }
 
-    // The footer only offers Ctrl C (copy password) while items are listed; with actions alone
-    // the shortcut does nothing, so the hint must not promise it.
-    void footerHintMatchesRows()
+    // The chosen row says what its keys do: the password for an item that has one, the command's own keys for a
+    // command. Nothing else on the list promises a key.
+    void chosenRowShowsItsKeys()
     {
         auto widget = addTab(makeDatabase());
-        addEntry(widget->database()->rootGroup(), "Cedar Health Portal", "alex.morgan");
+        auto* entry = addEntry(widget->database()->rootGroup(), "Cedar Health Portal", "alex.morgan");
         QVERIFY(openPalette());
         QTRY_VERIFY(search()->hasFocus());
-        auto* footer = palette()->findChild<QLabel*>("qaflCommandFooter");
-        QVERIFY(footer);
+        search()->setText("Cedar");
+        QCOMPARE(results()->currentIndex().data(Qafl::detail::CopyCapabilitiesRole).toInt(), 0);
+        QTest::keyClick(search(), Qt::Key_Escape);
+        QTest::keyClick(search(), Qt::Key_Escape);
 
-        QTest::keyClicks(search(), "Cedar");
-        QTRY_VERIFY(!titles().filter("Cedar Health Portal").isEmpty());
-        if (footer->isVisible()) {
-            QVERIFY2(footer->text().contains("Ctrl C"), qPrintable(footer->text()));
-        }
+        entry->setPassword("cedar-fixture");
+        QVERIFY(openPalette());
+        search()->setText("Cedar");
+        QCOMPARE(results()->currentIndex().data(Qafl::detail::CopyCapabilitiesRole).toInt(),
+                 static_cast<int>(Qafl::detail::PasswordCopy));
 
-        search()->clear();
-        QTest::keyClicks(search(), "generator");
-        QTRY_VERIFY(!titles().filter("Password generator").isEmpty());
-        QVERIFY(titles().filter("Cedar").isEmpty());
-        QVERIFY(footer->isVisible());
-        QVERIFY2(!footer->text().contains("Ctrl C"), qPrintable(footer->text()));
+        search()->setText("vault settings");
+        QCOMPARE(results()->currentIndex().data(Qafl::detail::CopyCapabilitiesRole).toInt(), 0);
+        QCOMPARE(results()->currentIndex().data(Qafl::detail::ShortcutRole).toString(),
+                 m_window->findChild<QAction*>("actionDatabaseSettings")->shortcut().toString(QKeySequence::NativeText));
+    }
+
+    // Typed with the keyboard on the other language: the same keys are read again, only when nothing matched.
+    void otherKeyboardLayout()
+    {
+        const auto database = makeDatabase();
+        addEntry(database->rootGroup(), "Lumen Bank", "sara");
+        addEntry(database->rootGroup(), QStringLiteral("\u0646\u0648\u0631"), "noor"); // نور
+        addTab(database);
+        QVERIFY(openPalette());
+
+        const auto firstKind = [this] {
+            return static_cast<Qafl::detail::RowKind>(
+                results()->model()->index(0, 0).data(Qafl::detail::KindRole).toInt());
+        };
+        search()->setText("lumen");
+        QCOMPARE(itemTitles(), QStringList{"Lumen Bank"});
+        QCOMPARE(firstKind(), Qafl::detail::RowKind::Heading);
+
+        const auto typed = QStringLiteral("\u0645\u0639\u0629\u062b\u0649"); // the keys of "lumen" on an Arabic keyboard
+        search()->setText(typed);
+        QCOMPARE(itemTitles(), QStringList{"Lumen Bank"});
+        QCOMPARE(firstKind(), Qafl::detail::RowKind::Note);
+        const auto note = results()->model()->index(0, 0).data().toString();
+        QVERIFY2(note.contains(typed) && note.contains("lumen"), qPrintable(note));
+        // The new item would be named as it was typed.
+        QVERIFY(titles().contains(QStringLiteral("New item “%1”").arg(typed)));
+
+        search()->setText("k,v"); // the keys of نور on an English keyboard
+        QCOMPARE(itemTitles(), QStringList{QStringLiteral("\u0646\u0648\u0631")});
+        QCOMPARE(firstKind(), Qafl::detail::RowKind::Note);
+
+        search()->setText("giraffe");
+        QVERIFY(itemTitles().isEmpty());
+        QCOMPARE(firstKind(), Qafl::detail::RowKind::Nothing);
+        QCOMPARE(titles(), QStringList({QStringLiteral("New item “giraffe”"), "Look in notes and other fields too"}));
+    }
+
+    void keyboardLayoutTable_data()
+    {
+        QTest::addColumn<QString>("typed");
+        QTest::addColumn<QStringList>("readings");
+        const auto ar = [](const char* text) { return QString::fromUtf8(text); };
+        // The keys of a US keyboard, row by row, on Windows' Arabic (101).
+        QTest::newRow("top row") << QStringLiteral("qwertyuiop[]") << QStringList{ar("ضصثقفغعهخحجد")};
+        QTest::newRow("home row") << QStringLiteral("asdfghjkl;'") << QStringList{ar("شسيبلاتنمكط")};
+        QTest::newRow("bottom row") << QStringLiteral("zxcvnm,./") << QStringList{ar("ئءؤرىةوزظ")};
+        QTest::newRow("one key, two letters") << QStringLiteral("b") << QStringList{ar("لا")};
+        QTest::newRow("capitals") << QStringLiteral("LUMEN") << QStringList{ar("معةثى")};
+        QTest::newRow("a name") << QStringLiteral("g,lk") << QStringList{ar("لومن")};
+        QTest::newRow("back") << ar("معةثى") << QStringList{"lumen"};
+        QTest::newRow("back, B or G and H") << ar("لاشىن") << QStringList{"bank", "ghank"};
+        QTest::newRow("digits stay") << QStringLiteral("2024") << QStringList{};
+        QTest::newRow("spaces stay") << ar("ىثص شةشلا") << QStringList{"new amab", "new amagh"};
+        QTest::newRow("empty") << QString() << QStringList{};
+    }
+
+    void keyboardLayoutTable()
+    {
+        QFETCH(QString, typed);
+        QFETCH(QStringList, readings);
+        QCOMPARE(Qafl::otherLayout(typed), readings);
+    }
+
+    // The button that keeps a search stands in the field only while the list shows that search.
+    void keepingASearchIsOfferedWhenThereIsOne()
+    {
+        const auto database = makeDatabase();
+        addEntry(database->rootGroup(), "Cedar Health Portal", "alex.morgan");
+        auto* widget = addTab(database);
+        auto* save = m_window->findChild<QAction*>("saveIcon");
+        QVERIFY(save);
+        QVERIFY(openPalette());
+        QTest::keyClicks(search(), "ceda");
+        QVERIFY(!save->isVisible());
+        QTest::keyClick(search(), Qt::Key_Escape);
+        QTest::keyClick(search(), Qt::Key_Return);
+        QVERIFY(widget->isSearchActive());
+        QVERIFY(save->isVisible());
+        QTest::keyClicks(search(), "r");
+        QVERIFY(!save->isVisible());
     }
 
     void keystrokePerformance()
@@ -827,7 +942,7 @@ private slots:
         QCOMPARE(itemTitles(), QStringList({arabicTitle}));
         QCOMPARE(results()->model()->index(0, 0).data().toString(), QStringLiteral("العناصر"));
         QVERIFY(titles().contains(QStringLiteral("عنصر جديد باسم «\u2068احمد\u2069»")));
-        QVERIFY(titles().contains(QStringLiteral("عرض العنصر المطابق")));
+        QVERIFY(search()->alignment().testFlag(Qt::AlignRight));
     }
 
     void screenshots()
@@ -989,13 +1104,9 @@ private:
     {
         QStringList items;
         const auto model = results()->model();
-        bool inItems = false;
         for (int row = 0; row < model->rowCount(); ++row) {
             const auto index = model->index(row, 0);
-            if (!index.flags().testFlag(Qt::ItemIsSelectable)) {
-                const auto heading = index.data().toString();
-                inItems = (heading == QStringLiteral("Items") || heading == QStringLiteral("العناصر"));
-            } else if (inItems) {
+            if (index.data(Qafl::detail::KindRole).toInt() == static_cast<int>(Qafl::detail::RowKind::Entry)) {
                 items.append(index.data().toString());
             }
         }

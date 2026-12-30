@@ -495,7 +495,7 @@ private slots:
         QVERIFY(!widget->isLocked());
         QTRY_VERIFY(action->isEnabled());
 
-        // Ctrl+K focuses the top-bar search field and lists Emergency sheet among the actions.
+        // Ctrl+K focuses the top-bar search field, and a few letters find the Emergency sheet.
         auto search = m_window->findChild<QLineEdit*>("searchEdit");
         QVERIFY(search);
         auto focus = QApplication::focusWidget();
@@ -504,13 +504,8 @@ private slots:
         QVERIFY(palette && palette->isVisible());
         QTRY_COMPARE(QApplication::focusWidget(), search);
         auto results = palette->findChild<QListView*>("qaflCommandResults");
-        QStringList titles;
-        for (int row = 0; row < results->model()->rowCount(); ++row) {
-            titles.append(results->model()->index(row, 0).data().toString());
-        }
-        QVERIFY(titles.contains("Emergency sheet…"));
         search->setText("emerg");
-        QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QString("Emergency sheet…"));
+        QTRY_COMPARE(results->currentIndex().data().toString(), QString("Emergency sheet…"));
         QTest::keyClick(search, Qt::Key_Return);
         QVERIFY(!palette->isVisible());
         auto dialog = m_window->findChild<QWidget*>("qaflEmergencyDialog");
@@ -533,12 +528,15 @@ private slots:
         QVERIFY(widget->lock());
         QVERIFY(widget->isLocked());
         QTRY_VERIFY(!action->isEnabled());
+        m_window->activateWindow();
         QApplication::setActiveWindow(m_window.get());
         QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
         focus = QApplication::focusWidget();
         QTest::keyClick(focus ? focus : m_window.get(), Qt::Key_K, Qt::ControlModifier);
         QVERIFY(palette->isVisible());
-        titles.clear();
+        search->setText("emerg");
+        QTest::qWait(250);
+        QStringList titles;
         for (int row = 0; row < results->model()->rowCount(); ++row) {
             titles.append(results->model()->index(row, 0).data().toString());
         }
