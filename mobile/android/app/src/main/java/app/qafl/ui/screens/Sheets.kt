@@ -76,6 +76,7 @@ import app.qafl.ui.components.BarRow
 import app.qafl.ui.components.Crest
 import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.GroupCard
+import app.qafl.ui.components.HeaderButton
 import app.qafl.ui.components.LetterTile
 import app.qafl.ui.components.LineRow
 import app.qafl.ui.components.LiveLogo
@@ -285,8 +286,13 @@ fun WifiQrContent(network: String, payload: String) {
     }
     val description = stringResource(R.string.wifi_qr_description, network)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.wifi_qr_title), style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.semantics { heading() })
-        LtrText(network, Qafl.type.subtitle, c.textSecondary, modifier = Modifier.padding(top = m.space2))
+        Text(
+            stringResource(R.string.wifi_qr_title),
+            style = Qafl.type.screenTitle,
+            color = c.text,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
         // Dark modules on white with a quiet zone, in both themes, so any camera reads it.
         Box(
             Modifier
@@ -308,8 +314,8 @@ fun WifiQrContent(network: String, payload: String) {
             }
         }
         Text(
-            stringResource(R.string.wifi_qr_hint),
-            style = Qafl.type.bodySmall,
+            stringResource(R.string.wifi_qr_hint, network),
+            style = Qafl.type.subtitle,
             textAlign = TextAlign.Center,
             color = c.textSecondary,
             modifier = Modifier.padding(top = m.space14, start = m.space12, end = m.space12),
@@ -337,8 +343,8 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
             .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
     ) {
         BarRow {
-            GhostIconButton(QaflIcons.Close, stringResource(R.string.close), c.text, onClose, size = m.iconBar)
-            Text(label, style = Qafl.type.sheetTitle, color = c.text, modifier = Modifier.padding(start = m.space4))
+            HeaderButton(QaflIcons.Close, stringResource(R.string.close), onClose)
+            Text(label, style = Qafl.type.screenTitle, color = c.text, modifier = Modifier.padding(start = m.space4).semantics { heading() })
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             FlowRow(

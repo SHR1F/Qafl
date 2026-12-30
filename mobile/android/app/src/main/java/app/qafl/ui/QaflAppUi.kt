@@ -18,6 +18,7 @@
 package app.qafl.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,6 +125,8 @@ fun QaflAppUi(controller: AppController) {
     // The tabs keep their place while an item, a page or search is on top of them, until the vault locks.
     val tabStates = rememberSaveableStateHolder()
     val vaultList = rememberSaveable(open?.vault, saver = LazyListState.Saver) { LazyListState() }
+    // The editor keeps its place too while the camera is over it.
+    val editScroll = rememberSaveable(controller.edit?.itemId, controller.edit == null, saver = ScrollState.Saver) { ScrollState(0) }
     LaunchedEffect(open?.vault) { if (open == null) Tab.entries.forEach { tabStates.removeState(it.name) } }
     val lock = {
         door.shut(still)
@@ -223,9 +226,9 @@ fun QaflAppUi(controller: AppController) {
                                 onScanOtp = { controller.startScan(forEdit = true) },
                                 onFavorite = { v -> controller.updateEdit { it.copy(favorite = v) } },
                                 onFolder = { controller.openFolderPicker(null) },
-                                onDiscard = controller::discardEdit,
-                                onKeepEditing = { controller.updateEdit { it.copy(confirmDiscard = false) } },
+                                onOpenOtp = controller::openOtp,
                             ),
+                            editScroll,
                         )
                     }
                 }
@@ -286,6 +289,13 @@ fun QaflAppUi(controller: AppController) {
         }
     }
 
+    val edited = controller.edit?.takeIf { it.confirmDiscard && open != null }
+    if (edited != null && controller.sheet == null) {
+        QaflSheet(onDismiss = controller::keepEditing) {
+            app.qafl.ui.screens.DiscardContent(edited.title, edited.itemId == null, controller::keepEditing, controller::discardEdit)
+        }
+    }
+
     when (val sheet = controller.sheet) {
         null -> Unit
         is Sheet.Switcher -> QaflSheet(onDismiss = { controller.sheet = null }) {
@@ -336,19 +346,34 @@ fun QaflAppUi(controller: AppController) {
                 onPick = controller::startNew,
             )
         }
-        is Sheet.Generator -> QaflSheet(onDismiss = { controller.sheet = null }) {
+        is Sheet.Generator -> QaflSheet(onDismiss = controller::dismissGenerator) {
             app.qafl.ui.screens.GeneratorContent(
-                controller.generator,
+                controller.generator.copy(copies = controller.isGeneratorStandalone),
                 app.qafl.ui.screens.GeneratorActions(controller::changeGenerator, controller::regenerate, controller::useGenerated),
             )
         }
         is Sheet.ItemMenu -> QaflSheet(onDismiss = { controller.sheet = null }) {
+            val website = fieldLabel("URL")
             app.qafl.ui.screens.ItemMenuContent(
-                hasHistory = sheet.hasHistory,
-                onDuplicate = { controller.duplicate(sheet.item) },
-                onMove = { controller.openFolderPicker(sheet.item.id) },
-                onHistory = { controller.showHistory(sheet.item) },
-                onDelete = { controller.askDelete(sheet.item) },
+                app.qafl.ui.screens.ItemMenuActions(
+                    onLargeType = sheet.largeKey?.let { key ->
+                        {
+                            controller.sheet = null
+                            controller.push(Route.LargeType(sheet.item.id, key))
+                        }
+                    },
+                    onDuplicate = { controller.duplicate(sheet.item) },
+                    onMove = { controller.openFolderPicker(sheet.item.id) },
+                    onCopyWebsite = if (sheet.hasWebsite) {
+                        {
+                            controller.sheet = null
+                            controller.copyField(sheet.item.id, "URL", website)
+                        }
+                    } else {
+                        null
+                    },
+                    onDelete = { controller.askDelete(sheet.item) },
+                ),
             )
         }
         is Sheet.Delete -> QaflSheet(onDismiss = { controller.sheet = null }) {
@@ -675,6 +700,8 @@ private fun ItemPage(controller: AppController, open: OpenVault, id: String) {
             health = health,
             revealed = controller.revealed.toMap(),
             canEdit = true,
+            copied = controller.copied?.takeIf { it.first == id }?.second,
+            earlierPasswords = remember(id, open.items) { controller.earlierPasswords(open, id) },
         ),
         actions = ItemActions(
             onBack = { controller.back() },
@@ -688,6 +715,7 @@ private fun ItemPage(controller: AppController, open: OpenVault, id: String) {
             onFix = { controller.startEdit(id) },
             onMore = { controller.openItemMenu(detail.summary) },
             onFavorite = { controller.toggleFavorite(detail.summary) },
+            onHistory = { controller.showHistory(detail.summary) },
         ),
     )
 }

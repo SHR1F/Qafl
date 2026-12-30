@@ -155,7 +155,7 @@ class AppControllerReviewFixesTest {
     }
 
     @Test
-    fun deleteSheetAsksTheVaultAboutItsRecycleBin() = runBlocking {
+    fun aDeleteThatCanBeTakenBackIsNotAskedAboutAndCanBeUndone() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val files = FakeFiles(context)
         val uri = "content://com.google.android.apps.docs.storage/document/bin"
@@ -169,9 +169,15 @@ class AppControllerReviewFixesTest {
                 vault.createItem("login", null, ItemEdit("GitHub", emptyList(), "", ByteArray(0), ByteArray(0), false))
             }
             val item = graph.session.open.value!!.items.single()
-            controller.askDelete(item)
             assertTrue(graph.session.open.value!!.vault.deletesToRecycleBin())
-            assertEquals(Sheet.Delete(item, true), controller.sheet)
+            // It can be taken back, so nothing is asked: the message has the way back.
+            controller.askDelete(item)
+            assertNull(controller.sheet)
+            awaitUntil(message = "item in the bin") { graph.session.open.value!!.items.isEmpty() && controller.toast.current?.action != null }
+            controller.toast.current!!.action!!.onClick()
+            awaitUntil(message = "item back") { graph.session.open.value!!.items.size == 1 }
+            assertEquals(item.id, graph.session.open.value!!.items.single().id)
+            assertEquals("", graph.session.open.value!!.items.single().folder)
         } finally {
             graph.session.lock()
             scope.cancel()

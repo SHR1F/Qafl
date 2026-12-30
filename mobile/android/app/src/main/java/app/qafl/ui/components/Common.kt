@@ -582,25 +582,6 @@ fun CountdownRing(
     }
 }
 
-/** The calm tint note ("Strong and unique…", "Checked on this phone…"). */
-@Composable
-fun CalmNote(text: String, modifier: Modifier = Modifier, icon: ImageVector = QaflIcons.ShieldOk) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(m.radiusInput))
-            .background(c.tint)
-            .padding(horizontal = m.space16, vertical = m.space12),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space10),
-    ) {
-        QIcon(icon, c.tintText)
-        Text(text, style = Qafl.type.bodySmall, color = c.text)
-    }
-}
-
 /** A row that can be tapped and long-pressed, at least 48 dp tall, with a keyboard focus ring. */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.tapRow(onClick: () -> Unit, onLongClick: (() -> Unit)? = null, label: String? = null): Modifier =

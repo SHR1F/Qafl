@@ -149,6 +149,33 @@ fun SwitchMark(checked: Boolean, enabled: Boolean = true) {
     }
 }
 
+/** Two or three choices beside each other in one track, or one under the other when the text is large. */
+@Composable
+fun Segments(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val c = Qafl.colors
+    val m = Qafl.metrics
+    val shape = RoundedCornerShape(m.radiusIconButton)
+    val choice: @Composable (Int, Modifier) -> Unit = { i, place ->
+        val on = i == selected
+        Box(
+            place
+                .focusRing(shape)
+                .clip(shape)
+                .background(if (on) c.card else Color.Transparent)
+                .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(i) })
+                .heightIn(min = m.minTouchTarget)
+                .padding(horizontal = m.space8, vertical = m.space6),
+            contentAlignment = Alignment.Center,
+        ) { Text(options[i], style = Qafl.type.bodySmallStrong, color = if (on) c.text else c.textSecondary, textAlign = TextAlign.Center) }
+    }
+    val track = modifier.fillMaxWidth().clip(RoundedCornerShape(m.radiusButton)).background(c.field).padding(m.space4)
+    if (LocalDensity.current.fontScale >= STACK_FONT) {
+        Column(track) { for (i in options.indices) choice(i, Modifier.fillMaxWidth()) }
+    } else {
+        Row(track, horizontalArrangement = Arrangement.spacedBy(m.space2)) { for (i in options.indices) choice(i, Modifier.weight(1f)) }
+    }
+}
+
 /** The words at the top of a sheet: what it is, and one plain sentence when the name alone doesn't say it. */
 @Composable
 fun SheetTitle(title: String, body: String? = null, modifier: Modifier = Modifier) {
@@ -217,13 +244,14 @@ fun ChoiceTile(
     modifier: Modifier = Modifier,
     detail: String? = null,
     selected: Boolean? = null,
-    /** The icon stands before the word instead of over it. */
+    /** The icon stands before the word instead of over it, as it always does when the text is large. */
     compact: Boolean = false,
     onClick: () -> Unit,
 ) {
     val c = Qafl.colors
     val m = Qafl.metrics
     val on = selected == true
+    val beside = compact || LocalDensity.current.fontScale >= STACK_FONT
     val press = if (selected != null) {
         Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     } else {
@@ -238,9 +266,9 @@ fun ChoiceTile(
             .padding(m.space16),
         verticalArrangement = Arrangement.spacedBy(m.space10, Alignment.CenterVertically),
     ) {
-        if (!compact) QIcon(icon, c.tintText, size = m.iconNav)
+        if (!beside) QIcon(icon, c.tintText, size = m.iconNav)
         Row(horizontalArrangement = Arrangement.spacedBy(m.space8), verticalAlignment = Alignment.CenterVertically) {
-            if (compact) QIcon(icon, c.tintText, modifier = Modifier.padding(end = m.space4), size = m.iconNav)
+            if (beside) QIcon(icon, c.tintText, modifier = Modifier.padding(end = m.space4), size = m.iconNav)
             Text(
                 label,
                 style = Qafl.type.bodyStrong,

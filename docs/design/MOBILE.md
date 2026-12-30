@@ -132,13 +132,15 @@ From the top:
 - **An empty vault** shows the lock on its lattice and the two ways to fill it.
 
 ### 5.3 Item
-- **Top bar:** back; the brass **star** and **Edit** on the trailing side.
-- **Hero:** the 76 dp tile, the name (28 sp), then "Last used today" and the folder chip.
-- **Two buttons:** **Copy password** (primary) and **Open site** (secondary). For other types the pair changes: Card → Copy number / Copy code; Wi-Fi → Copy password / Show QR code; Note → Copy note / Edit. No type offers Share: a secret never goes to the share sheet.
-- **Fields card:** Username (copy), Password with a strength word and eye toggle, One-time code (Qafl Code 26 sp, a countdown ring; tap copies), Passkey ("Saved for github.com"), Website. Tapping any row copies it. **Long-press the password** opens Large type: full screen, grouped in 4s, with a character index under each group.
-- **Reassurance note** in tint: "Strong and unique: used nowhere else in your vault". When there is a problem, the same place shows it in the attention colours with a Fix button.
-- Then notes, attachments (open through the share sheet after a warning that the file leaves Qafl), and dates. **⋯ in the top bar:** Duplicate, Move to folder, Password history, Delete (last, danger red).
-- Type fields (card, Wi-Fi, identity and so on) use the desktop names, labels and protected flags. Wi-Fi gets **Show QR code** for guests (the standard `WIFI:` format, made on the phone).
+- **Header:** back, star, edit, ⋯. A message ("Username copied") slides out of the logo, which comes for it and leaves with it, over the star and edit.
+- **Face:** the 68 dp tile in the middle, the name (25 sp) and the site, which opens it. An item without a site shows its type there.
+- **Three tiles** for a login, a server and an API key: **Password** (the screen's one filled green, shaped like the bolt), **Username**, **Open site**. Each copies or opens at once. Cards, networks, notes and people have no tiles: their rows are enough.
+- **One amber note**, only when something is wrong: also used elsewhere, easy to guess, or expired, with **Change it**.
+- **Fields:** one group. **A row is the button:** a tap copies it, the row takes the tint and says "Copied" for a moment. The password's label carries its strength ("Strong, used only here"). A hidden secret is five pairs of dots, whatever its length; the eye shows it with digits and signs in their own colours. **A long press on a secret** opens Large type (TalkBack offers it as an action).
+- **The code** is 32 sp with a line under it that runs down. A new one falls into place digit by digit from the right (DESIGN.md §14.2). In the last five seconds the line turns amber, the label says "New in 4 s", and a copy gives the next code.
+- **After the fields:** the note, then one quiet group: attached files (they open in Qafl on the computer), folder and tags, earlier passwords, last used and dates. Wi-Fi has **Let a guest join**, a QR code made on the phone. No type offers Share: a secret never goes to the share sheet.
+- **⋯:** Large type, Duplicate, Move to a folder, Copy website, and Delete alone in red.
+- **Delete** happens at once when it can be taken back: the item goes to the recycle bin and the message says "Deleted · Undo" for six seconds. When the vault keeps no deleted items, or the item's folder can't be told apart from another of the same name, it asks first.
 
 ### 5.4 Codes
 - Large title "Codes", a **scan** button (add a code from a QR code with the camera; the camera image never leaves the phone and is not stored), and "Tap a code to copy it. A new code every 30 seconds."
@@ -153,9 +155,10 @@ From the top:
 - A note at the bottom: "Checked on this phone. Nothing leaves it." **Breach checks are not on the phone in 1.0**: they need the network.
 
 ### 5.6 Edit and new item
-- The type picker sheet: Login, Secure note, Card, Identity, API key, Wi-Fi, then "More types" (Bank account, Passport, Server, Software licence). These are the same types as desktop.
-- The editor is one scrolling page with the same fields as the item page, in input-bordered fields. **Save** sits in the top bar; back asks before dropping changes.
-- **Generate** opens the generator sheet: length slider, A-Z / a-z / 0-9 / symbols, passphrase, and "Use password".
+- **What are you adding?** Four tiles (login, card, secure note, Wi-Fi), then identity, API key and bank account as lines, and "More types" (passport, server, software licence). These are the same types as desktop.
+- The editor is one scrolling page with the same fields as the item page: the name of a field above its box. **✕, the name and Save stay on the screen**; Save is the bolt and wakes up with the first change. A new item starts in its name with the keyboard up. A one-time code is one quiet line ("Scan a QR code or paste a key") until it is asked for.
+- Leaving with changes asks in a sheet: **Keep editing** is the main button, *Drop them* the other. What was typed is held by the app's controller, never by the saved state of the screen, so turning the phone keeps it and nothing secret is written to disk.
+- **A new password** (the dice): the password with its strength in words, characters or words, the length, the kinds of characters, and **Use it**. Opened from the launcher shortcut it says **Copy it**.
 - An item created from autofill gets its `androidapp://` link automatically (§6.3).
 
 ### 5.7 Settings tab
