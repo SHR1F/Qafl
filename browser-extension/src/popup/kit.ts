@@ -20,7 +20,7 @@ import { openableUrl } from '../shared/url';
 import type { Translator } from './strings';
 
 export type CopyField = 'username' | 'password' | 'totp';
-export type StrengthLevel = 'weak' | 'fair' | 'good' | 'strong';
+export type StrengthLevel = 'veryWeak' | 'weak' | 'good' | 'strong';
 export type PopupIconName = IconName;
 
 export interface PopupEnv {
@@ -141,36 +141,38 @@ export function countdownRing(size = 16): CountdownRing {
   };
 }
 
-/** Map entropy bits to the 4 semantic strength words (Weak / Fair / Good / Strong). */
+/** The four strengths, on the same steps as the Qafl app and the phone. */
+export const STRENGTHS: readonly StrengthLevel[] = ['veryWeak', 'weak', 'good', 'strong'];
+
 export function strengthFromBits(bits: number): StrengthLevel {
-  if (bits < 40) return 'weak';
-  if (bits < 60) return 'fair';
-  if (bits < 80) return 'good';
+  if (bits < 40) return 'veryWeak';
+  if (bits < 75) return 'weak';
+  if (bits < 100) return 'good';
   return 'strong';
 }
 
 /** Estimate password strength locally without logging or retaining the value. */
 export function passwordStrength(password: string): { level: StrengthLevel; bits: number } {
-  if (!password) return { level: 'weak', bits: 0 };
+  if (!password) return { level: 'veryWeak', bits: 0 };
   const chars = Array.from(password);
   let pool = 0;
   if (/[a-z]/.test(password)) pool += 26;
   if (/[A-Z]/.test(password)) pool += 26;
   if (/[0-9]/.test(password)) pool += 10;
   if (/[^A-Za-z0-9]/.test(password)) pool += 32;
-  if (pool === 0) return { level: 'weak', bits: 0 };
+  if (pool === 0) return { level: 'veryWeak', bits: 0 };
   // Penalise trivial repetition (e.g. "aaaaaaaaaaaa") so repeated chars never read Strong.
   const uniqueRatio = new Set(chars).size / chars.length;
   const effectiveLength = chars.length * (0.35 + 0.65 * uniqueRatio);
   const bits = Math.round(effectiveLength * Math.log2(pool));
-  const level = chars.length < 8 ? 'weak' : strengthFromBits(bits);
+  const level = chars.length < 8 ? 'veryWeak' : strengthFromBits(bits);
   return { level, bits };
 }
 
 export function strengthLabel(level: StrengthLevel, t: Translator): string {
   const keys = {
+    veryWeak: 'strengthVeryWeak',
     weak: 'strengthWeak',
-    fair: 'strengthFair',
     good: 'strengthGood',
     strong: 'strengthStrong',
   } as const;

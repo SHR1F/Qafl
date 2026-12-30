@@ -52,7 +52,7 @@ const DEFAULT_GENERATOR: GeneratorOptions = {
   digits: true,
   symbols: true,
   avoidLookAlikes: true,
-  words: 4,
+  words: 7,
   separator: '-',
   capitalize: true,
 };
