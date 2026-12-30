@@ -60,7 +60,7 @@
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;%1 &lt;/span&gt;is requesting access to the following entries:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;%1 &lt;/span&gt;is requesting access to the following items:&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>Name</source>
@@ -236,7 +236,7 @@
     </message>
     <message>
         <source>You must restart the application to set the new language. Would you like to restart now?</source>
-        <translation type="unfinished"></translation>
+        <translation>The new language comes after a restart. Your vault locks first.</translation>
     </message>
     <message>
         <source>Select backup storage directory</source>
@@ -244,11 +244,11 @@
     </message>
     <message>
         <source>Confirm Reset</source>
-        <translation type="unfinished"></translation>
+        <translation>Go back to the default settings?</translation>
     </message>
     <message>
         <source>Are you sure you want to reset all settings to default?</source>
-        <translation type="unfinished"></translation>
+        <translation>Theme, shortcuts, locking and browser choices start fresh. Your vault stays as it is.</translation>
     </message>
     <message>
         <source>Import Qafl Settings</source>
@@ -319,11 +319,11 @@
     </message>
     <message>
         <source>Minimize window after unlocking database</source>
-        <translation type="unfinished"></translation>
+        <translation>Minimize window after unlocking vault</translation>
     </message>
     <message>
         <source>Remember previously used databases</source>
-        <translation type="unfinished"></translation>
+        <translation>Remember previously used vaults</translation>
     </message>
     <message>
         <source> recent files</source>
@@ -331,11 +331,11 @@
     </message>
     <message>
         <source>Load previously open databases on startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Load previously open vaults on startup</translation>
     </message>
     <message>
         <source>Remember database key files and security dongles</source>
-        <translation type="unfinished"></translation>
+        <translation>Remember vault key files and security dongles</translation>
     </message>
     <message>
         <source>Check for updates at application startup once per week</source>
@@ -355,19 +355,19 @@
     </message>
     <message>
         <source>Automatically save when locking database</source>
-        <translation type="unfinished"></translation>
+        <translation>Automatically save when locking vault</translation>
     </message>
     <message>
         <source>Automatically save non-data changes when locking database</source>
-        <translation type="unfinished"></translation>
+        <translation>Automatically save non-data changes when locking vault</translation>
     </message>
     <message>
         <source>Automatically reload the database when modified externally</source>
-        <translation type="unfinished"></translation>
+        <translation>Automatically reload the vault when modified externally</translation>
     </message>
     <message>
         <source>Backup database file before saving</source>
-        <translation type="unfinished"></translation>
+        <translation>Backup vault file before saving</translation>
     </message>
     <message>
         <source>{DB_FILENAME}.old.kdbx</source>
@@ -383,15 +383,15 @@
     </message>
     <message>
         <source>Directly write to database file (dangerous)</source>
-        <translation type="unfinished"></translation>
+        <translation>Directly write to vault file (dangerous)</translation>
     </message>
     <message>
         <source>Entry Management</source>
-        <translation type="unfinished"></translation>
+        <translation>Item Management</translation>
     </message>
     <message>
         <source>Use group icon on entry creation</source>
-        <translation type="unfinished"></translation>
+        <translation>Use folder icon on item creation</translation>
     </message>
     <message>
         <source>Minimize when opening a URL</source>
@@ -411,7 +411,7 @@
     </message>
     <message>
         <source>Favicon download timeout:</source>
-        <translation type="unfinished"></translation>
+        <translation>Website icon download timeout:</translation>
     </message>
     <message>
         <source>Website icon download timeout in seconds</source>
@@ -488,11 +488,11 @@
     </message>
     <message>
         <source>Use entry title to match windows for global Auto-Type</source>
-        <translation type="unfinished"></translation>
+        <translation>Use item title to match windows for global Auto-Type</translation>
     </message>
     <message>
         <source>Use entry URL to match windows for global Auto-Type</source>
-        <translation type="unfinished"></translation>
+        <translation>Use item URL to match windows for global Auto-Type</translation>
     </message>
     <message>
         <source>Always ask before performing Auto-Type</source>
@@ -500,11 +500,11 @@
     </message>
     <message>
         <source>Hide expired entries from Auto-Type</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide expired items from Auto-Type</translation>
     </message>
     <message>
         <source>Re-lock previously locked database after performing Auto-Type</source>
-        <translation type="unfinished"></translation>
+        <translation>Re-lock previously locked vault after performing Auto-Type</translation>
     </message>
     <message>
         <source>Auto-Type start delay:</source>
@@ -537,15 +537,15 @@
     </message>
     <message>
         <source>Remember last typed entry for:</source>
-        <translation type="unfinished"></translation>
+        <translation>Remember last typed item for:</translation>
     </message>
     <message>
         <source>On database unlock, show entries that will expire within</source>
-        <translation type="unfinished"></translation>
+        <translation>On vault unlock, show items that will expire within</translation>
     </message>
     <message>
         <source>On database unlock, show entries that will expire within </source>
-        <translation type="unfinished"></translation>
+        <translation>On vault unlock, show items that will expire within </translation>
     </message>
     <message>
         <source> days</source>
@@ -558,7 +558,7 @@
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{DB_FILENAME}&lt;/span&gt; is replaced with the filename of the saved database without extension&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{TIME:&amp;lt;format&amp;gt;}&lt;/span&gt; is replaced with the specified time format (default: dd_MM_yyyy_hh-mm-ss)&lt;/p&gt;&lt;p&gt;See the User Guide for more details&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{DB_FILENAME}&lt;/span&gt; is replaced with the filename of the saved vault without extension&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:600;&quot;&gt;{TIME:&amp;lt;format&amp;gt;}&lt;/span&gt; is replaced with the specified time format (default: dd_MM_yyyy_hh-mm-ss)&lt;/p&gt;&lt;p&gt;See the User Guide for more details&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>Choose folder...</source>
@@ -566,11 +566,11 @@
     </message>
     <message>
         <source>Show confirmation before moving entries to recycle bin</source>
-        <translation type="unfinished"></translation>
+        <translation>Show confirmation before moving items to Deleted</translation>
     </message>
     <message>
         <source>Copy data on double clicking field in entry view</source>
-        <translation type="unfinished"></translation>
+        <translation>Copy data on double clicking field in item view</translation>
     </message>
     <message>
         <source>Show toolbar</source>
@@ -614,19 +614,19 @@
     </message>
     <message>
         <source>Edit entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit item</translation>
     </message>
     <message>
         <source>Open entry URL in browser</source>
-        <translation type="unfinished"></translation>
+        <translation>Open item URL in browser</translation>
     </message>
     <message>
         <source>Copy entry URL to clipboard</source>
-        <translation type="unfinished"></translation>
+        <translation>Copy item URL to clipboard</translation>
     </message>
     <message>
         <source>Auto-generate password for new entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Auto-generate password for new items</translation>
     </message>
     <message>
         <source>Keep remote desktop connection open after performing Auto-Type</source>
@@ -677,7 +677,7 @@
     </message>
     <message>
         <source>Database lock timeout seconds</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault lock timeout seconds</translation>
     </message>
     <message>
         <source> sec</source>
@@ -703,7 +703,7 @@
     </message>
     <message>
         <source>Lock databases after inactivity of</source>
-        <translation type="unfinished"></translation>
+        <translation>Lock vaults after inactivity of</translation>
     </message>
     <message>
         <source>Convenience</source>
@@ -711,15 +711,15 @@
     </message>
     <message>
         <source>Enable database quick unlock (Touch ID / Windows Hello)</source>
-        <translation type="unfinished"></translation>
+        <translation>Enable vault quick unlock (Touch ID / Windows Hello)</translation>
     </message>
     <message>
         <source>Lock databases when session is locked or lid is closed</source>
-        <translation type="unfinished"></translation>
+        <translation>Lock vaults when session is locked or lid is closed</translation>
     </message>
     <message>
         <source>Lock databases after minimizing the window</source>
-        <translation type="unfinished"></translation>
+        <translation>Lock vaults after minimizing the window</translation>
     </message>
     <message>
         <source>Hide passwords when editing them</source>
@@ -731,7 +731,7 @@
     </message>
     <message>
         <source>Hide passwords in the entry preview panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide passwords in the item preview panel</translation>
     </message>
     <message>
         <source>Privacy</source>
@@ -743,11 +743,11 @@
     </message>
     <message>
         <source>Hide TOTP in the entry preview panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide one-time code in the item preview panel</translation>
     </message>
     <message>
         <source>Lock databases when switching user</source>
-        <translation type="unfinished"></translation>
+        <translation>Lock vaults when switching user</translation>
     </message>
     <message>
         <source>Lock Options</source>
@@ -755,7 +755,7 @@
     </message>
     <message>
         <source>Hide notes in the entry preview panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide notes in the item preview panel</translation>
     </message>
 </context>
 <context>
@@ -777,23 +777,23 @@
     </message>
     <message>
         <source>Auto-Type Error</source>
-        <translation type="unfinished"></translation>
+        <translation>Auto-Type did not work</translation>
     </message>
     <message>
         <source>Permission Required</source>
-        <translation type="unfinished"></translation>
+        <translation>Your computer has to allow this first</translation>
     </message>
     <message>
         <source>KeePassXC requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation>Qafl requires the Accessibility permission in order to perform entry level Auto-Type. If you already granted permission, you may have to restart Qafl.</translation>
+        <translation>Qafl requires the Accessibility permission in order to perform item level Auto-Type. If you already granted permission, you may have to restart Qafl.</translation>
     </message>
     <message>
         <source>KeePassXC requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart KeePassXC.</source>
-        <translation>Qafl requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find entries. If you already granted permission, you may have to restart Qafl.</translation>
+        <translation>Qafl requires the Accessibility and Screen Recorder permission in order to perform global Auto-Type. Screen Recording is necessary to use the window title to find items. If you already granted permission, you may have to restart Qafl.</translation>
     </message>
     <message>
         <source>Invalid entry provided</source>
-        <translation type="unfinished"></translation>
+        <translation>There is no item to type</translation>
     </message>
     <message>
         <source>Bracket imbalance detected, found extra { or }</source>
@@ -813,7 +813,7 @@
     </message>
     <message>
         <source>Entry does not have attribute for PICKCHARS: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>The item has no field named %1 to pick characters from</translation>
     </message>
     <message>
         <source>Invalid placeholder: %1</source>
@@ -821,7 +821,7 @@
     </message>
     <message>
         <source>Entry has invalid TOTP settings</source>
-        <translation type="unfinished"></translation>
+        <translation>The one-time code of this item is not set up right</translation>
     </message>
 </context>
 <context>
@@ -847,7 +847,7 @@
     <name>AutoTypeMatchModel</name>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>Title</source>
@@ -900,11 +900,11 @@
     </message>
     <message>
         <source>Double click a row to perform Auto-Type or find an entry using the search:</source>
-        <translation type="unfinished"></translation>
+        <translation>Double click a row to perform Auto-Type or find an item using the search:</translation>
     </message>
     <message>
         <source>Search all open databases</source>
-        <translation type="unfinished"></translation>
+        <translation>Search all open vaults</translation>
     </message>
     <message>
         <source>Search…</source>
@@ -928,7 +928,7 @@
     </message>
     <message>
         <source>Type {TOTP}</source>
-        <translation type="unfinished"></translation>
+        <translation>Type the one-time code</translation>
     </message>
     <message>
         <source>Copy Username</source>
@@ -940,7 +940,7 @@
     </message>
     <message>
         <source>Copy TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>Copy the one-time code</translation>
     </message>
     <message>
         <source>Use Virtual Keyboard</source>
@@ -967,11 +967,22 @@ Ctrl+Shift+2 - Copy password&lt;br/&gt;
 Ctrl+Shift+3 - Copy TOTP&lt;br/&gt;
 Ctrl+Shift+4 - Copy URL&lt;br/&gt;
 &lt;/p&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;p&gt;The following shortcuts are available:&lt;br/&gt;
+Ctrl+F - Focus search&lt;br/&gt;
+Ctrl+1 - Type username&lt;br/&gt;
+Ctrl+2 - Type password&lt;br/&gt;
+Ctrl+3 - Type one-time code&lt;br/&gt;
+Ctrl+4 - Type URL&lt;br/&gt;
+Ctrl+5 - Use Virtual Keyboard (Windows Only)&lt;br/&gt;
+Ctrl+Shift+1 - Copy username&lt;br/&gt;
+Ctrl+Shift+2 - Copy password&lt;br/&gt;
+Ctrl+Shift+3 - Copy one-time code&lt;br/&gt;
+Ctrl+Shift+4 - Copy URL&lt;br/&gt;
+&lt;/p&gt;</translation>
     </message>
     <message>
         <source>You can use advanced search queries to find any entry in your open databases.</source>
-        <translation type="unfinished"></translation>
+        <translation>You can use advanced search queries to find any item in your open vaults.</translation>
     </message>
 </context>
 <context>
@@ -993,11 +1004,11 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     </message>
     <message>
         <source>%1 is requesting access to the following entries:</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 is requesting access to the following items:</translation>
     </message>
     <message>
         <source>Remember access to checked entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Remember access to checked items</translation>
     </message>
     <message>
         <source>Remember</source>
@@ -1005,7 +1016,7 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     </message>
     <message>
         <source>Allow access to entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Allow access to items</translation>
     </message>
     <message>
         <source>Allow Selected</source>
@@ -1037,11 +1048,12 @@ Ctrl+Shift+4 - Copy URL&lt;br/&gt;
     <message>
         <source>You have multiple databases open.
 Please select the correct database for saving credentials.</source>
-        <translation type="unfinished"></translation>
+        <translation>You have multiple vaults open.
+Please select the correct vault for saving credentials.</translation>
     </message>
     <message>
         <source>KeePassXC - Select Database</source>
-        <translation>Qafl - Select Database</translation>
+        <translation>Qafl - Select Vault</translation>
     </message>
 </context>
 <context>
@@ -1069,8 +1081,8 @@ Please select the correct database for saving credentials.</source>
     <message numerus="yes">
         <source>Timeout in &lt;b&gt;%n&lt;/b&gt; seconds...</source>
         <translation>
-            <numerusform>Timeout in &lt;b&gt;%n&lt;/b&gt; second...</numerusform>
-            <numerusform>Timeout in &lt;b&gt;%n&lt;/b&gt; seconds...</numerusform>
+            <numerusform>Waits &lt;b&gt;%n&lt;/b&gt; second more</numerusform>
+            <numerusform>Waits &lt;b&gt;%n&lt;/b&gt; seconds more</numerusform>
         </translation>
     </message>
     <message>
@@ -1087,7 +1099,7 @@ Please select the correct database for saving credentials.</source>
     </message>
     <message>
         <source>Add to existing entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Add to existing item</translation>
     </message>
     <message>
         <source>Existing passkey found.
@@ -1113,7 +1125,7 @@ Do you want to register a new passkey for:</source>
         <source>A request for creating a new group &quot;%1&quot; has been received.
 Do you want to create this group?
 </source>
-        <translation type="unfinished"></translation>
+        <translation>The browser asks for a folder named &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>You have received an association request for the following database:
@@ -1121,26 +1133,26 @@ Do you want to create this group?
 
 Give the connection a unique name or ID, for example:
 chrome-laptop.</source>
-        <translation type="unfinished"></translation>
+        <translation>It can fill and save logins in %1 while the vault is open. Give it a name that you will recognize, like Chrome at home.</translation>
     </message>
     <message>
         <source>Save and allow access</source>
-        <translation type="unfinished"></translation>
+        <translation>Connect</translation>
     </message>
     <message>
         <source>A shared encryption key with the name &quot;%1&quot; already exists.
 Do you want to overwrite it?</source>
-        <translation type="unfinished"></translation>
+        <translation>A browser is connected as &quot;%1&quot; already. If you replace it, that one has to connect again.</translation>
     </message>
     <message>
         <source>Do you want to update the information in %1 - %2?</source>
-        <translation type="unfinished"></translation>
+        <translation>The browser has new details for %1 (%2). The old ones stay in the item&apos;s old versions.</translation>
     </message>
     <message>
         <source>A request for deleting entry &quot;%1&quot; has been received.
 Do you want to delete the entry?
 </source>
-        <translation type="unfinished"></translation>
+        <translation>The browser asks to delete &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>%1 (Passkey)</source>
@@ -1148,7 +1160,7 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Create a new group</source>
-        <translation>Qafl - Create a new group</translation>
+        <translation>Make a new folder?</translation>
     </message>
     <message>
         <source>Disable</source>
@@ -1156,19 +1168,19 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>KeePassXC - Overwrite existing key?</source>
-        <translation>Qafl - Overwrite existing key?</translation>
+        <translation>Use this name again?</translation>
     </message>
     <message>
         <source>KeePassXC - Update Entry</source>
-        <translation>Qafl - Update Entry</translation>
+        <translation>Update this login?</translation>
     </message>
     <message>
         <source>KeePassXC - Delete entry</source>
-        <translation>Qafl - Delete entry</translation>
+        <translation>Delete this item?</translation>
     </message>
     <message>
         <source>KeePassXC - New key association request</source>
-        <translation>Qafl - New key association request</translation>
+        <translation>Connect this browser?</translation>
     </message>
     <message>
         <source>Passkey</source>
@@ -1180,16 +1192,16 @@ Do you want to delete the entry?
     </message>
     <message>
         <source>Register a new passkey to this entry:</source>
-        <translation type="unfinished"></translation>
+        <translation>Add the passkey to this item:</translation>
     </message>
     <message>
         <source>KeePassXC - Update passkey</source>
-        <translation>Qafl - Update passkey</translation>
+        <translation>Replace the passkey?</translation>
     </message>
     <message>
         <source>Entry already has a passkey.
 Do you want to overwrite the passkey in %1 - %2?</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (%2) has a passkey already. The new one takes its place.</translation>
     </message>
     <message>
         <source>Register</source>
@@ -1204,7 +1216,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>This is required for accessing your databases with KeePassXC-Browser</source>
-        <translation type="unfinished"></translation>
+        <translation>This is required for accessing your vaults with KeePassXC-Browser</translation>
     </message>
     <message>
         <source>Enable browser integration</source>
@@ -1253,11 +1265,11 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Request to unlock the database if it is locked</source>
-        <translation type="unfinished"></translation>
+        <translation>Request to unlock the vault if it is locked</translation>
     </message>
     <message>
         <source>Only entries with the same scheme (http://, https://, …) are returned.</source>
-        <translation type="unfinished"></translation>
+        <translation>Only items with the same scheme (http://, https://, …) are returned.</translation>
     </message>
     <message>
         <source>Match URL scheme (e.g., https://example.com)</source>
@@ -1265,7 +1277,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Only returns the best matches for a specific URL instead of all entries for the whole domain.</source>
-        <translation type="unfinished"></translation>
+        <translation>Only returns the best matches for a specific URL instead of all items for the whole domain.</translation>
     </message>
     <message>
         <source>Return only best-matching credentials</source>
@@ -1281,12 +1293,12 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>All databases connected to the extension will return matching credentials.</source>
-        <translation type="unfinished"></translation>
+        <translation>All vaults connected to the extension will return matching credentials.</translation>
     </message>
     <message>
         <source>Search in all opened databases for matching credentials</source>
         <extracomment>Credentials mean login data requested via browser extension</extracomment>
-        <translation type="unfinished"></translation>
+        <translation>Search in all opened vaults for matching credentials</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -1403,11 +1415,11 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Allow keepassxc-proxy to list all entries with their title, URL and UUID in connected databases.</source>
-        <translation type="unfinished"></translation>
+        <translation>Allow keepassxc-proxy to list all items with their title, URL and UUID in connected vaults.</translation>
     </message>
     <message>
         <source>Allow limited access to all entries in connected databases (ignores site access restrictions)</source>
-        <translation type="unfinished"></translation>
+        <translation>Allow limited access to all items in connected vaults (ignores site access restrictions)</translation>
     </message>
     <message>
         <source>&lt;b&gt;Warning:&lt;/b&gt; Only adjust these settings if necessary.</source>
@@ -1446,7 +1458,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     <name>CloneDialog</name>
     <message>
         <source>Clone Entry Options</source>
-        <translation type="unfinished"></translation>
+        <translation>Clone Item Options</translation>
     </message>
     <message>
         <source>Append &apos; - Clone&apos; to title</source>
@@ -1485,7 +1497,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>URL</source>
@@ -1497,7 +1509,7 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>One-time code</translation>
     </message>
     <message>
         <source>Created</source>
@@ -1588,12 +1600,12 @@ Do you want to overwrite the passkey in %1 - %2?</source>
     </message>
     <message>
         <source>No Title Selected</source>
-        <translation type="unfinished"></translation>
+        <translation>Import without names?</translation>
     </message>
     <message>
         <source>No title column was selected, entries will be hard to tell apart.
 Are you sure you want to import?</source>
-        <translation type="unfinished"></translation>
+        <translation>No column is marked as the name, so the items will be hard to tell apart.</translation>
     </message>
     <message>
         <source>Tags</source>
@@ -1636,28 +1648,29 @@ Are you sure you want to import?</source>
     </message>
     <message>
         <source>Error while reading the database: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Error while reading the vault: %1</translation>
     </message>
     <message>
         <source>Could not save, database does not point to a valid file.</source>
-        <translation type="unfinished"></translation>
+        <translation>There is no file to save the vault in.</translation>
     </message>
     <message>
         <source>Database save is already in progress.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault is being saved already.</translation>
     </message>
     <message>
         <source>Could not save, database has not been initialized!</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault is not ready to be saved.</translation>
     </message>
     <message>
         <source>Database file has unmerged changes.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault file has changes that are not here yet.</translation>
     </message>
     <message>
         <source>%1
 Backup database located at %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1
+Backup vault located at %2</translation>
     </message>
     <message>
         <source>Key not transformed. This is a bug, please report it to the developers.</source>
@@ -1669,7 +1682,7 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>Database file read error.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault file could not be read.</translation>
     </message>
     <message>
         <source>No file path was provided.</source>
@@ -1680,14 +1693,14 @@ Backup database located at %2</source>
     <name>DatabaseOpenDialog</name>
     <message>
         <source>Unlock Database - Qafl</source>
-        <translation type="unfinished"></translation>
+        <translation>Open your vault</translation>
     </message>
 </context>
 <context>
     <name>DatabaseOpenWidget</name>
     <message>
         <source>Unlock Qafl Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Unlock Qafl Vault</translation>
     </message>
     <message>
         <source>Enter Password:</source>
@@ -1703,7 +1716,7 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>Key file to unlock the database</source>
-        <translation type="unfinished"></translation>
+        <translation>Key file to unlock the vault</translation>
     </message>
     <message>
         <source>Browse for key file</source>
@@ -1715,7 +1728,7 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>Unlock Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Unlock Vault</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -1731,7 +1744,7 @@ Backup database located at %2</source>
     </message>
     <message>
         <source>Database Version Mismatch</source>
-        <translation type="unfinished"></translation>
+        <translation>This vault comes from a newer version</translation>
     </message>
     <message>
         <source>The database you are trying to open was most likely
@@ -1741,30 +1754,30 @@ You can try to open it anyway, but it may be incomplete
 and saving any changes may incur data loss.
 
 We recommend you update your Qafl installation.</source>
-        <translation type="unfinished"></translation>
+        <translation>A newer Qafl made it. If you open it here, some parts may not show, and saving it can lose them. It is safer to update Qafl first.</translation>
     </message>
     <message>
         <source>Open database anyway</source>
-        <translation type="unfinished"></translation>
+        <translation>Open it anyway</translation>
     </message>
     <message>
         <source>Database unlock canceled.</source>
-        <translation type="unfinished"></translation>
+        <translation>Stopped. The vault stays locked.</translation>
     </message>
     <message>
         <source>Unlock failed and no password given</source>
-        <translation type="unfinished"></translation>
+        <translation>Try without a password?</translation>
     </message>
     <message>
         <source>Unlocking the database failed and you did not enter a password.
 Do you want to retry with an &quot;empty&quot; password instead?
 
 To prevent this error from appearing, you must go to &quot;Database Settings / Security&quot; and reset your password.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault did not open, and the password field is empty. That works only if the vault was made with an empty password.</translation>
     </message>
     <message>
         <source>Retry with empty password</source>
-        <translation type="unfinished"></translation>
+        <translation>Try it</translation>
     </message>
     <message>
         <source>Failed to open key file: %1</source>
@@ -1772,15 +1785,15 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
     </message>
     <message>
         <source>Old key file format</source>
-        <translation type="unfinished"></translation>
+        <translation>This key file is of an old kind</translation>
     </message>
     <message>
         <source>You are using an old key file format which Qafl may&lt;br&gt;stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file by going to:&lt;br&gt;&lt;strong&gt;Database &amp;gt; Database Security &amp;gt; Change Key File.&lt;/strong&gt;&lt;br&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>It works for now. A later version of Qafl may stop reading it, so make a new one when you have time, in the settings of the vault.</translation>
     </message>
     <message>
         <source>Don&apos;t show this warning again</source>
-        <translation type="unfinished"></translation>
+        <translation>Don&apos;t show this again</translation>
     </message>
     <message>
         <source>All files</source>
@@ -1796,11 +1809,11 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
     </message>
     <message>
         <source>Cannot use database file as key file</source>
-        <translation type="unfinished"></translation>
+        <translation>That is the vault itself</translation>
     </message>
     <message>
         <source>authenticate to access the database</source>
-        <translation type="unfinished"></translation>
+        <translation>open your vault</translation>
     </message>
     <message>
         <source>Failed to authenticate with Quick Unlock: %1</source>
@@ -1812,7 +1825,7 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
     </message>
     <message>
         <source>&lt;p&gt;In addition to a password, you can use a secret file to enhance the security of your database. This file can be generated in your database&apos;s security settings.&lt;/p&gt;&lt;p&gt;This is &lt;strong&gt;not&lt;/strong&gt; your *.kdbx database file!&lt;/p&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;p&gt;In addition to a password, you can use a secret file to enhance the security of your vault. This file can be generated in your vault&apos;s security settings.&lt;/p&gt;&lt;p&gt;This is &lt;strong&gt;not&lt;/strong&gt; your *.kdbx vault file!&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Use hardware key [Serial: %1]</source>
@@ -1825,18 +1838,18 @@ To prevent this error from appearing, you must go to &quot;Database Settings / S
     <message>
         <source>Your database file is NOT a key file!
 If you don&apos;t have a key file or don&apos;t know what that is, you don&apos;t have to select one.</source>
-        <translation type="unfinished"></translation>
+        <translation>A key file is a second file that some vaults need beside the password. If you never made one, leave this empty.</translation>
     </message>
     <message>
         <source>KeePassXC database file selected</source>
-        <translation type="unfinished"></translation>
+        <translation>This looks like a vault, not a key file</translation>
     </message>
     <message>
         <source>The file you selected looks like a database file.
 A database file is NOT a key file!
 
 Are you sure you want to continue with this file?.</source>
-        <translation type="unfinished"></translation>
+        <translation>Most vaults open with the password alone. Use this file only if you chose it as the key file yourself.</translation>
     </message>
     <message>
         <source>No hardware keys found.</source>
@@ -1856,7 +1869,7 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Press ESC again to close this database</source>
-        <translation type="unfinished"></translation>
+        <translation>Press Esc again to close this vault</translation>
     </message>
     <message>
         <source>I have a key file</source>
@@ -1882,7 +1895,7 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Database Credentials</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault Credentials</translation>
     </message>
     <message>
         <source>Encryption Settings</source>
@@ -1910,7 +1923,7 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Database Settings: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault Settings: %1</translation>
     </message>
 </context>
 <context>
@@ -1921,15 +1934,15 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Disconnect all browsers</source>
-        <translation type="unfinished"></translation>
+        <translation>Disconnect every browser?</translation>
     </message>
     <message>
         <source>Forget all site-specific settings on entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Forget which websites may fill?</translation>
     </message>
     <message>
         <source>Refresh database root group ID</source>
-        <translation type="unfinished"></translation>
+        <translation>Give the vault a new ID</translation>
     </message>
     <message>
         <source>Stored keys</source>
@@ -1949,12 +1962,12 @@ Are you sure you want to continue with this file?.</source>
     </message>
     <message>
         <source>Delete the selected key?</source>
-        <translation type="unfinished"></translation>
+        <translation>Disconnect this browser?</translation>
     </message>
     <message>
         <source>Do you really want to delete the selected key?
 This may prevent connection to the browser plugin.</source>
-        <translation type="unfinished"></translation>
+        <translation>It cannot fill from this vault until you connect it again.</translation>
     </message>
     <message>
         <source>Key</source>
@@ -1975,51 +1988,51 @@ This may prevent connection to the browser plugin.</source>
     <message>
         <source>Do you really want to disconnect all browsers?
 This may prevent connection to the browser plugin.</source>
-        <translation type="unfinished"></translation>
+        <translation>None of them can fill from this vault until you connect it again.</translation>
     </message>
     <message>
         <source>No shared encryption keys found in Qafl settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>There is nothing to disconnect.</translation>
     </message>
     <message numerus="yes">
         <source>Successfully removed %n encryption key(s) from Qafl settings.</source>
         <translation>
-            <numerusform>Successfully removed %n encryption key from Qafl settings.</numerusform>
-            <numerusform>Successfully removed %n encryption keys from Qafl settings.</numerusform>
+            <numerusform>%n browser has to connect again.</numerusform>
+            <numerusform>%n browsers have to connect again.</numerusform>
         </translation>
     </message>
     <message>
         <source>Do you really want forget all site-specific settings on every entry?
 Permissions to access entries will be revoked.</source>
-        <translation type="unfinished"></translation>
+        <translation>Every website asks again the next time.</translation>
     </message>
     <message>
         <source>Removing stored permissions…</source>
-        <translation type="unfinished"></translation>
+        <translation>Clearing what the browser was allowed…</translation>
     </message>
     <message>
         <source>Abort</source>
-        <translation type="unfinished"></translation>
+        <translation>Stop</translation>
     </message>
     <message numerus="yes">
         <source>Successfully removed permissions from %n entry(s).</source>
         <translation>
-            <numerusform>Successfully removed permissions from %n entry.</numerusform>
-            <numerusform>Successfully removed permissions from %n entries.</numerusform>
+            <numerusform>Cleared in %n item.</numerusform>
+            <numerusform>Cleared in %n items.</numerusform>
         </translation>
     </message>
     <message>
         <source>The active database does not contain an entry with permissions.</source>
-        <translation type="unfinished"></translation>
+        <translation>No website has a permission in this vault.</translation>
     </message>
     <message>
         <source>Refresh database ID</source>
-        <translation type="unfinished"></translation>
+        <translation>Give this vault a new ID?</translation>
     </message>
     <message>
         <source>Do you really want refresh the database ID?
 This is only necessary if your database is a copy of another and the browser extension cannot connect.</source>
-        <translation type="unfinished"></translation>
+        <translation>It is only needed when this vault is a copy of another and the browser cannot tell them apart.</translation>
     </message>
     <message>
         <source>Convert legacy KeePassHTTP attributes to KeePassXC-Browser compatible custom data</source>
@@ -2027,19 +2040,19 @@ This is only necessary if your database is a copy of another and the browser ext
     </message>
     <message>
         <source>No keys found</source>
-        <translation type="unfinished"></translation>
+        <translation>No browser is connected</translation>
     </message>
     <message>
         <source>Removed keys from database</source>
-        <translation type="unfinished"></translation>
+        <translation>Disconnected</translation>
     </message>
     <message>
         <source>Removed permissions</source>
-        <translation type="unfinished"></translation>
+        <translation>Every website asks again now</translation>
     </message>
     <message>
         <source>No entry with permissions found!</source>
-        <translation type="unfinished"></translation>
+        <translation>Nothing to forget</translation>
     </message>
 </context>
 <context>
@@ -2050,25 +2063,25 @@ This is only necessary if your database is a copy of another and the browser ext
     </message>
     <message>
         <source>No password set</source>
-        <translation type="unfinished"></translation>
+        <translation>Go on without a password?</translation>
     </message>
     <message>
         <source>WARNING! You have not set a password. Using a database without a password is strongly discouraged!
 
 Are you sure you want to continue without a password?</source>
-        <translation type="unfinished"></translation>
+        <translation>Then the key file or the security key is all that protects the vault. Whoever gets hold of it can open everything.</translation>
     </message>
     <message>
         <source>Continue without password</source>
-        <translation type="unfinished"></translation>
+        <translation>Go on without it</translation>
     </message>
     <message>
         <source>No encryption key added</source>
-        <translation type="unfinished"></translation>
+        <translation>A vault needs a password</translation>
     </message>
     <message>
         <source>You must add at least one encryption key to secure your database!</source>
-        <translation type="unfinished"></translation>
+        <translation>Set a master password, or another way to open it.</translation>
     </message>
     <message>
         <source>Unknown error</source>
@@ -2076,19 +2089,19 @@ Are you sure you want to continue without a password?</source>
     </message>
     <message>
         <source>Failed to change database credentials</source>
-        <translation type="unfinished"></translation>
+        <translation>The way to open it did not change</translation>
     </message>
     <message>
         <source>Weak password</source>
-        <translation type="unfinished"></translation>
+        <translation>This password is easy to guess</translation>
     </message>
     <message>
         <source>This is a weak password! For better protection of your secrets, you should choose a stronger password.</source>
-        <translation type="unfinished"></translation>
+        <translation>It protects everything in the vault. A word or two more makes a big difference.</translation>
     </message>
     <message>
         <source>The provided password does not meet the minimum quality requirement.</source>
-        <translation type="unfinished"></translation>
+        <translation>This vault needs a stronger one. Add a word or two.</translation>
     </message>
 </context>
 <context>
@@ -2103,23 +2116,23 @@ Are you sure you want to continue without a password?</source>
     </message>
     <message>
         <source>Higher values offer more protection, but opening the database will take longer.</source>
-        <translation type="unfinished"></translation>
+        <translation>Higher values offer more protection, but opening the vault will take longer.</translation>
     </message>
     <message>
         <source>Database format:</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault format:</translation>
     </message>
     <message>
         <source>Database format</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault format</translation>
     </message>
     <message>
         <source>Format cannot be changed: Your database uses KDBX 4 features</source>
-        <translation type="unfinished"></translation>
+        <translation>Format cannot be changed: Your vault uses KDBX 4 features</translation>
     </message>
     <message>
         <source>Unless you need to open your database with other programs, always use the latest format.</source>
-        <translation type="unfinished"></translation>
+        <translation>Unless you need to open your vault with other programs, always use the latest format.</translation>
     </message>
     <message>
         <source>Encryption Algorithm:</source>
@@ -2180,17 +2193,17 @@ Are you sure you want to continue without a password?</source>
     <message>
         <source>Number of rounds too high</source>
         <comment>Key transformation rounds</comment>
-        <translation type="unfinished"></translation>
+        <translation>This vault would take very long to open</translation>
     </message>
     <message>
         <source>You are using a very high number of key transform rounds with Argon2.
 
 If you keep this number, your database may take hours, days, or even longer to open.</source>
-        <translation type="unfinished"></translation>
+        <translation>With this many rounds it can take hours or even days, every time.</translation>
     </message>
     <message>
         <source>Understood, keep number</source>
-        <translation type="unfinished"></translation>
+        <translation>Keep it anyway</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -2199,21 +2212,21 @@ If you keep this number, your database may take hours, days, or even longer to o
     <message>
         <source>Number of rounds too low</source>
         <comment>Key transformation rounds</comment>
-        <translation type="unfinished"></translation>
+        <translation>This vault would be easy to break into</translation>
     </message>
     <message>
         <source>You are using a very low number of key transform rounds with AES-KDF.
 
 If you keep this number, your database will not be protected from brute force attacks.</source>
-        <translation type="unfinished"></translation>
+        <translation>With this few rounds, whoever has the file can try many passwords very fast.</translation>
     </message>
     <message>
         <source>KDF unchanged</source>
-        <translation type="unfinished"></translation>
+        <translation>The opening time did not change</translation>
     </message>
     <message>
         <source>Failed to transform key with new KDF parameters; KDF unchanged.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault could not be prepared with the new values. It opens as before.</translation>
     </message>
     <message numerus="yes">
         <source> MiB</source>
@@ -2248,15 +2261,15 @@ If you keep this number, your database will not be protected from brute force at
     <name>DatabaseSettingsWidgetFdoSecrets</name>
     <message>
         <source>Exposed Entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Exposed Items</translation>
     </message>
     <message>
         <source>Don&apos;t expose this database</source>
-        <translation type="unfinished"></translation>
+        <translation>Don&apos;t expose this vault</translation>
     </message>
     <message>
         <source>Expose entries under this group:</source>
-        <translation type="unfinished"></translation>
+        <translation>Expose items under this folder:</translation>
     </message>
     <message>
         <source>Enable Secret Service to access these settings.</source>
@@ -2267,23 +2280,23 @@ If you keep this number, your database will not be protected from brute force at
     <name>DatabaseSettingsWidgetGeneral</name>
     <message>
         <source>Database Metadata</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault Metadata</translation>
     </message>
     <message>
         <source>Database name:</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault name:</translation>
     </message>
     <message>
         <source>Database name field</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault name field</translation>
     </message>
     <message>
         <source>Database description:</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault description:</translation>
     </message>
     <message>
         <source>Database description field</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault description field</translation>
     </message>
     <message>
         <source>Default username:</source>
@@ -2299,11 +2312,11 @@ If you keep this number, your database will not be protected from brute force at
     </message>
     <message>
         <source>Maximum number of history items per entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Maximum number of history items per item</translation>
     </message>
     <message>
         <source>Maximum size of history per entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Maximum size of history per item</translation>
     </message>
     <message>
         <source> MiB</source>
@@ -2311,11 +2324,11 @@ If you keep this number, your database will not be protected from brute force at
     </message>
     <message>
         <source>Use recycle bin</source>
-        <translation type="unfinished"></translation>
+        <translation>Keep deleted items for a while</translation>
     </message>
     <message>
         <source>Additional Database Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Additional Vault Settings</translation>
     </message>
     <message>
         <source>Enable compression (recommended)</source>
@@ -2323,12 +2336,12 @@ If you keep this number, your database will not be protected from brute force at
     </message>
     <message>
         <source>Delete Recycle Bin</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete what is in Deleted too?</translation>
     </message>
     <message>
         <source>Do you want to delete the current recycle bin and all its contents?
 This action is not reversible.</source>
-        <translation type="unfinished"></translation>
+        <translation>Deleted items are not kept from now on. What is in there now can go for good, which cannot be undone, or stay.</translation>
     </message>
     <message>
         <source> (old)</source>
@@ -2339,29 +2352,35 @@ This action is not reversible.</source>
 the oldest history items of an entry will be
 removed such that only the specified amount
 of entries remain at most.</source>
-        <translation type="unfinished"></translation>
+        <translation>When saving this setting or editing an item
+the oldest history items of an item will be
+removed such that only the specified amount
+of items remain at most.</translation>
     </message>
     <message>
         <source>Limit the amount of history items per entry to:</source>
-        <translation type="unfinished"></translation>
+        <translation>Limit the amount of history items per item to:</translation>
     </message>
     <message>
         <source>When saving this setting or editing an entry
 the oldest history items of an entry will be
 removed such that the remaining history items
 add up to the specified amount at most.</source>
-        <translation type="unfinished"></translation>
+        <translation>When saving this setting or editing an item
+the oldest history items of an item will be
+removed such that the remaining history items
+add up to the specified amount at most.</translation>
     </message>
     <message>
         <source>Limit the total size of history items per entry to:</source>
-        <translation type="unfinished"></translation>
+        <translation>Limit the total size of history items per item to:</translation>
     </message>
     <message>
         <source>Move entries to a recycle bin group
 instead of deleting them from the database.
 Entries deleted from the recycle bin are
 removed from the database.</source>
-        <translation type="unfinished"></translation>
+        <translation>Deleted items stay in Deleted until you empty it.</translation>
     </message>
     <message>
         <source>Autosave delay since last change</source>
@@ -2385,7 +2404,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Public Database Metadata</source>
-        <translation type="unfinished"></translation>
+        <translation>Public Vault Metadata</translation>
     </message>
     <message>
         <source>Warning: the following settings are not encrypted.</source>
@@ -2397,7 +2416,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Database public display name</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault public display name</translation>
     </message>
     <message>
         <source>Display color:</source>
@@ -2405,7 +2424,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Database public display color chooser</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault public display color chooser</translation>
     </message>
     <message>
         <source>Clear</source>
@@ -2417,15 +2436,15 @@ removed from the database.</source>
     </message>
     <message>
         <source>Select Database Icon</source>
-        <translation type="unfinished"></translation>
+        <translation>An icon for this vault</translation>
     </message>
     <message>
         <source>Publicly visible display name used on the unlock dialog</source>
-        <translation>Publicly visible display name used on the unlock dialogue</translation>
+        <translation>A name that everyone sees before the vault opens</translation>
     </message>
     <message>
         <source>Publicly visible color used on the unlock dialog</source>
-        <translation>Publicly visible colour used on the unlock dialogue</translation>
+        <translation>A colour that everyone sees before the vault opens</translation>
     </message>
 </context>
 <context>
@@ -2472,7 +2491,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Delete all custom icons not in use by any entry or group</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete every icon that no item or folder uses</translation>
     </message>
     <message>
         <source>Purge unused icons</source>
@@ -2480,29 +2499,29 @@ removed from the database.</source>
     </message>
     <message>
         <source>Confirm Deletion</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete icons that are in use?</translation>
     </message>
     <message>
         <source>At least one of the selected icons is currently in use by at least one entry or group. The icons of all affected entries and groups will be replaced by the default icon. Are you sure you want to delete icons that are currently in use?</source>
-        <translation type="unfinished"></translation>
+        <translation>The items and folders that use them get the usual icon.</translation>
     </message>
     <message>
         <source>Custom Icons Are In Use</source>
-        <translation type="unfinished"></translation>
+        <translation>Every icon is in use</translation>
     </message>
     <message>
         <source>All custom icons are in use by at least one entry or group.</source>
-        <translation type="unfinished"></translation>
+        <translation>There is nothing to clean up.</translation>
     </message>
     <message>
         <source>Purged Unused Icons</source>
-        <translation type="unfinished"></translation>
+        <translation>Cleaned up</translation>
     </message>
     <message numerus="yes">
         <source>Purged %n icon(s) from the database.</source>
         <translation>
-            <numerusform>Purged %n icon from the database.</numerusform>
-            <numerusform>Purged %n icons from the database.</numerusform>
+            <numerusform>%n icon that nothing used is gone.</numerusform>
+            <numerusform>%n icons that nothing used are gone.</numerusform>
         </translation>
     </message>
 </context>
@@ -2510,11 +2529,11 @@ removed from the database.</source>
     <name>DatabaseSettingsWidgetMetaDataSimple</name>
     <message>
         <source>Database Name:</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault Name:</translation>
     </message>
     <message>
         <source>Database name field</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault name field</translation>
     </message>
     <message>
         <source>Description:</source>
@@ -2522,7 +2541,7 @@ removed from the database.</source>
     </message>
     <message>
         <source>Database description field</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault description field</translation>
     </message>
 </context>
 <context>
@@ -2613,11 +2632,11 @@ removed from the database.</source>
     </message>
     <message>
         <source>Save Remote Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Keep the changes?</translation>
     </message>
     <message>
         <source>You have unsaved changes. Do you want to save them?</source>
-        <translation type="unfinished"></translation>
+        <translation>You changed how this vault syncs and did not save it.</translation>
     </message>
     <message>
         <source>e.g.:
@@ -2627,7 +2646,13 @@ exit
 {TEMP_DATABASE} is used as placeholder to store the database in a temporary location
 The command has to exit. In case of `sftp` as last command `exit` has to be sent
             </source>
-        <translation type="unfinished"></translation>
+        <translation>e.g.:
+get DatabaseOnRemote.kdbx {TEMP_DATABASE}
+exit
+---
+{TEMP_DATABASE} is used as placeholder to store the vault in a temporary location
+The command has to exit. In case of `sftp` as last command `exit` has to be sent
+            </translation>
     </message>
     <message>
         <source>e.g.:
@@ -2637,7 +2662,13 @@ exit
 {TEMP_DATABASE} is used as placeholder to store the database in a temporary location
 The command has to exit. In case of `sftp` as last command `exit` has to be sent
             </source>
-        <translation type="unfinished"></translation>
+        <translation>e.g.:
+put {TEMP_DATABASE} DatabaseOnRemote.kdbx
+exit
+---
+{TEMP_DATABASE} is used as placeholder to store the vault in a temporary location
+The command has to exit. In case of `sftp` as last command `exit` has to be sent
+            </translation>
     </message>
     <message>
         <source>Timeout:</source>
@@ -2652,16 +2683,16 @@ The command has to exit. In case of `sftp` as last command `exit` has to be sent
     <name>DatabaseTabWidget</name>
     <message>
         <source>Database creation error</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault was not made</translation>
     </message>
     <message>
         <source>The created database has no key or KDF, refusing to save it.
 This is definitely a bug, please report it to the developers.</source>
-        <translation type="unfinished"></translation>
+        <translation>It has no password and no key yet, so Qafl did not save it. This is a mistake in Qafl. Please report it.</translation>
     </message>
     <message>
         <source>KeePass 2 Database</source>
-        <translation type="unfinished"></translation>
+        <translation>KeePass 2 Vault</translation>
     </message>
     <message>
         <source>All files</source>
@@ -2669,7 +2700,7 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Open database</source>
-        <translation type="unfinished"></translation>
+        <translation>Open vault</translation>
     </message>
     <message>
         <source>Failed to open %1. It either does not exist or is not accessible.</source>
@@ -2681,11 +2712,11 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Merge database</source>
-        <translation type="unfinished"></translation>
+        <translation>Merge vault</translation>
     </message>
     <message>
         <source>Export database to CSV file</source>
-        <translation type="unfinished"></translation>
+        <translation>Export vault to CSV file</translation>
     </message>
     <message>
         <source>Writing the CSV file failed.</source>
@@ -2697,7 +2728,7 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Export database to XML file</source>
-        <translation type="unfinished"></translation>
+        <translation>Export vault to XML file</translation>
     </message>
     <message>
         <source>XML file</source>
@@ -2709,11 +2740,11 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Export Confirmation</source>
-        <translation type="unfinished"></translation>
+        <translation>Write every password to a plain file?</translation>
     </message>
     <message>
         <source>You are about to export your database to an unencrypted file. This will leave your passwords and sensitive information vulnerable! Are you sure you want to continue?</source>
-        <translation type="unfinished"></translation>
+        <translation>No encryption at all. Anyone, and any program, that reads the file has everything.</translation>
     </message>
     <message>
         <source>%1 [Locked]</source>
@@ -2723,7 +2754,7 @@ This is definitely a bug, please report it to the developers.</source>
     <message>
         <source>%1 [Temporary]</source>
         <comment>Database tab name modifier</comment>
-        <translation type="unfinished"></translation>
+        <translation>%1 (temporary)</translation>
     </message>
 </context>
 <context>
@@ -2738,35 +2769,35 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Shared group…</source>
-        <translation type="unfinished"></translation>
+        <translation>Shared folder…</translation>
     </message>
     <message>
         <source>Confirm Auto-Type</source>
-        <translation type="unfinished"></translation>
+        <translation>Type into the window before this one?</translation>
     </message>
     <message>
         <source>Perform Auto-Type into the previously active window?</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl types the details of this item into the last window you used.</translation>
     </message>
     <message>
         <source>Execute command?</source>
-        <translation type="unfinished"></translation>
+        <translation>Run this command?</translation>
     </message>
     <message>
         <source>Do you really want to execute the following command?&lt;br&gt;&lt;br&gt;%1&lt;br&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>This item starts a program on your computer:&lt;br&gt;&lt;br&gt;%1</translation>
     </message>
     <message>
         <source>Remember my choice</source>
-        <translation type="unfinished"></translation>
+        <translation>Don&apos;t ask again for this item</translation>
     </message>
     <message>
         <source>Do you really want to move the group &quot;%1&quot; to the recycle bin?</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; moves to Deleted with everything in it. You can put it back.</translation>
     </message>
     <message>
         <source>Expired entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Expired items</translation>
     </message>
     <message numerus="yes">
         <source>Entries expiring within %1 day(s)</source>
@@ -2777,11 +2808,11 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>No current database.</source>
-        <translation type="unfinished"></translation>
+        <translation>No vault is open.</translation>
     </message>
     <message>
         <source>No source database, nothing to do.</source>
-        <translation type="unfinished"></translation>
+        <translation>There is no other vault to merge.</translation>
     </message>
     <message>
         <source>Search Results (%1)</source>
@@ -2793,37 +2824,37 @@ This is definitely a bug, please report it to the developers.</source>
     </message>
     <message>
         <source>Enter a unique name or overwrite an existing search from the list:</source>
-        <translation type="unfinished"></translation>
+        <translation>Give it a name. A name from the list replaces that search.</translation>
     </message>
     <message>
         <source>Save Search</source>
-        <translation type="unfinished"></translation>
+        <translation>Save this search</translation>
     </message>
     <message>
         <source>Lock Database?</source>
-        <translation type="unfinished"></translation>
+        <translation>Lock without saving?</translation>
     </message>
     <message>
         <source>You are editing an entry. Discard changes and lock anyway?</source>
-        <translation type="unfinished"></translation>
+        <translation>You changed this item and did not save it.</translation>
     </message>
     <message>
         <source>&quot;%1&quot; was modified.
 Save changes?</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; changed since it was last saved.</translation>
     </message>
     <message>
         <source>Database was modified.
 Save changes?</source>
-        <translation type="unfinished"></translation>
+        <translation>This vault changed since it was last saved.</translation>
     </message>
     <message>
         <source>Save changes?</source>
-        <translation type="unfinished"></translation>
+        <translation>Save the changes?</translation>
     </message>
     <message>
         <source>File has changed</source>
-        <translation type="unfinished"></translation>
+        <translation>Show the newer version?</translation>
     </message>
     <message>
         <source>Disable safe saves?</source>
@@ -2832,11 +2863,12 @@ Save changes?</source>
     <message>
         <source>Qafl has failed to save the database multiple times. This is likely caused by file sync services holding a lock on the save file.
 Disable safe saves and try again?</source>
-        <translation type="unfinished"></translation>
+        <translation>Saving did not work a few times. A sync program may be holding on to the file.
+Try it another way, straight into the file?</translation>
     </message>
     <message>
         <source>Writing the database failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault could not be saved: %1</translation>
     </message>
     <message>
         <source>Passwords</source>
@@ -2844,32 +2876,32 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Save database as</source>
-        <translation type="unfinished"></translation>
+        <translation>Save the vault as</translation>
     </message>
     <message>
         <source>KeePass 2 Database</source>
-        <translation type="unfinished"></translation>
+        <translation>KeePass 2 Vault</translation>
     </message>
     <message>
         <source>Empty recycle bin?</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete everything in Deleted for good?</translation>
     </message>
     <message>
         <source>Are you sure you want to permanently delete everything from your recycle bin?</source>
-        <translation type="unfinished"></translation>
+        <translation>This cannot be undone.</translation>
     </message>
     <message>
         <source>Could not find database file: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault file is not there: %1</translation>
     </message>
     <message>
         <source>New Database</source>
-        <translation type="unfinished"></translation>
+        <translation>New vault</translation>
     </message>
     <message>
         <source>%1 [New Database]</source>
         <comment>Database tab name modifier</comment>
-        <translation type="unfinished"></translation>
+        <translation>%1 (new)</translation>
     </message>
     <message>
         <source>Remote Sync did not contain any download or upload commands.</source>
@@ -2877,7 +2909,7 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Remote sync &apos;%1&apos; completed successfully!</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; is in sync.</translation>
     </message>
     <message>
         <source>Downloading...</source>
@@ -2885,35 +2917,35 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Uploading...</source>
-        <translation type="unfinished"></translation>
+        <translation>Uploading…</translation>
     </message>
     <message>
         <source>Syncing...</source>
-        <translation type="unfinished"></translation>
+        <translation>Syncing…</translation>
     </message>
     <message>
         <source>Error while saving database %1: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; could not be saved: %2</translation>
     </message>
     <message>
         <source>Remove passkey from entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove the passkey?</translation>
     </message>
     <message>
         <source>Do you want to remove the passkey from this entry?</source>
-        <translation type="unfinished"></translation>
+        <translation>This item can no longer sign in with it. The website still knows it until you remove it there too.</translation>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was modified externally</source>
-        <translation type="unfinished"></translation>
+        <translation>Another program or device changed &quot;%1&quot;</translation>
     </message>
     <message>
         <source>Do you want to load the changes?</source>
-        <translation type="unfinished"></translation>
+        <translation>What you see here is older.</translation>
     </message>
     <message>
         <source>Reloading database…</source>
-        <translation type="unfinished"></translation>
+        <translation>Reading the vault again…</translation>
     </message>
     <message>
         <source>Reload canceled</source>
@@ -2929,39 +2961,39 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was modified externally.&lt;br&gt;How would you like to proceed?&lt;br&gt;&lt;br&gt;Merge all changes&lt;br&gt;Ignore the changes on disk until save&lt;br&gt;Discard unsaved changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Another program or device changed &quot;%1&quot;, and you changed it here.&lt;br&gt;&lt;br&gt;Merging keeps both: the newer edit of an item wins, and the older one stays in its old versions.</translation>
     </message>
     <message>
         <source>The database file &quot;%1&quot; was modified externally.&lt;br&gt;How would you like to proceed?&lt;br&gt;&lt;br&gt;Merge all changes then save&lt;br&gt;Overwrite the changes on disk&lt;br&gt;Discard unsaved changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Another program or device changed &quot;%1&quot;, and you changed it here.&lt;br&gt;&lt;br&gt;Merging keeps both: the newer edit of an item wins, and the older one stays in its old versions.</translation>
     </message>
     <message>
         <source>Reload database</source>
-        <translation type="unfinished"></translation>
+        <translation>This vault changed in two places</translation>
     </message>
     <message>
         <source>Database file overwritten.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault file has your version now.</translation>
     </message>
     <message>
         <source>Database file on disk cannot be unlocked with current credentials.&lt;br&gt;Enter new credentials and/or present hardware key to continue.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault on the disk opens with another password or key now.&lt;br&gt;Enter it here to go on.</translation>
     </message>
     <message>
         <source>Failed to save backup database: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>The backup copy was not saved: %1</translation>
     </message>
     <message>
         <source>Confirm Delete Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete this folder for good?</translation>
     </message>
     <message>
         <source>Do you really want to permanently delete the group &quot;%1&quot;?</source>
-        <translation type="unfinished"></translation>
+        <translation>This deletes &quot;%1&quot; and everything in it. It cannot be undone.</translation>
     </message>
     <message>
         <source>Confirm Recycle Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete this folder?</translation>
     </message>
     <message>
         <source>Save</source>
@@ -2969,24 +3001,25 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Save Database Backup</source>
-        <translation type="unfinished"></translation>
+        <translation>Save Vault Backup</translation>
     </message>
     <message>
         <source>Successfully merged the selected database.</source>
-        <translation type="unfinished"></translation>
+        <translation>Merged. Everything from the other vault is here.</translation>
     </message>
     <message>
         <source>No changes were made by the merge operation.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nothing to merge. Both vaults hold the same.</translation>
     </message>
     <message>
         <source>Merge canceled, no changes were made.</source>
-        <translation>Merge cancelled, no changes were made.</translation>
+        <translation>Nothing was merged.</translation>
     </message>
     <message>
         <source>Remote sync &apos;%1&apos; failed:
 %2</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; did not sync:
+%2</translation>
     </message>
     <message numerus="yes">
         <source>Moved %n item(s) to Recycle bin</source>
@@ -2998,6 +3031,14 @@ Disable safe saves and try again?</source>
     <message>
         <source>Nothing left in this list. Safety Check updates after you save.</source>
         <translation>Nothing left in this list. Safety Check updates after you save.</translation>
+    </message>
+    <message>
+        <source>Database file missing</source>
+        <translation>The vault file is gone</translation>
+    </message>
+    <message>
+        <source>The database file &quot;%1&quot; was removed. Save your changes to recreate it?</source>
+        <translation>Someone moved or deleted &quot;%1&quot;. What is open here is complete, and saving makes the file again.</translation>
     </message>
 </context>
 <context>
@@ -3011,7 +3052,7 @@ Disable safe saves and try again?</source>
     <name>EditEntryWidget</name>
     <message>
         <source>Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Item</translation>
     </message>
     <message>
         <source>Advanced</source>
@@ -3035,11 +3076,11 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Confirm Removal</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove it from this item?</translation>
     </message>
     <message>
         <source>Are you sure you want to remove this URL?</source>
-        <translation type="unfinished"></translation>
+        <translation>The item is not offered on that website any more.</translation>
     </message>
     <message>
         <source>Properties</source>
@@ -3047,7 +3088,7 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>History</source>
-        <translation type="unfinished"></translation>
+        <translation>Old versions</translation>
     </message>
     <message>
         <source>SSH Agent</source>
@@ -3063,56 +3104,56 @@ Disable safe saves and try again?</source>
     </message>
     <message>
         <source>Entry history</source>
-        <translation type="unfinished"></translation>
+        <translation>Item history</translation>
     </message>
     <message>
         <source>Add entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Add item</translation>
     </message>
     <message>
         <source>Edit entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit item</translation>
     </message>
     <message>
         <source>Some Browser Integration settings are overridden by group settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>The folder decides some of these settings.</translation>
     </message>
     <message>
         <source>Invalid Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>This item was replaced</translation>
     </message>
     <message>
         <source>An external merge operation has invalidated this entry.
 Unfortunately, any changes made have been lost.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault was merged with another copy while you were editing. Your changes here could not be kept. Open the item again to make them.</translation>
     </message>
     <message>
         <source>Auto-Type Validation Error</source>
-        <translation type="unfinished"></translation>
+        <translation>This typing order has a mistake</translation>
     </message>
     <message>
         <source>An error occurred while validating the custom Auto-Type sequence:
 %1
 Would you like to correct it?</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl cannot type it: %1</translation>
     </message>
     <message>
         <source>An error occurred while validating the Auto-Type sequence for &quot;%1&quot;:
 %2
 Would you like to correct it?</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl cannot type the one for &quot;%1&quot;: %2</translation>
     </message>
     <message>
         <source>Entry updated successfully.</source>
-        <translation type="unfinished"></translation>
+        <translation>Item updated successfully.</translation>
     </message>
     <message>
         <source>Unsaved Changes</source>
-        <translation type="unfinished"></translation>
+        <translation>Keep the changes?</translation>
     </message>
     <message>
         <source>Would you like to save changes to this entry?</source>
-        <translation type="unfinished"></translation>
+        <translation>You changed this item and did not save it.</translation>
     </message>
     <message>
         <source>New attribute</source>
@@ -3124,7 +3165,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Are you sure you want to remove this attribute?</source>
-        <translation type="unfinished"></translation>
+        <translation>What this field holds goes with it.</translation>
     </message>
     <message>
         <source>Reveal</source>
@@ -3169,6 +3210,14 @@ Would you like to correct it?</source>
     <message>
         <source>Failed to decrypt SSH key, ensure password is correct.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Spaces in Password?</source>
+        <translation>Remove the space around the password?</translation>
+    </message>
+    <message>
+        <source>There are leading and/or trailing spaces in your password, would you like to remove them?</source>
+        <translation>It starts or ends with a space. That often comes along when you paste.</translation>
     </message>
 </context>
 <context>
@@ -3231,11 +3280,11 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>If checked, the entry will not appear in reports like Health Check and HIBP even if it doesn&apos;t match the quality requirements.</source>
-        <translation type="unfinished"></translation>
+        <translation>If checked, the item will not appear in reports like Health Check and HIBP even if it doesn&apos;t match the quality requirements.</translation>
     </message>
     <message>
         <source>Exclude from database reports</source>
-        <translation type="unfinished"></translation>
+        <translation>Exclude from vault reports</translation>
     </message>
     <message>
         <source>Foreground Color:</source>
@@ -3258,11 +3307,11 @@ Would you like to correct it?</source>
     <name>EditEntryWidgetAutoType</name>
     <message>
         <source>Enable Auto-Type for this entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Enable Auto-Type for this item</translation>
     </message>
     <message>
         <source>Inherit default Auto-Type sequence from the group</source>
-        <translation type="unfinished"></translation>
+        <translation>Type in the order that the folder uses</translation>
     </message>
     <message>
         <source>Use custom Auto-Type sequence:</source>
@@ -3335,19 +3384,19 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Hide this entry from the browser extension</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide this item from the browser extension</translation>
     </message>
     <message>
         <source>Skip Auto-Submit for this entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Skip Auto-Submit for this item</translation>
     </message>
     <message>
         <source>Use this entry only with HTTP Basic Auth</source>
-        <translation type="unfinished"></translation>
+        <translation>Use this item only with HTTP Basic Auth</translation>
     </message>
     <message>
         <source>Do not use this entry with HTTP Basic Auth</source>
-        <translation type="unfinished"></translation>
+        <translation>Do not use this item with HTTP Basic Auth</translation>
     </message>
     <message>
         <source>Add</source>
@@ -3363,7 +3412,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>These settings affect the entry&apos;s behaviour with the browser extension.</source>
-        <translation type="unfinished"></translation>
+        <translation>These settings affect the item&apos;s behaviour with the browser extension.</translation>
     </message>
     <message>
         <source>Additional URLs</source>
@@ -3371,22 +3420,22 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Only send this entry to the browser for HTTP Auth dialogs. If enabled, normal login forms will not show this entry for selection.</source>
-        <translation type="unfinished"></translation>
+        <translation>Only send this item to the browser for HTTP Auth dialogs. If enabled, normal login forms will not show this item for selection.</translation>
     </message>
     <message>
         <source>Do not send this entry to the browser for HTTP Auth dialogs. If enabled, HTTP Auth dialogs will not show this entry for selection.</source>
-        <translation type="unfinished"></translation>
+        <translation>Do not send this item to the browser for HTTP Auth dialogs. If enabled, HTTP Auth dialogs will not show this item for selection.</translation>
     </message>
 </context>
 <context>
     <name>EditEntryWidgetHistory</name>
     <message>
         <source>Entry history selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Item history selection</translation>
     </message>
     <message>
         <source>Show entry at selected history state</source>
-        <translation type="unfinished"></translation>
+        <translation>Show item at selected history state</translation>
     </message>
     <message>
         <source>Show</source>
@@ -3394,7 +3443,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Restore entry to selected history state</source>
-        <translation type="unfinished"></translation>
+        <translation>Restore item to selected history state</translation>
     </message>
     <message>
         <source>Restore</source>
@@ -3421,7 +3470,7 @@ Would you like to correct it?</source>
     <name>EditEntryWidgetMain</name>
     <message>
         <source>Edit Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Item</translation>
     </message>
     <message>
         <source>Notes field</source>
@@ -3453,7 +3502,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Download favicon for URL</source>
-        <translation type="unfinished"></translation>
+        <translation>Download website icon for URL</translation>
     </message>
     <message>
         <source>Title field</source>
@@ -3512,7 +3561,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Remove key from agent when database is closed/locked</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove key from agent when vault is closed/locked</translation>
     </message>
     <message>
         <source>Comment</source>
@@ -3520,7 +3569,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Add key to agent when database is opened/unlocked</source>
-        <translation type="unfinished"></translation>
+        <translation>Add key to agent when vault is opened/unlocked</translation>
     </message>
     <message>
         <source>Decrypt</source>
@@ -3608,7 +3657,7 @@ Would you like to correct it?</source>
     <name>EditGroupWidget</name>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>Icon</source>
@@ -3620,15 +3669,15 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Add group</source>
-        <translation type="unfinished"></translation>
+        <translation>New folder</translation>
     </message>
     <message>
         <source>Edit group</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit folder</translation>
     </message>
     <message>
         <source>Group has unsaved changes</source>
-        <translation type="unfinished"></translation>
+        <translation>You changed this folder and did not save it.</translation>
     </message>
     <message>
         <source>Browser Integration</source>
@@ -3644,46 +3693,46 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Inherit from parent group (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Same as the folder above (%1)</translation>
     </message>
 </context>
 <context>
     <name>EditGroupWidgetBrowser</name>
     <message>
         <source>These settings affect the group&apos;s behaviour with the browser extension.</source>
-        <translation type="unfinished"></translation>
+        <translation>These settings affect the folder&apos;s behaviour with the browser extension.</translation>
     </message>
     <message>
         <source>Hide entries from browser extension:</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide items from browser extension:</translation>
     </message>
     <message>
         <source>Hide entries from browser extension toggle for this and sub groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide items from browser extension toggle for this and subfolders</translation>
     </message>
     <message>
         <source>Skip Auto-Submit for entries:</source>
-        <translation type="unfinished"></translation>
+        <translation>Skip Auto-Submit for items:</translation>
     </message>
     <message>
         <source>Skip Auto-Submit toggle for this and sub groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Skip Auto-Submit toggle for this and subfolders</translation>
     </message>
     <message>
         <source>Use entries only with HTTP Basic Auth:</source>
-        <translation type="unfinished"></translation>
+        <translation>Use items only with HTTP Basic Auth:</translation>
     </message>
     <message>
         <source>Only HTTP Auth toggle for this and sub groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Only HTTP Auth toggle for this and subfolders</translation>
     </message>
     <message>
         <source>Do not use entries with HTTP Basic Auth:</source>
-        <translation type="unfinished"></translation>
+        <translation>Do not use items with HTTP Basic Auth:</translation>
     </message>
     <message>
         <source>Do not use HTTP Auth toggle for this and sub groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Do not use HTTP Auth toggle for this and subfolders</translation>
     </message>
     <message>
         <source>Omit WWW subdomain from matching:</source>
@@ -3691,7 +3740,7 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Omit WWW subdomain from matching toggle for this and sub groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Omit WWW subdomain from matching toggle for this and subfolders</translation>
     </message>
     <message>
         <source>Restrict matching to given browser key:</source>
@@ -3699,11 +3748,11 @@ Would you like to correct it?</source>
     </message>
     <message>
         <source>Restrict matching to given browser key toggle for this and sub groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Restrict matching to given browser key toggle for this and subfolders</translation>
     </message>
     <message>
         <source>These settings affect to the group's behaviour with the browser extension.</source>
-        <translation>These settings affect to the group's behaviour with the browser extension.</translation>
+        <translation>These settings affect to the folder&apos;s behaviour with the browser extension.</translation>
     </message>
 </context>
 <context>
@@ -3767,68 +3816,68 @@ Would you like to correct it?</source>
     <message>
         <source>Your KeePassXC version does not support sharing this container type.
 Supported extensions are: %1.</source>
-        <translation>Your Qafl version does not support sharing this container type.
-Supported extensions are: %1.</translation>
+        <translation>This kind of file cannot be shared.
+These can: %1.</translation>
     </message>
     <message>
         <source>%1 is already being exported by this database.</source>
-        <translation type="unfinished"></translation>
+        <translation>Another folder of this vault already sends to %1. Choose another file.</translation>
     </message>
     <message>
         <source>%1 is already being imported by this database.</source>
-        <translation type="unfinished"></translation>
+        <translation>Another folder of this vault already receives from %1.</translation>
     </message>
     <message>
         <source>%1 is being imported and exported by different groups in this database.</source>
-        <translation type="unfinished"></translation>
+        <translation>One folder of this vault sends to %1 and another receives from it.</translation>
     </message>
     <message>
         <source>KeeShare is currently disabled. You can enable import/export in the application settings.</source>
         <comment>KeeShare is a proper noun</comment>
-        <translation type="unfinished"></translation>
+        <translation>Sharing is off now. Turn it on in Settings, Advanced, Shared folders.</translation>
     </message>
     <message>
         <source>Database export is currently disabled by application settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sending is off now. Turn it on in Settings, Advanced, Shared folders.</translation>
     </message>
     <message>
         <source>Database import is currently disabled by application settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Receiving is off now. Turn it on in Settings, Advanced, Shared folders.</translation>
     </message>
     <message>
         <source>KeeShare container</source>
-        <translation type="unfinished"></translation>
+        <translation>Shared file</translation>
     </message>
     <message>
         <source>KeeShare signed container</source>
-        <translation type="unfinished"></translation>
+        <translation>Signed shared file</translation>
     </message>
     <message>
         <source>Select import source</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose the file to receive from</translation>
     </message>
     <message>
         <source>Select export target</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose the file to send to</translation>
     </message>
     <message>
         <source>Select import/export file</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose the shared file</translation>
     </message>
     <message>
         <source>Maintain group structure with shared database</source>
-        <translation type="unfinished"></translation>
+        <translation>Maintain folder structure with shared vault</translation>
     </message>
     <message>
         <source>Keep Group Structure</source>
-        <translation type="unfinished"></translation>
+        <translation>Keep Folder Structure</translation>
     </message>
 </context>
 <context>
     <name>EditGroupWidgetMain</name>
     <message>
         <source>Edit Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Folder</translation>
     </message>
     <message>
         <source>Toggle expiration</source>
@@ -3848,7 +3897,7 @@ Supported extensions are: %1.</translation>
     </message>
     <message>
         <source>Use default Auto-Type sequence of parent group</source>
-        <translation type="unfinished"></translation>
+        <translation>Type in the order that the folder above uses</translation>
     </message>
     <message>
         <source>Auto-Type:</source>
@@ -3860,7 +3909,7 @@ Supported extensions are: %1.</translation>
     </message>
     <message>
         <source>Auto-Type toggle for this and sub groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Auto-Type toggle for this and subfolders</translation>
     </message>
     <message>
         <source>Notes:</source>
@@ -3884,7 +3933,7 @@ Supported extensions are: %1.</translation>
     </message>
     <message>
         <source>Search toggle for this and sub groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Search toggle for this and subfolders</translation>
     </message>
 </context>
 <context>
@@ -3903,23 +3952,23 @@ Supported extensions are: %1.</translation>
     </message>
     <message>
         <source>Set the URL to use to search for a favicon</source>
-        <translation type="unfinished"></translation>
+        <translation>Set the URL to use to search for a website icon</translation>
     </message>
     <message>
         <source>Favicon URL</source>
-        <translation type="unfinished"></translation>
+        <translation>Website icon URL</translation>
     </message>
     <message>
         <source>Download favicon for URL</source>
-        <translation type="unfinished"></translation>
+        <translation>Download website icon for URL</translation>
     </message>
     <message>
         <source>Download favicon</source>
-        <translation type="unfinished"></translation>
+        <translation>Download website icon</translation>
     </message>
     <message>
         <source>Apply selected icon to subgroups and entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Apply selected icon to subfolders and items</translation>
     </message>
     <message>
         <source>Apply icon to…</source>
@@ -3927,15 +3976,15 @@ Supported extensions are: %1.</translation>
     </message>
     <message>
         <source>Apply to this group only</source>
-        <translation type="unfinished"></translation>
+        <translation>For this folder only</translation>
     </message>
     <message>
         <source>Also apply to child groups</source>
-        <translation type="unfinished"></translation>
+        <translation>For the folders in it too</translation>
     </message>
     <message>
         <source>Also apply to child entries</source>
-        <translation type="unfinished"></translation>
+        <translation>For the items in it too</translation>
     </message>
     <message>
         <source>Also apply to all children</source>
@@ -3943,7 +3992,7 @@ Supported extensions are: %1.</translation>
     </message>
     <message>
         <source>Unable to fetch favicon.</source>
-        <translation type="unfinished"></translation>
+        <translation>Unable to fetch website icon.</translation>
     </message>
     <message>
         <source>Existing icon selected.</source>
@@ -4035,12 +4084,12 @@ Supported extensions are: %1.</translation>
     </message>
     <message>
         <source>Delete plugin data?</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove this plugin data?</translation>
     </message>
     <message>
         <source>Do you really want to delete the selected plugin data?
 This may cause the affected plugins to malfunction.</source>
-        <translation type="unfinished"></translation>
+        <translation>Another program put it there, and it may stop working without it.</translation>
     </message>
     <message>
         <source>Key</source>
@@ -4112,15 +4161,15 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>One-time code</translation>
     </message>
     <message>
         <source>Custom Data</source>
-        <translation type="unfinished"></translation>
+        <translation>Plugin data</translation>
     </message>
     <message>
         <source>Attachments</source>
-        <translation type="unfinished"></translation>
+        <translation>Files</translation>
     </message>
     <message>
         <source>Auto-Type</source>
@@ -4189,13 +4238,13 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Confirm remove</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove from this item?</translation>
     </message>
     <message numerus="yes">
         <source>Are you sure you want to remove %n attachment(s)?</source>
         <translation>
-            <numerusform>Are you sure you want to remove %n attachment?</numerusform>
-            <numerusform>Are you sure you want to remove %n attachments?</numerusform>
+            <numerusform>%n file goes away when you save the item.</numerusform>
+            <numerusform>%n files go away when you save the item.</numerusform>
         </translation>
     </message>
     <message>
@@ -4209,11 +4258,11 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Are you sure you want to overwrite the existing file &quot;%1&quot; with the attachment?</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; is in that folder on your computer already.</translation>
     </message>
     <message>
         <source>Confirm overwrite</source>
-        <translation type="unfinished"></translation>
+        <translation>Replace the file that is there?</translation>
     </message>
     <message>
         <source>Unable to save attachments:
@@ -4242,41 +4291,41 @@ This may cause the affected plugins to malfunction.</source>
     </message>
     <message>
         <source>Confirm Overwrite Attachment</source>
-        <translation type="unfinished"></translation>
+        <translation>Replace this file?</translation>
     </message>
     <message>
         <source>Confirm Attachment</source>
-        <translation type="unfinished"></translation>
+        <translation>Add this big file?</translation>
     </message>
     <message>
         <source>%1 is a big file (%2 MB).
 Your database may get very large and reduce performance.
 
 Are you sure to add this file?</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 has %2 MB. The vault grows by that much, and opens and syncs more slowly.</translation>
     </message>
     <message>
         <source>Attachment modified</source>
-        <translation type="unfinished"></translation>
+        <translation>Keep the new version of this file?</translation>
     </message>
     <message>
         <source>The attachment &apos;%1&apos; was modified.
 Do you want to save the changes to your database?</source>
-        <translation type="unfinished"></translation>
+        <translation>Another program changed &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>Saving attachment failed</source>
-        <translation type="unfinished"></translation>
+        <translation>The file was not saved</translation>
     </message>
     <message>
         <source>Saving updated attachment failed.
 Error: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>What went wrong: %1</translation>
     </message>
     <message>
         <source>Attachment &quot;%1&quot; already exists. 
 Would you like to overwrite the existing attachment?</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; is in the item already.</translation>
     </message>
     <message>
         <source>Preview</source>
@@ -4304,7 +4353,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>New Attachment</source>
-        <translation type="unfinished"></translation>
+        <translation>New file</translation>
     </message>
 </context>
 <context>
@@ -4350,7 +4399,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>Title</source>
@@ -4394,11 +4443,11 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Group name</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder name</translation>
     </message>
     <message>
         <source>Entry title</source>
-        <translation type="unfinished"></translation>
+        <translation>Item title</translation>
     </message>
     <message>
         <source>Password Strength</source>
@@ -4406,11 +4455,11 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Entry notes</source>
-        <translation type="unfinished"></translation>
+        <translation>Item notes</translation>
     </message>
     <message>
         <source>Entry expires at</source>
-        <translation type="unfinished"></translation>
+        <translation>Item expires at</translation>
     </message>
     <message>
         <source>Creation date</source>
@@ -4426,7 +4475,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Entry size</source>
-        <translation type="unfinished"></translation>
+        <translation>Item size</translation>
     </message>
     <message>
         <source>Has attachments</source>
@@ -4434,7 +4483,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Has TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>Has a one-time code</translation>
     </message>
     <message>
         <source>Background Color</source>
@@ -4442,7 +4491,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Group Path</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder path</translation>
     </message>
 </context>
 <context>
@@ -4456,7 +4505,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Display current TOTP value</source>
-        <translation type="unfinished"></translation>
+        <translation>Display current one-time code value</translation>
     </message>
     <message>
         <source>Close</source>
@@ -4563,7 +4612,7 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>History</source>
-        <translation type="unfinished"></translation>
+        <translation>Old versions</translation>
     </message>
     <message>
         <source>Attach a file</source>
@@ -4646,17 +4695,19 @@ Would you like to overwrite the existing attachment?</source>
     </message>
     <message>
         <source>Sort entries by...</source>
-        <translation type="unfinished"></translation>
+        <translation>Sort items by...</translation>
     </message>
     <message>
         <source>You are about to export your database to an unencrypted file.
 This will leave your passwords and sensitive information vulnerable!
 </source>
-        <translation type="unfinished"></translation>
+        <translation>You are about to export your vault to an unencrypted file.
+This will leave your passwords and sensitive information vulnerable!
+</translation>
     </message>
     <message>
         <source>database order</source>
-        <translation type="unfinished"></translation>
+        <translation>vault order</translation>
     </message>
     <message>
         <source>name (ascending)</source>
@@ -4668,7 +4719,7 @@ This will leave your passwords and sensitive information vulnerable!
     </message>
     <message>
         <source>Export database to HTML file</source>
-        <translation type="unfinished"></translation>
+        <translation>Export vault to HTML file</translation>
     </message>
     <message>
         <source>HTML file</source>
@@ -4718,7 +4769,7 @@ This will leave your passwords and sensitive information vulnerable!
     </message>
     <message>
         <source>Failed to register database on DBus under the name &apos;%1&apos;</source>
-        <translation type="unfinished"></translation>
+        <translation>Failed to register vault on DBus under the name &apos;%1&apos;</translation>
     </message>
     <message>
         <source>Failed to register session on DBus at path &apos;%1&apos;</source>
@@ -4791,15 +4842,15 @@ This will leave your passwords and sensitive information vulnerable!
     <name>GlobalShortcutsPortal</name>
     <message>
         <source>Qafl - Global Shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Keys that work everywhere</translation>
     </message>
     <message>
         <source>The XDG Desktop Portal for global shortcuts is not available on this system.</source>
-        <translation type="unfinished"></translation>
+        <translation>Your desktop has no way for programs to use keys everywhere (the XDG global shortcuts portal).</translation>
     </message>
     <message>
         <source>Global Auto-Type shortcut is already configured. To change it, open your system settings and navigate to the keyboard or application shortcuts section.</source>
-        <translation type="unfinished"></translation>
+        <translation>The keys for Auto-Type are set. To change them, open the keyboard shortcuts in the settings of your system.</translation>
     </message>
     <message>
         <source>Trigger global Auto-Type</source>
@@ -4829,7 +4880,7 @@ This will leave your passwords and sensitive information vulnerable!
     <name>IconDownloaderDialog</name>
     <message>
         <source>Download Favicons</source>
-        <translation type="unfinished"></translation>
+        <translation>Asking websites for their icons</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -4854,7 +4905,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Please wait, processing entry list…</source>
-        <translation type="unfinished"></translation>
+        <translation>Getting the list ready…</translation>
     </message>
     <message>
         <source>Downloading…</source>
@@ -4874,7 +4925,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Downloading favicons (%1/%2)…</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 of %2 answered</translation>
     </message>
 </context>
 <context>
@@ -4903,11 +4954,11 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Entry count: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Items: %1</translation>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>Title</source>
@@ -4927,11 +4978,11 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Could not load key file.</source>
-        <translation type="unfinished"></translation>
+        <translation>The key file could not be read.</translation>
     </message>
     <message>
         <source>Could not open remote database. Password or key file may be incorrect.</source>
-        <translation type="unfinished"></translation>
+        <translation>That vault did not open. Check its password and key file.</translation>
     </message>
 </context>
 <context>
@@ -4962,15 +5013,15 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>New Database</source>
-        <translation type="unfinished"></translation>
+        <translation>New Vault</translation>
     </message>
     <message>
         <source>No unlocked databases available</source>
-        <translation type="unfinished"></translation>
+        <translation>No unlocked vaults available</translation>
     </message>
     <message>
         <source>Existing Database:</source>
-        <translation type="unfinished"></translation>
+        <translation>Existing Vault:</translation>
     </message>
     <message>
         <source>Import File:</source>
@@ -4994,7 +5045,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>KeePass 1 Database (.kdb)</source>
-        <translation type="unfinished"></translation>
+        <translation>KeePass 1 Vault (.kdb)</translation>
     </message>
     <message>
         <source>Open OPVault</source>
@@ -5034,7 +5085,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>KeePass1 Database</source>
-        <translation type="unfinished"></translation>
+        <translation>KeePass1 Vault</translation>
     </message>
     <message>
         <source>Proton Pass (.json)</source>
@@ -5046,7 +5097,7 @@ You can enable the DuckDuckGo website icon service in the security section of th
     </message>
     <message>
         <source>Temporary Database</source>
-        <translation type="unfinished"></translation>
+        <translation>For now only</translation>
     </message>
     <message>
         <source>Command:</source>
@@ -5068,11 +5119,17 @@ exit
 {TEMP_DATABASE} is used as placeholder to store the database in a temporary location
 The command has to exit. In case of `sftp` as last commend `exit` has to be sent
          </source>
-        <translation type="unfinished"></translation>
+        <translation>e.g.:
+get DatabaseOnRemote.kdbx {TEMP_DATABASE}
+exit
+---
+{TEMP_DATABASE} is used as placeholder to store the vault in a temporary location
+The command has to exit. In case of `sftp` as last commend `exit` has to be sent
+         </translation>
     </message>
     <message>
         <source>Remote Database (.kdbx)</source>
-        <translation type="unfinished"></translation>
+        <translation>A vault on a server (.kdbx)</translation>
     </message>
 </context>
 <context>
@@ -5090,11 +5147,11 @@ The command has to exit. In case of `sftp` as last commend `exit` has to be sent
     <name>Kdbx3Reader</name>
     <message>
         <source>Missing database headers</source>
-        <translation type="unfinished"></translation>
+        <translation>Missing vault headers</translation>
     </message>
     <message>
         <source>Unable to calculate database key</source>
-        <translation type="unfinished"></translation>
+        <translation>Unable to calculate vault key</translation>
     </message>
     <message>
         <source>Unable to issue challenge-response: %1</source>
@@ -5103,7 +5160,7 @@ The command has to exit. In case of `sftp` as last commend `exit` has to be sent
     <message>
         <source>Invalid credentials were provided, please try again.
 If this reoccurs, then your database file may be corrupt.</source>
-        <translation type="unfinished"></translation>
+        <translation>That password did not open the vault. If it is the right one, the vault file may be damaged.</translation>
     </message>
     <message>
         <source>Header doesn&apos;t match hash</source>
@@ -5135,7 +5192,7 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Unable to calculate database key</source>
-        <translation type="unfinished"></translation>
+        <translation>Unable to calculate vault key</translation>
     </message>
 </context>
 <context>
@@ -5159,7 +5216,7 @@ If this reoccurs, then your database file may be corrupt.</source>
     <message>
         <source>Invalid credentials were provided, please try again.
 If this reoccurs, then your database file may be corrupt.</source>
-        <translation type="unfinished"></translation>
+        <translation>That password did not open the vault. If it is the right one, the vault file may be damaged.</translation>
     </message>
     <message>
         <source>(HMAC mismatch)</source>
@@ -5283,7 +5340,7 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Unable to calculate database key: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Unable to calculate vault key: %1</translation>
     </message>
     <message>
         <source>Failed to serialize KDF parameters variant map</source>
@@ -5339,22 +5396,25 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Failed to read database file.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault file could not be read.</translation>
     </message>
     <message>
         <source>The selected file is an old KeePass 1 database (.kdb).
 
 You can import it by clicking on Database &gt; &apos;Import KeePass 1 database…&apos;.
 This is a one-way migration. You won&apos;t be able to open the imported database with the old KeePassX 0.4 version.</source>
-        <translation type="unfinished"></translation>
+        <translation>The selected file is an old KeePass 1 vault (.kdb).
+
+You can import it by clicking on Vault &gt; &apos;Import KeePass 1 vault…&apos;.
+This is a one-way migration. You won&apos;t be able to open the imported vault with the old KeePassX 0.4 version.</translation>
     </message>
     <message>
         <source>Not a KeePass database.</source>
-        <translation type="unfinished"></translation>
+        <translation>This is not a vault file.</translation>
     </message>
     <message>
         <source>Unsupported KeePass 2 database version.</source>
-        <translation type="unfinished"></translation>
+        <translation>This kind of vault file is not supported.</translation>
     </message>
 </context>
 <context>
@@ -5564,7 +5624,7 @@ Line %2, column %3</source>
     <message>
         <source>Invalid credentials were provided, please try again.
 If this reoccurs, then your database file may be corrupt.</source>
-        <translation type="unfinished"></translation>
+        <translation>That password did not open the vault. If it is the right one, the vault file may be damaged.</translation>
     </message>
     <message>
         <source>Key transformation failed</source>
@@ -5741,11 +5801,11 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Generate a new key file or choose an existing one to protect your database.</source>
-        <translation type="unfinished"></translation>
+        <translation>Generate a new key file or choose an existing one to protect your vault.</translation>
     </message>
     <message>
         <source>Note: Do NOT use a file that may change as that will prevent you from unlocking your database.</source>
-        <translation type="unfinished"></translation>
+        <translation>Note: Do NOT use a file that may change as that will prevent you from unlocking your vault.</translation>
     </message>
     <message>
         <source>Browse for key file</source>
@@ -5757,11 +5817,11 @@ If this reoccurs, then your database file may be corrupt.</source>
     </message>
     <message>
         <source>Old key file format</source>
-        <translation type="unfinished"></translation>
+        <translation>This key file is of an old kind</translation>
     </message>
     <message>
         <source>You selected a key file in an old format which Qafl&lt;br&gt;may stop supporting in the future.&lt;br&gt;&lt;br&gt;Please consider generating a new key file instead.</source>
-        <translation type="unfinished"></translation>
+        <translation>It works for now, but a later version of Qafl may stop reading it. A new key file is the better choice.</translation>
     </message>
     <message>
         <source>Error loading the key file &apos;%1&apos;
@@ -5806,11 +5866,11 @@ Message: %2</source>
     </message>
     <message>
         <source>Error creating key file</source>
-        <translation type="unfinished"></translation>
+        <translation>The key file was not made</translation>
     </message>
     <message>
         <source>Unable to create key file: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>What went wrong: %1</translation>
     </message>
     <message>
         <source>Select a key file</source>
@@ -5818,20 +5878,20 @@ Message: %2</source>
     </message>
     <message>
         <source>Invalid Key File</source>
-        <translation type="unfinished"></translation>
+        <translation>A vault cannot be its own key</translation>
     </message>
     <message>
         <source>You cannot use the current database as its own keyfile. Please choose a different file or generate a new key file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose another file, or make a new key file.</translation>
     </message>
     <message>
         <source>Suspicious Key File</source>
-        <translation type="unfinished"></translation>
+        <translation>This file may change</translation>
     </message>
     <message>
         <source>The chosen key file looks like a password database file. A key file must be a static file that never changes or you will lose access to your database forever.
 Are you sure you want to continue with this file?</source>
-        <translation type="unfinished"></translation>
+        <translation>It looks like a vault. A key file has to stay the same forever: once it changes, this vault never opens again.</translation>
     </message>
 </context>
 <context>
@@ -5842,22 +5902,22 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Global shortcut already registered to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>These keys are for &quot;%1&quot; already</translation>
     </message>
     <message>
         <source>Could not register global shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>Another program uses these keys already</translation>
     </message>
 </context>
 <context>
     <name>MainWindow</name>
     <message>
         <source>&amp;Database</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Vault</translation>
     </message>
     <message>
         <source>&amp;Recent Databases</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Recent Vaults</translation>
     </message>
     <message>
         <source>&amp;Export</source>
@@ -5869,7 +5929,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Entries</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Items</translation>
     </message>
     <message>
         <source>Copy Att&amp;ribute</source>
@@ -5877,7 +5937,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>One-time code</translation>
     </message>
     <message>
         <source>Tags</source>
@@ -5885,7 +5945,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Groups</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Folders</translation>
     </message>
     <message>
         <source>&amp;Tools</source>
@@ -5913,47 +5973,47 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Open Database…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Open Vault…</translation>
     </message>
     <message>
         <source>&amp;Save Database</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Save Vault</translation>
     </message>
     <message>
         <source>&amp;Close Database</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Close Vault</translation>
     </message>
     <message>
         <source>&amp;New Database…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;New Vault…</translation>
     </message>
     <message>
         <source>&amp;Merge From Database…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Merge From Vault…</translation>
     </message>
     <message>
         <source>&amp;New Entry…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;New Item…</translation>
     </message>
     <message>
         <source>&amp;Edit Entry…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Edit Item…</translation>
     </message>
     <message>
         <source>&amp;New Group…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;New Folder…</translation>
     </message>
     <message>
         <source>&amp;Edit Group…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Edit Folder…</translation>
     </message>
     <message>
         <source>&amp;Delete Group…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Delete Folder…</translation>
     </message>
     <message>
         <source>Download All &amp;Favicons…</source>
-        <translation type="unfinished"></translation>
+        <translation>Download All &amp;website icons…</translation>
     </message>
     <message>
         <source>Sort &amp;A-Z</source>
@@ -5965,23 +6025,23 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Sa&amp;ve Database As…</source>
-        <translation type="unfinished"></translation>
+        <translation>Sa&amp;ve Vault As…</translation>
     </message>
     <message>
         <source>Database &amp;Security…</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault &amp;Security…</translation>
     </message>
     <message>
         <source>Database &amp;Reports…</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault &amp;Reports…</translation>
     </message>
     <message>
         <source>&amp;Database Settings…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Vault Settings…</translation>
     </message>
     <message>
         <source>&amp;Clone Entry…</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Clone Item…</translation>
     </message>
     <message>
         <source>Move u&amp;p</source>
@@ -6013,7 +6073,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Download &amp;Favicon</source>
-        <translation type="unfinished"></translation>
+        <translation>Download &amp;Website icon</translation>
     </message>
     <message>
         <source>Open &amp;URL</source>
@@ -6021,11 +6081,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>&amp;Lock Database</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Lock Vault</translation>
     </message>
     <message>
         <source>Lock &amp;All Databases</source>
-        <translation type="unfinished"></translation>
+        <translation>Lock &amp;All Vaults</translation>
     </message>
     <message>
         <source>&amp;Title</source>
@@ -6049,7 +6109,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>KeePass 1 Database…</source>
-        <translation type="unfinished"></translation>
+        <translation>KeePass 1 Vault…</translation>
     </message>
     <message>
         <source>1Password Vault…</source>
@@ -6061,7 +6121,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Show TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>Show the one-time code</translation>
     </message>
     <message>
         <source>Show QR Code</source>
@@ -6069,19 +6129,19 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Set up TOTP…</source>
-        <translation type="unfinished"></translation>
+        <translation>Set up one-time code…</translation>
     </message>
     <message>
         <source>Copy &amp;TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>Copy &amp;one-time code</translation>
     </message>
     <message>
         <source>Copy Password and TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>Copy Password and one-time code</translation>
     </message>
     <message>
         <source>E&amp;mpty recycle bin</source>
-        <translation type="unfinished"></translation>
+        <translation>E&amp;mpty Deleted</translation>
     </message>
     <message>
         <source>&amp;Donate</source>
@@ -6117,7 +6177,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Save Database Backup…</source>
-        <translation type="unfinished"></translation>
+        <translation>Save Vault Backup…</translation>
     </message>
     <message>
         <source>Add key to SSH Agent</source>
@@ -6173,7 +6233,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Clone Group...</source>
-        <translation type="unfinished"></translation>
+        <translation>Copy folder…</translation>
     </message>
     <message>
         <source>&amp;XML File…</source>
@@ -6208,15 +6268,15 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Check for updates on startup?</source>
-        <translation type="unfinished"></translation>
+        <translation>Look for new versions when Qafl starts?</translation>
     </message>
     <message>
         <source>Would you like Qafl to check for updates on startup?</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl asks GitHub for the number of the newest version. Nothing from your vault is sent.</translation>
     </message>
     <message>
         <source>You can always check for updates manually from the application menu.</source>
-        <translation type="unfinished"></translation>
+        <translation>You can change this in Settings.</translation>
     </message>
     <message>
         <source>Toggle window</source>
@@ -6239,11 +6299,11 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Restart Application?</source>
-        <translation type="unfinished"></translation>
+        <translation>Start Qafl again?</translation>
     </message>
     <message>
         <source>You must restart the application to apply this setting. Would you like to restart now?</source>
-        <translation type="unfinished"></translation>
+        <translation>This choice counts after a restart. Your vault locks first.</translation>
     </message>
     <message>
         <source>Allow Screen Capture</source>
@@ -6279,67 +6339,67 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Open About Dialog</source>
-        <translation>Open About Dialogue</translation>
+        <translation>About Qafl</translation>
     </message>
     <message>
         <source>Open Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Open Vault</translation>
     </message>
     <message>
         <source>Create Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Create Vault</translation>
     </message>
     <message>
         <source>Merge From Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Merge another vault into this one</translation>
     </message>
     <message>
         <source>Edit Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Item</translation>
     </message>
     <message>
         <source>Delete Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete Item</translation>
     </message>
     <message>
         <source>Create Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Create Folder</translation>
     </message>
     <message>
         <source>Edit Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Folder</translation>
     </message>
     <message>
         <source>Delete Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete Folder</translation>
     </message>
     <message>
         <source>Download All Favicons</source>
-        <translation type="unfinished"></translation>
+        <translation>Get every website icon</translation>
     </message>
     <message>
         <source>Sort Groups A-Z</source>
-        <translation type="unfinished"></translation>
+        <translation>Sort folders A to Z</translation>
     </message>
     <message>
         <source>Sort Groups Z-A</source>
-        <translation type="unfinished"></translation>
+        <translation>Sort folders Z to A</translation>
     </message>
     <message>
         <source>Save Database As</source>
-        <translation type="unfinished"></translation>
+        <translation>Save a copy elsewhere</translation>
     </message>
     <message>
         <source>Show Database Security</source>
-        <translation type="unfinished"></translation>
+        <translation>Change how the vault opens</translation>
     </message>
     <message>
         <source>Show Database Reports</source>
-        <translation type="unfinished"></translation>
+        <translation>Open Safety</translation>
     </message>
     <message>
         <source>Show Database Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Open the settings of the vault</translation>
     </message>
     <message>
         <source>Show Passkeys</source>
@@ -6347,15 +6407,15 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Clone Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Clone Item</translation>
     </message>
     <message>
         <source>Move Entry Up</source>
-        <translation type="unfinished"></translation>
+        <translation>Move item up</translation>
     </message>
     <message>
         <source>Move Entry Down</source>
-        <translation type="unfinished"></translation>
+        <translation>Move item down</translation>
     </message>
     <message>
         <source>Copy Username</source>
@@ -6367,39 +6427,39 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Show Application Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Open Settings</translation>
     </message>
     <message>
         <source>Show Password Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>Make a password</translation>
     </message>
     <message>
         <source>Remove Passkey From Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove Passkey From Item</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {USERNAME}</source>
-        <translation type="unfinished"></translation>
+        <translation>Type the username</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {USERNAME}{ENTER}</source>
-        <translation type="unfinished"></translation>
+        <translation>Type the username and press Enter</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {PASSWORD}</source>
-        <translation type="unfinished"></translation>
+        <translation>Type the password</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {PASSWORD}{ENTER}</source>
-        <translation type="unfinished"></translation>
+        <translation>Type the password and press Enter</translation>
     </message>
     <message>
         <source>Perform Auto-Type: {TOTP}</source>
-        <translation type="unfinished"></translation>
+        <translation>Type the one-time code</translation>
     </message>
     <message>
         <source>Copy Title</source>
-        <translation type="unfinished"></translation>
+        <translation>Copy the title</translation>
     </message>
     <message>
         <source>Copy URL</source>
@@ -6407,7 +6467,7 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Copy Notes</source>
-        <translation type="unfinished"></translation>
+        <translation>Copy the notes</translation>
     </message>
     <message>
         <source>Export to CSV</source>
@@ -6419,71 +6479,71 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Import KeePass1 Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Import KeePass1 Vault</translation>
     </message>
     <message>
         <source>Import 1Password Vault</source>
-        <translation type="unfinished"></translation>
+        <translation>Import from 1Password</translation>
     </message>
     <message>
         <source>Import CSV File</source>
-        <translation type="unfinished"></translation>
+        <translation>Import a CSV file</translation>
     </message>
     <message>
         <source>Show TOTP QR Code</source>
-        <translation type="unfinished"></translation>
+        <translation>Show the QR code of the one-time code</translation>
     </message>
     <message>
         <source>Set up TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>Set up a one-time code</translation>
     </message>
     <message>
         <source>Empty Recycle Bin</source>
-        <translation type="unfinished"></translation>
+        <translation>Empty Deleted</translation>
     </message>
     <message>
         <source>Open Donation Website</source>
-        <translation type="unfinished"></translation>
+        <translation>Open the donation page</translation>
     </message>
     <message>
         <source>Open Bug Report</source>
-        <translation type="unfinished"></translation>
+        <translation>Report a problem</translation>
     </message>
     <message>
         <source>Open Online Documentation</source>
-        <translation type="unfinished"></translation>
+        <translation>Open the guide online</translation>
     </message>
     <message>
         <source>Open Keyboard Shortcuts Guide</source>
-        <translation type="unfinished"></translation>
+        <translation>Show the shortcuts</translation>
     </message>
     <message>
         <source>Save Database Backup</source>
-        <translation type="unfinished"></translation>
+        <translation>Save a backup copy</translation>
     </message>
     <message>
         <source>SSH Agent: Add Key</source>
-        <translation type="unfinished"></translation>
+        <translation>SSH: add the key</translation>
     </message>
     <message>
         <source>SSH Agent: Remove Key</source>
-        <translation type="unfinished"></translation>
+        <translation>SSH: take the key out</translation>
     </message>
     <message>
         <source>Toggle Compact Mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Compact rows on or off</translation>
     </message>
     <message>
         <source>Set Theme: Automatic</source>
-        <translation type="unfinished"></translation>
+        <translation>Look: same as Windows</translation>
     </message>
     <message>
         <source>Set Theme: Light</source>
-        <translation type="unfinished"></translation>
+        <translation>Look: light</translation>
     </message>
     <message>
         <source>Set Theme: Dark</source>
-        <translation type="unfinished"></translation>
+        <translation>Look: dark</translation>
     </message>
     <message>
         <source>Set Theme: Classic</source>
@@ -6495,15 +6555,15 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Toggle Show Toolbar</source>
-        <translation type="unfinished"></translation>
+        <translation>Toolbar on or off</translation>
     </message>
     <message>
         <source>Toggle Show Preview Panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Item page on or off</translation>
     </message>
     <message>
         <source>Toggle Always on Top</source>
-        <translation type="unfinished"></translation>
+        <translation>Always on top, on or off</translation>
     </message>
     <message>
         <source>Toggle Hide Usernames</source>
@@ -6519,15 +6579,15 @@ Are you sure you want to continue with this file?</source>
     </message>
     <message>
         <source>Toggle Allow Screen Capture</source>
-        <translation type="unfinished"></translation>
+        <translation>Allow screenshots, on or off</translation>
     </message>
     <message>
         <source>Show Group Panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Show the folders</translation>
     </message>
     <message>
         <source>Toggle Show Group Panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Folders on or off</translation>
     </message>
     <message>
         <source>Setup Remote Sync…</source>
@@ -6537,7 +6597,7 @@ Are you sure you want to continue with this file?</source>
         <source>WARNING: You are using a development snapshot build of Qafl.
 Maintain a backup of your databases in the event of unknown bugs.
 This version is not meant for production use.</source>
-        <translation type="unfinished"></translation>
+        <translation>This is a test build of Qafl. Keep a backup of your vault while you try it.</translation>
     </message>
     <message>
         <source>Clear SSH Agent</source>
@@ -6549,7 +6609,7 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>New Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>New Item</translation>
     </message>
     <message>
         <source>Password Generator</source>
@@ -6557,19 +6617,19 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Item…</translation>
     </message>
     <message>
         <source>E&amp;xpire Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>E&amp;xpire Item</translation>
     </message>
     <message>
         <source>Expire Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Expire Item</translation>
     </message>
     <message>
         <source>&amp;Delete Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Delete Item</translation>
     </message>
     <message numerus="yes">
         <source>Move selected entry(s) to the recycle bin</source>
@@ -6597,23 +6657,23 @@ This version is not meant for production use.</source>
     <name>ManageDatabase</name>
     <message>
         <source>Database settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault settings</translation>
     </message>
     <message>
         <source>Edit database settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit vault settings</translation>
     </message>
     <message>
         <source>Unlock database</source>
-        <translation type="unfinished"></translation>
+        <translation>Unlock vault</translation>
     </message>
     <message>
         <source>Unlock database to show more information</source>
-        <translation type="unfinished"></translation>
+        <translation>Unlock vault to show more information</translation>
     </message>
     <message>
         <source>Lock database</source>
-        <translation type="unfinished"></translation>
+        <translation>Lock vault</translation>
     </message>
 </context>
 <context>
@@ -6639,7 +6699,7 @@ This version is not meant for production use.</source>
     <name>MergeDialog</name>
     <message>
         <source>Database Merge Confirmation</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault Merge Confirmation</translation>
     </message>
     <message>
         <source>Merge</source>
@@ -6647,7 +6707,7 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>Title</source>
@@ -6686,7 +6746,7 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Modified</source>
-        <translation type="unfinished"></translation>
+        <translation>Changed</translation>
     </message>
     <message>
         <source>Moved</source>
@@ -6698,15 +6758,15 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Previous location: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>It was in %1</translation>
     </message>
     <message>
         <source>Number of entries in group: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Items in the folder: %1</translation>
     </message>
     <message>
         <source>Group name</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder name</translation>
     </message>
     <message>
         <source>Notes</source>
@@ -6714,46 +6774,46 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Icon (UUID)</source>
-        <translation type="unfinished"></translation>
+        <translation>Icon</translation>
     </message>
     <message>
         <source>Icon (Number)</source>
-        <translation type="unfinished"></translation>
+        <translation>Icon</translation>
     </message>
     <message>
         <source>Expiry time</source>
-        <translation type="unfinished"></translation>
+        <translation>Expiry</translation>
     </message>
     <message>
         <source>Modification time</source>
-        <translation type="unfinished"></translation>
+        <translation>Last change</translation>
     </message>
     <message>
         <source>%1 (Add local modifications to new entry)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (yours goes to the old versions)</translation>
     </message>
     <message>
         <source>%1 (Add new modifications to existing entry)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (yours is newer and stays)</translation>
     </message>
     <message>
         <source>Explicit deletion</source>
-        <translation type="unfinished"></translation>
+        <translation>Deleted there</translation>
     </message>
     <message>
         <source>Implicit deletion (e.g. removal of parent group)</source>
-        <translation type="unfinished"></translation>
+        <translation>Its folder was deleted there</translation>
     </message>
     <message>
         <source>Adding new icon %1</source>
-        <translation type="unfinished"></translation>
+        <translation>New icon %1</translation>
     </message>
 </context>
 <context>
     <name>NewDatabaseWizard</name>
     <message>
         <source>Create a new Qafl database…</source>
-        <translation type="unfinished"></translation>
+        <translation>Create a new Qafl vault…</translation>
     </message>
     <message>
         <source>Root</source>
@@ -6773,18 +6833,18 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Here you can adjust the database encryption settings. Don&apos;t worry, you can change them later in the database settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Here you can adjust the vault encryption settings. Don&apos;t worry, you can change them later in the vault settings.</translation>
     </message>
 </context>
 <context>
     <name>NewDatabaseWizardPageDatabaseKey</name>
     <message>
         <source>Database Credentials</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault Credentials</translation>
     </message>
     <message>
         <source>A set of credentials known only to you that protects your database.</source>
-        <translation type="unfinished"></translation>
+        <translation>A set of credentials known only to you that protects your vault.</translation>
     </message>
 </context>
 <context>
@@ -6795,18 +6855,18 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Here you can adjust the database encryption settings. Don&apos;t worry, you can change them later in the database settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>Here you can adjust the vault encryption settings. Don&apos;t worry, you can change them later in the vault settings.</translation>
     </message>
 </context>
 <context>
     <name>NewDatabaseWizardPageMetaData</name>
     <message>
         <source>General Database Information</source>
-        <translation type="unfinished"></translation>
+        <translation>General Vault Information</translation>
     </message>
     <message>
         <source>Please fill in the display name and an optional description for your new database:</source>
-        <translation type="unfinished"></translation>
+        <translation>Please fill in the display name and an optional description for your new vault:</translation>
     </message>
 </context>
 <context>
@@ -6817,11 +6877,11 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Global shortcut already registered to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>These keys are for &quot;%1&quot; already</translation>
     </message>
     <message>
         <source>Could not register global shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>Another program uses these keys already</translation>
     </message>
 </context>
 <context>
@@ -7021,7 +7081,7 @@ This version is not meant for production use.</source>
     <name>OpenSSHKeyGenDialog</name>
     <message>
         <source>SSH Key Generator</source>
-        <translation type="unfinished"></translation>
+        <translation>Make an SSH key</translation>
     </message>
     <message>
         <source>Type</source>
@@ -7029,7 +7089,7 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Bits</source>
-        <translation type="unfinished"></translation>
+        <translation>Size</translation>
     </message>
     <message>
         <source>Comment</source>
@@ -7048,7 +7108,7 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Export entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Export items</translation>
     </message>
     <message>
         <source>Export Selected</source>
@@ -7064,7 +7124,7 @@ This version is not meant for production use.</source>
     </message>
     <message>
         <source>Export the following passkey entries.</source>
-        <translation type="unfinished"></translation>
+        <translation>Export the following passkey items.</translation>
     </message>
 </context>
 <context>
@@ -7073,23 +7133,23 @@ This version is not meant for production use.</source>
         <source>File &quot;%1.passkey&quot; already exists.
 Do you want to overwrite it?
 </source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1.passkey&quot; is in that folder already.</translation>
     </message>
     <message>
         <source>Cannot open file</source>
-        <translation type="unfinished"></translation>
+        <translation>The passkey was not saved</translation>
     </message>
     <message>
         <source>Cannot open file &quot;%1&quot; for writing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl may not write &quot;%1&quot;. Choose another folder.</translation>
     </message>
     <message>
         <source>Cannot write to file</source>
-        <translation type="unfinished"></translation>
+        <translation>The passkey was not saved</translation>
     </message>
     <message>
         <source>Overwrite Existing File?</source>
-        <translation type="unfinished"></translation>
+        <translation>Replace the file that is there?</translation>
     </message>
 </context>
 <context>
@@ -7104,11 +7164,11 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault</translation>
     </message>
     <message>
         <source>Import Passkey</source>
@@ -7124,11 +7184,11 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Entry</source>
-        <translation type="unfinished"></translation>
+        <translation>Item</translation>
     </message>
     <message>
         <source>Create new entry</source>
-        <translation type="unfinished"></translation>
+        <translation>A new item</translation>
     </message>
     <message>
         <source>Relying Party: %1</source>
@@ -7140,11 +7200,11 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Import the following passkey to this entry:</source>
-        <translation type="unfinished"></translation>
+        <translation>Import the following passkey to this item:</translation>
     </message>
     <message>
         <source>Default passkeys group (Imported Passkeys)</source>
-        <translation type="unfinished"></translation>
+        <translation>Imported passkeys</translation>
     </message>
 </context>
 <context>
@@ -7159,33 +7219,33 @@ Do you want to overwrite it?
     </message>
     <message>
         <source>Cannot open file</source>
-        <translation type="unfinished"></translation>
+        <translation>The passkey file did not open</translation>
     </message>
     <message>
         <source>Cannot open file &quot;%1&quot; for reading.</source>
-        <translation type="unfinished"></translation>
+        <translation>Check that &quot;%1&quot; is still there and that you may read it.</translation>
     </message>
     <message>
         <source>Cannot import passkey file &quot;%1&quot;. Data is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>There is no passkey in &quot;%1&quot;.</translation>
     </message>
     <message>
         <source>Cannot import passkey file &quot;%1&quot;.
 The following data is missing:
 %2</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; lacks this: %2</translation>
     </message>
     <message>
         <source>Cannot import passkey file &quot;%1&quot;. Private key is missing or malformed.</source>
-        <translation type="unfinished"></translation>
+        <translation>The secret part of the passkey in &quot;%1&quot; is missing or broken.</translation>
     </message>
     <message>
         <source>Open Passkey File</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose the passkey file</translation>
     </message>
     <message>
         <source>Passkey Import Failed</source>
-        <translation type="unfinished"></translation>
+        <translation>This is not a complete passkey file</translation>
     </message>
 </context>
 <context>
@@ -7228,7 +7288,7 @@ The following data is missing:
     </message>
     <message>
         <source>&lt;p&gt;A password is the primary method for securing your database.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;p&gt;A password is the primary method for securing your vault.&lt;/p&gt;&lt;p&gt;Good passwords are long and unique. Qafl can generate one for you.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Passwords do not match.</source>
@@ -7239,7 +7299,7 @@ The following data is missing:
     <name>PasswordGeneratorWidget</name>
     <message>
         <source>Generate Password</source>
-        <translation type="unfinished"></translation>
+        <translation>A new password</translation>
     </message>
     <message>
         <source>strength</source>
@@ -7372,7 +7432,7 @@ The following data is missing:
     </message>
     <message>
         <source>Pick characters from every group</source>
-        <translation type="unfinished"></translation>
+        <translation>Use a character of every kind</translation>
     </message>
     <message>
         <source>Passphrase</source>
@@ -7464,7 +7524,7 @@ The following data is missing:
     </message>
     <message>
         <source>Failed to delete wordlist</source>
-        <translation type="unfinished"></translation>
+        <translation>The word list was not removed</translation>
     </message>
     <message>
         <source>Wordlists</source>
@@ -7480,16 +7540,16 @@ The following data is missing:
     </message>
     <message>
         <source>Overwrite Wordlist?</source>
-        <translation type="unfinished"></translation>
+        <translation>Replace this word list?</translation>
     </message>
     <message>
         <source>Wordlist &quot;%1&quot; already exists as a custom wordlist.
 Do you want to overwrite it?</source>
-        <translation type="unfinished"></translation>
+        <translation>You have one named &quot;%1&quot; already.</translation>
     </message>
     <message>
         <source>Failed to add wordlist</source>
-        <translation type="unfinished"></translation>
+        <translation>The word list was not added</translation>
     </message>
     <message>
         <source>Logograms</source>
@@ -7521,11 +7581,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Confirm Remove Wordlist</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove this word list?</translation>
     </message>
     <message>
         <source>Do you really want to remove the wordlist &quot;%1&quot;?</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; goes away. Passwords that you made with it stay as they are.</translation>
     </message>
 </context>
 <context>
@@ -7576,7 +7636,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Toggle password visibility using Control + H. Open the password generator using Control + G.</source>
-        <translation type="unfinished"></translation>
+        <translation>Control H shows or hides the password. Control G makes a new one.</translation>
     </message>
 </context>
 <context>
@@ -7602,7 +7662,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Preview: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>%1</translation>
     </message>
     <message>
         <source>Save…</source>
@@ -7613,7 +7673,7 @@ Do you want to overwrite it?</source>
     <name>QMessageBox</name>
     <message>
         <source>Overwrite</source>
-        <translation type="unfinished"></translation>
+        <translation>Replace it</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -7621,11 +7681,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Move</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete</translation>
     </message>
     <message>
         <source>Empty</source>
-        <translation type="unfinished"></translation>
+        <translation>Delete for good</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -7633,7 +7693,7 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Skip</source>
-        <translation type="unfinished"></translation>
+        <translation>Skip it</translation>
     </message>
     <message>
         <source>Disable</source>
@@ -7641,15 +7701,15 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Merge</source>
-        <translation type="unfinished"></translation>
+        <translation>Merge both</translation>
     </message>
     <message>
         <source>Continue</source>
-        <translation type="unfinished"></translation>
+        <translation>Go on</translation>
     </message>
     <message>
         <source>Continue with weak password</source>
-        <translation type="unfinished"></translation>
+        <translation>Use it anyway</translation>
     </message>
 </context>
 <context>
@@ -7728,11 +7788,11 @@ Do you want to overwrite it?</source>
     </message>
     <message>
         <source>Browser Plugin Failure</source>
-        <translation type="unfinished"></translation>
+        <translation>The browser cannot be reached</translation>
     </message>
     <message>
         <source>Could not save the native messaging script file for %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>The file that %1 needs to talk to Qafl could not be written.</translation>
     </message>
     <message>
         <source>Username for the entry.</source>
@@ -9138,20 +9198,20 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Do you really want to move entry &quot;%1&quot; to the recycle bin?</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; moves to Deleted. You can put it back.</translation>
     </message>
     <message numerus="yes">
         <source>Do you really want to move %n entry(s) to the recycle bin?</source>
         <translation>
-            <numerusform>Do you really want to move %n entry to the recycle bin?</numerusform>
-            <numerusform>Do you really want to move %n entries to the recycle bin?</numerusform>
+            <numerusform>It moves to Deleted. You can put it back.</numerusform>
+            <numerusform>They move to Deleted. You can put them back.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Entry &quot;%1&quot; has %2 reference(s). Do you want to overwrite references with values, skip this entry, or delete anyway?</source>
         <translation>
-            <numerusform>Entry "%1" has %2 reference. Do you want to overwrite references with values, skip this entry, or delete anyway?</numerusform>
-            <numerusform>Entry "%1" has %2 references. Do you want to overwrite references with values, skip this entry, or delete anyway?</numerusform>
+            <numerusform>%2 item takes its details from &quot;%1&quot;. Copy them over first, or it has nothing to show there.</numerusform>
+            <numerusform>%2 items take their details from &quot;%1&quot;. Copy them over first, or they have nothing to show there.</numerusform>
         </translation>
     </message>
     <message>
@@ -9228,11 +9288,11 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Fatal error while testing the cryptographic functions.</source>
-        <translation type="unfinished"></translation>
+        <translation>The parts that lock and unlock vaults did not pass their own test, so Qafl does not open.</translation>
     </message>
     <message>
         <source>Qafl - Error</source>
-        <translation type="unfinished"></translation>
+        <translation>Qafl cannot start</translation>
     </message>
     <message>
         <source>Database password: </source>
@@ -9250,11 +9310,11 @@ Kernel: %3 %4</source>
     </message>
     <message>
         <source>Failed to create Windows Hello credential.</source>
-        <translation type="unfinished"></translation>
+        <translation>Windows Hello could not be set up.</translation>
     </message>
     <message>
         <source>Failed to sign challenge using Windows Hello.</source>
-        <translation type="unfinished"></translation>
+        <translation>Windows Hello did not confirm that it is you.</translation>
     </message>
     <message>
         <source>Warning: Failed to block screenshot capture on a top-level window.</source>
@@ -9351,7 +9411,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>No Quick Unlock provider is available</source>
-        <translation type="unfinished"></translation>
+        <translation>There is no quick way to unlock on this computer</translation>
     </message>
     <message>
         <source>Failed to init KeePassXC crypto.</source>
@@ -9363,7 +9423,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Failed to get Windows Hello credential.</source>
-        <translation type="unfinished"></translation>
+        <translation>Windows Hello has no key for this vault any more.</translation>
     </message>
     <message>
         <source>Failed to decrypt key data.</source>
@@ -9457,7 +9517,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Invalid 1PUX file format: Not a valid ZIP file.</source>
-        <translation type="unfinished"></translation>
+        <translation>This is not a 1Password export (.1pux). The file is damaged or of another kind.</translation>
     </message>
     <message>
         <source>Invalid 1PUX file format: Missing export.data</source>
@@ -9469,7 +9529,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Enter Shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>Choose the keys</translation>
     </message>
     <message>
         <source>Action</source>
@@ -9497,7 +9557,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Hardware Keys</source>
-        <translation type="unfinished"></translation>
+        <translation>Security keys</translation>
     </message>
     <message>
         <source>Passkey</source>
@@ -9505,7 +9565,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Reset Shortcuts</source>
-        <translation type="unfinished"></translation>
+        <translation>Go back to the default keys</translation>
     </message>
     <message>
         <source>Double click an action to change its shortcut</source>
@@ -9513,15 +9573,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Filter...</source>
-        <translation type="unfinished"></translation>
+        <translation>Search…</translation>
     </message>
     <message>
         <source>Shortcut Conflict</source>
-        <translation type="unfinished"></translation>
+        <translation>These keys already do something</translation>
     </message>
     <message>
         <source>Shortcut %1 conflicts with &apos;%2&apos;. Overwrite shortcut?</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 is for &quot;%2&quot;. If you use it here, that one loses its keys.</translation>
     </message>
     <message>
         <source>Format to use when exporting. Available choices are &apos;xml&apos;, &apos;csv&apos; or &apos;html&apos;. Defaults to &apos;xml&apos;.</source>
@@ -9578,43 +9638,43 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Do you really want to permanently delete the entry &quot;%1&quot;?</source>
-        <translation type="unfinished"></translation>
+        <translation>This deletes &quot;%1&quot;. It cannot be undone.</translation>
     </message>
     <message numerus="yes">
         <source>Do you really want to permanently delete %n entry(s)?</source>
         <translation>
-            <numerusform>Do you really want to permanently delete %n entry(s)?</numerusform>
-            <numerusform>Do you really want to permanently delete %n entry(s)?</numerusform>
+            <numerusform>This cannot be undone.</numerusform>
+            <numerusform>This cannot be undone.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Confirm Delete Entry(s)</source>
         <translation>
-            <numerusform>Confirm Delete Entry(s)</numerusform>
-            <numerusform>Confirm Delete Entry(s)</numerusform>
+            <numerusform>Delete this item for good?</numerusform>
+            <numerusform>Delete %n items for good?</numerusform>
         </translation>
     </message>
     <message numerus="yes">
         <source>Confirm Recycle Entry(s)</source>
         <translation>
-            <numerusform>Confirm Recycle Entry(s)</numerusform>
-            <numerusform>Confirm Recycle Entry(s)</numerusform>
+            <numerusform>Delete this item?</numerusform>
+            <numerusform>Delete %n items?</numerusform>
         </translation>
     </message>
     <message>
         <source>Confirm Delete Plugin Data</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove plugin data?</translation>
     </message>
     <message numerus="yes">
         <source>Delete plugin data from the selected entry(s)?</source>
         <translation>
-            <numerusform>Delete plugin data from the selected entry(s)?</numerusform>
-            <numerusform>Delete plugin data from the selected entry(s)?</numerusform>
+            <numerusform>Other programs put it in this item, and they may stop working without it.</numerusform>
+            <numerusform>Other programs put it in these items, and they may stop working without it.</numerusform>
         </translation>
     </message>
     <message>
         <source>Confirm Replace Entry References</source>
-        <translation type="unfinished"></translation>
+        <translation>Other items use this one</translation>
     </message>
 </context>
 <context>
@@ -9678,11 +9738,11 @@ This option is deprecated, use --set-key-file instead.</source>
     <name>RemoteHandler</name>
     <message>
         <source>Command `%1` did not finish in time. Process was killed.</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; took too long and was stopped.</translation>
     </message>
     <message>
         <source>Failed to upload merged database. Command `%1` did not finish in time. Process was killed.</source>
-        <translation type="unfinished"></translation>
+        <translation>The merged vault was not uploaded. &quot;%1&quot; took too long and was stopped.</translation>
     </message>
     <message>
         <source>Invalid download parameters provided.</source>
@@ -9690,19 +9750,19 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Command `%1` failed to download database.</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; did not bring the vault.</translation>
     </message>
     <message>
         <source>Invalid database pointer or upload parameters provided.</source>
-        <translation type="unfinished"></translation>
+        <translation>Invalid vault pointer or upload parameters provided.</translation>
     </message>
     <message>
         <source>Command `%1` exited with status code: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; stopped with the code %2</translation>
     </message>
     <message>
         <source>Failed to upload merged database. Command `%1` exited with status code: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>The merged vault was not uploaded. &quot;%1&quot; stopped with the code %2</translation>
     </message>
     <message>
         <source>
@@ -9714,15 +9774,15 @@ This option is deprecated, use --set-key-file instead.</source>
     <name>ReportsWidgetBrowserStatistics</name>
     <message>
         <source>Double-click entries to edit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Double-click items to edit.</translation>
     </message>
     <message>
         <source>List of entry URLs</source>
-        <translation type="unfinished"></translation>
+        <translation>List of item URLs</translation>
     </message>
     <message>
         <source>Entry has no URLs set</source>
-        <translation type="unfinished"></translation>
+        <translation>Item has no URLs set</translation>
     </message>
     <message>
         <source>Allowed URLs</source>
@@ -9730,7 +9790,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Entry has no Browser Integration settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Item has no Browser Integration settings</translation>
     </message>
     <message>
         <source>Denied URLs</source>
@@ -9742,7 +9802,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>This entry is being excluded from reports</source>
-        <translation type="unfinished"></translation>
+        <translation>This item is being excluded from reports</translation>
     </message>
     <message>
         <source>Please wait, browser statistics is being calculated…</source>
@@ -9750,7 +9810,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>No entries with a URL, or none has browser extension settings saved.</source>
-        <translation type="unfinished"></translation>
+        <translation>No items with a URL, or none has browser extension settings saved.</translation>
     </message>
     <message>
         <source>Title</source>
@@ -9766,7 +9826,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Item…</translation>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
@@ -9788,15 +9848,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Only show entries that have a URL</source>
-        <translation type="unfinished"></translation>
+        <translation>Only show items that have a URL</translation>
     </message>
     <message>
         <source>Only show entries that have been explicitly allowed or denied</source>
-        <translation type="unfinished"></translation>
+        <translation>Only show items that have been explicitly allowed or denied</translation>
     </message>
     <message>
         <source>Show expired entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Show expired items</translation>
     </message>
     <message>
         <source> (Expired)</source>
@@ -9814,7 +9874,7 @@ This option is deprecated, use --set-key-file instead.</source>
     <name>ReportsWidgetHealthcheck</name>
     <message>
         <source>Show expired entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Show expired items</translation>
     </message>
     <message>
         <source> (Expired)</source>
@@ -9822,7 +9882,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Hover over reason to show additional details. Double-click entries to edit.</source>
-        <translation type="unfinished"></translation>
+        <translation>Hover over reason to show additional details. Double-click items to edit.</translation>
     </message>
     <message>
         <source>Bad — password must be changed</source>
@@ -9842,7 +9902,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>This entry is being excluded from reports</source>
-        <translation type="unfinished"></translation>
+        <translation>This item is being excluded from reports</translation>
     </message>
     <message>
         <source>Please wait, health data is being calculated…</source>
@@ -9870,7 +9930,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Item…</translation>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
@@ -9892,14 +9952,14 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Show entries that have been excluded from reports</source>
-        <translation type="unfinished"></translation>
+        <translation>Show items that have been excluded from reports</translation>
     </message>
 </context>
 <context>
     <name>ReportsWidgetHibp</name>
     <message>
         <source>CAUTION: This report requires sending information to the Have I Been Pwned online service (https://haveibeenpwned.com). If you proceed, your database passwords will be cryptographically hashed and the first five characters of those hashes will be sent securely to this service. Your database remains secure and cannot be reconstituted from this information. However, the number of passwords you send and your IP address will be exposed to this service.</source>
-        <translation type="unfinished"></translation>
+        <translation>CAUTION: This report requires sending information to the Have I Been Pwned online service (https://haveibeenpwned.com). If you proceed, your vault passwords will be cryptographically hashed and the first five characters of those hashes will be sent securely to this service. Your vault remains secure and cannot be reconstituted from this information. However, the number of passwords you send and your IP address will be exposed to this service.</translation>
     </message>
     <message>
         <source>Perform Online Analysis</source>
@@ -9907,7 +9967,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Also show entries that have been excluded from reports</source>
-        <translation type="unfinished"></translation>
+        <translation>Also show items that have been excluded from reports</translation>
     </message>
     <message>
         <source>This build of Qafl does not have network functions. Networking is required to check your passwords against Have I Been Pwned databases.</source>
@@ -9935,7 +9995,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>This entry is being excluded from reports</source>
-        <translation type="unfinished"></translation>
+        <translation>This item is being excluded from reports</translation>
     </message>
     <message>
         <source>once</source>
@@ -9979,7 +10039,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Item…</translation>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
@@ -10001,7 +10061,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Hide expired entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Hide expired items</translation>
     </message>
 </context>
 <context>
@@ -10016,7 +10076,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>List of entry URLs</source>
-        <translation type="unfinished"></translation>
+        <translation>List of item URLs</translation>
     </message>
     <message>
         <source>Title</source>
@@ -10036,7 +10096,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Edit Entry…</source>
-        <translation type="unfinished"></translation>
+        <translation>Edit Item…</translation>
     </message>
     <message numerus="yes">
         <source>Delete Entry(s)…</source>
@@ -10047,11 +10107,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Relying Party</source>
-        <translation type="unfinished"></translation>
+        <translation>Website</translation>
     </message>
     <message>
         <source>Show expired entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Show expired items</translation>
     </message>
     <message>
         <source> (Expired)</source>
@@ -10059,19 +10119,19 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Export Confirmation</source>
-        <translation type="unfinished"></translation>
+        <translation>Save passkeys as files?</translation>
     </message>
     <message>
         <source>The passkey file will be vulnerable to theft and unauthorized use, if left unsecured. Are you sure you want to continue?</source>
-        <translation type="unfinished"></translation>
+        <translation>Whoever has the file can sign in as you. Keep it only as long as you need it.</translation>
     </message>
     <message>
         <source>Please wait, list of entries with passkeys is being updated…</source>
-        <translation type="unfinished"></translation>
+        <translation>Please wait, list of items with passkeys is being updated…</translation>
     </message>
     <message>
         <source>No entries with passkeys.</source>
-        <translation type="unfinished"></translation>
+        <translation>No items with passkeys.</translation>
     </message>
 </context>
 <context>
@@ -10090,11 +10150,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Please wait, database statistics are being calculated…</source>
-        <translation type="unfinished"></translation>
+        <translation>Please wait, vault statistics are being calculated…</translation>
     </message>
     <message>
         <source>Database name</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault name</translation>
     </message>
     <message>
         <source>Description</source>
@@ -10106,7 +10166,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Database created</source>
-        <translation type="unfinished"></translation>
+        <translation>Vault created</translation>
     </message>
     <message>
         <source>Last saved</source>
@@ -10126,23 +10186,23 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>The database was modified, but the changes have not yet been saved to disk.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault was modified, but the changes have not yet been saved to disk.</translation>
     </message>
     <message>
         <source>Number of groups</source>
-        <translation type="unfinished"></translation>
+        <translation>Number of folders</translation>
     </message>
     <message>
         <source>Number of entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Number of items</translation>
     </message>
     <message>
         <source>Number of expired entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Number of expired items</translation>
     </message>
     <message>
         <source>The database contains entries that have expired.</source>
-        <translation type="unfinished"></translation>
+        <translation>The vault contains items that have expired.</translation>
     </message>
     <message>
         <source>Unique passwords</source>
@@ -10182,11 +10242,11 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Entries excluded from reports</source>
-        <translation type="unfinished"></translation>
+        <translation>Items excluded from reports</translation>
     </message>
     <message>
         <source>Excluding entries from reports, e. g. because they are known to have a poor password, isn&apos;t necessarily a problem but you should keep an eye on them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Excluding items from reports, e. g. because they are known to have a poor password, isn&apos;t necessarily a problem but you should keep an eye on them.</translation>
     </message>
     <message>
         <source>Average password length</source>
@@ -10202,7 +10262,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Entries with TOTP setup</source>
-        <translation type="unfinished"></translation>
+        <translation>Items with a one-time code</translation>
     </message>
     <message numerus="yes">
         <source>%1 character(s)</source>
@@ -10347,7 +10407,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Limit search to selected group</source>
-        <translation type="unfinished"></translation>
+        <translation>Search only in the chosen folder</translation>
     </message>
     <message>
         <source>Press Enter to search</source>
@@ -10381,7 +10441,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Group</source>
-        <translation type="unfinished"></translation>
+        <translation>Folder</translation>
     </message>
     <message>
         <source>Manage</source>
@@ -10408,7 +10468,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;If enabled, any attempt to read a password must be confirmed. Otherwise, clients can read passwords without confirmation when the database is unlocked.&lt;/p&gt;&lt;p&gt;This option only covers the access to the password of an entry. Clients can always enumerate the items of exposed databases and query their attributes.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;If enabled, any attempt to read a password must be confirmed. Otherwise, clients can read passwords without confirmation when the vault is unlocked.&lt;/p&gt;&lt;p&gt;This option only covers the access to the password of an item. Clients can always enumerate the items of exposed vaults and query their attributes.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>Confirm when passwords are retrieved by clients</source>
@@ -10416,15 +10476,15 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Confirm when clients request entry deletion</source>
-        <translation type="unfinished"></translation>
+        <translation>Confirm when clients request item deletion</translation>
     </message>
     <message>
         <source>Prompt to unlock database before searching</source>
-        <translation type="unfinished"></translation>
+        <translation>Prompt to unlock vault before searching</translation>
     </message>
     <message>
         <source>Exposed database groups:</source>
-        <translation type="unfinished"></translation>
+        <translation>Exposed vault folders:</translation>
     </message>
     <message>
         <source>Authorization</source>
@@ -10448,7 +10508,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;This improves compatibility with certain applications which search for password without unlocking the database first.&lt;/p&gt;&lt;p&gt;But enabling this may also crash the client if the database can not be unlocked within a certain timeout. (Usually 25s, but may be a different value set in applications.) &lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;This improves compatibility with certain applications which search for password without unlocking the vault first.&lt;/p&gt;&lt;p&gt;But enabling this may also crash the client if the vault can not be unlocked within a certain timeout. (Usually 25s, but may be a different value set in applications.) &lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
 </context>
 <context>
@@ -10510,7 +10570,7 @@ This option is deprecated, use --set-key-file instead.</source>
     <name>ShareExport</name>
     <message>
         <source>Unable to calculate database key</source>
-        <translation type="unfinished"></translation>
+        <translation>Unable to calculate vault key</translation>
     </message>
     <message>
         <source>Could not write export container.</source>
@@ -10567,7 +10627,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>All Entries</source>
-        <translation type="unfinished"></translation>
+        <translation>All Items</translation>
     </message>
     <message>
         <source>Expired</source>
@@ -10579,7 +10639,7 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>TOTP Entries</source>
-        <translation type="unfinished"></translation>
+        <translation>Items with a one-time code</translation>
     </message>
 </context>
 <context>
@@ -10594,11 +10654,23 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Confirm Remove Tag</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove this tag?</translation>
     </message>
     <message>
         <source>Remove tag &quot;%1&quot; from all entries in this database?</source>
-        <translation type="unfinished"></translation>
+        <translation>No item has &quot;%1&quot; any more. The items stay.</translation>
+    </message>
+    <message>
+        <source>Remove &apos;%1&apos; from every item in this vault?</source>
+        <translation>No item has &quot;%1&quot; any more. The items stay.</translation>
+    </message>
+    <message>
+        <source>Remove tag</source>
+        <translation>Remove this tag?</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>New name</translation>
     </message>
 </context>
 <context>
@@ -10632,8 +10704,8 @@ This option is deprecated, use --set-key-file instead.</source>
     <message numerus="yes">
         <source>Expires in &lt;b&gt;%n&lt;/b&gt; second(s)</source>
         <translation>
-            <numerusform>Expires in &lt;b&gt;%n&lt;/b&gt; second</numerusform>
-            <numerusform>Expires in &lt;b&gt;%n&lt;/b&gt; seconds</numerusform>
+            <numerusform>A new one in &lt;b&gt;%n&lt;/b&gt; second</numerusform>
+            <numerusform>A new one in &lt;b&gt;%n&lt;/b&gt; seconds</numerusform>
         </translation>
     </message>
 </context>
@@ -10646,22 +10718,22 @@ This option is deprecated, use --set-key-file instead.</source>
     <message>
         <source>NOTE: These TOTP settings are custom and may not work with other authenticators.</source>
         <comment>TOTP QR code dialog warning</comment>
-        <translation type="unfinished"></translation>
+        <translation>NOTE: These one-time code settings are custom and may not work with other authenticators.</translation>
     </message>
     <message>
         <source>There was an error creating the QR code.</source>
-        <translation type="unfinished"></translation>
+        <translation>The QR code could not be drawn.</translation>
     </message>
     <message>
         <source>Closing in %1 seconds.</source>
-        <translation type="unfinished"></translation>
+        <translation>Closes in %1 s, so that nobody else sees it.</translation>
     </message>
 </context>
 <context>
     <name>TotpSetupDialog</name>
     <message>
         <source>Setup TOTP</source>
-        <translation type="unfinished"></translation>
+        <translation>Setup one-time code</translation>
     </message>
     <message>
         <source>Secret Key:</source>
@@ -10718,20 +10790,20 @@ This option is deprecated, use --set-key-file instead.</source>
     </message>
     <message>
         <source>Invalid TOTP Secret</source>
-        <translation type="unfinished"></translation>
+        <translation>This is not a setup key</translation>
     </message>
     <message>
         <source>You have entered an invalid secret key. The key must be in Base32 format.
 Example: JBSWY3DPEHPK3PXP</source>
-        <translation type="unfinished"></translation>
+        <translation>It has only the letters A to Z and the digits 2 to 7, like JBSW Y3DP EHPK 3PXP.</translation>
     </message>
     <message>
         <source>Confirm Remove TOTP Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Remove the one-time code?</translation>
     </message>
     <message>
         <source>Are you sure you want to delete TOTP settings for this entry?</source>
-        <translation type="unfinished"></translation>
+        <translation>If the website still asks for codes, you cannot sign in without it.</translation>
     </message>
     <message>
         <source>Error: secret key is invalid</source>
@@ -10761,7 +10833,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Software Update</source>
-        <translation type="unfinished"></translation>
+        <translation>Updates</translation>
     </message>
     <message>
         <source>An error occurred when trying to retrieve update information, please try again later.</source>
@@ -10780,15 +10852,15 @@ Example: JBSWY3DPEHPK3PXP</source>
     <name>WelcomeWidget</name>
     <message>
         <source>Start storing your passwords securely in a Qafl database</source>
-        <translation type="unfinished"></translation>
+        <translation>Start storing your passwords securely in a Qafl vault</translation>
     </message>
     <message>
         <source>Recent databases</source>
-        <translation type="unfinished"></translation>
+        <translation>Recent vaults</translation>
     </message>
     <message>
         <source>Open a recent database</source>
-        <translation type="unfinished"></translation>
+        <translation>Open a recent vault</translation>
     </message>
     <message>
         <source>Welcome to Qafl %1</source>
@@ -10796,11 +10868,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Create Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Create Vault</translation>
     </message>
     <message>
         <source>Open Database</source>
-        <translation type="unfinished"></translation>
+        <translation>Open Vault</translation>
     </message>
     <message>
         <source>Import File</source>
@@ -10815,18 +10887,18 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Global shortcut already registered to %1</source>
-        <translation type="unfinished"></translation>
+        <translation>These keys are for &quot;%1&quot; already</translation>
     </message>
     <message>
         <source>Could not register global shortcut</source>
-        <translation type="unfinished"></translation>
+        <translation>Another program uses these keys already</translation>
     </message>
 </context>
 <context>
     <name>YubiKey</name>
     <message>
         <source>Could not find hardware key with serial number %1. Please connect it to continue.</source>
-        <translation type="unfinished"></translation>
+        <translation>The security key with the number %1 is not connected. Plug it in to go on.</translation>
     </message>
 </context>
 <context>
@@ -10845,11 +10917,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Challenge-Response</source>
-        <translation type="unfinished"></translation>
+        <translation>Security key</translation>
     </message>
     <message>
         <source>Add Challenge-Response</source>
-        <translation type="unfinished"></translation>
+        <translation>Add a security key</translation>
     </message>
     <message>
         <source>Change Challenge-Response</source>
@@ -10857,11 +10929,11 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Remove Challenge-Response</source>
-        <translation type="unfinished"></translation>
+        <translation>Take the security key off</translation>
     </message>
     <message>
         <source>Challenge-Response set, click to change or remove</source>
-        <translation type="unfinished"></translation>
+        <translation>A security key is set, press to change or take it off</translation>
     </message>
     <message>
         <source>Detecting hardware keys…</source>
@@ -10881,7 +10953,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
     <message>
         <source>Hardware keys found, but no slots are configured</source>
-        <translation type="unfinished"></translation>
+        <translation>There is a security key, but no slot on it is set up</translation>
     </message>
 </context>
 <context>
@@ -11361,24 +11433,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     </message>
 </context>
 <context>
-    <name>Qafl::BrowserHub::Widget</name>
-    <message numerus="yes">
-        <source>%n browser connection(s) paired with this vault.</source>
-        <translation>
-            <numerusform>%n browser connection paired with this vault.</numerusform>
-            <numerusform>%n browser connections paired with this vault.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>One-time code from a QR code</source>
-        <translation>One-time code from a QR code</translation>
-    </message>
-    <message>
-        <source>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</source>
-        <translation>Add a one-time code from any QR code on your screen, in your clipboard or in an image file. Nothing leaves your device.</translation>
-    </message>
-</context>
-<context>
     <name>Qafl::Edit::Card</name>
     <message>
         <source>Save (%1)</source>
@@ -11498,6 +11552,13 @@ Example: JBSWY3DPEHPK3PXP</source>
             <numerusform>%n days before</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n saved. Copy one to a file, or bring one in.</source>
+        <translation>
+            <numerusform>One saved. Copy it to a file, or bring one in.</numerusform>
+            <numerusform>%n saved. Copy one to a file, or bring one in.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>QaflEnrollTotp</name>
@@ -11505,17 +11566,33 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>New login with a one-time code</source>
         <translation>New login with a one-time code</translation>
     </message>
+    <message>
+        <source>No authenticator setup link was provided.</source>
+        <translation>There is nothing here to set up.</translation>
+    </message>
+    <message>
+        <source>The authenticator link exceeds the 64 KiB maximum length.</source>
+        <translation>The link is far too long to be a setup code.</translation>
+    </message>
+    <message>
+        <source>This link is not a valid TOTP setup code (otpauth://totp/).</source>
+        <translation>This is not the QR code or link of a one-time code. The site shows the right one where you turn on two-step sign-in.</translation>
+    </message>
+    <message>
+        <source>Only time-based codes (otpauth://totp/) are supported.</source>
+        <translation>This site uses codes that change with every use. Qafl knows only the kind that changes with time.</translation>
+    </message>
+    <message>
+        <source>Could not read the TOTP secret or parameters.</source>
+        <translation>The setup key inside is damaged. Ask the site for a new one.</translation>
+    </message>
+    <message>
+        <source>The authenticator secret could not generate a code.</source>
+        <translation>The setup key inside makes no codes. Ask the site for a new one.</translation>
+    </message>
 </context>
 <context>
     <name>Qafl::EnrollTotp::Dialog</name>
-    <message>
-        <source>(has a one-time code)</source>
-        <translation>(has a one-time code)</translation>
-    </message>
-    <message>
-        <source>Can&apos;t save this one-time code setup.</source>
-        <translation>Can&apos;t save this one-time code setup.</translation>
-    </message>
 </context>
 <context>
     <name>Qafl::QrScanner</name>
@@ -11579,6 +11656,55 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>
             <numerusform>%n version</numerusform>
             <numerusform>%n versions</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Application</name>
+    <message>
+        <source>Settings could not be copied. Qafl will start fresh.</source>
+        <translation>Your KeePassXC settings could not be copied, so Qafl starts with its own.</translation>
+    </message>
+    <message>
+        <source>Import settings from KeePassXC?</source>
+        <translation>KeePassXC is on this computer. Bring its settings over?</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Bring them</translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Windows</name>
+    <message numerus="yes">
+        <source>%n added</source>
+        <translation>
+            <numerusform>%n added</numerusform>
+            <numerusform>%n added</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n changed</source>
+        <translation>
+            <numerusform>%n changed</numerusform>
+            <numerusform>%n changed</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n deleted</source>
+        <translation>
+            <numerusform>%n deleted</numerusform>
+            <numerusform>%n deleted</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>Qafl::Passkeys</name>
+    <message numerus="yes">
+        <source>They sign you in without a password. %n saved here.</source>
+        <translation>
+            <numerusform>They sign you in without a password. One saved here.</numerusform>
+            <numerusform>They sign you in without a password. %n saved here.</numerusform>
         </translation>
     </message>
 </context>

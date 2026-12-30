@@ -18,6 +18,8 @@
 #include "gui/qafl/entry/QaflEmergencySheet.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 
+#include "gui/qafl/windows/QaflWindowForm.h"
+#include "gui/styles/qafl/QaflNote.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "gui/styles/qafl/QaflPalette.h"
@@ -51,6 +53,7 @@
 #include <QPainter>
 #include <QPdfWriter>
 #include <QPushButton>
+#include <QScreen>
 #include <QStandardPaths>
 #include <QTextBlock>
 #include <QTextBrowser>
@@ -83,13 +86,13 @@ namespace Qafl::EmergencySheet
             if (cssClass.isEmpty()) {
                 return QStringLiteral("<p>%1</p>").arg(text);
             }
-            return QStringLiteral("<p class=\"%1\"><a name=\"caption\">%2</a></p>").arg(cssClass, text);
+            return QStringLiteral("<p class=\"%1\">&#xE002;%2</p>").arg(cssClass, text);
         }
 
         // Tables are not mirrored by the text engine, so the number cell moves to the right-hand side by hand.
         QString step(int number, const QString& text, bool rtl)
         {
-            const auto digits = QStringLiteral("<a name=\"strong\">⁦%1.⁩</a>").arg(number);
+            const auto digits = QStringLiteral("&#xE001;⁦%1.⁩").arg(number);
             return rtl ? QStringLiteral("<tr><td>%1</td><td width=\"28\" valign=\"top\" align=\"right\">%2</td></tr>")
                              .arg(text, digits)
                        : QStringLiteral("<tr><td width=\"28\" valign=\"top\">%1</td><td>%2</td></tr>")
@@ -126,32 +129,16 @@ namespace Qafl::EmergencySheet
                 setAttribute(Qt::WA_DeleteOnClose);
                 setWindowTitle(Text::tr("Emergency sheet"));
                 setLayoutDirection(m_rtl ? Qt::RightToLeft : Qt::LeftToRight);
-                setMinimumSize(Metrics::s(560), Metrics::s(640));
-                resize(Metrics::s(660), Metrics::s(820));
-
-                auto layout = new QVBoxLayout(this);
-                layout->setContentsMargins(Metrics::margins(24, 20));
-                layout->setSpacing(Metrics::s(10));
-
-                auto heading = new QLabel(Text::tr("Emergency sheet"), this);
-                heading->setObjectName("qaflEmergencyHeading");
-                heading->setTextFormat(Qt::PlainText);
-                Type::apply(heading, Type::title);
-                layout->addWidget(heading);
-
-                auto intro = new QLabel(Text::tr("A one-page summary of where your vault and its backups are, and what "
-                                                 "to do if your computer is lost. It contains no passwords."),
-                                        this);
-                intro->setObjectName("qaflEmergencyIntro");
-                intro->setTextFormat(Qt::PlainText);
-                intro->setWordWrap(true);
-                intro->setProperty("qaflSecondary", true);
-                layout->addWidget(intro);
+                setProperty("qaflSheetRoom", 640);
+                Windows::Form form(this);
+                form.say(Text::tr("Where your vault and its backups are, and what to do if this computer is lost. "
+                                  "No password is on it."));
 
                 // The page stays black on white in every theme, as it will be printed.
                 m_preview = new QTextBrowser(this);
                 m_preview->setObjectName("qaflEmergencyPreview");
-                m_preview->setAccessibleName(heading->text());
+                m_preview->setAccessibleName(windowTitle());
+                m_preview->setFixedHeight(paperHeight());
                 m_preview->setOpenLinks(false);
                 m_preview->setFrameShape(QFrame::NoFrame);
                 const auto paper = Qafl::tokens(false);
@@ -163,33 +150,33 @@ namespace Qafl::EmergencySheet
                 document->setDocumentMargin(28);
                 document->setParent(m_preview);
                 m_preview->setDocument(document.release());
-                layout->addWidget(m_preview, 1);
+                form.add(m_preview);
 
-                m_status = new QLabel(this);
+                m_status = new Note(this);
                 m_status->setObjectName("qaflEmergencyStatus");
-                m_status->setTextFormat(Qt::PlainText);
-                m_status->setWordWrap(true);
-                m_status->setProperty("qaflSecondary", true);
                 m_status->hide();
-                layout->addWidget(m_status);
+                form.add(m_status);
 
-                auto row = new QHBoxLayout;
-                row->setSpacing(Metrics::s(Metrics::Space2));
-                row->addStretch(1);
                 m_close = new QPushButton(Text::tr("Close"), this);
                 m_close->setObjectName("qaflEmergencyClose");
                 m_save = new QPushButton(Text::tr("Save as PDF…"), this);
                 m_save->setObjectName("qaflEmergencySave");
                 m_save->setDefault(true);
-                row->addWidget(m_close);
-                row->addWidget(m_save);
-                layout->addLayout(row);
+                form.endWith(m_save, {}, m_close);
 
                 connect(m_close, &QPushButton::clicked, this, &QDialog::close);
                 connect(m_save, &QPushButton::clicked, this, [this] { save(); });
             }
 
         private:
+            // As much of the page as fits beside the rest on this screen.
+            int paperHeight() const
+            {
+                const auto* host = parentWidget() ? parentWidget()->window() : nullptr;
+                const int room = host ? host->height() : screen()->availableGeometry().height();
+                return qBound(Metrics::s(180), room - Metrics::s(300), Metrics::s(560));
+            }
+
             void save()
             {
                 const auto folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
@@ -204,10 +191,15 @@ namespace Qafl::EmergencySheet
                 }
                 QString error;
                 if (writePdf(m_facts, m_rtl, path, &error)) {
-                    m_status->setText(Text::tr("Saved to %1").arg(QDir::toNativeSeparators(path)));
+                    m_status->set(Note::Kind::Good,
+                                  QStringLiteral("dialog-ok"),
+                                  Text::tr("Saved. Print it, or keep it away from this computer."),
+                                  SettingsPages::ltrIsolate(QDir::toNativeSeparators(path)));
                 } else {
-                    m_status->setText(Text::tr("The sheet could not be saved. Check that the folder can be written to "
-                                               "and try again."));
+                    m_status->set(Note::Kind::Warning,
+                                  QStringLiteral("dialog-warning"),
+                                  Text::tr("The sheet could not be saved"),
+                                  Text::tr("Check that the folder can be written to and try again."));
                 }
                 m_status->show();
             }
@@ -215,7 +207,7 @@ namespace Qafl::EmergencySheet
             Facts m_facts;
             bool m_rtl;
             QTextBrowser* m_preview = nullptr;
-            QLabel* m_status = nullptr;
+            Note* m_status = nullptr;
             QPushButton* m_save = nullptr;
             QPushButton* m_close = nullptr;
         };
@@ -277,12 +269,12 @@ namespace Qafl::EmergencySheet
         const auto logo = QStringLiteral("<img src=\"%1\" width=\"28\" height=\"28\">").arg(QLatin1String(LogoResource));
         const auto brand = Text::tr("Qafl").toHtmlEscaped();
         body += rtl ? QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr>"
-                                     "<td valign=\"middle\" align=\"right\" class=\"brand\"><a name=\"strong\">%2</a></td>"
+                                     "<td valign=\"middle\" align=\"right\" class=\"brand\">&#xE001;%2</td>"
                                      "<td width=\"40\" valign=\"middle\" align=\"right\">%1</td></tr></table>")
                           .arg(logo, brand)
                     : QStringLiteral("<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr>"
                                      "<td width=\"40\" valign=\"middle\">%1</td>"
-                                     "<td valign=\"middle\" class=\"brand\"><a name=\"strong\">%2</a></td></tr></table>")
+                                     "<td valign=\"middle\" class=\"brand\">&#xE001;%2</td></tr></table>")
                           .arg(logo, brand);
         body += QStringLiteral("<h1>%1</h1>").arg(Text::tr("Emergency sheet for %1").arg(isolated(facts.vaultName)));
         body += paragraph(Text::tr("Made on %1").arg(isolated(Settings::uiLocale().toString(facts.madeOn, QLocale::LongFormat))),
@@ -293,7 +285,7 @@ namespace Qafl::EmergencySheet
         if (facts.filePath.isEmpty()) {
             body += paragraph(Text::tr("This vault has not been saved to a file yet."));
         } else {
-            body += QStringLiteral("<p dir=\"ltr\"><a name=\"mono\">%1</a></p>")
+            body += QStringLiteral("<p dir=\"ltr\">&#xE003;%1</p>")
                         .arg(QDir::toNativeSeparators(facts.filePath).toHtmlEscaped());
             if (facts.lastSaved.isValid()) {
                 body += paragraph(Text::tr("Last saved: %1")
@@ -309,7 +301,7 @@ namespace Qafl::EmergencySheet
             body += paragraph(Text::tr("A backup copy is saved each time you save."));
             if (!facts.backupLocation.isEmpty()) {
                 body += paragraph(Text::tr("Backup location:"), "muted");
-                body += QStringLiteral("<p dir=\"ltr\"><a name=\"mono\">%1</a></p>").arg(facts.backupLocation.toHtmlEscaped());
+                body += QStringLiteral("<p dir=\"ltr\">&#xE003;%1</p>").arg(facts.backupLocation.toHtmlEscaped());
             } else {
                 body += paragraph(Text::tr("Backup copies are saved next to your vault, named with the pattern %1.")
                                       .arg(isolated(facts.backupPattern)),
@@ -379,38 +371,31 @@ namespace Qafl::EmergencySheet
         document->addResource(QTextDocument::ImageResource, QUrl(QLatin1String(LogoResource)), logo);
         document->setHtml(buildHtml(facts, rtl));
 
-        // HTML carries the document structure and colors. Apply the same QFont styles as the UI
-        // to headings and to blocks marked with named anchors (which are also used in PDF export).
+        // HTML carries the structure and the colors. The fonts are those of the app: headings by their
+        // level, other blocks by a mark in front, which goes away here. (A named anchor stays behind as a
+        // format of its own on the first letter, and an Arabic one then stands apart from its word.)
         QTextCursor cursor(document.get());
         for (auto block = document->begin(); block.isValid(); block = block.next()) {
-            Type::Style style = nullptr;
-            switch (block.blockFormat().headingLevel()) {
-            case 1:
-                style = Type::title;
-                break;
-            case 2:
-                style = Type::subtitle;
-                break;
-            default:
-                const auto anchors = block.begin().fragment().charFormat().anchorNames();
-                if (anchors.contains(QStringLiteral("strong"))) {
-                    style = Type::bodyStrong;
-                } else if (anchors.contains(QStringLiteral("caption"))) {
-                    style = Type::caption;
-                } else if (anchors.contains(QStringLiteral("mono"))) {
-                    style = Type::mono;
-                }
-                break;
+            const auto mark = block.text().isEmpty() ? QChar() : block.text().at(0);
+            const Type::Style style = block.blockFormat().headingLevel() == 1   ? Type::title
+                                      : block.blockFormat().headingLevel() == 2 ? Type::subtitle
+                                      : mark == QChar(0xE001)                   ? Type::bodyStrong
+                                      : mark == QChar(0xE002)                   ? Type::caption
+                                      : mark == QChar(0xE003)                   ? Type::mono
+                                                                                : nullptr;
+            if (!style) {
+                continue;
             }
-            if (style && block.length() > 1) {
-                cursor.setPosition(block.position());
-                cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
-                QTextCharFormat format;
-                format.setFont(style());
-                // Qt gives HTML headings a relative size adjustment as well as a font.
-                format.setProperty(QTextFormat::FontSizeAdjustment, 0);
-                cursor.mergeCharFormat(format);
+            cursor.setPosition(block.position());
+            if (mark.unicode() >= 0xE001 && mark.unicode() <= 0xE003) {
+                cursor.deleteChar();
             }
+            cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            QTextCharFormat format;
+            format.setFont(style());
+            // Qt gives HTML headings a relative size adjustment as well as a font.
+            format.setProperty(QTextFormat::FontSizeAdjustment, 0);
+            cursor.mergeCharFormat(format);
         }
         return document;
     }

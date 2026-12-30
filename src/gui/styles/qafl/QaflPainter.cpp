@@ -37,8 +37,10 @@
 #include <QListView>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPushButton>
 #include <QPixmap>
 #include <QPixmapCache>
+#include <QScrollBar>
 #include <QSplitter>
 #include <QStyleOption>
 #include <QStyleOptionComboBox>
@@ -46,6 +48,7 @@
 #include <QStyleOptionSpinBox>
 #include <QStyleOptionViewItem>
 #include <QTabBar>
+#include <QTextLayout>
 #include <QToolBar>
 #include <QToolButton>
 #include <QTreeView>
@@ -92,6 +95,7 @@ namespace Qafl::Painter
     namespace
     {
         constexpr auto UsesKeys = "qaflUsesKeys";
+        constexpr auto SeeThrough = "qaflSeeThrough";
 
         class KeyFollower final : public QObject
         {
@@ -100,11 +104,16 @@ namespace Qafl::Painter
 
             bool eventFilter(QObject* watched, QEvent* event) override
             {
-                auto* view = static_cast<QAbstractItemView*>(parent());
+                auto* view = static_cast<QWidget*>(parent());
                 const auto set = [view](bool keys) {
-                    if (view->property(UsesKeys).toBool() != keys) {
-                        view->setProperty(UsesKeys, keys);
-                        view->viewport()->update();
+                    if (view->property(UsesKeys).toBool() == keys) {
+                        return;
+                    }
+                    view->setProperty(UsesKeys, keys);
+                    if (auto* list = qobject_cast<QAbstractItemView*>(view)) {
+                        list->viewport()->update();
+                    } else {
+                        repolish(view); // its ring comes from the style sheet
                     }
                 };
                 if (event->type() == QEvent::KeyPress && watched == view) {
@@ -130,10 +139,64 @@ namespace Qafl::Painter
         view->viewport()->installEventFilter(follower);
     }
 
+    void followKeys(QAbstractButton* words)
+    {
+        if (!words->property(UsesKeys).isValid()) {
+            words->setProperty(UsesKeys, false);
+            words->installEventFilter(new KeyFollower(words));
+        }
+    }
+
+    void forgetKeys(const QWidget* window)
+    {
+        for (auto* button : window->findChildren<QAbstractButton*>()) {
+            if (button->property(UsesKeys).toBool()) {
+                button->setProperty(UsesKeys, false);
+                repolish(button);
+            }
+        }
+    }
+
+    void seeThrough(QScrollBar* bar)
+    {
+        bar->setAttribute(Qt::WA_OpaquePaintEvent, false);
+        bar->setProperty(SeeThrough, true);
+    }
+
     bool shouldDrawRowRing(const QStyleOptionViewItem& option)
     {
         return option.state.testFlag(QStyle::State_HasFocus)
                && (Settings::alwaysShowFocusRings() || (option.widget && option.widget->property(UsesKeys).toBool()));
+    }
+
+    void drawWrapped(QPainter* painter, const QRect& rect, int alignment, const QString& text)
+    {
+        const bool shortcut = alignment & (Qt::TextShowMnemonic | Qt::TextHideMnemonic) && text.contains(QLatin1Char('&'));
+        if (!(alignment & Qt::TextWordWrap) || !text.isRightToLeft() || shortcut) {
+            painter->drawText(rect, alignment, text);
+            return;
+        }
+        const QFont font(painter->font(), painter->device());
+        QTextOption option(Qt::AlignAbsolute | (alignment & Qt::AlignHCenter ? Qt::AlignHCenter : alignment & Qt::AlignRight ? Qt::AlignRight : Qt::AlignLeft));
+        option.setTextDirection(Qt::RightToLeft);
+        option.setWrapMode(QTextOption::WordWrap);
+        QTextLayout layout(QString(text).replace(QLatin1Char('\n'), QChar::LineSeparator), font);
+        layout.setTextOption(option);
+        // The same height that QPainter and QFontMetrics give the lines.
+        const qreal leading = QFontMetricsF(font).leading();
+        qreal height = -leading;
+        layout.beginLayout();
+        for (auto line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+            line.setLineWidth(rect.width());
+            height += leading;
+            line.setPosition(QPointF(0, height));
+            height += line.height();
+        }
+        layout.endLayout();
+        const qreal top = alignment & Qt::AlignVCenter  ? rect.top() + (rect.height() - height) / 2
+                          : alignment & Qt::AlignBottom ? rect.top() + rect.height() - height
+                                                        : rect.top();
+        layout.draw(painter, QPointF(rect.left(), top));
     }
 
     void drawFocusRing(QPainter& painter, const QRectF& rect, qreal radius, bool outerOffset, const QColor& color)
@@ -517,7 +580,9 @@ namespace Qafl::Painter
             const bool enabled = option->state & QStyle::State_Enabled;
             const bool primary = (widget && widget->property("qaflPrimaryButton").toBool());
             const bool secondary = widget && widget->property("qaflSecondaryButton").toBool();
-            const bool isDefault = (primary || (button->features & QStyleOptionButton::DefaultButton)) && enabled;
+            // The button that Enter presses is often the way out. It is only green when it is also the one that does it.
+            const bool isDefault = (primary || (!secondary && (button->features & QStyleOptionButton::DefaultButton))) && enabled;
+            const bool danger = widget && widget->property("qaflDanger").toBool();
             const qreal radius = RadiusControl;
             const bool isFlat = button->features & QStyleOptionButton::Flat;
             const bool on = option->state & QStyle::State_On;
@@ -533,8 +598,8 @@ namespace Qafl::Painter
             // Filled shapes, no outlines: only high contrast and a pressed-in toggle draw a border.
             QColor border = isHighContrast() ? c(t.borderSubtle) : QColor(Qt::transparent);
             if (isDefault) {
-                rest = c(t.accent);
-                hovered = pressed = c(t.accentHover);
+                rest = c(danger ? t.danger : t.accent);
+                hovered = pressed = danger ? (isDark() ? rest.lighter(106) : rest.darker(115)) : c(t.accentHover);
             } else if (on) {
                 // Toggle "on" (e.g. generator A-Z): calm subtle fill + accent border.
                 rest = c(t.accentSubtle);
@@ -1230,7 +1295,7 @@ namespace Qafl::Painter
             const bool active = enabled && (dragging || (option->state & QStyle::State_MouseOver));
 
             // On a sheet the bar runs along round corners, so there the sheet itself shows through it.
-            if (!widget || !widget->property("qaflSeeThrough").toBool()) {
+            if (!widget || !widget->property(SeeThrough).toBool()) {
                 p->fillRect(option->rect, scrollTrackColor(option, widget));
             }
             if (!(bar->subControls & QStyle::SC_ScrollBarSlider) || bar->minimum == bar->maximum) {
@@ -1565,6 +1630,10 @@ namespace Qafl::Painter
             if (widget && (widget->property("qaflToggleSwitch").toBool() || widget->property("qaflToggleOnly").toBool())) {
                 return true;
             }
+            // The style sheet draws the ring of a button of words, outside its text and not across it.
+            if (qobject_cast<const QPushButton*>(widget) && widget->property("qaflLinkButton").toBool()) {
+                return true;
+            }
             if (isHighContrast() || (option->state & QStyle::State_KeyboardFocusChange)
                 || Settings::alwaysShowFocusRings()) {
                 drawFocusRing(*p, QRectF(option->rect), RadiusControl);
@@ -1846,14 +1915,16 @@ namespace Qafl::Painter
             return option;
         }
         const Tokens t = current();
-        const bool isDefault = (button->features & QStyleOptionButton::DefaultButton)
-            || (button->styleObject && button->styleObject->property("qaflPrimaryButton").toBool());
+        const auto is = [button](const char* what) { return button->styleObject && button->styleObject->property(what).toBool(); };
+        const bool isDefault = is("qaflPrimaryButton")
+                               || (!is("qaflSecondaryButton") && (button->features & QStyleOptionButton::DefaultButton));
         const bool on = button->state & QStyle::State_On;
         if (!isDefault && !on) {
             return option;
         }
         storage.button = *button;
-        const QColor text = isDefault ? c(t.accentOn) : c(t.accentSubtleText);
+        const bool danger = isDefault && is("qaflDanger");
+        const QColor text = danger ? c(isDark() ? t.bannerDanger : t.accentOn) : c(isDefault ? t.accentOn : t.accentSubtleText);
         storage.button.palette.setColor(QPalette::ButtonText, text);
         storage.button.palette.setColor(QPalette::WindowText, text);
         return &storage.button;

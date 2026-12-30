@@ -209,6 +209,7 @@ void DatabaseSettingsWidgetBrowser::removeStoredPermissions()
 
     QProgressDialog progress(tr("Removing stored permissions…"), tr("Abort"), 0, entries.count());
     progress.setWindowModality(Qt::WindowModal);
+    progress.setWindowTitle(progress.labelText()); // QAFL-HOOK: one shape for every small window
 
     uint counter = 0;
     for (Entry* entry : entries) {

@@ -15,15 +15,13 @@
 #include "gui/styles/qafl/QaflMetrics.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSheet.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
-#include <QPainter>
 #include <QPushButton>
-#include <QScreen>
-#include <QStyle>
 #include <QVBoxLayout>
 #include <QWindow>
 
@@ -31,9 +29,9 @@ namespace Qafl
 {
     namespace
     {
-        constexpr int Shadow = 26;
-        constexpr int Padding = 24;
-        constexpr qreal Radius = 20.0;
+        using Sheet::Gap;
+        using Sheet::Padding;
+        using Sheet::Shadow;
 
         void color(QLabel* label, QRgb ink)
         {
@@ -42,36 +40,6 @@ namespace Qafl
             label->setPalette(palette);
         }
     } // namespace
-
-    // Dims the window underneath, so the eye stays on the question.
-    class SmallWindow::Veil final : public QWidget
-    {
-    public:
-        explicit Veil(QWidget* window)
-            : QWidget(window)
-        {
-            setAttribute(Qt::WA_TransparentForMouseEvents);
-            setGeometry(window->rect());
-            window->installEventFilter(this);
-            raise();
-            show();
-        }
-
-    protected:
-        bool eventFilter(QObject* watched, QEvent* event) override
-        {
-            if (event->type() == QEvent::Resize) {
-                setGeometry(static_cast<QWidget*>(watched)->rect());
-            }
-            return QWidget::eventFilter(watched, event);
-        }
-
-        void paintEvent(QPaintEvent*) override
-        {
-            QPainter painter(this);
-            painter.fillRect(rect(), isHighContrast() ? QColor(0, 0, 0, 160) : isDark() ? QColor(0, 0, 0, 120) : QColor(28, 24, 18, 82));
-        }
-    };
 
     SmallWindow::SmallWindow(QWidget* parent, const QString& title, Width width)
         : QDialog(parent, Qt::Dialog | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint)
@@ -88,7 +56,7 @@ namespace Qafl
         auto* sheet = new QVBoxLayout(this);
         const int side = Metrics::s(Shadow + Padding);
         sheet->setContentsMargins(side, side, side, side);
-        sheet->setSpacing(Metrics::s(14));
+        sheet->setSpacing(Metrics::s(Gap));
         // The width is the window's, the height follows the words in place().
         sheet->setSizeConstraint(QLayout::SetNoConstraint);
         m_title->setObjectName(QStringLiteral("qaflSmallWindowTitle"));
@@ -98,7 +66,7 @@ namespace Qafl
         Type::apply(m_title, Type::pageTitle);
         sheet->addWidget(m_title);
         m_body->setContentsMargins(0, 0, 0, 0);
-        m_body->setSpacing(Metrics::s(14));
+        m_body->setSpacing(Metrics::s(Gap));
         sheet->addLayout(m_body);
         m_buttonsHost->hide();
         auto* line = new QHBoxLayout(m_buttonsHost);
@@ -157,6 +125,9 @@ namespace Qafl
     {
         auto* button = new QPushButton(text, m_buttonsHost);
         button->setProperty(look, true);
+        if (qstrcmp(look, "qaflLinkButton") == 0) {
+            Painter::followKeys(button);
+        }
         button->setAccessibleName(text);
         button->setAutoDefault(false);
         button->setMinimumHeight(Metrics::buttonHeight());
@@ -195,30 +166,15 @@ namespace Qafl
 
     void SmallWindow::place()
     {
-        const auto* host = parentWidget() ? parentWidget()->window() : nullptr;
-        int height = layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width())
-                                                   : layout()->totalSizeHint().height();
-        const auto* screen = host && host->screen() ? host->screen() : this->screen();
-        const QRect room = screen ? screen->availableGeometry() : QRect();
-        // A list gives way before the sheet grows past the window it belongs to, or past the screen.
-        const int most = host && host->isVisible() ? host->height() : room.height();
-        if (most > 0) {
-            height = qMin(height, qMax(layout()->totalMinimumSize().height(), most - Metrics::s(2 * Metrics::Space4)));
-        }
-        resize(width(), height);
-        QRect frame(QPoint(), size());
-        frame.moveCenter(host && host->isVisible() ? host->mapToGlobal(host->rect().center()) : room.center());
-        if (!room.isEmpty()) {
-            frame.moveLeft(qBound(room.left(), frame.left(), qMax(room.left(), room.right() - frame.width())));
-            frame.moveTop(qBound(room.top(), frame.top(), qMax(room.top(), room.bottom() - frame.height())));
-        }
-        move(frame.topLeft());
+        Sheet::place(this,
+                     layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width())
+                                                   : layout()->totalSizeHint().height());
     }
 
     void SmallWindow::showEvent(QShowEvent* event)
     {
-        if (auto* host = parentWidget() ? parentWidget()->window() : nullptr; host && host->isVisible() && !m_veil) {
-            m_veil = new Veil(host);
+        if (!m_veil) {
+            m_veil = Sheet::dimHost(this);
         }
         place();
         QDialog::showEvent(event);
@@ -241,23 +197,6 @@ namespace Qafl
 
     void SmallWindow::paintEvent(QPaintEvent*)
     {
-        const auto colors = current();
-        QPainter painter(this);
-        painter.setRenderHint(QPainter::Antialiasing);
-        const qreal shadow = Metrics::sf(Shadow);
-        const QRectF sheet = QRectF(rect()).adjusted(shadow, shadow, -shadow, -shadow);
-        const qreal radius = Metrics::sf(Radius);
-        if (!isHighContrast()) {
-            painter.setPen(Qt::NoPen);
-            const int rings = 12;
-            for (int i = rings; i > 0; --i) {
-                const qreal grow = shadow * 0.8 * i / rings;
-                painter.setBrush(QColor(0, 0, 0, isDark() ? 11 : 5));
-                painter.drawRoundedRect(sheet.adjusted(-grow, -grow, grow, grow).translated(0, shadow * 0.2), radius + grow, radius + grow);
-            }
-        }
-        painter.setPen(QPen(QColor(isHighContrast() ? colors.borderStrong : colors.borderSubtle), isHighContrast() ? 2.0 : 1.0));
-        painter.setBrush(QColor(colors.bgSurface));
-        painter.drawRoundedRect(sheet.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+        Sheet::paint(this);
     }
 } // namespace Qafl

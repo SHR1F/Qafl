@@ -5,7 +5,7 @@
 > Scope: the **UI layer only** (`src/gui/**`, `share/icons/**`, stylesheets, `.ui` layouts).
 > Crypto, file format, keys, database logic and browser integration are **off-limits**.
 
-**Changes in v2.0:** a new logo geometry with a locked state (§13); Qafl's own fonts for everyone who never chose one (§3); the logo in the window is the lock button and shows short messages (§14, §17, §23); grouped rows instead of bordered cards, the bolt-shaped main button, softer control shapes (§4, §5); warmer warning and danger colours, one step more contrast between surfaces (§18); octagon letter tiles everywhere (§18); Settings in eight pages with sentences, and Vault settings in three (§17.1, §17.2).
+**Changes in v2.0:** a new logo geometry with a locked state (§13); Qafl's own fonts for everyone who never chose one (§3); the logo in the window is the lock button and shows short messages (§14, §17, §23); grouped rows instead of bordered cards, the bolt-shaped main button, softer control shapes (§4, §5); warmer warning and danger colours, one step more contrast between surfaces (§18); octagon letter tiles everywhere (§18); Settings in eight pages with sentences, and Vault settings in three (§17.1, §17.2); every small window and question on one sheet (§17.3).
 
 **Changes in v1.2:** Settings regrouped by what people look for (§17.1). Every option that only lived in the hidden KeePassXC tabs now has a row on the page where people expect it; the Advanced page lists the rare options as normal rows instead of opening old tabs; Browser & passkeys is a real Qafl page; every row has one plain sentence under its title; High contrast is picked only in Appearance › Theme; options that did nothing in Qafl (classic toolbar, "show notifications", the KeePassHTTP migration prompt, the tray icon colour on Windows and macOS) are no longer shown. Config keys are unchanged, and `TestQaflSettingsAudit` checks that every control saves, survives a reopen and a restart, and that old settings files still load.
 
@@ -554,7 +554,8 @@ Settings › Appearance offers a small set of tested choices, not endless knobs 
 
 The toolbar keeps the live logo with the vault's name, search and ⋯ More; + New sits on the list. **The logo is the lock button** (`Ctrl+L` too): its tooltip says when the vault will lock, and the separate lock button and countdown are gone. Nothing KeePassXC can do becomes unreachable:
 - **+ New item:** Type picker, website-to-Login suggestions, and import. Ctrl+N opens the editor directly.
-- **⋯ More:** 4 groups separated by dividers — (1) New item ▸ (new entry, new group), New vault…, Open vault…; (2) Import ▸, Export ▸; (3) Settings…, Hide/Show sidebar, Help ▸, More ▸ (Vault ▸ with recent, save, save as, backup, merge, remote sync, vault settings, vault security, reports, emergency sheet, lock, close; Safety check, Passkeys, Password generator, SSH agent ▸ when enabled, View ▸, Entries ▸, Groups ▸, and any Tools leftovers); (4) Lock Qafl, Close vault, Quit.
+- **⋯ at the end of the top bar** opens the list of every command, grouped and searchable (the same list as `Ctrl K` without a question). The old menu with levels inside levels is gone.
+- **The icon by the clock (v2.0):** Open Qafl, Quick Access, Make a password, Lock now ("Lock all vaults" once more than one is open), Quit. A click on the icon itself still shows and hides the window. `Qafl::Tray`.
 - **Item ⋯ / right-click:** Copy ▸, One-time code ▸, Auto-Type, Open website, Tags ▸, Passkey ▸, SSH agent ▸, Download icon, Duplicate, Expire now, Move up/down, Delete.
 - **Folder right-click:** new, edit, duplicate, sort, download all icons, delete. Recycle bin: empty, restore.
 - **Ctrl F** and **Ctrl K** both focus the top-bar search field (`Ctrl K` opens the live popover with Favorites, Recent and every action when empty). **Every shortcut stays the same.** **Alt** shows the classic menu bar; View › Show menu bar keeps it on.
@@ -569,7 +570,7 @@ Most-used first. A page that has one choice everybody makes says it as a **sente
 | General | Qafl starts … and opens on … | Window (keep running when closed, icon by the clock, start hidden, search from any app) · Items (ask before deleting, suggest a password, suggest usernames, expiring items) · Last vaults |
 | Look | | Theme cards · accent, background, rows, zoom, language · List and icons · Site logos · Easier to use (high contrast, less motion, focus outline) |
 | Locking and privacy | The vault locks after … What you copy is cleared after … | Opening (Windows Hello, master password) · Also lock when · Hide until I ask |
-| Browsers and passkeys | | One switch, and the rest only while it is on: browsers · when a site asks · matching · special setups |
+| Browsers and passkeys | | One switch, the extension, the passkeys of the open vault (§17.3), and the rest only while it is on: browsers · when a site asks · matching · special setups |
 | Backup and sync | Changes are saved … Before each save, Qafl … | Sync · Backups (the last ones, emergency sheet) · The vault's file |
 | Import and export | | Bring in · Take out · Settings |
 | Advanced | | Clicks and copying · Files and updates · Text and list · Window and search · Auto-Type · More (shortcuts, SSH agent, shared folders, each on a page of its own) |
@@ -584,6 +585,19 @@ Most-used first. A page that has one choice everybody makes says it as a **sente
 Three pages in the same frame: **This vault** (name, what is seen before it is open, deleted items and old versions, saving), **Opening** (one sentence says what opens it, one row for each way, one choice for how long a guess takes with the numbers behind it) and **Advanced** (connected browsers, icons, sharing, commands). Save and Cancel stand under the sheet. Leaving with changes asks once: Save, Drop it, Go on here.
 
 A vault's own color and icon are **one small round sign over its name on the door**, not a frame around the page.
+
+### 17.3 Small windows (v2.0, Windows step 10)
+
+Every small window and every question has **one shape**: a round sheet over the dimmed window it belongs to, no title bar of the system, a title that says what it is, one filled button that does it, quiet ones beside it, and the way out last as plain words. The sheet can be dragged by any empty part of it.
+
+- **Where it lives.** `Qafl::Sheet` (`styles/qafl/QaflSheet`) dresses a dialog from outside, the moment it says its name, so the files of KeePassXC and the guarded folders stay as they are. `src/gui/qafl/windows/` puts what is inside in order: `QaflWindows` for whole windows, `QaflWindowsItem` and `QaflWindowsBrowser` for the ones with parts of their own, `QaflWindowsAnswers` for the buttons of every question. New windows are built with `Windows::Form`.
+- **Questions say what happens.** The title is the question, the buttons are the answers ("Delete it", "Keep it"), never Yes and No. A button that loses something is red and is never the one Enter presses.
+- **Size.** 420, 500, 560 or 640 px wide (`qaflSheetRoom`), as high as its words. It is never higher than the window under it, unless that one is small, and never past the screen: what is inside scrolls then, and the buttons stay in view.
+- **It does not jump.** A line that appears or a part that unfolds makes the sheet grow downwards, and folding it again puts it back where it stood. It opens and closes at once (§14.3).
+- **Locking closes it** and whatever it had open, without a question. `Sheet::deleteAfterUse` keeps it alive until a question or a file picker inside it has returned.
+- **A folder is one small window** (`Qafl::Folder`): picture, name and the folder it is in. Sharing it as a file is a window of its own; notes, expiry, search, typing and the browser rules unfold under one row. "Same as above" always says what the folder above answers.
+- **Passkeys** (`Qafl::Passkeys`): one row each, which goes to its item, with a copy to a file at its end, and a row that brings one in.
+- `TestQaflWindows` opens every window and asks every question of the app, checks the shape, and takes the pictures in both languages, every theme and up to 200%.
 
 ## 18. Identity C: "Mashrabiya + Warm night" (chosen by the owner 2026-12-01)
 
@@ -676,6 +690,7 @@ Applies to every QMenu in Qafl themes (right-click menus, toolbar dropdowns, the
 | `src/gui/qafl/settings/` | Settings pages, one file per page. |
 | `src/gui/qafl/vault/` | Vault settings, cloud sign-in. |
 | `src/gui/qafl/safety/` | Safety check and its analysis. |
+| `src/gui/qafl/windows/` | What is inside the small windows and questions (§17.3). |
 | `src/gui/qafl/updater/` | Signed updater and the pinned release key. |
 | `src/gui/qafl/onboarding/` | Welcome, unlock and first-run screens. |
 

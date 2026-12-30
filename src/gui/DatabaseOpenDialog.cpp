@@ -22,6 +22,7 @@
 #include "DatabaseWidget.h"
 #include "GuiTools.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSheet.h" // QAFL-HOOK: one shape for every small window
 
 #include <QFileInfo>
 #include <QLayout>
@@ -41,6 +42,7 @@ DatabaseOpenDialog::DatabaseOpenDialog(QWidget* parent)
 #endif
     // block input to the main window/application while the dialog is open
     setWindowModality(Qt::ApplicationModal);
+    Qafl::Sheet::dress(this); // QAFL-HOOK: one shape for every small window
 
     connect(m_view, &DatabaseOpenWidget::dialogFinished, this, &DatabaseOpenDialog::complete);
 

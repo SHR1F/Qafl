@@ -129,8 +129,7 @@ namespace Qafl
         auto* calendar = box->calendarWidget();
         const auto language = Settings::uiLocale();
         const bool arabic = language.language() == QLocale::Arabic;
-        // The Emirates' Arabic has the month names everybody knows and the 0-9 of the rest of Qafl.
-        calendar->setLocale(arabic ? QLocale(QLocale::Arabic, QLocale::UnitedArabEmirates) : language);
+        calendar->setLocale(language);
         calendar->setLayoutDirection(language.textDirection());
         calendar->setVerticalHeaderFormat(QCalendarWidget::NoVerticalHeader);
         // Arabic has no short day names, and seven whole ones make a very wide calendar.

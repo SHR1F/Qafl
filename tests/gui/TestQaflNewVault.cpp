@@ -516,10 +516,10 @@ private slots:
         QVERIFY(!wizard->findChild<QWidget*>("qaflNewVaultAdvanced"));
         QVERIFY(!wizard->findChild<QWidget*>("qaflBackupCheck"));
         QVERIFY(!wizard->findChild<QWidget*>("qaflPasswordNote"));
-        QCOMPARE(wizard->page(0)->title(), QString("General Database Information"));
+        QCOMPARE(wizard->page(0)->title(), QString("General Vault Information"));
         QCOMPARE(wizard->page(1)->title(), QString("Encryption Settings"));
-        QCOMPARE(wizard->page(2)->title(), QString("Database Credentials"));
-        QCOMPARE(wizard->currentPage()->findChild<QLabel*>("databaseNameLabel")->text(), QString("Database Name:"));
+        QCOMPARE(wizard->page(2)->title(), QString("Vault Credentials"));
+        QCOMPARE(wizard->currentPage()->findChild<QLabel*>("databaseNameLabel")->text(), QString("Vault Name:"));
         QVERIFY(wizard->button(QWizard::FinishButton)->text() != QString("Create vault"));
         // Next walks every upstream page, one at a time.
         QTest::mouseClick(nextButton(*wizard), Qt::LeftButton);

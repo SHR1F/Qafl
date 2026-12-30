@@ -137,11 +137,11 @@ namespace
             auto rect = option.rect.adjusted(noteSide(), Qafl::Metrics::s(18), -noteSide(), 0);
             painter->setFont(Qafl::Type::subtitle());
             painter->setPen(QColor(colors.textPrimary));
-            painter->drawText(rect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, title);
+            Qafl::Painter::drawWrapped(painter, rect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, title);
             rect.adjust(0, wrappedHeight(Qafl::Type::subtitle(), title, rect.width()) + Qafl::Metrics::s(6), 0, 0);
             painter->setFont(Qafl::Type::caption());
             painter->setPen(QColor(colors.textSecondary));
-            painter->drawText(rect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, index.data(DetailRole).toString());
+            Qafl::Painter::drawWrapped(painter, rect, Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, index.data(DetailRole).toString());
         }
 
         void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index, RowKind kind) const
