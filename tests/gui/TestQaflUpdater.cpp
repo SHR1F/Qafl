@@ -912,10 +912,10 @@ private slots:
         const auto* webButton = dlg.findChild<QPushButton*>(QStringLiteral("qaflUpdateWeb"));
         QVERIFY(webButton);
         QVERIFY(webButton->isVisible());
-        QCOMPARE(webButton->text(), QStringLiteral("Open release page"));
+        QCOMPARE(webButton->text(), QStringLiteral("Open its page"));
         const auto* status = dlg.findChild<QLabel*>(QStringLiteral("qaflUpdateStatus"));
         QVERIFY(status);
-        QVERIFY(status->text().contains(QStringLiteral("could not be verified")));
+        QVERIFY(status->text().contains(QStringLiteral("could not check")));
 
         // The startUpdateDownload path is gated by the same decision in the dialog.
         const auto* primaryAfter = dlg.findChild<QPushButton*>(QStringLiteral("qaflUpdateNow"));

@@ -800,8 +800,7 @@ namespace Qafl::SettingsPages
         page.scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         page.scroll->setWidgetResizable(true);
         page.scroll->viewport()->setAutoFillBackground(false);
-        page.scroll->verticalScrollBar()->setAttribute(Qt::WA_OpaquePaintEvent, false);
-        page.scroll->verticalScrollBar()->setProperty("qaflSeeThrough", true);
+        Painter::seeThrough(page.scroll->verticalScrollBar());
 
         auto* centeredHost = new CenteredPageHost(ColumnMaxWidth, HorizontalPadding, page.scroll);
         page.host = centeredHost;

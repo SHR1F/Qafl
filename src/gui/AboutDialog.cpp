@@ -22,6 +22,7 @@
 #include "config-keepassx.h"
 #include "core/Tools.h"
 #include "crypto/Crypto.h"
+#include "gui/styles/qafl/QaflSheet.h" // QAFL-HOOK: one shape for every small window
 #include "gui/Icons.h"
 #include "gui/styles/qafl/QaflDialogs.h" // QAFL-HOOK: declare the Qafl About tab
 
@@ -328,6 +329,7 @@ AboutDialog::AboutDialog(QWidget* parent)
 
     setWindowFlags(Qt::Sheet);
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
+    Qafl::Sheet::dress(this); // QAFL-HOOK: one shape for every small window
 
     m_ui->nameLabel->setText(m_ui->nameLabel->text().replace("${VERSION}", KEEPASSXC_VERSION));
     setWindowIcon(icons()->applicationIcon());

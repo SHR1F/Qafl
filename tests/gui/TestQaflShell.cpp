@@ -1413,7 +1413,7 @@ private slots:
         for (int row = 0; row < classicTagView->model()->rowCount(); ++row) {
             QVERIFY(!classicTagView->isRowHidden(row));
             if (classicTagView->model()->index(row, 0).data(Qt::DisplayRole).toString()
-                == QStringLiteral("All Entries")) {
+                == QCoreApplication::translate("TagModel", "All Entries")) { // the words are the same in both looks
                 sawClassicAllEntries = true;
             }
         }

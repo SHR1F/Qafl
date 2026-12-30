@@ -69,12 +69,10 @@ namespace Qafl
         void paintEvent(QPaintEvent* event) override;
 
     private:
-        class Veil;
-
         QPushButton* add(const QString& text, const char* look);
         void place();
 
-        QPointer<Veil> m_veil;
+        QPointer<QWidget> m_veil;
         QLabel* m_title;
         QVBoxLayout* m_body;
         QHBoxLayout* m_buttons;

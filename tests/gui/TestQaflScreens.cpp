@@ -55,8 +55,11 @@
 #include "gui/qafl/safety/QaflSafetyPins.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflShell.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
+#include "gui/wizard/NewDatabaseWizard.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
@@ -861,6 +864,69 @@ private slots:
         shot(window.get(), QStringLiteral("safety-asks-item"));
         press("qaflAllItems");
         shot(window.get(), QStringLiteral("safety-asks-today"));
+    }
+
+    // What no other round of pictures shows: making a vault, the browser page, folders and more than one item.
+    void otherPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("other.kdbx"));
+        QVERIFY(writeVault(makeSampleVault(arabic), path));
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(800);
+
+        NewDatabaseWizard wizard(window.get());
+        wizard.show();
+        settle(200);
+        for (int step = 1; step <= 3; ++step) {
+            shotWith(window.get(), &wizard, QStringLiteral("other-new-vault-%1").arg(step));
+            if (auto* name = wizard.findChild<QLineEdit*>(QStringLiteral("databaseName")); name && name->isVisible()) {
+                name->setText(arabic ? QStringLiteral("خزنة البيت") : QStringLiteral("Home"));
+            }
+            for (auto* field : wizard.findChildren<QLineEdit*>()) {
+                if (field->isVisible() && field->echoMode() == QLineEdit::Password) {
+                    field->setText(QStringLiteral("river lantern 48 maple"));
+                }
+            }
+            settle(100);
+            shotWith(window.get(), &wizard, QStringLiteral("other-new-vault-%1-filled").arg(step));
+            if (step < 3) {
+                wizard.next();
+                settle(150);
+            }
+        }
+        wizard.hide();
+
+        auto* tabs = window->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs && tabs->currentDatabaseWidget());
+        auto* vault = tabs->currentDatabaseWidget();
+        Qafl::Shell::showBrowserHub(vault);
+        settle(300);
+        shot(window.get(), QStringLiteral("other-browser"));
+
+        if (auto* all = window->findChild<QAbstractButton*>(QStringLiteral("qaflAllItems"))) {
+            all->click();
+        }
+        vault->entryView()->setFocus();
+        QTest::keyClick(vault->entryView(), Qt::Key_A, Qt::ControlModifier);
+        settle(200);
+        shot(window.get(), QStringLiteral("other-many"));
+        for (const auto* name : {"qaflBulkMove", "qaflBulkTag"}) {
+            auto* row = window->findChild<Qafl::ListRow*>(QLatin1String(name));
+            QVERIFY(row);
+            QTimer::singleShot(400, this, [this, &window, name] {
+                auto* sheet = QApplication::activeModalWidget();
+                QVERIFY(sheet);
+                shotWith(window.get(), sheet, QStringLiteral("other-") + QLatin1String(name));
+                sheet->close();
+            });
+            row->click();
+        }
+
+        vault->switchToGroupEdit();
+        settle(300);
+        shot(window.get(), QStringLiteral("other-folder"));
     }
 
     // The pins while they move: frame by frame, for a look at how one moment replaces another.

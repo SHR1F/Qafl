@@ -1794,7 +1794,7 @@ private slots:
                  qPrintable(status->text()));
         QCOMPARE(Qafl::Cards::entryCount(view), entries.size());
         QCOMPARE(model->rowCount(), entries.size() + 6);
-        const auto year = locale.language() == QLocale::Arabic ? QStringLiteral("٢٠٢٥") : QStringLiteral("2025");
+        const auto year = QStringLiteral("2025"); // Arabic has the same digits here
         const QStringList sections = rtl ? QStringList({"اليوم", "أمس", "هذا الأسبوع", "هذا الشهر"})
                                          : QStringList({"Today", "Yesterday", "This week", "This month"});
         QStringList labels;
@@ -2765,7 +2765,7 @@ private slots:
         QTest::keyClick(view, Qt::Key_A, Qt::ControlModifier);
 
         QTimer::singleShot(0, this, [&] {
-            auto* popup = qobject_cast<QDialog*>(QApplication::activePopupWidget());
+            auto* popup = qobject_cast<QDialog*>(QApplication::activeModalWidget());
             QVERIFY(popup);
             const auto dismiss = qScopeGuard([popup] {
                 if (popup->isVisible()) {

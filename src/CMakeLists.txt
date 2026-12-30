@@ -115,6 +115,7 @@ set(gui_SOURCES
         gui/styles/qafl/QaflFieldRow.cpp # QAFL-HOOK: a saved value whose row copies it
         gui/styles/qafl/QaflCode.cpp # QAFL-HOOK: the one-time code and the time it has left
         gui/styles/qafl/QaflDateBox.cpp # QAFL-HOOK: one date and time box
+        gui/styles/qafl/QaflSheet.cpp # QAFL-HOOK: the one shape of small windows
         gui/styles/qafl/QaflSmallWindow.cpp # QAFL-HOOK: the one shape of small windows
         gui/styles/qafl/QaflEmptyPlace.cpp # QAFL-HOOK: a page with nothing on it
         gui/qafl/safety/QaflCodes.cpp # QAFL-HOOK: every one-time code on one page
@@ -172,6 +173,11 @@ set(gui_SOURCES
         gui/qafl/safety/QaflSafetyLeaks.cpp # QAFL-HOOK: the leak check of the Safety page
         gui/qafl/safety/QaflSafetyList.cpp # QAFL-HOOK: the items of one Safety check
         gui/qafl/safety/QaflSafetyPins.cpp # QAFL-HOOK: the Safety checks as pins
+        gui/qafl/windows/QaflWindows.cpp # QAFL-HOOK: the content of the small windows
+        gui/qafl/windows/QaflWindowsAnswers.cpp # QAFL-HOOK: the content of the small windows
+        gui/qafl/windows/QaflWindowsParts.cpp # QAFL-HOOK: the content of the small windows
+        gui/qafl/windows/QaflWindowsItem.cpp # QAFL-HOOK: the content of the small windows
+        gui/qafl/windows/QaflWindowsBrowser.cpp # QAFL-HOOK: the content of the small windows
         gui/qafl/safety/QaflChange.cpp # QAFL-HOOK: the guided change of a password
         gui/qafl/safety/QaflSafetySummary.cpp # QAFL-HOOK: Qafl account safety summary
         gui/styles/qafl/QaflDialogs.cpp # QAFL-HOOK: Qafl generator and application settings

@@ -35,6 +35,7 @@
 #include "gui/MainWindow.h"
 #include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
+#include "gui/styles/qafl/QaflNote.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
 #include "keys/CompositeKey.h"
@@ -206,8 +207,8 @@ private slots:
             QStringLiteral("otpauth://totp/GitHub:alice@example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub");
         Qafl::EnrollTotp::Dialog dlg(nullptr, db, {}, ghUri, QStringLiteral("https://github-login.example"));
         QCOMPARE(dlg.state(), Qafl::EnrollTotp::Dialog::State::OriginMismatch);
-        auto* banner = dlg.findChild<QWidget*>(QStringLiteral("qaflEnrollTotpMismatchBanner"));
-        QVERIFY(banner);
+        auto* warning = dlg.findChild<Qafl::Note*>();
+        QVERIFY(warning && warning->isVisibleTo(&dlg));
         dlg.reject();
         QVERIFY(dlg.hasWipedSecrets());
     }

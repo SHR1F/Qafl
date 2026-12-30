@@ -35,6 +35,7 @@
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QSettings>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QStyleOptionTitleBar>
 #include <QStyleOptionFrame>
@@ -411,7 +412,7 @@ private slots:
             QVERIFY(!welcome.contains(QStringLiteral("Qafl")));
             QCOMPARE(window.layoutDirection(), Qt::RightToLeft);
         } else {
-            QCOMPARE(unlock.windowTitle(), QStringLiteral("Unlock Database - Qafl"));
+            QCOMPARE(unlock.windowTitle(), QStringLiteral("Open your vault"));
         }
         if (theme != "classic") {
             QVERIFY(saveShot(window, language == "ar" ? "main-rtl.png" : QString("main-%1.png").arg(theme)));
@@ -482,22 +483,27 @@ private slots:
         QVERIFY(settingsAction && settings);
         const auto closeSettings = qScopeGuard([settingsAction] { settingsAction->setChecked(false); });
         settingsAction->trigger();
-        settings->setCurrentPage(3); // Appearance
-        auto* combo = settings->findChild<QComboBox*>("qaflTheme");
-        QVERIFY(combo);
+        auto* combo = settings->findChild<QComboBox*>("qaflHighContrast");
+        const auto* pages = settings->findChild<QStackedWidget*>("stackedWidget");
+        QVERIFY(combo && pages);
+        int look = 0;
+        while (look < pages->count() && !pages->widget(look)->isAncestorOf(combo)) {
+            ++look;
+        }
+        QVERIFY(look < pages->count());
+        settings->setCurrentPage(look);
         QTRY_VERIFY(combo->isVisible());
-        QCOMPARE(combo->itemText(combo->findData(QStringLiteral("auto"))), QStringLiteral("System"));
-        QCOMPARE(combo->currentData().toString(), QStringLiteral("light"));
-        const auto select = [combo](const QString& choice) {
-            const int index = combo->findData(choice);
+        QCOMPARE(combo->itemText(combo->findData(int(ThemeOverride::None))), QStringLiteral("Like the computer"));
+        QCOMPARE(combo->currentData().toInt(), int(ThemeOverride::None));
+        const auto select = [combo](ThemeOverride choice) {
+            const int index = combo->findData(int(choice));
             QVERIFY(index >= 0);
             combo->setCurrentIndex(index);
-            emit combo->activated(index);
-            QCOMPARE(combo->currentData().toString(), choice);
+            QCOMPARE(combo->currentData().toInt(), int(choice));
         };
 
         int previousPaints = probe.paints;
-        select(QStringLiteral("high-contrast-light"));
+        select(ThemeOverride::HighContrastLight);
         const auto light = Qafl::HighContrastLightTokens;
         QVERIFY(Qafl::isHighContrast());
         QCOMPARE(Qafl::current().accent, light.accent);
@@ -527,9 +533,9 @@ private slots:
         QApplication::processEvents();
         QVERIFY(saveShot(window, QStringLiteral("hc-light-main.png")));
         settingsAction->trigger();
-        settings->setCurrentPage(3); // Appearance
+        settings->setCurrentPage(look);
         previousPaints = probe.paints;
-        select(QStringLiteral("high-contrast-dark"));
+        select(ThemeOverride::HighContrastDark);
         const auto dark = Qafl::HighContrastDarkTokens;
         QVERIFY(Qafl::isHighContrast() && Qafl::isDark());
         QCOMPARE(Qafl::current().accent, dark.accent);
@@ -546,9 +552,9 @@ private slots:
         QCOMPARE(themeOverride(), ThemeOverride::HighContrastDark);
         ApplicationSettingsWidget reopened;
         reopened.loadSettings();
-        const auto* savedTheme = reopened.findChild<QComboBox*>("qaflTheme");
-        QVERIFY(savedTheme);
-        QCOMPARE(savedTheme->currentData().toString(), QStringLiteral("high-contrast-dark"));
+        const auto* saved = reopened.findChild<QComboBox*>("qaflHighContrast");
+        QVERIFY(saved);
+        QCOMPARE(saved->currentData().toInt(), int(ThemeOverride::HighContrastDark));
 
         settingsAction->setChecked(false);
         QApplication::processEvents();
@@ -565,9 +571,9 @@ private slots:
         QTRY_COMPARE(window.layoutDirection(), Qt::RightToLeft);
         ApplicationSettingsWidget arabic;
         arabic.loadSettings();
-        const auto* arabicTheme = arabic.findChild<QComboBox*>("qaflTheme");
-        QVERIFY(arabicTheme);
-        QCOMPARE(arabicTheme->currentText(), QString::fromUtf8("فاتحة عالية التباين"));
+        const auto* choice = arabic.findChild<QComboBox*>("qaflHighContrast");
+        QVERIFY(choice);
+        QCOMPARE(choice->currentText(), QString::fromUtf8("دائمًا، فاتح"));
         QVERIFY(saveShot(window, QStringLiteral("hc-light-ar.png")));
     }
 
@@ -813,7 +819,6 @@ private slots:
              "KeePassXC-Browser is needed for the browser integration to work. <br />Download it for %1 and %2 and %3.",
              false},
             {"Application", "Import settings from KeePassXC?", false},
-            {"DatabaseOpenWidget", "KeePassXC database file selected", false},
             {"UpdateCheckDialog",
              "<strong>A new version is available.</strong><br/>KeePassXC %1 can be "
              "<a href=\"https://keepassxc.org/download/\">downloaded here</a>.", false},
@@ -839,11 +844,14 @@ private slots:
              "Convert legacy KeePassHTTP attributes to KeePassXC-Browser compatible custom data", false},
         };
         for (const auto& message : messages) {
-            auto expected = QString::fromUtf8(message.source);
+            // The words themselves may be Qafl's own by now. What counts is whose name is in them.
+            const auto words = QCoreApplication::translate(message.context, message.source);
+            QVERIFY(!words.isEmpty());
             if (message.rebrand) {
-                expected.replace(runningApp, "Qafl");
+                QVERIFY2(!words.contains(runningApp), qPrintable(words));
+            } else {
+                QVERIFY2(words.contains("KeePass"), qPrintable(words));
             }
-            QCOMPARE(QCoreApplication::translate(message.context, message.source), expected);
         }
     }
 

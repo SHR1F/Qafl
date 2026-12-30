@@ -25,8 +25,10 @@
 #include <QStyleOptionTab>
 #include <QStyleOptionViewItem>
 
+class QAbstractButton;
 class QAbstractItemView;
 class QPainter;
+class QScrollBar;
 class QWidget;
 
 namespace Qafl
@@ -45,7 +47,17 @@ namespace Qafl::Painter
     // Lists without a colour for the chosen row show the ring on it while someone uses the keys there, and
     // not after a click or when the page only put the focus into the list.
     void followKeys(QAbstractItemView* view);
+    // The same for a button that is only words (qaflLinkButton), which has its ring from the style sheet.
+    void followKeys(QAbstractButton* words);
+    // A dialog gives its first button the focus as if someone had pressed Tab. Nobody has used a key there yet.
+    void forgetKeys(const QWidget* window);
+    // What is under a scroll bar shows through its track.
+    void seeThrough(QScrollBar* bar);
     bool shouldDrawRowRing(const QStyleOptionViewItem& option);
+
+    // Text in several lines. QPainter moves every line but the last of a right to left text a few pixels in.
+    // `alignment` is what QPainter::drawText() takes.
+    void drawWrapped(QPainter* painter, const QRect& rect, int alignment, const QString& text);
     void drawFocusRing(QPainter& painter,
                        const QRectF& rect,
                        qreal radius,

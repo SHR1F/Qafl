@@ -331,7 +331,7 @@ void EditGroupWidget::cancel()
 
     if (isModified()) {
         auto result = MessageBox::question(this,
-                                           QString(),
+                                           tr("Keep the changes to this folder?"), // QAFL-HOOK: a question has a title
                                            tr("Group has unsaved changes"),
                                            MessageBox::Cancel | MessageBox::Save | MessageBox::Discard,
                                            MessageBox::Cancel);

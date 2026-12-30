@@ -564,12 +564,13 @@ private slots:
         applyTheme("light");
         auto popup = std::unique_ptr<PasswordGeneratorWidget>(PasswordGeneratorWidget::popupGenerator());
         checkGenerator(*popup, true);
-        QVERIFY(!popup->isPasswordVisible());
+        QVERIFY(popup->isPasswordVisible()); // it is new, and there to be looked at
         QVERIFY(popup->findChild<QWidget*>("advancedContainer")->isVisible());
         QCOMPARE(popup->findChild<QProgressBar*>("entropyProgressBar")->height(), 6);
         auto apply = popup->findChild<QPushButton*>("buttonApply");
-        QCOMPARE(apply->property("qaflDialogAction").toString(), QString("primary"));
+        QVERIFY(apply->property("qaflPrimaryButton").toBool());
         QCOMPARE(apply->text(), QString("Use password"));
+        QVERIFY(popup->findChild<QPushButton*>("buttonCopy")->property("qaflSecondaryButton").toBool());
         auto advancedBtn = popup->findChild<QPushButton*>("buttonAdvancedMode");
         QVERIFY(advancedBtn && advancedBtn->property("qaflGeneratorPill").toBool());
         auto strengthLbl = popup->findChild<QLabel*>("strengthLabel");
@@ -587,7 +588,7 @@ private slots:
         qafl.setStandaloneMode(true);
         qafl.show();
         auto copy = qafl.findChild<QPushButton*>("buttonCopy");
-        QCOMPARE(copy->property("qaflDialogAction").toString(), QString("primary"));
+        QVERIFY(copy->property("qaflPrimaryButton").toBool());
         QVERIFY(qafl.isPasswordVisible());
         verifyNoRunningAnimations();
     }

@@ -118,6 +118,7 @@ MessageBox::Button MessageBox::messageBox(QWidget* parent,
 
                 auto buttonPtr = msgBox.addButton(buttonText, role);
                 m_addedButtonLookup.insert(buttonPtr, static_cast<Button>(b));
+                buttonPtr->setProperty("qaflAnswer", static_cast<int>(b)); // QAFL-HOOK: a button that deletes looks like it
             }
         }
 

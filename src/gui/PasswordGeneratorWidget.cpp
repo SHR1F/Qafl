@@ -27,6 +27,7 @@
 #include "core/Config.h"
 #include "core/PasswordHealth.h"
 #include "core/Resources.h"
+#include "gui/styles/qafl/QaflSheet.h" // QAFL-HOOK: one shape for every small window
 #include "gui/Clipboard.h"
 #include "gui/FileDialog.h"
 #include "gui/Icons.h"
@@ -139,6 +140,7 @@ PasswordGeneratorWidget* PasswordGeneratorWidget::popupGenerator(QWidget* parent
     auto pwGenerator = new PasswordGeneratorWidget(parent);
     pwGenerator->setWindowModality(Qt::ApplicationModal);
     pwGenerator->setWindowFlags(Qt::Dialog | Qt::MSWindowsFixedSizeDialogHint);
+    Qafl::Sheet::dress(pwGenerator); // QAFL-HOOK: one shape for every small window
     pwGenerator->setStandaloneMode(false);
 
     connect(pwGenerator, SIGNAL(closed()), pwGenerator, SLOT(deleteLater()));
