@@ -20,6 +20,8 @@
 #include <QPointer>
 #include <QWidget>
 
+class QVBoxLayout;
+
 namespace Qafl
 {
     // Rows that belong together (DESIGN.md section 5): one quiet block cut into segments by thin gaps,
@@ -69,6 +71,7 @@ namespace Qafl
     private:
         void syncGaps();
 
+        QVBoxLayout* const m_lines;
         QList<QWidget*> m_rows;
         QList<QWidget*> m_gaps;
     };
