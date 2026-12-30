@@ -381,50 +381,56 @@ namespace Qafl::Edit::detail
 
     // --- How it fills ----------------------------------------------------------------------------------------
 
+#ifdef KPXC_FEATURE_BROWSER
+    void Card::addBrowserFilling(QWidget* body)
+    {
+        const auto* data = m_entry->customData();
+        const auto on = [data](const QString& option) { return data->value(option) == TRUE_STR; };
+        auto* browser = new QVBoxLayout;
+        browser->setContentsMargins(0, 0, 0, 0);
+        browser->setSpacing(Metrics::s(Metrics::Space1));
+        browser->addWidget(smallHeading(tr("In the browser"), body));
+        auto* offer = new SwitchLine(tr("Offer this item"), "qaflEditOffer", body);
+        m_offer = offer->check();
+        m_offer->setChecked(!on(BrowserService::OPTION_HIDE_ENTRY));
+        browser->addWidget(offer);
+        auto* submit = new SwitchLine(tr("Sign in after filling"), "qaflEditSubmit", body);
+        m_submit = submit->check();
+        m_submit->setChecked(!on(BrowserService::OPTION_SKIP_AUTO_SUBMIT));
+        browser->addWidget(submit);
+        m_basicSignIn = new Choice(tr("In the browser's own sign-in window"), "qaflEditBasicSignIn", body);
+        m_basicSignIn->addItem(tr("Fill there too"), AlsoThere);
+        m_basicSignIn->addItem(tr("Fill only there"), OnlyThere);
+        m_basicSignIn->addItem(tr("Never fill there"), NeverThere);
+        m_basicSignIn->setCurrentIndex(on(BrowserService::OPTION_ONLY_HTTP_AUTH)  ? OnlyThere
+                                       : on(BrowserService::OPTION_NOT_HTTP_AUTH) ? NeverThere
+                                                                                  : AlsoThere);
+        auto* basicRow = new QHBoxLayout;
+        basicRow->setContentsMargins(0, 0, 0, 0);
+        basicRow->addWidget(m_basicSignIn, 1);
+        browser->addLayout(field(tr("In the browser's own sign-in window"), m_basicSignIn, basicRow));
+        m_folderDecides = new QLabel(tr("The folder decides what is grey here."), body);
+        m_folderDecides->setObjectName(QStringLiteral("qaflEditFolderDecides"));
+        m_folderDecides->setProperty("qaflEditFieldLabel", true);
+        m_folderDecides->setTextFormat(Qt::PlainText);
+        m_folderDecides->setWordWrap(true);
+        Type::apply(m_folderDecides, Type::caption);
+        applySecondaryColor(m_folderDecides);
+        browser->addWidget(m_folderDecides);
+        m_fillingFold.layout->addLayout(browser);
+        connect(m_offer, &QCheckBox::toggled, this, &Card::refreshFolds);
+        connect(m_submit, &QCheckBox::toggled, this, &Card::refreshFolds);
+        connect(m_basicSignIn, &QComboBox::currentIndexChanged, this, &Card::refreshFolds);
+    }
+#endif
+
     void Card::addFillingFold()
     {
         m_fillingFold = addFold("qaflEditFilling", QStringLiteral("auto-type"), tr("How it fills"));
         auto* body = m_fillingFold.body;
-
 #ifdef KPXC_FEATURE_BROWSER
         if (config()->get(Config::Browser_Enabled).toBool()) {
-            const auto* data = m_entry->customData();
-            const auto on = [data](const QString& option) { return data->value(option) == TRUE_STR; };
-            auto* browser = new QVBoxLayout;
-            browser->setContentsMargins(0, 0, 0, 0);
-            browser->setSpacing(Metrics::s(Metrics::Space1));
-            browser->addWidget(smallHeading(tr("In the browser"), body));
-            auto* offer = new SwitchLine(tr("Offer this item"), "qaflEditOffer", body);
-            m_offer = offer->check();
-            m_offer->setChecked(!on(BrowserService::OPTION_HIDE_ENTRY));
-            browser->addWidget(offer);
-            auto* submit = new SwitchLine(tr("Sign in after filling"), "qaflEditSubmit", body);
-            m_submit = submit->check();
-            m_submit->setChecked(!on(BrowserService::OPTION_SKIP_AUTO_SUBMIT));
-            browser->addWidget(submit);
-            m_basicSignIn = new Choice(tr("In the browser's own sign-in window"), "qaflEditBasicSignIn", body);
-            m_basicSignIn->addItem(tr("Fill there too"), AlsoThere);
-            m_basicSignIn->addItem(tr("Fill only there"), OnlyThere);
-            m_basicSignIn->addItem(tr("Never fill there"), NeverThere);
-            m_basicSignIn->setCurrentIndex(on(BrowserService::OPTION_ONLY_HTTP_AUTH)  ? OnlyThere
-                                           : on(BrowserService::OPTION_NOT_HTTP_AUTH) ? NeverThere
-                                                                                      : AlsoThere);
-            auto* basicRow = new QHBoxLayout;
-            basicRow->setContentsMargins(0, 0, 0, 0);
-            basicRow->addWidget(m_basicSignIn, 1);
-            browser->addLayout(field(tr("In the browser's own sign-in window"), m_basicSignIn, basicRow));
-            m_folderDecides = new QLabel(tr("The folder decides what is grey here."), body);
-            m_folderDecides->setObjectName(QStringLiteral("qaflEditFolderDecides"));
-            m_folderDecides->setProperty("qaflEditFieldLabel", true);
-            m_folderDecides->setTextFormat(Qt::PlainText);
-            m_folderDecides->setWordWrap(true);
-            Type::apply(m_folderDecides, Type::caption);
-            applySecondaryColor(m_folderDecides);
-            browser->addWidget(m_folderDecides);
-            m_fillingFold.layout->addLayout(browser);
-            connect(m_offer, &QCheckBox::toggled, this, &Card::refreshFolds);
-            connect(m_submit, &QCheckBox::toggled, this, &Card::refreshFolds);
-            connect(m_basicSignIn, &QComboBox::currentIndexChanged, this, &Card::refreshFolds);
+            addBrowserFilling(body);
         }
 #endif
 

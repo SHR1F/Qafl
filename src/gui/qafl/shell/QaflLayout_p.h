@@ -1528,6 +1528,8 @@ namespace Qafl::Layout
         private:
             // Building
             void buildHeader();
+            void connectHeader();
+            void buildNotices();
             void buildFields(const bool& locked);
             void buildRecoveryCodes();
             void buildFacts();
@@ -1601,7 +1603,7 @@ namespace Qafl::Layout
             CopyWord* const m_copyUsername;
             CopyWord* const m_copyPassword;
             CopyWord* const m_copyUrl;
-            Cards::TotpPreview* m_totp = nullptr;
+            QPointer<Cards::TotpPreview> m_totp;
             SavedGrid m_entryGrid;
             SavedGrid m_advancedGrid;
             SavedGrid m_autotypeGrid;

@@ -214,6 +214,12 @@ namespace Qafl::Layout
             m_identity->addWidget(m_actionsHost, 0, Qt::AlignVCenter);
             m_headerLayout->addWidget(identity);
             m_pageLayout->addWidget(m_header);
+            connectHeader();
+            buildNotices();
+        }
+
+        void PreviewCard::connectHeader()
+        {
             new WidgetObserver(m_header, [this](QEvent::Type event) {
                 if (event == QEvent::Resize || event == QEvent::Show || event == QEvent::LayoutRequest) {
                     arrangeHeaderActions();
@@ -270,7 +276,10 @@ namespace Qafl::Layout
                     syncHeaderActions(m_entry);
                 }
             });
+        }
 
+        void PreviewCard::buildNotices()
+        {
             // At most one thing worth looking at, right under the name.
             m_safety = new SafetySummary::Section(m_page);
             m_pageLayout->addWidget(m_safety);
