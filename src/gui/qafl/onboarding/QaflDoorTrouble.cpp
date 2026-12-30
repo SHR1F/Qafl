@@ -25,16 +25,21 @@
 #include "cloud/CloudSyncManager.h"
 #endif
 
+#include <QAction>
 #include <QCoreApplication>
 #include <QDataStream>
 #include <QDialog>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QFontMetrics>
 #include <QFutureWatcher>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QtConcurrentRun>
+
+#include <algorithm>
 
 namespace Qafl
 {
