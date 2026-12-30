@@ -201,12 +201,12 @@ describe('inline menu and save prompt UI regressions', () => {
     window.dispatchEvent(draftEvent);
     await flush(3);
 
-    // Trigger overlapping re-renders via watchLanguage while render #1 is still in flight.
+    // The language changes twice while the vault's folders are still on their way.
     onStorageChanged?.({ settings: { newValue: { language: 'en' } } }, 'sync');
     onStorageChanged?.({ settings: { newValue: { language: 'ar' } } }, 'sync');
     await flush();
 
-    // Now resolve stale render #1's groups call: must be ignored (no duplicate form).
+    // The card is drawn once, in the last language.
     resolveGroups({ ok: true, value: [{ name: 'Browser', uuid: 'g1', path: 'Browser' }] });
     await flush();
 
@@ -216,14 +216,14 @@ describe('inline menu and save prompt UI regressions', () => {
     const userInput = document.querySelector<HTMLInputElement>('input.tech[type="text"]');
     expect(pwInput?.dir).toBe('ltr');
     expect(userInput?.dir).toBe('ltr');
-    const headingBdi = document.querySelector<HTMLElement>('.prompt-heading bdi');
+    const headingBdi = document.querySelector<HTMLElement>('.prompt-site');
     expect(headingBdi?.textContent).toBe('example.com');
     expect(headingBdi?.dir).toBe('ltr');
 
     // Clicking Save when desktop refuses ({ saved: false }) must show error and NOT close the card.
     posted.length = 0;
     saveButtons[0].click();
-    await flush();
+    await flush(8);
     expect(posted.some(m => (m as { type?: string })?.type === 'qafl:prompt-close')).toBe(false);
     expect(saveButtons[0].disabled).toBe(false);
     expect(document.querySelector('#prompt-status')?.textContent).toBeTruthy();

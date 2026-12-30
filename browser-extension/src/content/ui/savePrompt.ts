@@ -15,16 +15,19 @@
 
 import type { SaveDraft } from '../../shared/contract';
 import { extensionUrl, frameData, frameOrigin, messageFromFrame, notifyBackground, randomToken } from './frames';
-import { MENU_SHADOW } from './layer';
+import { MENU_SHADOW, cardParent } from './layer';
 import { languageOf, t } from './strings';
 
 /**
  * The save/update prompt iframe: 360 px wide, top-trailing corner, 16 px from
  * the viewport edges. The draft reaches the iframe by postMessage (never in
- * the URL); closing the prompt for any reason sends `promptDone`.
+ * the URL); closing the prompt for any reason sends `promptDone`. The card
+ * follows the page's own modal dialogs: one that opens takes the card in, one
+ * that closes hands it back.
  */
 
 const PROMPT_WIDTH = 360;
+const FOLLOW_MS = 400;
 
 interface OpenPrompt {
   token: string;
@@ -32,6 +35,7 @@ interface OpenPrompt {
   iframe: HTMLIFrameElement;
   height: number;
   onLoad?: () => void;
+  follow?: ReturnType<typeof setInterval>;
 }
 
 let open: OpenPrompt | undefined;
@@ -68,7 +72,14 @@ export function showSavePrompt(draft: SaveDraft): void {
   const onLoad = () => sendDraft(prompt);
   prompt.onLoad = onLoad;
   iframe.addEventListener('load', onLoad);
-  doc.documentElement.append(iframe);
+  cardParent(doc).append(iframe);
+  prompt.follow = setInterval(() => {
+    const parent = cardParent(doc);
+    if (iframe.parentElement === parent) return;
+    // Moving an iframe loads it again; the load hands it the draft again.
+    parent.append(iframe);
+    position();
+  }, FOLLOW_MS);
   view.addEventListener('resize', position, { passive: true });
   window.addEventListener('message', onMessage);
   position();
@@ -78,6 +89,7 @@ export function closeSavePrompt(options: { notify?: boolean } = {}): void {
   const prompt = open;
   if (!prompt) return;
   open = undefined;
+  clearInterval(prompt.follow);
   if (prompt.onLoad) prompt.iframe.removeEventListener('load', prompt.onLoad);
   document.defaultView?.removeEventListener('resize', position);
   window.removeEventListener('message', onMessage);
@@ -109,7 +121,14 @@ function position(): void {
   prompt.iframe.style.width = width + 'px';
   prompt.iframe.style.height = height + 'px';
   prompt.iframe.style.top = '16px';
-  prompt.iframe.style.left = Math.max(16, rtl ? 16 : view.innerWidth - width - 16) + 'px';
+  const left = Math.max(16, rtl ? 16 : view.innerWidth - width - 16);
+  prompt.iframe.style.left = left + 'px';
+  if (prompt.iframe.parentElement !== document.documentElement) {
+    // A dialog that is moved or scaled by its own style counts from its own corner, not the window's.
+    const at = prompt.iframe.getBoundingClientRect();
+    prompt.iframe.style.left = left + (left - at.left) + 'px';
+    prompt.iframe.style.top = 16 + (16 - at.top) + 'px';
+  }
 }
 
 function onMessage(event: MessageEvent): void {
@@ -126,6 +145,9 @@ function onMessage(event: MessageEvent): void {
       prompt.height = height;
       position();
     }
+  } else if (data.type === 'qafl:prompt-done') {
+    // Answered: only its last word is left, so it is never loaded again to ask twice.
+    clearInterval(prompt.follow);
   } else if (data.type === 'qafl:prompt-close') {
     closeSavePrompt();
   }

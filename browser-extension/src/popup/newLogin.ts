@@ -37,7 +37,8 @@ export function renderSaveForm(
   container.className = 'pane save-pane';
 
   const field = (id: string, value: string, tech = false) => {
-    const input = el('input', `form-input${tech ? ' tech' : ''}`);
+    const input = el('input', tech ? 'tech' : '');
+    if (tech) input.dir = 'ltr';
     input.id = id;
     input.type = 'text';
     input.value = value;
@@ -103,9 +104,9 @@ export function renderSaveForm(
   for (const input of [title, url, username, password]) input.addEventListener('input', report);
 
   const row = (label: string, input: HTMLInputElement, ...extras: HTMLElement[]) => {
-    const caption = el('label', 'form-label', label);
+    const caption = el('label', 'field-label', label);
     caption.htmlFor = input.id;
-    return el('div', 'form-row', caption, extras.length ? el('div', 'form-wrap', input, ...extras) : input);
+    return el('div', 'field-line', caption, input, ...extras);
   };
 
   const save = el('button', 'primary', env.t('save'));
@@ -117,10 +118,11 @@ export function renderSaveForm(
   cancel.addEventListener('click', () => handlers.onCancel());
 
   const form = el('form', 'save-form',
-    row(env.t('saveFormTitle'), title),
-    row(env.t('saveFormWebsite'), url),
-    row(env.t('username'), username),
-    row(env.t('password'), password, another, reveal),
+    el('div', 'group',
+      row(env.t('saveFormTitle'), title),
+      row(env.t('saveFormWebsite'), url),
+      row(env.t('username'), username),
+      row(env.t('password'), password, another, reveal)),
     el('div', 'pane-actions', save, cancel));
   form.id = 'save-form';
   form.noValidate = true;

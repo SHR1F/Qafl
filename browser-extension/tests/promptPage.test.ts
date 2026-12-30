@@ -13,6 +13,7 @@ type PromptWindow = Window & {
   Event: typeof Event;
   HTMLElement: typeof HTMLElement;
   DOMRect: typeof DOMRect;
+  KeyboardEvent: typeof KeyboardEvent;
 };
 let win: PromptWindow;
 
@@ -55,10 +56,12 @@ function deliverDraft(draft: SaveDraft) {
 
 let storedLanguage: 'en' | 'ar' | undefined;
 let targets: { uuid: string; title: string; username: string }[] = [];
+let saveWorks = true;
 
 beforeEach(() => {
   storedLanguage = undefined;
   targets = [];
+  saveWorks = true;
   sent = [];
   posted = [];
   vi.stubGlobal('chrome', {
@@ -79,7 +82,8 @@ beforeEach(() => {
               { name: 'Work', uuid: 'work-uuid', path: 'Work' },
             ]);
           case 'secrets': return reply({ uuid: message.uuid, password: 'old-secret' });
-          case 'saveLogin': return reply({ saved: true });
+          case 'saveLogin': return reply({ saved: saveWorks });
+          case 'getSession': return reply({ connection: { kind: 'unlocked', databases: ['Personal'] } });
           case 'neverSave': return reply({});
           case 'saveTargets': return reply(targets);
           default: return reply(undefined);
@@ -90,180 +94,178 @@ beforeEach(() => {
 });
 
 const doc = () => win.document;
-const heading = () => doc().querySelector('.prompt-heading')!.textContent;
+const heading = () => doc().querySelector('.prompt-heading')?.textContent ?? '';
+const button = (text: string) => Array.from(doc().querySelectorAll<HTMLButtonElement>('button'))
+  .find(item => item.textContent === text)!;
+const field = (name: string) => doc().querySelector<HTMLInputElement>(`#field-${name}`)!;
+const saved = () => sent.find(m => m.type === 'saveLogin') as { draft: SaveDraft; title: string; groupUuid?: string } | undefined;
+const closed = () => posted.some(m => m.type === 'qafl:prompt-close');
 
-describe('save prompt page', () => {
-  it('save layout: heading, editable fields, Browser group default, Save and Never map to requests', async () => {
-    await loadPrompt();
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Save login for example.com?'));
+async function show(draft: SaveDraft) {
+  await loadPrompt();
+  deliverDraft(draft);
+  await vi.waitFor(() => expect(heading()).not.toBe(''));
+}
 
-    const inputs = doc().querySelectorAll<HTMLInputElement>('#prompt input');
-    const byLabel = (label: string) => Array.from(inputs).find(i => i.getAttribute('aria-label') === label);
-    expect(byLabel('Username')!.value).toBe('alice');
-    expect(byLabel('Password')!.value).toBe('secret-1');
-    expect(byLabel('Password')!.type).toBe('password');
-    const title = Array.from(inputs).find(i => i.value === 'example.com');
-    expect(title).toBeTruthy();
-
-    const select = doc().querySelector<HTMLSelectElement>('select')!;
-    expect(select.value).toBe('browser-uuid');
-
-    byLabel('Username')!.value = 'alice2';
-    const save = Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Save')!;
-    save.click();
-    await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
-    const call = sent.find(m => m.type === 'saveLogin')!;
-    expect(call.groupUuid).toBe('browser-uuid');
-    expect(call.title).toBe('example.com');
-    expect((call.draft as SaveDraft).username).toBe('alice2');
-    await vi.waitFor(() => expect(posted.some(m => m.type === 'qafl:prompt-close')).toBe(true));
+describe('save card: a new login', () => {
+  it('asks one question, names the site, and offers one green button', async () => {
+    await show(saveDraft);
+    expect(heading()).toBe('Save this login?');
+    expect(doc().querySelector('.prompt-site')?.textContent).toBe('example.com');
+    expect(doc().querySelectorAll('button.primary')).toHaveLength(1);
+    expect(doc().querySelector('.prompt-header svg.live-mark')?.getAttribute('data-state')).toBe('open');
+    expect(field('title').value).toBe('example.com');
+    expect(field('username').value).toBe('alice');
+    expect(field('password').value).toBe('secret-1');
+    expect(field('password').type).toBe('password');
+    expect(doc().querySelector<HTMLSelectElement>('#field-folder')!.value).toBe('browser-uuid');
+    expect(doc().querySelector('#to-update')).toBeNull();
+    // Nothing about the vault's other passwords is asked for.
+    expect(sent.some(m => m.type === 'secrets')).toBe(false);
   });
 
-  it('Never for this site (inside the ⋯ menu) calls neverSave and closes', async () => {
-    await loadPrompt();
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Save login'));
-    const more = doc().querySelector<HTMLButtonElement>('.more-button')!;
-    more.click();
-    const never = Array.from(doc().querySelectorAll<HTMLButtonElement>('button'))
-      .find(b => b.textContent === 'Never for this site')!;
-    expect(never).toBeTruthy();
-    never.click();
+  it('saves what the fields hold, says where, and goes by itself', async () => {
+    await show(saveDraft);
+    vi.useFakeTimers();
+    field('username').value = 'alice2';
+    field('username').dispatchEvent(new win.Event('input'));
+    button('Save').click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(saved()).toMatchObject({ title: 'example.com', groupUuid: 'browser-uuid', draft: { username: 'alice2', password: 'secret-1' } });
+    expect(heading()).toBe('Saved in Personal');
+    expect(posted.some(m => m.type === 'qafl:prompt-done')).toBe(true);
+    expect(doc().querySelector('button, input')).toBeNull();
+    expect(closed()).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(closed()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('Enter in a field saves', async () => {
+    await show(saveDraft);
+    field('title').form!.requestSubmit();
+    await vi.waitFor(() => expect(saved()).toBeTruthy());
+  });
+
+  it('Never here is one press, and says what it did', async () => {
+    await show(saveDraft);
+    button('Never here').click();
     await vi.waitFor(() => expect(sent).toContainEqual({ type: 'neverSave', site: 'example.com' }));
-    await vi.waitFor(() => expect(posted.some(m => m.type === 'qafl:prompt-close')).toBe(true));
+    await vi.waitFor(() => expect(heading()).toBe('Qafl will not ask on example.com again'));
+    expect(saved()).toBeUndefined();
   });
 
-  it('Not now closes without saving', async () => {
-    await loadPrompt();
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Save login'));
-    Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Not now')!.click();
-    expect(posted.some(m => m.type === 'qafl:prompt-close')).toBe(true);
-    expect(sent.some(m => m.type === 'saveLogin')).toBe(false);
+  it('Not now and Esc close it without saving', async () => {
+    await show(saveDraft);
+    button('Not now').click();
+    expect(closed()).toBe(true);
+    posted = [];
+    win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(closed()).toBe(true);
+    expect(saved()).toBeUndefined();
   });
 
-  it('update layout shows old and new passwords and Update saves with the existing uuid', async () => {
-    await loadPrompt();
-    deliverDraft(updateDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Update password for alice?'));
-    expect(sent).toContainEqual(expect.objectContaining({ type: 'secrets', uuid: 'u-existing' }));
-    const inputs = Array.from(doc().querySelectorAll<HTMLInputElement>('#prompt input'));
-    const old = inputs.find(i => i.getAttribute('aria-label') === 'Current password')!;
-    const next = inputs.find(i => i.getAttribute('aria-label') === 'New password')!;
-    expect(old.value).toBe('old-secret');
-    expect(old.readOnly).toBe(true);
-    expect(next.value).toBe('secret-2');
-    Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Update')!.click();
-    await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
-    const call = sent.find(m => m.type === 'saveLogin')!;
-    expect((call.draft as SaveDraft).updateUuid).toBe('u-existing');
-    expect((call.draft as SaveDraft).password).toBe('secret-2');
-  });
-
-  it('reveal toggles password visibility', async () => {
-    await loadPrompt();
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Save login'));
-    const password = Array.from(doc().querySelectorAll<HTMLInputElement>('input'))
-      .find(i => i.getAttribute('aria-label') === 'Password')!;
+  it('the eye shows and hides the password', async () => {
+    await show(saveDraft);
     const reveal = doc().querySelector<HTMLButtonElement>('.reveal')!;
     reveal.click();
-    expect(password.type).toBe('text');
+    expect(field('password').type).toBe('text');
     reveal.click();
-    expect(password.type).toBe('password');
+    expect(field('password').type).toBe('password');
   });
 
-  it('Settings → Language العربية renders the RTL save heading', async () => {
+  it('a refused save keeps the card with everything typed, and says why', async () => {
+    saveWorks = false;
+    await show(saveDraft);
+    button('Save').click();
+    await vi.waitFor(() => expect(doc().querySelector('#prompt-status')?.textContent)
+      .toBe('Not saved. Check that the vault is open, then try again.'));
+    expect(button('Save').disabled).toBe(false);
+    expect(field('username').value).toBe('alice');
+    expect(closed()).toBe(false);
+  });
+
+  it('Settings → Language العربية: right to left, with the site and the password left to right', async () => {
     storedLanguage = 'ar';
-    await loadPrompt();
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(heading()).toContain('example.com'));
+    await show(saveDraft);
+    expect(heading()).toBe('هل تحفظ بيانات الدخول هذه؟');
     expect(doc().documentElement.dir).toBe('rtl');
-    expect(doc().documentElement.lang).toBe('ar');
+    expect(doc().querySelector<HTMLElement>('.prompt-site')?.dir).toBe('ltr');
+    expect(field('username').dir).toBe('ltr');
+    expect(field('password').dir).toBe('ltr');
   });
 });
 
-// Before this change the card offered only "save new" or "update the login
-// with this username": a password saved under an old email could not be
-// updated, and a second account could not be saved next to the first.
-describe('save card: choosing which login to update', () => {
-  it('lists the site\'s logins with "A new login" first, and saves as new by default', async () => {
-    targets = [{ uuid: 'u-work', title: 'Work', username: 'old@example.com' }];
-    await loadPrompt();
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(doc().querySelector('#save-target')).not.toBeNull());
-    const select = doc().querySelector<HTMLSelectElement>('#save-target')!;
-    expect([...select.options].map(option => option.textContent)).toEqual(['A new login', 'Update Work (old@example.com)']);
-    expect(select.value).toBe('');
-  });
-
-  it('picking a login switches the card to update it, keeping that login\'s username and title', async () => {
-    targets = [{ uuid: 'u-work', title: 'Work', username: 'old@example.com' }];
-    await loadPrompt();
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(doc().querySelector('#save-target')).not.toBeNull());
-    const select = doc().querySelector<HTMLSelectElement>('#save-target')!;
-    select.value = 'u-work';
-    select.dispatchEvent(new win.Event('change'));
-    await vi.waitFor(() => expect(heading()).toBe('Update password for old@example.com?'));
-    expect(sent).toContainEqual({ type: 'secrets', uuid: 'u-work', fields: ['password'] });
-    Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Update')!.click();
-    await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
-    const call = sent.find(m => m.type === 'saveLogin')!;
-    expect(call.draft).toMatchObject({ updateUuid: 'u-work', username: 'old@example.com', password: 'secret-1' });
-    expect(call.title).toBe('Work');
-  });
-
-  it('an update card can be turned into a new login', async () => {
+describe('save card: a new password for a saved login', () => {
+  it('asks about that login, never shows or asks for its old password, and updates it', async () => {
     targets = [{ uuid: 'u-existing', title: 'Example', username: 'alice' }];
-    await loadPrompt();
-    deliverDraft(updateDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Update password'));
-    const select = doc().querySelector<HTMLSelectElement>('#save-target')!;
-    expect(select.value).toBe('u-existing');
-    select.value = '';
-    select.dispatchEvent(new win.Event('change'));
-    await vi.waitFor(() => expect(heading()).toBe('Save login for example.com?'));
-    Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Save')!.click();
-    await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
-    expect((sent.find(m => m.type === 'saveLogin')!.draft as SaveDraft).updateUuid).toBeUndefined();
+    await show(updateDraft);
+    expect(heading()).toBe('New password for Example?');
+    const choice = doc().querySelector<HTMLElement>('.choice')!;
+    expect(choice.getAttribute('aria-pressed')).toBe('true');
+    expect(choice.querySelector('.line-detail')?.textContent).toBe('alice');
+    expect(doc().querySelector('.prompt-note')?.textContent).toContain('stays in the item’s history');
+    expect(sent.some(m => m.type === 'secrets')).toBe(false);
+    button('Update').click();
+    await vi.waitFor(() => expect(saved()).toBeTruthy());
+    expect(saved()).toMatchObject({ title: 'Example', draft: { updateUuid: 'u-existing', username: 'alice', password: 'secret-2' } });
   });
 
-  it('with no saved login for the site there is nothing to choose', async () => {
-    await loadPrompt();
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Save login'));
-    expect(doc().querySelector('#save-target')).toBeNull();
+  it('still updates the matched login when the site\'s list does not come', async () => {
+    await show(updateDraft);
+    expect(heading()).toBe('New password for example.com?');
+    button('Update').click();
+    await vi.waitFor(() => expect(saved()?.draft.updateUuid).toBe('u-existing'));
   });
 
-  it('a suggested password kept before the account was typed: adds the account, password shown once', async () => {
+  it('can be saved as a second account instead', async () => {
+    targets = [{ uuid: 'u-existing', title: 'Example', username: 'alice' }];
+    await show(updateDraft);
+    doc().querySelector<HTMLButtonElement>('#save-new')!.click();
+    expect(heading()).toBe('Save this login?');
+    expect(doc().activeElement).toBe(field('username'));
+    button('Save').click();
+    await vi.waitFor(() => expect(saved()).toBeTruthy());
+    expect(saved()!.draft.updateUuid).toBeUndefined();
+  });
+
+  it('a new account on a site with saved logins can update one of them, which keeps its own name', async () => {
+    targets = [{ uuid: 'u-work', title: 'Work', username: 'old@example.com' }];
+    await show(saveDraft);
+    expect(heading()).toBe('Save this login?');
+    doc().querySelector<HTMLButtonElement>('#to-update')!.click();
+    expect(heading()).toBe('Which account changed?');
+    expect(doc().querySelector('button.primary')).toBeNull();
+    doc().querySelector<HTMLButtonElement>('.choice')!.click();
+    expect(heading()).toBe('New password for Work?');
+    button('Update').click();
+    await vi.waitFor(() => expect(saved()).toBeTruthy());
+    expect(saved()).toMatchObject({ title: 'Work', draft: { updateUuid: 'u-work', username: 'old@example.com', password: 'secret-1' } });
+  });
+
+  it('asks which account when the page never said and several are saved', async () => {
+    targets = [{ uuid: 'u1', title: 'Bank', username: 'sara' }, { uuid: 'u2', title: 'Bank', username: 'khalid' }];
+    await show({ ...saveDraft, username: '' });
+    expect(heading()).toBe('Which account changed?');
+    expect([...doc().querySelectorAll('.choice .line-detail')].map(item => item.textContent)).toEqual(['sara', 'khalid']);
+    expect(doc().querySelector('#save-new')?.textContent).toBe('None of these: save a new login');
+    doc().querySelectorAll<HTMLButtonElement>('.choice')[1]!.click();
+    button('Update').click();
+    await vi.waitFor(() => expect(saved()?.draft).toMatchObject({ updateUuid: 'u2', username: 'khalid' }));
+  });
+
+  it('a suggested password kept before the account was typed: adds the account to it', async () => {
     targets = [{ uuid: 'u-new', title: 'example.com', username: '' }];
-    await loadPrompt();
-    deliverDraft({ ...saveDraft, password: 'old-secret', updateUuid: 'u-new' });
-    await vi.waitFor(() => expect(heading()).toBe('Add alice to the new login for example.com?'));
-    const labels = [...doc().querySelectorAll('#prompt input[type="password"]')].map(input => input.getAttribute('aria-label'));
-    expect(labels).toEqual(['Password']);
-    Array.from(doc().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent === 'Save')!.click();
-    await vi.waitFor(() => expect(sent.some(m => m.type === 'saveLogin')).toBe(true));
-    expect(sent.find(m => m.type === 'saveLogin')!.draft).toMatchObject({ updateUuid: 'u-new', username: 'alice' });
+    await show({ ...saveDraft, password: 'old-secret', updateUuid: 'u-new' });
+    expect(heading()).toBe('Add alice to example.com?');
+    button('Add').click();
+    await vi.waitFor(() => expect(saved()?.draft).toMatchObject({ updateUuid: 'u-new', username: 'alice' }));
   });
 
-  it('drawing the card again adds no page listener, and a click outside closes the ⋯ menu', async () => {
-    await loadPrompt();
-    const add = vi.spyOn(win.document, 'addEventListener');
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Save login'));
-    deliverDraft(saveDraft);
-    deliverDraft(saveDraft);
-    await vi.waitFor(() => expect(heading()).toContain('Save login'));
-    expect(add.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(0);
-    const more = doc().querySelector<HTMLButtonElement>('.more-button')!;
-    more.click();
-    const menu = doc().querySelector<HTMLElement>('.more-menu')!;
-    expect(menu.hidden).toBe(false);
-    doc().querySelector('#prompt')!.dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
-    expect(menu.hidden).toBe(true);
+  it('a second draft never replaces the card in front', async () => {
+    await show(saveDraft);
+    deliverDraft({ ...saveDraft, username: 'mallory' });
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(field('username').value).toBe('alice');
   });
 });
-

@@ -15,18 +15,20 @@
 
 import { request } from '../shared/contract';
 import type { Group, SaveDraft, SaveTarget } from '../shared/contract';
-import { crest, icon } from '../shared/ui';
+import { endMotion, savedMoment, waitingMoment } from '../shared/motion';
+import { avatar, icon, liveMark } from '../shared/ui';
+import type { IconName } from '../shared/ui';
 import { t } from './strings';
 import type { PromptLanguage } from './strings';
 import { applyLanguage, resolveLanguage, watchLanguage } from '../shared/language';
 import { loadSettings } from '../shared/settings';
 
 /**
- * Save/update prompt page (360 px card in an extension-origin iframe).
- * The draft arrives from the content script by postMessage; the group list,
- * the old password (update only) and the save itself are requested from the
- * background. Closing posts `qafl:prompt-close` to the content script,
- * which removes the iframe and sends `promptDone`.
+ * The save card (360 px, in an extension-origin iframe). It asks one question at a time: save this
+ * login, or which saved login got a new password. The draft arrives from the content script by
+ * postMessage; the site's saved logins, the folders and the save itself are asked of the
+ * background. Once answered it says so (`qafl:prompt-done`) and goes by itself. Closing posts `qafl:prompt-close` to the content script, which removes the iframe
+ * and sends `promptDone`.
  */
 
 const params = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -34,11 +36,32 @@ const token = params.get('token') ?? '';
 const paramLang = params.get('lang');
 // Settings → Language (Automatic follows the browser); never the page's language.
 let language: PromptLanguage = paramLang === 'en' || paramLang === 'ar' ? paramLang : resolveLanguage('auto');
-let lastDraft: SaveDraft | undefined;
+
+/** How long the last word stays before the card goes. */
+const SAID_MS = 2600;
+/** Qafl for desktop can ask the person first; only then is the wait worth showing. */
+const SLOW_MS = 400;
+
+interface Card {
+  draft: SaveDraft;
+  targets: SaveTarget[];
+  groups: Group[];
+  /** A new login, or a new password for one that is saved. */
+  view: 'new' | 'update' | 'said';
+  /** The saved login to update; empty until one is picked. */
+  chosen: string;
+  title: string;
+  username: string;
+  password: string;
+  group: string;
+  said: string;
+}
 
 const root = document.querySelector<HTMLElement>('#prompt')!;
-let rendered = false;
-let renderSeq = 0;
+let received = false;
+let card: Card | undefined;
+let busy = false;
+let closing: ReturnType<typeof setTimeout> | undefined;
 
 const parentOrigin = () => location.ancestorOrigins?.[0] ?? '*';
 
@@ -48,8 +71,7 @@ function postToParent(message: Record<string, unknown>): void {
 
 function reportHeight(): void {
   // Measure the card, not the document: scrollHeight floors at the viewport.
-  const card = document.querySelector('#prompt');
-  const height = card ? card.getBoundingClientRect().height : document.body.getBoundingClientRect().height;
+  const height = root.getBoundingClientRect().height;
   if (height > 0) postToParent({ type: 'qafl:resize', height });
 }
 
@@ -68,26 +90,18 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...
 }
 
 function close(): void {
+  clearTimeout(closing);
   postToParent({ type: 'qafl:prompt-close' });
 }
 
-function status(message: string): void {
-  const el = root.querySelector<HTMLElement>('#prompt-status');
-  if (el) el.textContent = message;
-  reportHeight();
-}
-
-function labelled(label: string, control: HTMLElement): HTMLElement {
-  return node('label', 'field', label, control);
-}
-
-function withLtrTokens(element: HTMLElement, text: string, tokens: string[]): HTMLElement {
-  const names = tokens.filter(Boolean);
+/** Names of sites and accounts stay whole and left to right inside an Arabic sentence. */
+function sentence(tag: 'h2' | 'p', className: string, text: string, names: string[]): HTMLElement {
+  const element = node(tag, className);
   let rest = text;
   while (rest) {
     let at = -1;
     let found = '';
-    for (const name of names) {
+    for (const name of names.filter(Boolean)) {
       const index = rest.indexOf(name);
       if (index >= 0 && (at < 0 || index < at)) { at = index; found = name; }
     }
@@ -104,21 +118,40 @@ function withLtrTokens(element: HTMLElement, text: string, tokens: string[]): HT
   return element;
 }
 
-function secretLabel(label: string, value: string, readOnly = false): { labelEl: HTMLElement; input: HTMLInputElement } {
-  const input = node('input', 'tech');
-  input.type = 'password';
-  input.dir = 'ltr';
-  input.value = value;
-  input.readOnly = readOnly;
+function button(className: string, text: string, onClick?: () => void): HTMLButtonElement {
+  const element = node('button', className, text);
+  element.type = 'button';
+  if (onClick) element.addEventListener('click', onClick);
+  return element;
+}
+
+/** A name and what goes beside it, on one line. */
+function fieldLine(label: string, control: HTMLInputElement | HTMLSelectElement, ...extras: HTMLElement[]): HTMLElement {
+  control.setAttribute('aria-label', label);
+  const caption = node('label', 'field-label', label);
+  control.id = `field-${control.name}`;
+  caption.htmlFor = control.id;
+  return node('div', 'field-line', caption, control, ...extras);
+}
+
+function textInput(name: 'title' | 'username' | 'password', state: Card): HTMLInputElement {
+  const input = node('input', name === 'title' ? '' : 'tech');
+  input.name = name;
+  input.type = name === 'password' ? 'password' : 'text';
+  if (name !== 'title') input.dir = 'ltr';
+  input.value = state[name];
   input.autocomplete = 'off';
   input.spellcheck = false;
-  input.setAttribute('aria-label', label);
-  const wrap = node('span', 'secret-row');
-  const reveal = node('button', 'ghost icon-button reveal');
-  reveal.type = 'button';
+  input.addEventListener('input', () => { state[name] = input.value; });
+  return input;
+}
+
+function passwordLine(state: Card, label: string): HTMLElement {
+  const input = textInput('password', state);
+  const reveal = button('ghost icon-button reveal', '');
   const paint = () => {
     const visible = input.type === 'text';
-    reveal.replaceChildren(icon(visible ? 'eye' : 'eyeOff', 16));
+    reveal.replaceChildren(icon(visible ? 'eyeOff' : 'eye', 17));
     const text = t(language, visible ? 'hide' : 'reveal');
     reveal.setAttribute('aria-label', text);
     reveal.title = text;
@@ -128,219 +161,228 @@ function secretLabel(label: string, value: string, readOnly = false): { labelEl:
     input.type = input.type === 'password' ? 'text' : 'password';
     paint();
   });
-  wrap.append(input, reveal);
-  return { labelEl: node('label', 'field', label, wrap), input };
+  return fieldLine(label, input, reveal);
 }
 
-/** The site's saved logins, asked once per card; never their passwords. */
-let targets: Promise<SaveTarget[]> | undefined;
-
-/**
- * "Save to": a new login, or one of the site's saved logins to update.
- * Shown only when the site already has logins; changing it redraws the card.
- */
-function saveTargetField(draft: SaveDraft, list: SaveTarget[]): HTMLElement | undefined {
-  if (!list.length) return undefined;
-  const select = node('select', 'target-select');
-  select.id = 'save-target';
-  select.setAttribute('aria-label', t(language, 'saveTo'));
-  const fresh = node('option', '', t(language, 'saveAsNew'));
-  fresh.value = '';
-  select.append(fresh);
-  for (const target of list) {
-    const option = node('option', '', t(language, 'updateItem', {
-      title: target.title || target.username, username: target.username || '—',
-    }));
-    option.value = target.uuid;
-    select.append(option);
-  }
-  select.value = draft.updateUuid ?? '';
-  select.addEventListener('change', () => {
-    const next: SaveDraft = { ...draft };
-    if (select.value) next.updateUuid = select.value;
-    else delete next.updateUuid;
-    lastDraft = next;
-    void render(next).then(() => root.querySelector<HTMLSelectElement>('#save-target')?.focus())
-      .catch(() => status(t(language, 'error')));
-  });
-  return labelled(t(language, 'saveTo'), select);
+/** A line that leads to the other question. */
+function turnLine(id: string, iconName: IconName, title: string, detail: string, onClick: () => void): HTMLButtonElement {
+  const line = node('button', 'line line-button',
+    node('span', 'line-icon', icon(iconName, 18)),
+    node('span', 'line-text', node('span', '', title), ...(detail ? [node('span', 'line-detail', detail)] : [])));
+  line.type = 'button';
+  line.id = id;
+  line.addEventListener('click', onClick);
+  return line;
 }
 
-async function render(draft: SaveDraft): Promise<void> {
-  const seq = ++renderSeq;
-  rendered = true;
-  targets ??= request('saveTargets', {}).catch(() => []);
-  const answer = await targets;
-  if (seq !== renderSeq) return;
-  const list = Array.isArray(answer) ? answer : [];
-  const targetField = saveTargetField(draft, list);
-  const heading = node('h2', 'prompt-heading');
-  // The Qafl mark tells the person this card is Qafl's, not the page's.
-  const header = node('div', 'prompt-header', crest(20), heading);
+function headingFor(state: Card, target?: SaveTarget): HTMLElement {
+  if (state.view === 'said') return sentence('h2', 'prompt-heading', state.said, [state.draft.site]);
+  if (state.view === 'new') return node('h2', 'prompt-heading', t(language, 'saveQuestion'));
+  if (!target) return node('h2', 'prompt-heading', t(language, 'whichAccount'));
+  const title = target.title || state.draft.site;
+  // A generated password kept before the account was typed: this adds the account.
+  return addsAccount(state, target)
+    ? sentence('h2', 'prompt-heading', t(language, 'addAccount', { username: state.draft.username, title }),
+      [state.draft.username, state.draft.site])
+    : sentence('h2', 'prompt-heading', t(language, 'newPasswordFor', { title }), [state.draft.site]);
+}
+
+const addsAccount = (state: Card, target: SaveTarget) => !target.username && !!state.draft.username;
+
+function draw(focus?: string): void {
+  const state = card;
+  if (!state) return;
+  const target = state.targets.find(item => item.uuid === state.chosen);
+  // The live mark tells the person this card is Qafl's, not the page's.
+  const mark = liveMark(28);
+  const site = node('bdi', 'prompt-site tech', state.draft.site);
+  site.dir = 'ltr';
+  const header = node('header', 'prompt-header', mark,
+    node('div', 'prompt-words', headingFor(state, target), ...(state.view === 'said' ? [] : [site])));
   const statusEl = node('p', 'prompt-status');
   statusEl.id = 'prompt-status';
-  statusEl.setAttribute('role', 'status');
-  const actions = node('div', 'actions');
-  let saveButton: HTMLButtonElement;
-  let notify: () => Promise<void>;
-
-  if (draft.updateUuid) {
-    const chosen = list.find(target => target.uuid === draft.updateUuid);
-    // A generated password kept before the account was typed: add the account.
-    const addingAccount = !!chosen && !chosen.username && !!draft.username;
-    const displayUser = chosen?.username || draft.username;
-    withLtrTokens(
-      heading,
-      addingAccount
-        ? t(language, 'addAccount', { username: draft.username, site: draft.site })
-        : t(language, 'updateForUser', { username: displayUser }),
-      [displayUser, draft.site],
-    );
-    let oldPassword = '';
-    try {
-      oldPassword = (await request('secrets', { uuid: draft.updateUuid, fields: ['password'] })).password ?? '';
-    } catch {
-      oldPassword = '';
-    }
-    if (seq !== renderSeq) return;
-    const samePassword = oldPassword === draft.password;
-    const oldField = secretLabel(t(language, 'currentPassword'), oldPassword, true);
-    const newField = secretLabel(t(language, samePassword ? 'password' : 'newPassword'), draft.password);
-    saveButton = node('button', 'primary', t(language, addingAccount ? 'save' : 'update'));
-    saveButton.type = 'button';
-    notify = async () => {
-      // A login chosen by hand keeps its own username; only the password changes.
-      const res = await request('saveLogin', {
-        draft: { ...draft, username: chosen?.username || draft.username, password: newField.input.value },
-        title: chosen?.title || draft.site,
-      });
-      if (!res.saved) throw new Error('Save refused');
-    };
-    const dismiss = node('button', 'ghost', t(language, 'notNow'));
-    dismiss.type = 'button';
-    dismiss.addEventListener('click', close);
-    actions.append(saveButton, dismiss);
-    // The same password twice tells the person nothing: show it once.
-    const passwords = samePassword ? [newField.labelEl] : [oldField.labelEl, newField.labelEl];
-    root.replaceChildren(header, ...(targetField ? [targetField] : []), ...passwords, actions, statusEl);
-  } else {
-    withLtrTokens(heading, t(language, 'saveForSite', { site: draft.site }), [draft.site]);
-    const username = node('input', 'tech');
-    username.type = 'text';
-    username.dir = 'ltr';
-    username.value = draft.username;
-    username.autocomplete = 'off';
-    username.spellcheck = false;
-    username.setAttribute('aria-label', t(language, 'username'));
-    const password = secretLabel(t(language, 'password'), draft.password);
-    const title = node('input');
-    title.type = 'text';
-    title.value = draft.site;
-    title.autocomplete = 'off';
-    title.spellcheck = false;
-    title.setAttribute('aria-label', t(language, 'title'));
-
-    const folderSelect = node('select', 'folder-select');
-    folderSelect.setAttribute('aria-label', t(language, 'folder'));
-    let groups: Group[] = [];
-    try {
-      groups = await request('groups', {});
-    } catch {
-      groups = [];
-    }
-    if (seq !== renderSeq) return;
-    for (const group of groups) {
-      const option = node('option', '', group.path || group.name);
-      option.value = group.uuid;
-      folderSelect.append(option);
-    }
-    const preferred = groups.find(group => group.name === 'Browser')
-      ?? groups.find(group => !group.path)
-      ?? groups[0];
-    if (preferred) folderSelect.value = preferred.uuid;
-
-    saveButton = node('button', 'primary', t(language, 'save'));
-    saveButton.type = 'button';
-    notify = async () => {
-      const res = await request('saveLogin', {
-        draft: { ...draft, username: username.value, password: password.input.value },
-        title: title.value,
-        groupUuid: folderSelect.value || undefined,
-      });
-      if (!res.saved) throw new Error('Save refused');
-    };
-    const dismiss = node('button', 'ghost', t(language, 'notNow'));
-    dismiss.type = 'button';
-    dismiss.addEventListener('click', close);
-
-    const moreWrap = node('span', 'more-wrap');
-    const more = node('button', 'ghost icon-button more-button', icon('more', 16));
-    more.type = 'button';
-    more.setAttribute('aria-label', t(language, 'more'));
-    more.title = t(language, 'more');
-    more.setAttribute('aria-haspopup', 'menu');
-    const moreMenu = node('div', 'more-menu');
-    moreMenu.hidden = true;
-    moreMenu.setAttribute('role', 'menu');
-    const never = node('button', 'ghost more-item', t(language, 'neverForSite'));
-    never.type = 'button';
-    never.setAttribute('role', 'menuitem');
-    never.addEventListener('click', async () => {
-      try {
-        await request('neverSave', { site: draft.site });
-        close();
-      } catch {
-        status(t(language, 'error'));
-      }
-    });
-    moreMenu.append(never);
-    moreWrap.append(more, moreMenu);
-    more.addEventListener('click', event => {
-      event.stopPropagation();
-      moreMenu.hidden = !moreMenu.hidden;
-      reportHeight();
-    });
-
-    actions.append(saveButton, dismiss, moreWrap);
-    const fields = [labelled(t(language, 'username'), username), password.labelEl];
-    if (groups.length) fields.push(labelled(t(language, 'folder'), folderSelect));
-    fields.push(labelled(t(language, 'title'), title));
-    root.replaceChildren(header, ...(targetField ? [targetField] : []), ...fields, actions, statusEl);
+  statusEl.setAttribute('role', 'alert');
+  root.dataset.view = state.view;
+  if (state.view === 'said') {
+    root.setAttribute('role', 'status');
+    root.replaceChildren(header);
+    savedMoment(mark);
+    reportHeight();
+    return;
   }
 
-  saveButton.addEventListener('click', async () => {
-    saveButton.disabled = true;
-    try {
-      await notify();
-      close();
-    } catch {
-      saveButton.disabled = false;
-      status(t(language, 'error'));
-    }
+  const actions = node('div', 'actions');
+  const lines = node('div', 'group');
+  const form = node('form', 'prompt-form', lines, actions, statusEl);
+  form.noValidate = true;
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    void save(state, mark);
   });
+  const go = (label: string) => {
+    const primary = node('button', 'primary', label);
+    primary.type = 'submit';
+    return primary;
+  };
+  const notNow = button('ghost', t(language, 'notNow'), close);
+
+  if (state.view === 'new') {
+    lines.append(
+      fieldLine(t(language, 'title'), textInput('title', state)),
+      fieldLine(t(language, 'username'), textInput('username', state)),
+      passwordLine(state, t(language, 'password')));
+    if (state.groups.length) {
+      const folder = node('select');
+      folder.name = 'folder';
+      for (const group of state.groups) {
+        const option = node('option', '', group.path || group.name);
+        option.value = group.uuid;
+        folder.append(option);
+      }
+      folder.value = state.group;
+      folder.addEventListener('change', () => { state.group = folder.value; });
+      lines.append(fieldLine(t(language, 'folder'), folder));
+    }
+    if (state.targets.length) {
+      lines.append(turnLine('to-update', 'refresh', t(language, 'updateInstead'), '', () => {
+        state.view = 'update';
+        draw('.choice');
+      }));
+    }
+    actions.append(go(t(language, 'save')), notNow, button('ghost never', t(language, 'neverHere'), () => void never(state)));
+  } else {
+    for (const item of state.targets) {
+      const chosen = item.uuid === state.chosen;
+      const name = item.title || state.draft.site;
+      const account = node('bdi', 'line-detail', item.username || t(language, 'noUsername'));
+      const choice = node('button', 'line line-button choice', avatar(name),
+        node('span', 'line-text', node('span', 'choice-name', name), account),
+        node('span', 'choice-check', ...(chosen ? [icon('check', 18)] : [])));
+      choice.type = 'button';
+      choice.dataset.uuid = item.uuid;
+      choice.setAttribute('aria-pressed', String(chosen));
+      choice.addEventListener('click', () => {
+        state.chosen = item.uuid;
+        draw('.choice[aria-pressed="true"]');
+      });
+      lines.append(choice);
+    }
+    lines.append(turnLine('save-new', 'plus',
+      t(language, target ? 'secondAccount' : 'neither'),
+      target ? t(language, 'secondAccountHint') : '', () => {
+        state.view = 'new';
+        draw('#field-username');
+      }));
+    if (target) {
+      form.insertBefore(node('div', 'group', passwordLine(state, t(language, 'password'))), actions);
+      form.insertBefore(node('p', 'prompt-note', t(language, 'oldStays')), actions);
+      actions.append(go(t(language, addsAccount(state, target) ? 'add' : 'update')));
+    }
+    actions.append(notNow);
+  }
+  root.setAttribute('role', 'dialog');
+  root.replaceChildren(header, form);
+  if (focus) root.querySelector<HTMLElement>(focus)?.focus();
   reportHeight();
+}
+
+async function save(state: Card, mark: SVGSVGElement): Promise<void> {
+  if (busy || !state.password) return;
+  const target = state.view === 'update' ? state.targets.find(item => item.uuid === state.chosen) : undefined;
+  if (state.view === 'update' && !target) return;
+  busy = true;
+  const primary = root.querySelector<HTMLButtonElement>('button.primary');
+  const statusEl = root.querySelector<HTMLElement>('#prompt-status');
+  if (primary) primary.disabled = true;
+  if (statusEl) statusEl.textContent = '';
+  const slow = setTimeout(() => waitingMoment(mark), SLOW_MS);
+  const { updateUuid: _, ...fresh } = state.draft;
+  let saved = false;
+  try {
+    ({ saved } = await request('saveLogin', target
+      // A login picked by hand keeps its own name and username; only the password changes.
+      ? {
+        draft: { ...fresh, updateUuid: target.uuid, username: target.username || state.username, password: state.password },
+        title: target.title || state.draft.site,
+      }
+      : {
+        draft: { ...fresh, username: state.username, password: state.password },
+        title: state.title,
+        groupUuid: state.group || undefined,
+      }));
+  } catch {
+    saved = false;
+  }
+  clearTimeout(slow);
+  busy = false;
+  if (saved) {
+    const session = await request('getSession', {}).catch(() => undefined);
+    const vault = session?.connection.kind === 'unlocked' ? session.connection.databases[0] : undefined;
+    say(state, vault ? t(language, 'savedIn', { vault }) : t(language, 'saved'));
+    return;
+  }
+  endMotion(mark);
+  if (primary) primary.disabled = false;
+  if (statusEl) statusEl.textContent = t(language, 'error');
+  reportHeight();
+}
+
+async function never(state: Card): Promise<void> {
+  try {
+    await request('neverSave', { site: state.draft.site });
+    say(state, t(language, 'neverDone', { site: state.draft.site }));
+  } catch {
+    const statusEl = root.querySelector<HTMLElement>('#prompt-status');
+    if (statusEl) statusEl.textContent = t(language, 'neverError');
+    reportHeight();
+  }
+}
+
+/** The last word, then the card goes by itself. */
+function say(state: Card, text: string): void {
+  state.view = 'said';
+  state.said = text;
+  postToParent({ type: 'qafl:prompt-done' });
+  draw();
+  closing = setTimeout(close, SAID_MS);
+}
+
+async function open(draft: SaveDraft): Promise<void> {
+  const [answer, folders] = await Promise.all([
+    request('saveTargets', {}).catch(() => []), request('groups', {}).catch(() => []),
+  ]);
+  const targets = Array.isArray(answer) ? answer : [];
+  const groups = Array.isArray(folders) ? folders : [];
+  const matched = draft.updateUuid
+    ? targets.find(item => item.uuid === draft.updateUuid)
+      // The site's list did not come: the match itself is enough to update it.
+      ?? { uuid: draft.updateUuid, title: '', username: draft.username }
+    : undefined;
+  if (matched && !targets.includes(matched)) targets.unshift(matched);
+  // The page never said which account this is, and some are saved: ask that first.
+  const which = !matched && !draft.username && targets.length > 0;
+  card = {
+    draft, targets, groups,
+    view: matched || which ? 'update' : 'new',
+    chosen: matched?.uuid ?? (which && targets.length === 1 ? targets[0]!.uuid : ''),
+    title: draft.site, username: draft.username, password: draft.password,
+    group: (groups.find(group => group.name === 'Browser') ?? groups.find(group => !group.path) ?? groups[0])?.uuid ?? '',
+    said: '',
+  };
+  draw();
 }
 
 window.addEventListener('message', event => {
   if (event.source !== window.parent) return;
   const data = event.data as { type?: unknown; token?: unknown; draft?: unknown } | null;
   if (!data || typeof data !== 'object' || data.token !== token) return;
-  if (data.type === 'qafl:prompt-draft' && !rendered) {
+  if (data.type === 'qafl:prompt-draft' && !received) {
     const draft = data.draft as SaveDraft | undefined;
     if (draft && typeof draft.site === 'string') {
-      lastDraft = draft;
-      void render(draft).catch(() => status(t(language, 'error')));
+      received = true;
+      void open(draft);
     }
   }
-});
-
-document.addEventListener('pointerdown', event => {
-  const menu = root.querySelector<HTMLElement>('.more-menu');
-  if (!menu || menu.hidden) return;
-  const wrap = menu.closest('.more-wrap');
-  if (wrap && event.target instanceof Node && wrap.contains(event.target)) return;
-  menu.hidden = true;
-  reportHeight();
 });
 
 document.addEventListener('keydown', event => {
@@ -358,12 +400,12 @@ void loadSettings().catch(() => undefined).then(stored => {
   const changed = nextLang !== language;
   language = nextLang;
   applyAppearance();
-  if (changed && lastDraft) void render(lastDraft).catch(() => status(t(language, 'error')));
+  if (changed) draw();
   postToParent({ type: 'qafl:prompt-ready' });
   reportHeight();
   watchLanguage(next => {
     language = next;
     applyAppearance();
-    if (lastDraft) void render(lastDraft).catch(() => status(t(language, 'error')));
+    draw();
   }, language);
 });

@@ -44,6 +44,14 @@ export function overlayParent(field: Element): Element {
   return field.ownerDocument.documentElement;
 }
 
+/**
+ * Where the save card goes. An open modal dialog makes everything outside it unclickable and paints
+ * above it, so the card goes inside the last one open, else on the page itself.
+ */
+export function cardParent(doc: Document): Element {
+  return [...doc.querySelectorAll('dialog[open]')].filter(isTopLayer).at(-1) ?? doc.documentElement;
+}
+
 function isTopLayer(element: Element): boolean {
   try {
     if (element.localName === 'dialog' && element.matches(':modal')) return true;

@@ -289,16 +289,6 @@ span.detail-host { color: var(--text-secondary); }
 
 /* --- A new login --- */
 .save-form { display: grid; gap: 12px; }
-.form-row { display: grid; gap: 4px; }
-.form-label { color: var(--text-secondary); font-size: var(--text-sm); font-weight: 600; padding-inline-start: 2px; }
-.form-input { width: 100%; min-height: var(--control-h-lg); }
-/* An address or a password reads left to right and starts where the line starts. */
-[dir="rtl"] .form-input.tech { text-align: right; }
-.form-wrap { position: relative; }
-.form-wrap .form-input { padding-inline-end: calc(2 * var(--control-h) + 4px); }
-[dir="rtl"] .form-wrap .form-input.tech { padding-inline: calc(2 * var(--control-h) + 4px) 8px; }
-.form-wrap button { position: absolute; top: 2px; inset-inline-end: 2px; }
-.form-wrap button:nth-of-type(1) { inset-inline-end: 36px; }
 #save-password { font-family: var(--font-mono); }
 
 /* --- The door: locked, not running, not connected --- */
