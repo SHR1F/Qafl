@@ -35,6 +35,8 @@ export interface RouterDeps {
   filler: Filler;
   frames: FrameRegistry;
   pipeline: SavePipeline;
+  /** Sites the person said are right ("This is right"): never compared again. */
+  rightSites?: { has(site: string): Promise<boolean>; add(site: string): Promise<void> };
   getSettings(): Promise<Settings>;
   setSettings(patch: SettingsPatch): Promise<Settings>;
   getTab(tabId: number): Promise<{ url?: string }>;
@@ -93,7 +95,7 @@ export interface MenuSession {
 const REQUEST_TYPES = new Set<string>([
   'getSession', 'connect', 'unlock', 'lock', 'popupHome', 'search', 'siteLogins', 'secrets', 'copy',
   'fillTab', 'fillGenerated', 'openInQafl', 'openAndFill', 'generate', 'groups', 'saveLogin', 'neverSave',
-  'getSettings', 'setSettings', 'menuLogins', 'siteReport', 'saveTargets',
+  'getSettings', 'setSettings', 'menuLogins', 'siteReport', 'saveTargets', 'lookAlike', 'siteIsRight',
 ]);
 const PAGE_EVENT_TYPES = new Set<string>([
   'fieldsDetected', 'loginSubmitted', 'loginSucceeded', 'loginFailed', 'identifierEntered', 'pageAccount',
@@ -344,6 +346,22 @@ function validSaveDraft(value: unknown): SaveDraft | undefined {
   return draft;
 }
 
+/** The page a question is about: the menu names it by its token, the popup by its tab. Never an address of their own. */
+async function askedPage(
+  message: Record<string, unknown>, sender: SenderLike, deps: RouterDeps,
+): Promise<string | undefined> {
+  const page = extensionPagePath(sender, (globalThis.chrome as typeof chrome).runtime.id);
+  if (page === '/menu.html') {
+    const token = boundedString(message.token, 256);
+    const menu = token ? await menuSession(deps.menuSessions ?? memoryMenus, token) : undefined;
+    // A sign-in frame from another site has its own address and its own reasons.
+    return menu && sender.tab?.id === menu.tabId && !menu.crossOrigin ? menu.url : undefined;
+  }
+  const tabId = page === '/popup.html' ? intInRange(message.tabId, 0, Number.MAX_SAFE_INTEGER) : undefined;
+  const tab = tabId === undefined ? undefined : await deps.getTab(tabId).catch(() => undefined);
+  return tab?.url ? webUrl(tab.url)?.href : undefined;
+}
+
 async function handleRequest(
   type: string, message: Record<string, unknown>, sender: SenderLike, deps: RouterDeps,
 ): Promise<unknown> {
@@ -480,6 +498,18 @@ async function handleRequest(
       const options = validGeneratorOptions(message.options);
       if (!options) throw new Error('Invalid generator options');
       return generate(options);
+    }
+    case 'lookAlike':
+    case 'siteIsRight': {
+      const url = await askedPage(message, sender, deps);
+      const site = url && registrableDomain(url);
+      if (type === 'siteIsRight') {
+        if (!site) throw new Error('Invalid page');
+        await deps.rightSites?.add(site);
+        return {};
+      }
+      if (!site || await deps.rightSites?.has(site)) return null;
+      return deps.session.lookAlike(url).catch(() => null);
     }
     case 'groups':
       return deps.session.groups();

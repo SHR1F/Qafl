@@ -31,6 +31,8 @@ function entry(partial: Partial<EntrySummary>): EntrySummary {
   };
 }
 
+let lookAlike: { uuid: string; title: string; site: string } | null = null;
+
 async function loadMenu(kind: string, extra = '') {
   vi.resetModules();
   const dom = new JSDOM(
@@ -96,6 +98,7 @@ beforeEach(() => {
           case 'secrets': return reply({ uuid: message.uuid, totp, totpPeriod: 30, totpRemaining: 21 });
           case 'generate': return reply({ password: 'x7#Kq9mZ2w!', strengthBits: 60 });
           case 'getSettings': return reply({ fieldIconOffSites: ['old.example'] });
+          case 'lookAlike': return reply(lookAlike);
           case 'unlock':
             if (staysLocked) return reply({ connection: { kind: 'locked' }, protocol: 2, compatibility: 'ok' });
             sessionKind = 'unlocked';
@@ -546,5 +549,46 @@ describe('inline menu: searching the whole vault', () => {
     expect(doc().querySelector('.other-site-question')!.textContent)
       .toBe('بيانات الدخول هذه تخص mail.example.org');
     expect(doc().querySelector('.confirm-fill')!.textContent).toBe('املأ هنا مع ذلك');
+  });
+});
+
+describe('an address that dresses up as a saved one', () => {
+  const alarm = () => doc().querySelector<HTMLElement>('.look-alike')!;
+  const calm = () => doc().querySelector<HTMLElement>('.nothing-saved')!;
+  const nothing = () => { menuMatch = { mode: 'open', matches: [], others: [] } as typeof menuMatch; };
+
+  it('says which site this is and which is theirs, with the way to the real one first', async () => {
+    nothing();
+    lookAlike = { uuid: 'u9', title: 'Lumen Bank', site: 'lumen.example' };
+    await loadMenu('password');
+    await vi.waitFor(() => expect(alarm().getAttribute('role')).toBe('alert'));
+    expect(alarm().querySelector('strong')!.textContent).toBe('This is not Lumen Bank');
+    expect([...alarm().querySelectorAll('.one-line')].map(line => line.textContent))
+      .toEqual(['This page is example.com', 'Yours is lumen.example']);
+    expect(calm().hasAttribute('inert')).toBe(true);
+    expect([...alarm().querySelectorAll('button')].map(button => button.textContent)).toEqual(['Open the real one', 'This is right']);
+    lookAlike = null;
+  });
+
+  it('both answers are always drawn, so the menu is as tall whether or not another site is saved', async () => {
+    nothing();
+    await loadMenu('password');
+    const stack = doc().querySelector('.either')!;
+    expect([...stack.children]).toEqual([calm(), alarm()]);
+    expect(alarm().hasAttribute('inert')).toBe(true);
+    expect(alarm().getAttribute('aria-hidden')).toBe('true');
+    expect(calm().getAttribute('aria-hidden')).toBe('false');
+    expect(alarm().querySelectorAll('.one-line')).toHaveLength(2);
+  });
+
+  it('is not asked in a frame from another site, nor where a login is saved', async () => {
+    nothing();
+    sent = [];
+    await loadMenu('password', '&xframe=idp.example.net&xtop=shop.example.com');
+    expect(sent.some(message => message.type === 'lookAlike')).toBe(false);
+    expect(alarm()).toBeNull();
+    menuMatch = undefined;
+    await loadMenu('password');
+    expect(sent.some(message => message.type === 'lookAlike')).toBe(false);
   });
 });

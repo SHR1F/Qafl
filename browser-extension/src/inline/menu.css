@@ -111,3 +111,14 @@ input.search-input:not([type="range"]):not([type="checkbox"]) {
 #status:empty { display: none; }
 
 .other-layout { margin: 0; padding: 4px 12px; color: var(--text-secondary); font-size: var(--text-sm); text-wrap: pretty; }
+
+/* Two answers in one place, as tall as the taller: which one shows is not for the page to measure. */
+.either { display: grid; }
+.either > * { grid-area: 1 / 1; align-content: start; }
+.either > [aria-hidden="true"] { visibility: hidden; }
+.look-alike { border-radius: var(--radius); background: var(--danger-bg); }
+.look-alike .state-title { color: var(--danger); }
+.look-alike .state-title, .look-alike .one-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.look-alike .one-line { display: block; }
+.look-alike .state-body { color: var(--text-primary); }
+.state-warn { flex: none; width: 36px; display: grid; place-items: center; color: var(--danger); }

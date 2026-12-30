@@ -81,6 +81,9 @@ h1, h2 { font-weight: 600; line-height: 1.3; }
 .note.note-warn { background: var(--warning-bg); }
 .note.note-danger { background: var(--danger-bg); }
 .note-action { flex: none; }
+.look-alike { align-items: start; }
+.look-alike > svg, .look-alike .note-title { color: var(--danger); }
+.note-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .protocol1-notice, .list-end, .other-layout { padding-inline: 4px; color: var(--text-secondary); text-wrap: pretty; }
 .other-layout { font-size: var(--text-sm); }
 

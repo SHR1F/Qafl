@@ -593,3 +593,58 @@ describe('router security and lifecycle regressions', () => {
     expect(warm).toHaveBeenCalledWith(tabUrl);
   });
 });
+
+describe('router: an address that dresses up as a saved one', () => {
+  const popupSender = { ...extensionSender, url: extensionOrigin + '/popup.html' };
+  const menuPage = {
+    id: runtimeId, url: extensionOrigin + '/menu.html', origin: extensionOrigin, frameId: 3, tab: { id: 42, url: tabUrl },
+  };
+  const found = { uuid: 'u1', title: 'Lumen Bank', site: 'lumen.example' };
+
+  const ready = () => {
+    const { deps, session } = setup();
+    const lookAlike = vi.fn(async () => found);
+    (session as unknown as { lookAlike: typeof lookAlike }).lookAlike = lookAlike;
+    const right = new Set<string>();
+    deps.rightSites = { has: async site => right.has(site), add: async site => { right.add(site); } };
+    return { deps, lookAlike, right };
+  };
+
+  it('the popup asks about its tab, and "This is right" ends it for that site', async () => {
+    const { deps, lookAlike, right } = ready();
+    expect(await handleMessage({ type: 'lookAlike', tabId: 42 }, popupSender, deps)).toEqual({ ok: true, value: found });
+    expect(lookAlike).toHaveBeenCalledWith(tabUrl);
+    expect(await handleMessage({ type: 'siteIsRight', tabId: 42 }, popupSender, deps)).toEqual({ ok: true, value: {} });
+    expect([...right]).toEqual(['app.example']);
+    lookAlike.mockClear();
+    expect(await handleMessage({ type: 'lookAlike', tabId: 42 }, popupSender, deps)).toEqual({ ok: true, value: null });
+    expect(lookAlike).not.toHaveBeenCalled();
+  });
+
+  it('the menu asks with its token, never with an address of its own', async () => {
+    const { deps, lookAlike } = ready();
+    await handleMessage({ type: 'menuOpen', token: 'tok-look', kind: 'password' }, contentSender(), deps);
+    expect(await handleMessage({ type: 'lookAlike', token: 'tok-look', url: 'https://other.example/' }, menuPage, deps))
+      .toEqual({ ok: true, value: found });
+    expect(lookAlike).toHaveBeenCalledWith(tabUrl);
+    // Another tab's menu, a token nobody opened, or a tab named by the menu: no answer.
+    lookAlike.mockClear();
+    for (const [message, sender] of [
+      [{ type: 'lookAlike', token: 'tok-look' }, { ...menuPage, tab: { id: 7, url: tabUrl } }],
+      [{ type: 'lookAlike', token: 'tok-none' }, menuPage],
+      [{ type: 'lookAlike', tabId: 42 }, menuPage],
+    ] as const) {
+      expect(await handleMessage(message, sender, deps)).toEqual({ ok: true, value: null });
+    }
+    expect(lookAlike).not.toHaveBeenCalled();
+    expect(await handleMessage({ type: 'siteIsRight', token: 'tok-none' }, menuPage, deps)).toMatchObject({ ok: false });
+  });
+
+  it('a page cannot ask, so it never learns that another site is saved', async () => {
+    const { deps, lookAlike } = ready();
+    for (const type of ['lookAlike', 'siteIsRight']) {
+      expect(await handleMessage({ type, tabId: 42 }, contentSender(), deps)).toMatchObject({ ok: false });
+    }
+    expect(lookAlike).not.toHaveBeenCalled();
+  });
+});

@@ -15,8 +15,10 @@
 
 import { compatibility } from '../shared/compat';
 import type {
+  LookAlike,
   Connection, EntrySecrets, EntrySummary, Group, PopupHome, SecretField, SessionState,
 } from '../shared/contract';
+import { lookAlikeSearches, looksLike } from '../shared/lookAlike';
 import { registrableDomain } from '../shared/psl';
 import { base64, isObject, newKeyPair } from '../protocol/crypto';
 import type { JsonObject } from '../protocol/crypto';
@@ -470,6 +472,23 @@ export class Session {
       this.homeAllCache = { entries: entries.map(e => ({ ...e })), fetchedAt: Date.now() };
     }
     return entries;
+  }
+
+  /** The saved site that this page's address passes itself off as, when nothing is saved for the page itself. */
+  async lookAlike(url: string): Promise<LookAlike | null> {
+    if (this.protocol !== 2) return null;
+    if ((await this.siteLoginsCached(url)).length) return null;
+    const recent = this.isFresh(this.homeAllCache) ? this.homeAllCache!.entries : [];
+    const found = await Promise.all([
+      this.search('', HOME_LIMIT).catch(() => recent),
+      ...lookAlikeSearches(url).map(query => this.search(query, HOME_LIMIT).catch(() => [])),
+    ]);
+    const saved = found.flat();
+    const own = registrableDomain(url);
+    // A site that is saved in any form is known, whatever else it resembles.
+    if (saved.some(entry => registrableDomain(entry.url) === own)) return null;
+    const match = saved.find(entry => entry.url && looksLike(url, entry.url));
+    return match ? { uuid: match.uuid, title: match.title, site: registrableDomain(match.url) } : null;
   }
 
   async siteLogins(url: string): Promise<EntrySummary[]> {

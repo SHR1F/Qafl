@@ -68,6 +68,14 @@ export interface AccountMatch {
   others: EntrySummary[];
 }
 
+/** A saved site that the page's address passes itself off as (shared/lookAlike.ts). */
+export interface LookAlike {
+  uuid: string;
+  title: string;
+  /** The saved site, as it is written in an address bar. */
+  site: string;
+}
+
 export interface PopupHome {
   site?: string; // registrable domain of the active tab, when it is http(s)
   /** Logins to offer for the site: only the signing-in account's when one is known. */
@@ -152,6 +160,10 @@ export interface Requests {
   siteLogins: { req: { url: string }; res: EntrySummary[] };
   /** The inline menu's logins, matched to the account being signed in to. */
   menuLogins: { req: { token: string }; res: AccountMatch };
+  /** Asked where nothing is saved for the page: by the menu with its token, by the popup with its tab. */
+  lookAlike: { req: { token?: string; tabId?: number }; res: LookAlike | null };
+  /** "This is right": no warning about this page's site again. */
+  siteIsRight: { req: { token?: string; tabId?: number }; res: {} };
   secrets: { req: { uuid: string; fields: SecretField[] }; res: EntrySecrets };
   copy: { req: { uuid: string; field: 'username' | 'password' | 'totp' }; res: { clearsInSeconds: number } };
   fillTab: { req: { tabId: number; uuid: string; kind: 'login' | 'otp' }; res: { filled: boolean } };

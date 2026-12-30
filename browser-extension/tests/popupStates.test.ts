@@ -89,6 +89,32 @@ describe('popup connection states', () => {
     await vi.waitFor(() => expect(document.querySelector('.site-card')).toBeTruthy());
   });
 
+  it('the door keeps folding when the app says "open" twice, and is gone at once when it locks', async () => {
+    const frames: FrameRequestCallback[] = [];
+    const nextFrame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+    const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 60, 128, 128));
+    const folding = () => document.querySelector('.door-layer');
+    const lock = async () => {
+      fake.dispatch({ connection: { kind: 'locked' }, protocol: 2, compatibility: 'ok' });
+      await vi.waitFor(() => expect(document.querySelector('.state-title')?.textContent).toBe('Your vault is locked'));
+    };
+    await lock();
+    fake.dispatch(unlockedSession());
+    await vi.waitFor(() => expect(folding()).not.toBeNull());
+    fake.dispatch(unlockedSession());
+    fake.dispatch(unlockedSession());
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(folding()).not.toBeNull();
+    await lock();
+    expect(folding()).toBeNull();
+    fake.dispatch(unlockedSession());
+    await vi.waitFor(() => expect(document.querySelector('.site-card')).toBeTruthy());
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    expect(folding()).toBeNull();
+    nextFrame.mockRestore();
+    box.mockRestore();
+  });
+
   it('version mismatch cards for both directions, none for ok or unknown', async () => {
     fake.dispatch(unlockedSession({ compatibility: 'desktopTooOld' }));
     await vi.waitFor(() => expect(document.querySelector('.version-card')?.textContent).toContain('Update the Qafl app'));

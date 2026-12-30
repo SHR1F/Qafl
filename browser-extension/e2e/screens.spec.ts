@@ -30,7 +30,8 @@ import { e2eDir, readState } from './state';
  * running, not connected, an empty vault, keyboard focus), the
  * options page, the inline menu (logins, search, a strong password, a
  * one-time code, a login of another site, a frame from another site, the
- * account of step two, nothing saved, locked, Qafl not running, keyboard
+ * account of step two, nothing saved, an address that dresses up as a saved
+ * one, locked, Qafl not running, keyboard
  * focus) and the save card.
  * They are written to e2e/test-results/screens/ and the run checks only
  * that each surface appeared.
@@ -405,6 +406,43 @@ for (const look of LOOKS) {
     } finally {
       await popup.close();
       setHostLocked(false);
+    }
+  });
+}
+
+for (const look of LOOKS) {
+  test(`screens: an address that dresses up as a saved one (${look})`, async ({ extContext }) => {
+    const host = 'www.qafl-login.test';
+    const page = await extContext.newPage();
+    const popup = await extContext.newPage();
+    try {
+      await dress(page, look);
+      await page.goto(fixtureUrl(host, isArabic(look) ? 'corpus/27-react-arabic-rtl.html' : 'corpus/24-react-dev-tools-login.html'));
+      await openOver(popup, host);
+      await openPopup(popup, look);
+      await expect(popup.locator('.look-alike')).toBeVisible({ timeout: 10_000 });
+      await popupShot(popup, `popup-look-alike-${look}`);
+      // The popup made the window narrow; a click beyond its edge would reach nothing.
+      await popup.close();
+      await page.bringToFront();
+      // Another height than before, or Playwright leaves the window as it is.
+      await page.setViewportSize({ width: 1100, height: 780 });
+      await clickFieldIcon(page, page.locator('#email').first());
+      const menu = await menuFrame(page);
+      await expect(menu.locator('.look-alike[role="alert"]')).toBeVisible({ timeout: 10_000 });
+      await menuShot(page, `menu-look-alike-${look}`);
+      // Both answers are as tall, so the page cannot tell that another site is saved.
+      const height = () => page.locator('iframe[src*="menu.html"]').evaluate(frame => frame.getBoundingClientRect().height);
+      const alarmed = await height();
+      await menu.locator('.look-alike .ghost').click();
+      await expect(menu.locator('.nothing-saved')).toBeVisible();
+      expect(await height()).toBe(alarmed);
+      await menuShot(page, `menu-is-right-${look}`);
+    } finally {
+      await popup.close();
+      await page.close();
+      // The next look starts with the warning again.
+      await extContext.serviceWorkers()[0]?.evaluate(() => chrome.storage.local.remove('rightSites'));
     }
   });
 }

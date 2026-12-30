@@ -97,12 +97,20 @@ export function pictureOf(door: HTMLElement): DoorPicture | undefined {
   const lock = door.querySelector('.door-lock')?.getBoundingClientRect();
   if (!lock?.width || motionOff()) return undefined;
   const words = door.cloneNode(true) as HTMLElement;
+  // The popup changes size as the vault is drawn; the words fade where they stood.
+  const box = door.getBoundingClientRect();
+  words.style.cssText = `position: absolute; inset: auto; left: ${box.left}px; top: ${box.top}px; width: ${box.width}px; height: ${box.height}px;`;
   for (const item of [words, ...words.querySelectorAll<HTMLElement>('[id]')]) item.removeAttribute('id');
   for (const item of words.querySelectorAll<HTMLElement>('.door-lock, .door-lattice')) item.style.visibility = 'hidden';
   return { lock, words };
 }
 
 let finish: (() => void) | undefined;
+
+/** The door is needed again: a fold that still runs is over. */
+export function endFold(): void {
+  finish?.();
+}
 
 /**
  * The door folds into `logo` (DESIGN.md 14.2). The vault is already drawn under it and takes keys

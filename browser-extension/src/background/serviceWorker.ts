@@ -157,12 +157,27 @@ const pipeline = new SavePipeline({
 
 const clearTarget = clipboardTarget();
 
+/** Sites answered with "This is right", newest last. Kept on this device: they say where the person has been. */
+const rightSites = {
+  async list(): Promise<string[]> {
+    const stored = (await chrome.storage.local.get('rightSites')).rightSites;
+    return Array.isArray(stored) ? stored.filter((site): site is string => typeof site === 'string') : [];
+  },
+  async has(site: string): Promise<boolean> {
+    return (await this.list()).includes(site);
+  },
+  async add(site: string): Promise<void> {
+    await chrome.storage.local.set({ rightSites: [...(await this.list()).filter(item => item !== site), site].slice(-200) });
+  },
+};
+
 const routerDeps: RouterDeps = {
   openTab: async url => (await chrome.tabs.create({ url, active: true })).id,
   session,
   filler,
   frames,
   pipeline,
+  rightSites,
   getSettings: () => loadSettings(),
   setSettings: patch => saveSettings(patch),
   getTab: tabId => chrome.tabs.get(tabId),

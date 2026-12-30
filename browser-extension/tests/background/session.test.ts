@@ -412,6 +412,35 @@ describe('vault data operations', () => {
     expect(session.offeredUrls('u1')).toEqual(['https://second.example/sign-in']);
   });
 
+  describe('an address that dresses up as a saved one', () => {
+    const lumen = { ...summary, uuid: 'u9', title: 'Lumen Bank', url: 'https://online.lumen.example/login' };
+    const vault = (own: object[], items: object[] = [summary, lumen]) => unlockedFake({
+      'get-logins': () => ({ entries: own }),
+      'qafl-search': fields => ({ entries: items.filter(item => JSON.stringify(item).toLowerCase().includes(String(fields.query))) }),
+    });
+    const ask = async (fake: FakeNative, url: string) => {
+      const { session } = makeSession(fake, pairing);
+      await session.init();
+      return session.lookAlike(url);
+    };
+
+    it('names the saved site it resembles, and asks the vault only for a few letters', async () => {
+      const fake = vault([]);
+      expect(await ask(fake, 'https://lumen-support.help/signin')).toEqual({ uuid: 'u9', title: 'Lumen Bank', site: 'lumen.example' });
+      const queries = fake.calls.filter(call => call.action === 'qafl-search').map(call => call.fields.query);
+      expect(queries).toContain('lum');
+      expect(queries.every(query => String(query).length <= 3)).toBe(true);
+    });
+
+    it('says nothing where a login is saved, where the site is known, or where nothing resembles it', async () => {
+      const own = [{ uuid: 'u5', name: 'Support', login: 'alice', password: 'fixture-secret' }];
+      expect(await ask(vault(own), 'https://lumen-support.help/signin')).toBeNull();
+      const known = { ...summary, uuid: 'u7', url: 'https://help.lumen-support.help/' };
+      expect(await ask(vault([], [lumen, known]), 'https://lumen-support.help/signin')).toBeNull();
+      expect(await ask(vault([]), 'https://grove.example/signin')).toBeNull();
+    });
+  });
+
   it('siteLogins strips passwords from get-logins replies', async () => {
     const fake = unlockedFake({
       'get-logins': () => ({

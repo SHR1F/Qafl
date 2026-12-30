@@ -78,6 +78,9 @@ describe('the door', () => {
     foldDoor(pictureOf(door), logo);
     expect(layer()?.getAttribute('aria-hidden')).toBe('true');
     expect(logo.style.opacity).toBe('0');
+    // The words stay where they stood, whatever size the popup takes now.
+    const words = layer()!.querySelector<HTMLElement>('.door')!;
+    expect([words.style.left, words.style.top, words.style.width]).toEqual(['100px', '60px', '128px']);
     // The words are a picture: no second element with the same id, and nothing to press.
     expect(document.querySelectorAll('#title')).toHaveLength(1);
     frames.shift()!(1000);
