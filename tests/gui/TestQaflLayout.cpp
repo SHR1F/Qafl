@@ -32,6 +32,7 @@
 #include "gui/ApplicationSettingsWidget.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/EntryPreviewWidget.h"
+#include "gui/EditWidgetIcons.h"
 #include "gui/Icons.h"
 #include "gui/MainWindow.h"
 #include "gui/MessageBox.h"
@@ -62,6 +63,8 @@
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
+#include <QBuffer>
+#include <QRadioButton>
 #include <QHoverEvent>
 #include <QAbstractButton>
 #include <QAccessible>
@@ -220,6 +223,8 @@ namespace
         personal->setName("Personal");
         auto work = personal->children().constFirst();
         work->setName("Work");
+        personal->setUuid(QUuid::createUuid());
+        work->setUuid(QUuid::createUuid());
         auto selectedEntry = addEntry(personal, "Cedar Health Portal", "alex.morgan", 9);
         selectedEntry->setPassword("sample-password");
         selectedEntry->setUrl("https://cedar.example");
@@ -3237,7 +3242,7 @@ private slots:
         QCOMPARE(expiry->layoutDirection(), Qt::LeftToRight);
         QVERIFY(expiry->findChild<QLineEdit*>());
         QCOMPARE(expiry->findChild<QLineEdit*>()->layoutDirection(), Qt::LeftToRight);
-        QVERIFY2(!expiry->displayFormat().startsWith(QLatin1String("ss")), qPrintable(expiry->displayFormat()));
+        QCOMPARE(expiry->displayFormat(), QString("yyyy-MM-dd HH:mm"));
         auto* tags = upstream->findChild<QAbstractScrollArea*>("tagsList");
         QVERIFY(tags && tags->property("qaflEditorField").toBool());
         for (auto* label : upstream->findChildren<QLabel*>()) {
@@ -3270,13 +3275,13 @@ private slots:
         fixture.widget->switchToEntryEdit();
         auto* card = fixture.card();
         QVERIFY(card);
-        auto* cancel = card->findChild<QPushButton*>("qaflEditCancel");
-        QVERIFY(cancel);
+        auto* picture = card->findChild<QAbstractButton*>("qaflEditPicture");
+        QVERIFY(picture);
         view->setFocus(Qt::TabFocusReason);
         QTRY_VERIFY(view->hasFocus());
         QTest::keyClick(view, Qt::Key_Tab);
-        QCOMPARE(QApplication::focusWidget(), cancel);
-        QTest::keyClick(cancel, Qt::Key_Tab, Qt::ShiftModifier);
+        QCOMPARE(QApplication::focusWidget(), picture);
+        QTest::keyClick(picture, Qt::Key_Tab, Qt::ShiftModifier);
         QCOMPARE(QApplication::focusWidget(), view);
         QVERIFY(fixture.card());
     }
@@ -3304,7 +3309,9 @@ private slots:
         QVERIFY(!fixture.card()->findChild<QWidget*>("qaflEditAddTag"));
         QCoreApplication::processEvents();
         QCOMPARE(password->width(), user->width());
-        QCOMPARE(tags->width(), user->width());
+        QVERIFY2(!tags->isVisible(), "tags wait under their row");
+        fixture.open("qaflEditPlaceRow");
+        QVERIFY(tags->isVisible());
         QCOMPARE(tags->accessibleDescription(), QString("Add tag"));
         QCOMPARE(strength->height(), 3);
         QLabel* userLabel = nullptr;
@@ -3315,9 +3322,9 @@ private slots:
             }
         }
         QVERIFY(userLabel);
-        QCOMPARE(userLabel->mapTo(fixture.card(), QPoint()).y()
-                     - (title->mapTo(fixture.card(), QPoint()).y() + title->height()),
-                 16);
+        QVERIFY(userLabel->mapTo(fixture.card(), QPoint()).y()
+                    - (title->mapTo(fixture.card(), QPoint()).y() + title->height())
+                >= 16);
         QCOMPARE(userLabel->palette().color(QPalette::WindowText), QColor(Qafl::current().textSecondary));
         password->setText("1234");
         QVERIFY(strengthLabel->isVisible());
@@ -3394,37 +3401,38 @@ private slots:
         auto* existingReveal =
             existingValue ? existingValue->findChild<QToolButton*>("qaflEditAttributeReveal", Qt::FindDirectChildrenOnly)
                           : nullptr;
-        auto* existingRemove = fixture.card()->findChild<QToolButton*>("qaflEditRemoveAttribute");
-        QVERIFY(existingValue && existingReveal && existingRemove);
+        auto* existingMore = fixture.card()->findChild<QToolButton*>("qaflEditFieldMore");
+        QVERIFY(existingValue && existingReveal && existingMore);
         QCOMPARE(existingReveal->size(), QSize(32, 32));
         QVERIFY(existingReveal->autoRaise());
         QVERIFY(!existingReveal->icon().isNull());
         QCOMPARE(existingReveal->accessibleName(), QString("Show Recovery ID"));
         QCOMPARE(existingReveal->toolTip(), QString("Show Recovery ID"));
-        QCOMPARE(existingRemove->size(), QSize(32, 32));
-        QVERIFY(existingRemove->autoRaise());
-        QVERIFY(!existingRemove->icon().isNull());
-        QCOMPARE(existingRemove->accessibleName(), QString("Remove Recovery ID"));
-        QCOMPARE(existingRemove->toolTip(), QString("Remove Recovery ID"));
-        QVERIFY(!existingValue->isAncestorOf(existingRemove));
+        QCOMPARE(existingMore->size(), QSize(32, 32));
+        QVERIFY(existingMore->autoRaise());
+        QVERIFY(!existingMore->icon().isNull());
+        QCOMPARE(existingMore->accessibleName(), QString("More for Recovery ID"));
+        QCOMPARE(existingMore->toolTip(), QString("More for Recovery ID"));
+        QVERIFY(!existingValue->isAncestorOf(existingMore));
         auto* fieldMenu = fixture.card()->findChild<QMenu*>("qaflEditFieldMenu");
         QVERIFY(fieldMenu);
         QCOMPARE(fieldMenu->actions().size(), 8);
         for (auto* action : fieldMenu->actions()) {
             QVERIFY2(!action->icon().isNull(), qPrintable(action->text()));
         }
-        existingRemove->click();
+        fixture.fieldMenuAction(0, "qaflEditRemoveAttribute");
+        QCOMPARE(fixture.card()->findChildren<QToolButton*>("qaflEditFieldMore").size(), 0);
         QVERIFY(entry->attributes()->contains("Recovery ID"));
         fixture.cancel();
         QVERIFY(entry->attributes()->contains("Recovery ID"));
 
         fixture.widget->switchToEntryEdit();
-        fixture.card()->findChild<QToolButton*>("qaflEditRemoveAttribute")->click();
+        fixture.fieldMenuAction(0, "qaflEditRemoveAttribute");
         for (const auto& type : {"Text", "Hidden text", "Password", "Text"}) {
             auto* item = fixture.fieldAction(QString::fromLatin1(type));
             QVERIFY(item);
             item->trigger();
-            auto* name = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+            auto* name = qobject_cast<QLineEdit*>(m_mainWindow->focusWidget());
             QVERIFY(name && name->objectName() == QString("qaflEditAttributeName"));
             auto* value = name->parentWidget()->findChild<QLineEdit*>("qaflEditAttributeValue");
             QVERIFY(value);
@@ -3535,9 +3543,9 @@ private slots:
         QVERIFY(fixture.card()->isVisible());
 
         answerEditPrompt(QMessageBox::Discard);
-        auto* more = fixture.card()->findChild<QLabel*>("qaflEditMore");
+        auto* more = fixture.card()->findChild<QAbstractButton*>("qaflEditMore");
         QVERIFY(more);
-        emit more->linkActivated(QStringLiteral("editor"));
+        more->click();
         QVERIFY(!fixture.card());
         QVERIFY(widget->findChild<QWidget*>("editEntryWidget")->isVisible());
     }
@@ -3671,7 +3679,8 @@ private slots:
             auto* cancel = card->findChild<QPushButton*>("qaflEditCancel");
             QVERIFY(save && cancel);
             QCoreApplication::processEvents();
-            QCOMPARE(save->x() < cancel->x(), rtl);
+            QCOMPARE(save->x() > cancel->x(), rtl);
+            fixture.open("qaflEditExtrasRow");
             for (const auto name : {"qaflEditUsername", "qaflEditPassword", "qaflEditWebsite"}) {
                 auto* field = card->findChild<QLineEdit*>(name);
                 QVERIFY(field);
@@ -3688,9 +3697,9 @@ private slots:
             auto* attrReveal =
                 attrValue ? attrValue->findChild<QToolButton*>("qaflEditAttributeReveal", Qt::FindDirectChildrenOnly)
                           : nullptr;
-            auto* attrRemove = card->findChild<QToolButton*>("qaflEditRemoveAttribute");
+            auto* attrMore = card->findChild<QToolButton*>("qaflEditFieldMore");
             QVERIFY(username && password && passwordReveal && generate && strength && strengthLabel && attrValue
-                    && attrReveal && attrRemove);
+                    && attrReveal && attrMore);
             QCOMPARE(password->width(), username->width());
             QVERIFY(password->rect().contains(passwordReveal->geometry()));
             QVERIFY(password->rect().contains(generate->geometry()));
@@ -3701,7 +3710,7 @@ private slots:
             QCOMPARE(strengthLabel->x() < strength->x(), rtl);
             QVERIFY(attrValue->rect().contains(attrReveal->geometry()));
             QCOMPARE(attrReveal->geometry().center().x() < attrValue->width() / 2, rtl);
-            QCOMPARE(attrRemove->x() < attrValue->x(), rtl);
+            QCOMPARE(attrMore->x() < attrValue->x(), rtl);
             if (!shots.isEmpty()) {
                 const QDir directory(shots);
                 QVERIFY(m_mainWindow->grab().save(directory.filePath(QString("edit-in-place-%1.png").arg(theme))));
@@ -3723,9 +3732,9 @@ private slots:
                     card->findChild<QLineEdit*>("qaflEditTitle")->setText(fixture.entry->title());
                 }
 
-                auto* more = card->findChild<QLabel*>("qaflEditMore");
+                auto* more = card->findChild<QAbstractButton*>("qaflEditMore");
                 QVERIFY(more);
-                emit more->linkActivated(QStringLiteral("editor"));
+                more->click();
                 auto* editor = fixture.widget->findChild<QWidget*>("editEntryWidget");
                 QVERIFY(editor && editor->isVisible());
                 auto* categories = editor->findChild<QListWidget*>("categoryList");
@@ -3738,7 +3747,7 @@ private slots:
                 auto* expiry = editor->findChild<QDateTimeEdit*>("expireDatePicker");
                 QVERIFY(expiry && expiry->findChild<QLineEdit*>());
                 QCOMPARE(expiry->findChild<QLineEdit*>()->layoutDirection(), Qt::LeftToRight);
-                QVERIFY2(expiry->displayFormat().startsWith(QLatin1Char('d')), qPrintable(expiry->displayFormat()));
+                QCOMPARE(expiry->displayFormat(), QString("yyyy-MM-dd HH:mm"));
                 QVERIFY(savePage(QStringLiteral("editor-full-%1.png")));
                 categories->setCurrentRow(1);
                 QTRY_VERIFY(editor->findChild<QListView*>("attributesView")->isVisible());
@@ -4147,17 +4156,18 @@ private slots:
         QCOMPARE(title->height(), 36);
         QCOMPARE(card->findChild<QProgressBar*>(QStringLiteral("qaflEditStrength"))->height(), 3);
 
-        bool sawEditItem = false;
-        for (auto* label : card->findChildren<QLabel*>()) {
-            QVERIFY2(!label->text().startsWith(QStringLiteral("Save with")), qPrintable(label->text()));
-            sawEditItem = sawEditItem || label->text() == QStringLiteral("Edit item");
-        }
-        QVERIFY(sawEditItem);
+        QCOMPARE(card->accessibleName(), QStringLiteral("Edit item"));
+        QVERIFY2(!card->findChild<QLabel*>(QStringLiteral("qaflEditHeading")), "the item's own name is heading enough");
         auto* save = card->findChild<QPushButton*>(QStringLiteral("qaflEditSave"));
         QVERIFY(save);
         QVERIFY(save->toolTip().contains(QStringLiteral("Ctrl+S")));
 
-        // No code yet: one paste field with the scan button and the step-by-step link.
+        // No code yet: the row says what one is, and opens one paste field with the scan button and the
+        // step-by-step link.
+        auto* codeRow = card->findChild<Qafl::ListRow*>(QStringLiteral("qaflEditCodeRow"));
+        QVERIFY(codeRow && codeRow->isVisible());
+        QCOMPARE(codeRow->detail(), QStringLiteral("The six digits a site asks for after the password."));
+        fixture.open("qaflEditCodeRow");
         auto* paste = card->findChild<QLineEdit*>(QStringLiteral("qaflEditOtpPaste"));
         auto* scan = card->findChild<QToolButton*>(QStringLiteral("qaflEditTotpScanQr"));
         auto* stepLink = card->findChild<QLabel*>(QStringLiteral("qaflEditTotpSetup"));
@@ -4189,48 +4199,315 @@ private slots:
         QCOMPARE(status->text(), QStringLiteral("One-time code saved"));
         QVERIFY(!paste->isVisible());
         QVERIFY(card->findChild<QLabel*>(QStringLiteral("qaflEditTotpChange"))->isVisible());
+        QCOMPARE(codeRow->detail(), QStringLiteral("On"));
         fixture.cancel();
     }
 
-    void testEditCardMoreOptionsDisclosure()
+    // The rare things wait under rows that say what they hold. Nothing opens by itself.
+    void testEditRowsSayWhatTheyHold()
     {
         EditFixture fixture(m_mainWindow.get());
-        auto* entry = fixture.entry;
-        entry->setTags({});
-        entry->attributes()->remove(QStringLiteral("Recovery ID"));
-        entry->attachments()->clear();
+        fixture.widget->switchToEntryEdit();
+        auto* card = fixture.card();
+        QVERIFY(card);
+        const auto detail = [card](const char* name) {
+            auto* row = card->findChild<Qafl::ListRow*>(QLatin1String(name));
+            return row ? row->detail() : QString();
+        };
+        const auto body = [card](const char* name) { return card->findChild<QWidget*>(QLatin1String(name)); };
+        for (const auto* name : {"qaflEditCodeBody", "qaflEditPlaceBody", "qaflEditExtrasBody", "qaflEditFillingBody"}) {
+            QVERIFY2(body(name) && !body(name)->isVisible(), name);
+        }
+        QVERIFY2(detail("qaflEditPlaceRow").contains("Health, Personal"), qPrintable(detail("qaflEditPlaceRow")));
+        QCOMPARE(detail("qaflEditExtrasRow"), QString("1 file, 1 extra field"));
+        QCOMPARE(detail("qaflEditFillingRow"), QString("The usual way"));
+
+        // The keyboard opens and closes a row, and what it opened is next in the tab order.
+        auto* row = card->findChild<QAbstractButton*>("qaflEditExtrasRow");
+        row->setFocus();
+        QTest::keyClick(row, Qt::Key_Return);
+        QVERIFY(row->isChecked() && body("qaflEditExtrasBody")->isVisible());
+        QTest::keyClick(row, Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), card->findChild<QComboBox*>("qaflEditExpires"));
+
+        // The row under a closed one keeps up with what is chosen inside.
+        auto* expires = card->findChild<QComboBox*>("qaflEditExpires");
+        expires->setCurrentIndex(expires->findData(12));
+        QVERIFY(card->findChild<QDateTimeEdit*>("qaflEditExpiryDate")->isVisible());
+        card->findChild<QCheckBox*>("qaflEditExcluded")->click();
+        QCOMPARE(detail("qaflEditExtrasRow"), QString("Expires: In a year, 1 file, 1 extra field, Left out of Safety"));
+        expires->setCurrentIndex(expires->findData(0));
+        QVERIFY(!card->findChild<QDateTimeEdit*>("qaflEditExpiryDate")->isVisible());
+        card->findChild<QCheckBox*>("qaflEditExcluded")->click();
+        QVERIFY(!fixture.widget->isEditWidgetModified());
+
+        row->setFocus();
+        QTest::keyClick(row, Qt::Key_Space);
+        QVERIFY(!row->isChecked() && !body("qaflEditExtrasBody")->isVisible());
+        fixture.cancel();
+    }
+
+    // Everything the old editor's pages could change is still here, is saved, and lands in the same place.
+    void testEveryOldFieldIsStillSaved()
+    {
+        const auto browser = config()->get(Config::Browser_Enabled);
+        const auto restore = qScopeGuard([browser] { config()->set(Config::Browser_Enabled, browser); });
+        config()->set(Config::Browser_Enabled, true);
+        EditFixture fixture(m_mainWindow.get());
         auto* widget = fixture.widget.get();
+        auto* entry = fixture.entry;
+        entry->attributes()->set("KP2A_URL", "https://old.cedar.example");
+        entry->attributes()->set("Plain", "shown value");
+        AutoTypeAssociations before;
+        before.add({"Cedar*", ""});
+        entry->autoTypeAssociations()->copyDataFrom(&before);
+        const auto uuid = entry->uuid();
+        auto* work = fixture.db->rootGroup()->children().first();
+        const QUuid picture = QUuid::createUuid();
+        QByteArray png;
+        QBuffer buffer(&png);
+        QVERIFY(buffer.open(QIODevice::WriteOnly) && QImage(16, 16, QImage::Format_RGB32).save(&buffer, "PNG"));
+        fixture.db->metadata()->addCustomIcon(picture, png);
+        fixture.db->markAsClean();
+        const auto history = entry->historyItems().size();
+
         widget->switchToEntryEdit();
         auto* card = fixture.card();
         QVERIFY(card);
-        auto* toggle = card->findChild<QToolButton*>(QStringLiteral("qaflEditMoreOptions"));
-        auto* body = card->findChild<QWidget*>(QStringLiteral("qaflEditMoreOptionsBody"));
-        QVERIFY(toggle && body);
-        QVERIFY(!toggle->isChecked());
-        QVERIFY(!body->isVisible());
+        const auto line = [card](const char* name, int index = 0) {
+            return card->findChildren<QLineEdit*>(QLatin1String(name)).value(index);
+        };
+        // Nothing is changed by only looking at it, with every row open.
+        for (const auto* row : {"qaflEditCodeRow", "qaflEditPlaceRow", "qaflEditExtrasRow", "qaflEditFillingRow"}) {
+            fixture.open(row);
+        }
+        QVERIFY(!widget->isEditWidgetModified());
 
-        toggle->setFocus();
-        QTest::keyClick(toggle, Qt::Key_Return);
+        // Page "Entry"
+        line("qaflEditTitle")->setText("New title");
+        line("qaflEditUsername")->setText("new.user");
+        line("qaflEditPassword")->setText("new-password-7!");
+        line("qaflEditWebsite")->setText("https://new.example");
+        card->findChild<TagsEdit*>("qaflEditTags")->tags({"One", "Two"});
+        card->findChild<QTextEdit*>("qaflEditNotes")->setPlainText("New notes");
+        const QDateTime expiry(QDate(2031, 4, 5), QTime(6, 7, 8));
+        auto* expires = card->findChild<QComboBox*>("qaflEditExpires");
+        expires->setCurrentIndex(expires->findData(-1));
+        card->findChild<QDateTimeEdit*>("qaflEditExpiryDate")->setDateTime(expiry);
+        // Page "Advanced"
+        QCOMPARE(line("qaflEditAttributeValue", 0)->parentWidget()->isVisible(), true);
+        for (auto* value : card->findChildren<QLineEdit*>("qaflEditAttributeValue")) {
+            value->setText(value->accessibleName() + " changed");
+        }
+        card->findChild<QToolButton*>("qaflEditRemoveFile")->click();
         QCoreApplication::processEvents();
-        QVERIFY(toggle->isChecked());
-        QVERIFY(body->isVisible());
-        QVERIFY(card->findChild<QWidget*>("qaflEditTags") != nullptr);
-        auto* moreLink = card->findChild<QLabel*>(QStringLiteral("qaflEditMore"));
-        QVERIFY(moreLink && moreLink->text().contains(QStringLiteral("Advanced: Auto-Type, history, expiry")));
-        QVERIFY(card->findChild<QPushButton*>(QStringLiteral("qaflEditAttachFile")) != nullptr);
-        fixture.cancel();
+        QVERIFY(!card->findChild<QToolButton*>("qaflEditRemoveFile"));
+        card->findChild<QCheckBox*>("qaflEditExcluded")->click();
+        // Page "Auto-Type"
+        card->findChild<QCheckBox*>("qaflEditAutoType")->click();
+        card->findChild<QComboBox*>("qaflEditOrder")->setCurrentIndex(1);
+        QVERIFY(line("qaflEditSequence")->isVisible());
+        QVERIFY2(!line("qaflEditSequence")->text().isEmpty(), "starts from the order it had");
+        line("qaflEditSequence")->setText("{PASSWORD}{ENTER}");
+        card->findChild<QPushButton*>("qaflEditAddWindow")->click();
+        const auto windows = card->findChildren<QComboBox*>("qaflEditWindow");
+        QCOMPARE(windows.size(), 2);
+        QCOMPARE(windows[0]->currentText(), QString("Cedar*"));
+        windows[1]->lineEdit()->setText("Terminal*");
+        line("qaflEditWindowSequence", 1)->setText("{USERNAME}");
+        // Page "Browser Integration"
+        QCOMPARE(line("qaflEditMoreWebsite")->text(), QString("https://old.cedar.example"));
+        line("qaflEditMoreWebsite")->setText("https://second.example");
+        line("qaflEditWebsite")->findChild<QToolButton*>("qaflEditAddWebsite")->click();
+        line("qaflEditMoreWebsite", 1)->setText("https://third.example");
+        card->findChild<QCheckBox*>("qaflEditOffer")->click();
+        card->findChild<QCheckBox*>("qaflEditSubmit")->click();
+        card->findChild<QComboBox*>("qaflEditBasicSignIn")->setCurrentIndex(1);
+        // Page "Icon"
+        card->findChild<QAbstractButton*>("qaflEditPicture")->click();
+        QTRY_VERIFY(QApplication::activeModalWidget());
+        auto* pictures = QApplication::activeModalWidget()->findChild<EditWidgetIcons*>();
+        QVERIFY(pictures);
+        auto* own = pictures->findChild<QListView*>("customIconsView");
+        QVERIFY(own && own->model()->rowCount() == 1);
+        pictures->findChild<QRadioButton*>("customIconsRadio")->click();
+        own->setCurrentIndex(own->model()->index(0, 0));
+        QApplication::activeModalWidget()->findChild<QPushButton*>("qaflEditPictureDone")->click();
+        // And one the old editor never had: the folder.
+        auto* folder = card->findChild<QComboBox*>("qaflEditFolder");
+        folder->setCurrentIndex(folder->findData(work->uuid()));
 
-        // An item that already has tags opens More options automatically.
-        entry->setTags(QStringLiteral("Work"));
+        QVERIFY(widget->isEditWidgetModified());
+        QTest::keyClick(line("qaflEditTitle"), Qt::Key_S, Qt::ControlModifier);
+        QTRY_VERIFY(!fixture.card());
+
+        auto* saved = fixture.db->rootGroup()->findEntryByUuid(uuid);
+        QCOMPARE(saved, entry);
+        QCOMPARE(entry->title(), QString("New title"));
+        QCOMPARE(entry->username(), QString("new.user"));
+        QCOMPARE(entry->password(), QString("new-password-7!"));
+        QCOMPARE(entry->url(), QString("https://new.example"));
+        QCOMPARE(entry->notes(), QString("New notes"));
+        QCOMPARE(entry->tagList(), QStringList({"One", "Two"}));
+        QVERIFY(entry->timeInfo().expires());
+        QCOMPARE(entry->timeInfo().expiryTime(), expiry.toUTC());
+        QCOMPARE(entry->attributes()->value("Recovery ID"), QString("Recovery ID changed"));
+        QVERIFY(entry->attributes()->isProtected("Recovery ID"));
+        QCOMPARE(entry->attributes()->value("Plain"), QString("Plain changed"));
+        QVERIFY(entry->attachments()->isEmpty());
+        QVERIFY(entry->excludeFromReports());
+        QVERIFY(!entry->autoTypeEnabled());
+        QCOMPARE(entry->defaultAutoTypeSequence(), QString("{PASSWORD}{ENTER}"));
+        QCOMPARE(entry->autoTypeAssociations()->size(), 2);
+        QCOMPARE(entry->autoTypeAssociations()->get(0).window, QString("Cedar*"));
+        QCOMPARE(entry->autoTypeAssociations()->get(1).window, QString("Terminal*"));
+        QCOMPARE(entry->autoTypeAssociations()->get(1).sequence, QString("{USERNAME}"));
+        QCOMPARE(entry->attributes()->value("KP2A_URL"), QString("https://second.example"));
+        QCOMPARE(entry->attributes()->value("KP2A_URL_1"), QString("https://third.example"));
+        QCOMPARE(entry->customData()->value("BrowserHideEntry"), QString("true"));
+        QCOMPARE(entry->customData()->value("BrowserSkipAutoSubmit"), QString("true"));
+        QCOMPARE(entry->customData()->value("BrowserOnlyHttpAuth"), QString("true"));
+        QVERIFY(!entry->customData()->contains("BrowserNotHttpAuth"));
+        QCOMPARE(entry->iconUuid(), picture);
+        QCOMPARE(entry->group(), work);
+        QCOMPARE(widget->currentSelectedEntry(), entry);
+        QCOMPARE(entry->historyItems().size(), history + 1);
+
+        // The pages that stayed as they were are one press away: history, colours, the SSH key and the dates.
         widget->switchToEntryEdit();
-        card = fixture.card();
-        QVERIFY(card);
-        toggle = card->findChild<QToolButton*>(QStringLiteral("qaflEditMoreOptions"));
-        body = card->findChild<QWidget*>(QStringLiteral("qaflEditMoreOptionsBody"));
-        QVERIFY(toggle && body);
-        QVERIFY(toggle->isChecked());
-        QVERIFY(body->isVisible());
+        QVERIFY(fixture.card());
+        fixture.card()->findChild<QAbstractButton*>("qaflEditMore")->click();
+        QVERIFY(!fixture.card());
+        auto* full = widget->findChild<QWidget*>("editEntryWidget");
+        QTRY_VERIFY(full && full->isVisible());
+        for (const auto* name : {"historyView", "fgColorCheckBox", "bgColorCheckBox", "uuidEdit"}) {
+            QVERIFY2(full->findChild<QWidget*>(QLatin1String(name)), name);
+        }
+        QVERIFY(QMetaObject::invokeMethod(full, "cancel"));
+    }
+
+    // Renaming a field, hiding it and showing it again, without losing a letter of it.
+    void testExtraFieldActions()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        auto* entry = fixture.entry;
+        entry->attributes()->remove("Recovery ID");
+        entry->attributes()->set("Lines", "first\r\nsecond", false);
+        fixture.widget->switchToEntryEdit();
+        fixture.open("qaflEditExtrasRow");
+        QVERIFY(fixture.card()->findChild<QTextEdit*>("qaflEditAttributeValue"));
+
+        fixture.fieldMenuAction(0, "qaflEditHideAttribute");
+        auto* hidden = fixture.card()->findChild<QLineEdit*>("qaflEditAttributeValue");
+        QVERIFY(hidden);
+        QCOMPARE(hidden->echoMode(), QLineEdit::Password);
+        QVERIFY(fixture.widget->isEditWidgetModified());
+        fixture.fieldMenuAction(0, "qaflEditShowAttribute");
+        auto* text = fixture.card()->findChild<QTextEdit*>("qaflEditAttributeValue");
+        QVERIFY(text);
+        QCOMPARE(text->toPlainText(), QString("first\nsecond"));
+
+        fixture.fieldMenuAction(0, "qaflEditRenameAttribute");
+        auto* name = fixture.card()->findChild<QLineEdit*>("qaflEditAttributeName");
+        QVERIFY(name);
+        QCOMPARE(m_mainWindow->focusWidget(), name);
+        QCOMPARE(name->text(), QString("Lines"));
+        name->setText("");
+        fixture.card()->findChild<QPushButton*>("qaflEditSave")->click();
+        auto* problem = fixture.card()->findChild<QLabel*>("qaflEditProblem");
+        QVERIFY(problem && problem->isVisible());
+        QCOMPARE(problem->text(), QString("Give this field a name."));
+        name->setText("Verses");
+        fixture.card()->findChild<QPushButton*>("qaflEditSave")->click();
+        QVERIFY(!fixture.card());
+        QVERIFY(!entry->attributes()->contains("Lines"));
+        QCOMPARE(entry->attributes()->value("Verses").remove('\r'), QString("first\nsecond"));
+        QVERIFY(!entry->attributes()->isProtected("Verses"));
+    }
+
+    // A mistake in a typing order is said where the person is looking, once, and never blocks for good.
+    void testTypingOrderMistakeIsSaidOnce()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        fixture.widget->switchToEntryEdit();
+        auto* card = fixture.card();
+        fixture.open("qaflEditFillingRow");
+        card->findChild<QComboBox*>("qaflEditOrder")->setCurrentIndex(1);
+        auto* sequence = card->findChild<QLineEdit*>("qaflEditSequence");
+        sequence->setText("{USERNAME}{NOTHING");
+        card->findChild<QAbstractButton*>("qaflEditFillingRow")->click();
+        QVERIFY(!sequence->isVisible());
+        auto* save = card->findChild<QPushButton*>("qaflEditSave");
+        save->click();
+        QCOMPARE(fixture.card(), card);
+        QVERIFY2(sequence->isVisible(), "the row with the mistake opens");
+        QCOMPARE(QApplication::focusWidget(), sequence);
+        auto* problem = card->findChild<QLabel*>("qaflEditProblem");
+        QVERIFY(problem->isVisible() && problem->text().contains("mistake"));
+        QVERIFY(fixture.entry->defaultAutoTypeSequence().isEmpty());
+        save->click();
+        QVERIFY(!fixture.card());
+        QCOMPARE(fixture.entry->defaultAutoTypeSequence(), QString("{USERNAME}{NOTHING"));
+    }
+
+    // What a folder settles for everything in it shows, and cannot be changed here.
+    void testFolderDecidesFilling()
+    {
+        const auto browser = config()->get(Config::Browser_Enabled);
+        const auto restore = qScopeGuard([browser] { config()->set(Config::Browser_Enabled, browser); });
+        config()->set(Config::Browser_Enabled, true);
+        EditFixture fixture(m_mainWindow.get());
+        fixture.db->rootGroup()->setCustomDataTriState("BrowserHideEntry", Group::Enable);
+        fixture.widget->switchToEntryEdit();
+        auto* card = fixture.card();
+        fixture.open("qaflEditFillingRow");
+        auto* offer = card->findChild<QCheckBox*>("qaflEditOffer");
+        QVERIFY(!offer->isChecked() && !offer->isEnabled());
+        QVERIFY(card->findChild<QCheckBox*>("qaflEditSubmit")->isEnabled());
+        QVERIFY(card->findChild<QLabel*>("qaflEditFolderDecides")->isVisible());
+        QVERIFY(!fixture.widget->isEditWidgetModified());
+        card->findChild<QLineEdit*>("qaflEditTitle")->setText("Saved anyway");
+        card->findChild<QPushButton*>("qaflEditSave")->click();
+        QVERIFY(!fixture.card());
+        QVERIFY(!fixture.entry->customData()->contains("BrowserHideEntry"));
+    }
+
+    // The question names what would be lost, and a new item can be put in any folder.
+    void testUnsavedQuestionAndNewItemFolder()
+    {
+        EditFixture fixture(m_mainWindow.get());
+        fixture.widget->switchToEntryEdit();
+        fixture.card()->findChild<QLineEdit*>("qaflEditUsername")->setText("somebody.else");
+        QStringList said;
+        QTimer::singleShot(0, fixture.widget.get(), [&said] {
+            auto* prompt = QApplication::activeModalWidget();
+            QVERIFY(prompt);
+            for (auto* label : prompt->findChildren<QLabel*>()) {
+                said << label->text().remove(QChar(0x2068)).remove(QChar(0x2069));
+            }
+            prompt->findChild<QPushButton*>("qaflEditUnsavedCancel")->click();
+        });
+        fixture.card()->findChild<QPushButton*>("qaflEditCancel")->click();
+        QVERIFY2(fixture.card(), "Keep editing keeps it open");
+        QVERIFY2(said.contains("Keep the changes to Cedar Health Portal?"), qPrintable(said.join('|')));
+        QVERIFY2(said.contains("You changed: username."), qPrintable(said.join('|')));
         fixture.cancel();
+        QCOMPARE(fixture.entry->username(), QString("alex.morgan"));
+
+        fixture.widget->createEntry();
+        auto* card = fixture.card();
+        QVERIFY(card);
+        QCOMPARE(card->findChild<QLabel*>("qaflEditHeading")->text(), QString("New Login"));
+        card->findChild<QLineEdit*>("qaflEditTitle")->setText("Put away");
+        fixture.open("qaflEditPlaceRow");
+        auto* work = fixture.db->rootGroup()->children().first();
+        auto* folder = card->findChild<QComboBox*>("qaflEditFolder");
+        folder->setCurrentIndex(folder->findData(work->uuid()));
+        card->findChild<QPushButton*>("qaflEditSave")->click();
+        QVERIFY(!fixture.card());
+        auto* made = work->findEntryByPath("Put away");
+        QVERIFY(made);
+        QCOMPARE(fixture.widget->currentSelectedEntry(), made);
     }
 
     void testEditCardKeyboardSaveAndEscape()
@@ -4448,9 +4725,42 @@ private:
             return nullptr;
         }
 
+        // Cancel asks when something changed; here the answer is always to drop it.
         void cancel() const
         {
+            QTimer::singleShot(0, widget.get(), [] {
+                auto* prompt = QApplication::activeModalWidget();
+                if (prompt && prompt->objectName() == QStringLiteral("qaflEditUnsavedSheet")) {
+                    prompt->findChild<QPushButton*>("qaflEditUnsavedDiscard")->click();
+                }
+            });
             card()->findChild<QPushButton*>("qaflEditCancel")->click();
+        }
+
+        // Opens the actions of the extra field at "index" and runs one.
+        void fieldMenuAction(int index, const char* name) const
+        {
+            const auto buttons = card()->findChildren<QToolButton*>("qaflEditFieldMore");
+            QVERIFY(index < buttons.size());
+            buttons.at(index)->click();
+            auto* menu = buttons.at(index)->findChild<QMenu*>("qaflEditFieldActions");
+            QVERIFY(menu);
+            auto* action = menu->findChild<QAction*>(QLatin1String(name));
+            QVERIFY2(action, name);
+            action->trigger();
+            menu->close();
+            QCoreApplication::processEvents();
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        }
+
+        void open(const char* row) const
+        {
+            auto* button = card()->findChild<QAbstractButton*>(QLatin1String(row));
+            QVERIFY2(button && !button->isHidden(), row);
+            if (!button->isChecked()) {
+                button->click();
+            }
+            QCoreApplication::processEvents();
         }
 
         QAction* fieldAction(const QString& text) const

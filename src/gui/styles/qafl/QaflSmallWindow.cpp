@@ -196,11 +196,16 @@ namespace Qafl
     void SmallWindow::place()
     {
         const auto* host = parentWidget() ? parentWidget()->window() : nullptr;
-        const int height = layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width())
-                                                         : layout()->totalSizeHint().height();
-        resize(width(), height);
+        int height = layout()->hasHeightForWidth() ? layout()->totalHeightForWidth(width())
+                                                   : layout()->totalSizeHint().height();
         const auto* screen = host && host->screen() ? host->screen() : this->screen();
         const QRect room = screen ? screen->availableGeometry() : QRect();
+        // A list gives way before the sheet grows past the window it belongs to, or past the screen.
+        const int most = host && host->isVisible() ? host->height() : room.height();
+        if (most > 0) {
+            height = qMin(height, qMax(layout()->totalMinimumSize().height(), most - Metrics::s(2 * Metrics::Space4)));
+        }
+        resize(width(), height);
         QRect frame(QPoint(), size());
         frame.moveCenter(host && host->isVisible() ? host->mapToGlobal(host->rect().center()) : room.center());
         if (!room.isEmpty()) {

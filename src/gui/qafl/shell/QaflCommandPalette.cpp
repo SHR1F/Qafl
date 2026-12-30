@@ -1191,20 +1191,7 @@ namespace Qafl
             } else if (row.command == Command::NewItemNamed) {
                 const QString title = row.prefillTitle;
                 showDatabasePage();
-                if (auto* entryNew = action("actionEntryNew"); entryNew && entryNew->isEnabled()) {
-                    entryNew->trigger();
-                    if (database && database->isEntryEditActive()) {
-                        auto* titleEdit = database->findChild<QLineEdit*>(QStringLiteral("qaflEditTitle"));
-                        if (!titleEdit) {
-                            titleEdit = database->currentWidget()->findChild<QLineEdit*>(QStringLiteral("titleEdit"));
-                        }
-                        if (titleEdit) {
-                            const QSignalBlocker blocker(titleEdit);
-                            titleEdit->setText(title);
-                            titleEdit->setCursorPosition(title.size());
-                        }
-                    }
-                }
+                NewItem::createNamedLogin(action("actionEntryNew"), title);
             } else if (row.action && row.action->isEnabled()) {
                 row.action->trigger();
             } else if (row.command == Command::SwitchStyle) {

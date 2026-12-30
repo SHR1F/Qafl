@@ -11,23 +11,27 @@
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflSmallWindow.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/qafl/entry/QaflTypeCards.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
+#include "core/Config.h"
 #include "core/Database.h"
 #include "core/Entry.h"
+#include "core/EntryAttachments.h"
 #include "core/Totp.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/Icons.h"
 
 #include <QAbstractItemView>
+#include <QAccessible>
 #include <QApplication>
 #include <QComboBox>
+#include <QCompleter>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
-#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
@@ -86,38 +90,12 @@ namespace Qafl::Edit::detail
         layout->setContentsMargins(0, 0, 0, 0);
         layout->setSpacing(0);
 
-        m_bar = new QWidget(this);
-        m_bar->setObjectName("qaflEditingBar");
-        auto* barLayout = new QHBoxLayout(m_bar);
-        barLayout->setContentsMargins(Metrics::margins(16, 8));
-        barLayout->setSpacing(Metrics::s(6));
-        auto* heading = new QLabel(
-            m_create ? tr("New %1").arg(NewItem::typeName(detectedType)) : tr("Edit item"),
-            m_bar);
-        Type::apply(heading, Type::sectionHeading);
-        heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        m_bar->setAutoFillBackground(true);
-        barLayout->addWidget(heading, 1);
-        auto* cancel = button(tr("Cancel"), "qaflEditCancel", m_bar);
-        auto* save = button(tr("Save"), "qaflEditSave", m_bar);
-        save->setProperty("qaflPrimaryButton", true);
-        const auto saveShortcut = QKeySequence(QKeySequence::Save).toString(QKeySequence::NativeText);
-        save->setToolTip(tr("Save (%1)").arg(saveShortcut));
-        barLayout->addWidget(cancel);
-        barLayout->addWidget(save);
-        layout->addWidget(m_bar);
-        m_barDivider = new QWidget(this);
-        m_barDivider->setFixedHeight(1);
-        m_barDivider->setAutoFillBackground(true);
-        layout->addWidget(m_barDivider);
-        connect(cancel, &QPushButton::clicked, this, &Card::retire);
-        connect(save, &QPushButton::clicked, this, [this] { saveAndClose(); });
-
         m_scroll = new QScrollArea(this);
         m_scroll->setFrameShape(QFrame::NoFrame);
         m_scroll->setWidgetResizable(true);
         m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_scroll->setFocusPolicy(Qt::NoFocus);
+        m_scroll->setProperty("qaflOnSurface", true);
         m_scroll->viewport()->setAutoFillBackground(false);
         layout->addWidget(m_scroll, 1);
 
@@ -125,40 +103,206 @@ namespace Qafl::Edit::detail
         m_bodyWidget->setAutoFillBackground(true);
         m_scroll->setWidget(m_bodyWidget);
         m_body = new QVBoxLayout(m_bodyWidget);
-        m_body->setContentsMargins(Metrics::s(Metrics::Space6),
-                                   Metrics::s(Metrics::Space4),
-                                   Metrics::s(Metrics::Space6),
-                                   Metrics::s(Metrics::Space6));
         m_body->setSpacing(Metrics::s(Metrics::Space4));
 
-        // Prepare field hosts so each item type shows only meaningful typed controls.
-        m_websiteFieldHost = new QWidget(m_bodyWidget);
-        auto* websiteHostLayout = new QVBoxLayout(m_websiteFieldHost);
-        websiteHostLayout->setContentsMargins(0, 0, 0, 0);
-        m_url = line(isApiKey ? tr("Endpoint URL") : tr("Website"), "qaflEditWebsite", original(EntryAttributes::URLKey), true, m_websiteFieldHost);
-        websiteHostLayout->addLayout(field(isApiKey ? tr("Endpoint URL") : tr("Website"), m_url, rowFor(m_url, EntryAttributes::URLKey, isApiKey ? tr("Endpoint URL") : tr("Website"))));
-        m_websiteFieldHost->setVisible(showUrlField);
+        if (m_create) {
+            // An item that does not exist yet has no picture or name to know it by.
+            auto* heading = new QLabel(tr("New %1").arg(NewItem::typeName(detectedType)), m_bodyWidget);
+            heading->setObjectName(QStringLiteral("qaflEditHeading"));
+            heading->setTextFormat(Qt::PlainText);
+            heading->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+            Type::apply(heading, Type::sectionHeading);
+            m_body->addWidget(heading);
+        }
 
+        // The picture and the name.
+        m_picture = new PictureButton(m_bodyWidget);
+        m_picture->setObjectName(QStringLiteral("qaflEditPicture"));
+        m_picture->setAccessibleName(tr("Change picture"));
+        m_picture->setToolTip(tr("Change picture"));
+        connect(m_picture, &QAbstractButton::clicked, this, &Card::openPicture);
         const QString titleLabel = isCard ? tr("Card name") : (isWifi ? tr("Wi-Fi name") : tr("Title"));
-        m_title = standardField(titleLabel, "qaflEditTitle", EntryAttributes::TitleKey);
+        m_title = line(titleLabel, "qaflEditTitle", original(EntryAttributes::TitleKey));
         Type::apply(m_title, Type::bodyStrong);
+        auto* head = new QHBoxLayout;
+        head->setContentsMargins(0, 0, 0, 0);
+        head->setSpacing(Metrics::s(18));
+        head->addWidget(m_picture, 0, Qt::AlignVCenter);
+        auto* name = field(titleLabel, m_title, rowFor(m_title, EntryAttributes::TitleKey, titleLabel));
+        head->addLayout(name, 1);
+        m_body->addLayout(head);
 
+        // A card's number or a network's name is the item itself, so it comes first. What a person added to an
+        // item is rarer and waits under its row.
+        m_attributesHost = new QWidget(m_bodyWidget);
+        m_attributes = new QVBoxLayout(m_attributesHost);
+        m_attributes->setContentsMargins(0, 0, 0, 0);
+        m_attributes->setSpacing(Metrics::s(Metrics::Space4));
+        m_attributesHost->hide();
+        m_body->addWidget(m_attributesHost);
+
+        // Every field exists for every type, so nothing an item holds can get lost; only the ones that mean
+        // something for this type show.
         m_usernameFieldHost = new QWidget(m_bodyWidget);
         auto* usernameHostLayout = new QVBoxLayout(m_usernameFieldHost);
         usernameHostLayout->setContentsMargins(0, 0, 0, 0);
         m_username = line(tr("Username"), "qaflEditUsername", original(EntryAttributes::UserNameKey), true, m_usernameFieldHost);
+        if (config()->get(Config::AutocompleteSuggestions).toBool()) {
+            auto* known = new QCompleter(database->database()->commonUsernames(), m_username);
+            known->setCaseSensitivity(Qt::CaseInsensitive);
+            known->setCompletionMode(QCompleter::PopupCompletion);
+            m_username->setCompleter(known);
+        }
         usernameHostLayout->addLayout(field(tr("Username"), m_username, rowFor(m_username, EntryAttributes::UserNameKey, tr("Username"))));
         m_usernameFieldHost->setVisible(showUsernameField);
         m_body->addWidget(m_usernameFieldHost);
 
+        buildPasswordField(isWifi ? tr("Passphrase") : (isApiKey ? tr("Secret / Token") : tr("Password")));
+        m_passwordFieldHost->setVisible(showPasswordField);
+
+        const QString websiteLabel = isApiKey ? tr("Endpoint URL") : tr("Website");
+        m_websiteFieldHost = new QWidget(m_bodyWidget);
+        auto* websiteHostLayout = new QVBoxLayout(m_websiteFieldHost);
+        websiteHostLayout->setContentsMargins(0, 0, 0, 0);
+        websiteHostLayout->setSpacing(Metrics::s(6));
+        m_url = line(websiteLabel, "qaflEditWebsite", original(EntryAttributes::URLKey), true, m_websiteFieldHost);
+        auto* another = new GhostButton(m_url, [] {
+            return icons()->icon(QStringLiteral("entry-new"), true, QColor(current().textSecondary));
+        });
+        another->setObjectName(QStringLiteral("qaflEditAddWebsite"));
+        another->setAccessibleName(tr("Add another website"));
+        another->setToolTip(tr("Add another website"));
+        InlineButtons::of(m_url)->add(another);
+        connect(another, &QToolButton::clicked, this, [this] {
+            addWebsiteLine({}, {});
+            m_websites.constLast().edit->setFocus(Qt::OtherFocusReason);
+        });
+        websiteHostLayout->addLayout(field(websiteLabel, m_url, rowFor(m_url, EntryAttributes::URLKey, websiteLabel)));
+        m_websiteLines = new QVBoxLayout;
+        m_websiteLines->setContentsMargins(0, 0, 0, 0);
+        m_websiteLines->setSpacing(Metrics::s(6));
+        websiteHostLayout->addLayout(m_websiteLines);
+        m_websiteFieldHost->setVisible(showUrlField);
+        m_body->addWidget(m_websiteFieldHost);
+
+        m_autoTitle = isLogin && !m_originalAttributes.isProtected(EntryAttributes::TitleKey)
+                      && original(EntryAttributes::TitleKey).trimmed().isEmpty();
+        connect(m_title, &QLineEdit::textEdited, this, [this] { m_autoTitle = false; });
+        connect(m_title, &QLineEdit::textChanged, this, &Card::refreshPicture);
+        connect(m_url, &QLineEdit::textChanged, this, [this](const QString& text) {
+            if (m_autoTitle) {
+                m_title->setText(suggestTitleFromUrl(text));
+            }
+            updateSiteHint();
+            refreshPicture();
+        });
+
+        addNotes(isNote ? Metrics::s(120) : Metrics::s(54));
+
+        m_folds = new RowList(m_bodyWidget);
+        m_folds->setObjectName(QStringLiteral("qaflEditFolds"));
+        m_body->addWidget(m_folds);
+        m_codeFold = addFold("qaflEditCode", QStringLiteral("totp"), tr("One-time code"));
+        addTotpSection(m_codeFold.layout);
+        if (isLogin) {
+            addRecoverySection(m_codeFold.layout);
+        }
+        addPlaceFold();
+        addExtrasFold();
+        addFillingFold();
+
+        const auto recoveryKey = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
+        for (const auto& key : Layout::visibleCustomAttributes(&m_originalAttributes)) {
+            // The one-time code, recovery codes and other websites have places of their own.
+            if (isTotpKey(key) || (isLogin && key == recoveryKey)) {
+                continue;
+            }
+            if (showUrlField && key.startsWith(EntryAttributes::AdditionalUrlAttribute)) {
+                addWebsiteLine(key, m_originalAttributes.value(key));
+                continue;
+            }
+            addAttribute(key,
+                         m_originalAttributes.value(key),
+                         m_originalAttributes.isProtected(key),
+                         false,
+                         isWifi && key == QLatin1String("Security type"));
+        }
+        // Backfill standard template fields for legacy typed entries missing them.
+        if (isCard) {
+            for (const char* k : {"Cardholder name", "Card number", "Expiry date", "Security code", "PIN"}) {
+                const auto keyStr = QString::fromLatin1(k);
+                if (!m_originalAttributes.contains(keyStr)) {
+                    const bool protect = (keyStr == QLatin1String("Card number")
+                                          || keyStr == QLatin1String("Security code")
+                                          || keyStr == QLatin1String("PIN"));
+                    addAttribute(keyStr, {}, protect, false, false);
+                }
+            }
+        } else if (isWifi) {
+            for (const char* k : {"Network name", "Security type"}) {
+                const auto keyStr = QString::fromLatin1(k);
+                if (!m_originalAttributes.contains(keyStr)) {
+                    addAttribute(keyStr, {}, false, false, keyStr == QLatin1String("Security type"));
+                }
+            }
+        }
+        m_codeFold.row->setVisible(isLogin || hasTotpConfigured());
+        m_fillingFold.row->setVisible(showUsernameField || showPasswordField);
+
+        // History, colours and an SSH key keep their page.
+        auto* more = new ListRow(m_folds);
+        more->setObjectName(QStringLiteral("qaflEditMore"));
+        more->setGlyph(QStringLiteral("view-history"));
+        more->setWords(tr("History, colors, SSH key"), tr("On a page of their own"));
+        more->setEnd(ListRow::End::Arrow);
+        connect(more, &QAbstractButton::clicked, this, &Card::openFull);
+        m_folds->addRow(more);
+        m_body->addStretch(1);
+
+        buildBar(layout);
+        m_iconUuid = entry->iconUuid();
+        m_iconNumber = entry->iconNumber();
+        m_rareBefore = rare();
+        m_ready = true;
+        refreshFolds();
+        refreshPicture();
+        fitPage();
+
+        applyColors();
+        installThemeRefresh(this, [this] {
+            applyColors();
+            updateStrength();
+            refreshPicture();
+        });
+        connect(database, &DatabaseWidget::databaseLockRequested, this, &Card::closePopups);
+        connect(database, &QObject::destroyed, this, [this, database] {
+            m_retired = true;
+            disconnect(database, nullptr, this, nullptr);
+            qApp->removeEventFilter(this);
+        });
+        connect(database, &QStackedWidget::currentChanged, this, [this] {
+            if (!m_retired && m_database && !m_database->isEntryViewActive()) {
+                retire();
+            }
+        });
+        connect(entry, &QObject::destroyed, this, [this] {
+            m_createFinished = true;
+            retire();
+        });
+        qApp->installEventFilter(this);
+        rebuildTabOrder();
+    }
+
+    // The password, its two buttons, and under it how strong it is and whether the site would take it.
+    void Card::buildPasswordField(const QString& label)
+    {
         m_passwordFieldHost = new QWidget(m_bodyWidget);
         auto* passwordHostLayout = new QVBoxLayout(m_passwordFieldHost);
         passwordHostLayout->setContentsMargins(0, 0, 0, 0);
         auto* passwordGroup = new QVBoxLayout;
         passwordGroup->setContentsMargins(0, 0, 0, 0);
         passwordGroup->setSpacing(Metrics::s(6));
-        const QString passwordLabel = isWifi ? tr("Passphrase") : (isApiKey ? tr("Secret / Token") : tr("Password"));
-        m_password = line(passwordLabel, "qaflEditPassword", entry->password(), true, m_passwordFieldHost);
+        m_password = line(label, "qaflEditPassword", m_entry->password(), true, m_passwordFieldHost);
         Type::apply(m_password, Type::fieldValueMono);
         addInlineReveal(
             m_password,
@@ -194,9 +338,9 @@ namespace Qafl::Edit::detail
         Type::apply(m_siteHint, Type::caption);
         m_siteHint->hide();
         passwordGroup->addWidget(m_siteHint);
-        passwordHostLayout->addLayout(field(passwordLabel, m_password, passwordGroup));
-        m_passwordFieldHost->setVisible(showPasswordField);
+        passwordHostLayout->addLayout(field(label, m_password, passwordGroup));
         m_body->addWidget(m_passwordFieldHost);
+
         m_strengthTimer.setSingleShot(true);
         m_strengthTimer.setInterval(90);
         connect(&m_strengthTimer, &QTimer::timeout, this, &Card::updateStrength);
@@ -218,213 +362,109 @@ namespace Qafl::Edit::detail
             updateStrength();
         });
         updateStrength();
+    }
 
-        m_body->addWidget(m_websiteFieldHost);
-        m_autoTitle = isLogin && !m_originalAttributes.isProtected(EntryAttributes::TitleKey)
-                      && original(EntryAttributes::TitleKey).trimmed().isEmpty();
-        connect(m_title, &QLineEdit::textEdited, this, [this] { m_autoTitle = false; });
-        connect(m_url, &QLineEdit::textChanged, this, [this](const QString& text) {
-            if (m_autoTitle) {
-                m_title->setText(suggestTitleFromUrl(text));
-            }
-            updateSiteHint();
-        });
+    // Save and Cancel stay in view under the page, with what is wrong right above them.
+    void Card::buildBar(QVBoxLayout* page)
+    {
+        m_bar = new QWidget(this);
+        m_bar->setObjectName(QStringLiteral("qaflEditingBar"));
+        m_bar->setAutoFillBackground(true);
+        auto* lines = new QVBoxLayout(m_bar);
+        lines->setSpacing(Metrics::s(Metrics::Space2));
+        m_problem = new QLabel(m_bar);
+        m_problem->setObjectName(QStringLiteral("qaflEditProblem"));
+        m_problem->setTextFormat(Qt::PlainText);
+        m_problem->setWordWrap(true);
+        Type::apply(m_problem, Type::captionStrong);
+        m_problem->hide();
+        lines->addWidget(m_problem);
 
-        // Place typed custom attributes right above Notes for non-login items (e.g. Payment Card, Wi-Fi, API Key).
-        m_attributesHost = new QWidget(m_bodyWidget);
-        m_attributes = new QVBoxLayout(m_attributesHost);
-        m_attributes->setContentsMargins(0, 0, 0, 0);
-        m_attributes->setSpacing(Metrics::s(Metrics::Space4));
-        m_attributesHost->hide();
-        if (!isLogin) {
-            m_body->addWidget(m_attributesHost);
+        auto* buttons = new QHBoxLayout;
+        buttons->setContentsMargins(0, 0, 0, 0);
+        buttons->setSpacing(Metrics::s(Metrics::Space2));
+        const auto saveShortcut = QKeySequence(QKeySequence::Save).toString(QKeySequence::NativeText);
+        auto* save = button(tr("Save"), "qaflEditSave", m_bar);
+        save->setProperty("qaflSecondaryButton", {});
+        save->setProperty("qaflPrimaryButton", true);
+        save->setToolTip(tr("Save (%1)").arg(saveShortcut));
+        auto* cancel = button(tr("Cancel"), "qaflEditCancel", m_bar);
+        buttons->addWidget(save);
+        buttons->addWidget(cancel);
+        buttons->addStretch(1);
+        auto* keys = new QLabel(isolateLtr(saveShortcut), m_bar);
+        keys->setObjectName(QStringLiteral("qaflEditKeys"));
+        keys->setProperty("qaflEditFieldLabel", true);
+        keys->setAccessibleName({});
+        Type::apply(keys, Type::caption);
+        buttons->addWidget(keys);
+        lines->addLayout(buttons);
+        page->addWidget(m_bar);
+        connect(cancel, &QPushButton::clicked, this, &Card::allowLeaving);
+        connect(save, &QPushButton::clicked, this, [this] { saveAndClose(); });
+        // A line above the buttons says that the page goes on under them.
+        connect(m_scroll->verticalScrollBar(), &QScrollBar::valueChanged, m_bar, qOverload<>(&QWidget::update));
+        connect(m_scroll->verticalScrollBar(), &QScrollBar::rangeChanged, m_bar, qOverload<>(&QWidget::update));
+        m_bar->installEventFilter(this);
+    }
+
+    // The same measure as the item's own page, so its name does not jump when editing starts.
+    void Card::fitPage()
+    {
+        constexpr int PageWidth = 680;
+        constexpr int NarrowPage = 460;
+        const bool narrow = width() < Metrics::s(NarrowPage);
+        const int side = Metrics::s(narrow ? 20 : 30);
+        const int bar = m_scroll->verticalScrollBar()->isVisible() ? m_scroll->verticalScrollBar()->width() : 0;
+        const int rest = qMax(0, width() - bar - Metrics::s(PageWidth) - 2 * side);
+        const QMargins body = isRightToLeft() ? QMargins(side + rest, Metrics::s(narrow ? 20 : 26), side, Metrics::s(24))
+                                              : QMargins(side, Metrics::s(narrow ? 20 : 26), side + rest, Metrics::s(24));
+        if (m_body->contentsMargins() != body) {
+            m_body->setContentsMargins(body);
         }
-
-        if (isLogin) {
-            addTotpSection();
+        const QMargins under = isRightToLeft() ? QMargins(side + bar + rest, Metrics::s(14), side, Metrics::s(14))
+                                               : QMargins(side, Metrics::s(14), side + bar + rest, Metrics::s(14));
+        if (m_bar->layout()->contentsMargins() != under) {
+            m_bar->layout()->setContentsMargins(under);
         }
+        m_picture->setVisible(!narrow);
+    }
 
-        addNotes(isNote ? Metrics::s(120) : Metrics::s(54));
+    void Card::resizeEvent(QResizeEvent* event)
+    {
+        QWidget::resizeEvent(event);
+        fitPage();
+    }
 
-        m_moreOptions = new MoreOptionsButton(m_bodyWidget);
-        m_moreOptions->setText(tr("Show more options"));
-        m_moreOptions->setAccessibleName(tr("Show more options"));
-        m_body->addWidget(m_moreOptions);
-        m_moreOptionsBody = new QWidget(m_bodyWidget);
-        m_moreOptionsBody->setObjectName(QStringLiteral("qaflEditMoreOptionsBody"));
-        m_moreOptionsLayout = new QVBoxLayout(m_moreOptionsBody);
-        m_moreOptionsLayout->setContentsMargins(0, 0, 0, 0);
-        m_moreOptionsLayout->setSpacing(Metrics::s(Metrics::Space4));
-        m_body->addWidget(m_moreOptionsBody);
-        connect(m_moreOptions, &QToolButton::toggled, this, [this](bool open) { setMoreOptionsOpen(open); });
-        if (isLogin) {
-            addRecoverySection();
+    void Card::showProblem(const QString& text)
+    {
+        m_problem->setText(text);
+        m_problem->setVisible(!text.isEmpty());
+        if (!text.isEmpty()) {
+            QAccessibleEvent told(m_problem, QAccessible::Alert);
+            QAccessible::updateAccessibility(&told);
         }
-        setMoreOptionsOpen(false);
+    }
 
-        auto* tagsRow = new QHBoxLayout;
-        tagsRow->setContentsMargins(0, 0, 0, 0);
-        m_tags = new EditTags(m_bodyWidget);
-        m_tags->setAccessibleName(tr("Tags"));
-        m_tags->setPlaceholderText(tr("Add tag"));
-        m_tags->setProperty("qaflCardTags", isRightToLeft());
-        m_tags->tags(m_originalTags);
-        auto tags = database->database()->tagList();
-        tags.removeIf([](const QString& tag) { return Layout::isFavoriteTag(tag); });
-        m_tags->completion(tags);
-        tagsRow->addWidget(m_tags, 1);
-        m_moreOptionsLayout->addLayout(field(tr("Tags"), m_tags, tagsRow));
-
-        if (isLogin) {
-            if (m_recoveryHost) {
-                m_moreOptionsLayout->addWidget(m_recoveryHost);
-            }
-            m_moreOptionsLayout->addWidget(m_attributesHost);
+    void Card::openFull()
+    {
+        auto open = m_openFullEditor;
+        const auto vault = m_database;
+        if (!m_entry) {
+            return;
         }
-        const auto recoveryKey = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
-        for (const auto& key : Layout::visibleCustomAttributes(&m_originalAttributes)) {
-            // TOTP config and Recovery Codes belong to their dedicated sections on logins.
-            if (!isTotpKey(key) && !(isLogin && key == recoveryKey)) {
-                addAttribute(key,
-                             m_originalAttributes.value(key),
-                             m_originalAttributes.isProtected(key),
-                             false,
-                             isWifi && key == QLatin1String("Security type"));
-            }
-        }
-        // Backfill standard template fields for legacy typed entries missing them.
-        if (isCard) {
-            for (const char* k : {"Cardholder name", "Card number", "Expiry date", "Security code", "PIN"}) {
-                const auto keyStr = QString::fromLatin1(k);
-                if (!m_originalAttributes.contains(keyStr)) {
-                    const bool protect = (keyStr == QLatin1String("Card number")
-                                          || keyStr == QLatin1String("Security code")
-                                          || keyStr == QLatin1String("PIN"));
-                    addAttribute(keyStr, {}, protect, false, false);
-                }
-            }
-        } else if (isWifi) {
-            for (const char* k : {"Network name", "Security type"}) {
-                const auto keyStr = QString::fromLatin1(k);
-                if (!m_originalAttributes.contains(keyStr)) {
-                    addAttribute(keyStr, {}, false, false, keyStr == QLatin1String("Security type"));
-                }
-            }
-        }
-
-        m_pendingAttachments = new QLabel(m_bodyWidget);
-        m_pendingAttachments->setTextFormat(Qt::PlainText);
-        m_pendingAttachments->setWordWrap(true);
-        m_pendingAttachments->hide();
-        m_moreOptionsLayout->addWidget(m_pendingAttachments);
-
-        auto* add = button(tr("Add a field"), "qaflEditAddField", m_bodyWidget);
-        auto* menu = new QMenu(add);
-        menu->setObjectName("qaflEditFieldMenu");
-        struct FieldChoice
-        {
-            QString label;
-            QIcon icon;
-            bool protect;
-        };
-        const QList<FieldChoice> choices{
-            {tr("Text"), IconTheme::outlineIcon(QStringLiteral("notepad-text")), false},
-            {tr("Hidden text"), icons()->icon(QStringLiteral("password-show-off")), true},
-            {tr("URL"), icons()->icon(QStringLiteral("web")), false},
-            {tr("Email"), IconTheme::outlineIcon(QStringLiteral("mail-open")), false},
-            {tr("Phone"), IconTheme::outlineIcon(QStringLiteral("tablet-smartphone")), false},
-            {tr("Date"), icons()->icon(QStringLiteral("entry-expire")), false},
-        };
-        for (const auto& item : choices) {
-            menu->addAction(item.icon, item.label, this, [this, label = item.label, protect = item.protect] {
-                addNewAttribute(label, protect);
-            });
-        }
-        menu->addAction(icons()->icon(QStringLiteral("totp")), tr("One-time code"), this, &Card::openTotp);
-        menu->addAction(icons()->icon(QStringLiteral("database-change-key")),
-                        tr("Password"),
-                        this,
-                        [this] { addNewAttribute(tr("Password"), true); });
-        connect(add, &QPushButton::clicked, this, [add, menu] {
-            menu->ensurePolished();
-            const int offset = add->isRightToLeft() ? add->width() - menu->sizeHint().width() : 0;
-            auto position = add->mapToGlobal(QPoint(offset, add->height()));
-            if (position.y() + menu->sizeHint().height() > add->screen()->availableGeometry().bottom()) {
-                position.setY(add->mapToGlobal(QPoint()).y() - menu->sizeHint().height());
-            }
-            menu->popup(position);
-        });
-        m_moreOptionsLayout->addWidget(add, 0, Qt::AlignLeading);
-
-        auto* attach = button(tr("Attach a file"), "qaflEditAttachFile", m_bodyWidget);
-        connect(attach, &QPushButton::clicked, this, &Card::addAttachment);
-        m_moreOptionsLayout->addWidget(attach, 0, Qt::AlignLeading);
-
-        const auto moreText = tr("Advanced: Auto-Type, history, expiry");
-        auto* more = new QLabel(QStringLiteral("<a href=\"editor\">%1</a>").arg(moreText.toHtmlEscaped()),
-                                        m_bodyWidget);
-        more->setObjectName("qaflEditMore");
-        more->setAccessibleName(moreText);
-        more->setTextInteractionFlags(Qt::LinksAccessibleByKeyboard | Qt::LinksAccessibleByMouse);
-        more->setFocusPolicy(Qt::StrongFocus);
-        more->setWordWrap(true);
-        more->setMinimumHeight(Metrics::s(28));
-        m_moreOptionsLayout->addWidget(more);
-        m_body->addStretch(1);
-
-        {
-            bool hasCustom = false;
-            for (const auto& key : Layout::visibleCustomAttributes(&m_originalAttributes)) {
-                if (!isTotpKey(key) && key != recoveryKey) {
-                    hasCustom = true;
-                    break;
-                }
-            }
-            const bool hasRecovery = !original(recoveryKey).trimmed().isEmpty();
-            const bool hasAttachments = entry && entry->attachments() && !entry->attachments()->isEmpty();
-            setMoreOptionsOpen(!m_originalTags.isEmpty() || hasRecovery || hasCustom || hasAttachments);
-        }
-        applyColors();
-        installThemeRefresh(this, [this] {
-            applyColors();
-            updateStrength();
-        });
-        connect(more, &QLabel::linkActivated, this, [this] {
-            auto open = m_openFullEditor;
-            const auto vault = m_database;
-            if (!m_entry) {
+        if (m_create) {
+            if (!writeFormToEntry(false)) {
                 return;
             }
-            if (m_create) {
-                if (!writeFormToEntry(false)) {
-                    return;
-                }
-                m_forwardingToFull = true;
-                retire();
-                const QScopedValueRollback forward(forwardingToFullEditor, vault);
-                open();
-            } else if (allowLeaving() && m_entry) {
-                const QScopedValueRollback forward(forwardingToFullEditor, vault);
-                open();
-            }
-        });
-        connect(database, &DatabaseWidget::databaseLockRequested, this, &Card::closePopups);
-        connect(database, &QObject::destroyed, this, [this, database] {
-            m_retired = true;
-            disconnect(database, nullptr, this, nullptr);
-            qApp->removeEventFilter(this);
-        });
-        connect(database, &QStackedWidget::currentChanged, this, [this] {
-            if (!m_retired && m_database && !m_database->isEntryViewActive()) {
-                retire();
-            }
-        });
-        connect(entry, &QObject::destroyed, this, [this] {
-            m_createFinished = true;
+            m_forwardingToFull = true;
             retire();
-        });
-        qApp->installEventFilter(this);
-        rebuildTabOrder();
+            const QScopedValueRollback forward(forwardingToFullEditor, vault);
+            open();
+        } else if (allowLeaving() && m_entry) {
+            const QScopedValueRollback forward(forwardingToFullEditor, vault);
+            open();
+        }
     }
 
     Entry* Card::entry() const
@@ -445,19 +485,9 @@ namespace Qafl::Edit::detail
     void Card::focusTitle()
     {
         m_title->setFocus(Qt::OtherFocusReason);
-    }
-
-    void Card::setMoreOptionsOpen(bool open)
-    {
-        if (m_moreOptions) {
-            const QSignalBlocker blocked(m_moreOptions);
-            m_moreOptions->setChecked(open);
-            m_moreOptions->refreshIcon();
+        if (m_create) {
+            m_title->end(false); // a name brought from the search goes on where it ends
         }
-        if (m_moreOptionsBody) {
-            m_moreOptionsBody->setVisible(open);
-        }
-        rebuildTabOrder();
     }
 
     QList<QWidget*> Card::focusOrder() const
@@ -473,8 +503,8 @@ namespace Qafl::Edit::detail
                            || m_username->text() != original(EntryAttributes::UserNameKey)
                            || m_password->text() != original(EntryAttributes::PasswordKey)
                            || m_url->text() != original(EntryAttributes::URLKey) || notes() != originalNotes()
-                           || recoveryCodesModified()
-                           || m_tags->tags() != m_originalTags || attributesChanged()
+                           || recoveryCodesModified() || websitesChanged()
+                           || m_tags->tags() != m_originalTags || attributesChanged() || rare() != m_rareBefore
                            || (m_attachments && *m_attachments != *m_entry->attachments()));
     }
 
@@ -488,19 +518,44 @@ namespace Qafl::Edit::detail
             return true;
         }
 
-        const auto title = m_originalAttributes.isProtected(EntryAttributes::TitleKey)
-                               ? QString()
-                               : original(EntryAttributes::TitleKey);
-        const QString question = title.isEmpty() ? tr("Save changes to this item?")
-                                                 : tr("Save changes to %1?").arg(title);
-        UnsavedSheet prompt(question, m_database);
-        connect(m_database, &DatabaseWidget::databaseLockRequested, &prompt, &QDialog::reject);
+        const auto title = m_originalAttributes.isProtected(EntryAttributes::TitleKey) ? QString()
+                           : m_create                                                 ? m_title->text().trimmed()
+                                                      : original(EntryAttributes::TitleKey);
+        const QPointer<Card> self(this);
+        SmallWindow prompt(m_database,
+                           m_create          ? tr("Keep the new item?")
+                           : title.isEmpty() ? tr("Keep the changes to this item?")
+                                             : tr("Keep the changes to %1?").arg(isolateBidi(title)),
+                           SmallWindow::Width::Narrow);
+        prompt.setObjectName(QStringLiteral("qaflEditUnsavedSheet"));
+        prompt.addText(m_create ? tr("It is not saved yet.")
+                                : tr("You changed: %1.").arg(changedNames().join(isRightToLeft() ? QStringLiteral("، ")
+                                                                                                 : QStringLiteral(", "))));
+        enum Answer
+        {
+            Keep = QDialog::Rejected,
+            Save,
+            Drop,
+        };
+        auto* save = prompt.addMainButton(tr("Save"));
+        save->setObjectName(QStringLiteral("qaflEditUnsavedSave"));
+        connect(save, &QPushButton::clicked, &prompt, [&prompt] { prompt.done(Save); });
+        auto* drop = prompt.addButton(m_create ? tr("Drop it") : tr("Drop them"));
+        drop->setObjectName(QStringLiteral("qaflEditUnsavedDiscard"));
+        connect(drop, &QPushButton::clicked, &prompt, [&prompt] { prompt.done(Drop); });
+        auto* keep = prompt.addWordButton(tr("Keep editing"));
+        keep->setObjectName(QStringLiteral("qaflEditUnsavedCancel"));
+        connect(keep, &QPushButton::clicked, &prompt, &QDialog::reject);
+        prompt.closeWith(m_database);
         const QScopedValueRollback prompting(m_prompt, true);
-        prompt.exec();
-        if (prompt.choice() == UnsavedSheet::Choice::Save) {
+        const int answer = prompt.exec();
+        if (!self || m_retired) {
+            return false;
+        }
+        if (answer == Save) {
             return saveAndClose();
         }
-        if (prompt.choice() == UnsavedSheet::Choice::Discard) {
+        if (answer == Drop) {
             retire();
             return true;
         }
@@ -545,7 +600,6 @@ namespace Qafl::Edit::detail
         if (m_attachments) {
             m_attachments->clear();
         }
-        m_pendingAttachments->clear();
         m_tags->tags({});
         if (m_database) {
             Layout::showEntryEditor(m_database, nullptr);
@@ -562,11 +616,21 @@ namespace Qafl::Edit::detail
         if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
             applyColors();
             updateStrength();
+        } else if (event->type() == QEvent::LayoutDirectionChange) {
+            fitPage();
         }
     }
 
     bool Card::eventFilter(QObject* watched, QEvent* event)
     {
+        if (watched == m_bar && event->type() == QEvent::Paint) {
+            const auto* bar = m_scroll->verticalScrollBar();
+            if (isActive() && bar->value() < bar->maximum()) {
+                QPainter painter(m_bar);
+                painter.fillRect(0, 0, m_bar->width(), 1, QColor(current().borderSubtle));
+            }
+            return false;
+        }
         if (m_retired || !isVisible() || m_prompt) {
             return false;
         }
@@ -633,7 +697,6 @@ namespace Qafl::Edit::detail
     {
         if (!isActive()) {
             m_bar->setPalette(QPalette());
-            m_barDivider->setPalette(QPalette());
             m_bodyWidget->setPalette(QPalette());
             for (auto* edit : m_bodyWidget->findChildren<QTextEdit*>()) {
                 edit->setStyleSheet({});
@@ -648,13 +711,13 @@ namespace Qafl::Edit::detail
         barPalette.setColor(QPalette::Window, QColor(colors.bgSurface));
         barPalette.setColor(QPalette::WindowText, QColor(colors.textPrimary));
         m_bar->setPalette(barPalette);
-        auto dividerPalette = m_barDivider->palette();
-        dividerPalette.setColor(QPalette::Window, QColor(colors.borderSubtle));
-        m_barDivider->setPalette(dividerPalette);
         auto bodyPalette = m_bodyWidget->palette();
         bodyPalette.setColor(QPalette::Window, QColor(colors.bgSurface));
         m_bodyWidget->setPalette(bodyPalette);
-        for (auto* label : m_bodyWidget->findChildren<QLabel*>()) {
+        auto problemPalette = m_problem->palette();
+        problemPalette.setColor(QPalette::All, QPalette::WindowText, QColor(colors.danger));
+        m_problem->setPalette(problemPalette);
+        for (auto* label : findChildren<QLabel*>()) {
             if (label->property("qaflEditFieldLabel").toBool()) {
                 applySecondaryColor(label);
             }
@@ -746,12 +809,5 @@ namespace Qafl::Edit::detail
                 [label] { return tr("Hide %1").arg(label); });
         }
         return row;
-    }
-
-    QLineEdit* Card::standardField(const QString& label, const char* name, const QString& key, bool ltr)
-    {
-        auto* edit = line(label, name, original(key), ltr);
-        m_body->addLayout(field(label, edit, rowFor(edit, key, label)));
-        return edit;
     }
 } // namespace Qafl::Edit::detail

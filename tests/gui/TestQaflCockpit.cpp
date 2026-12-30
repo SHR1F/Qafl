@@ -490,7 +490,7 @@ private slots:
             auto* cancelBtn = sheet->findChild<QPushButton*>("qaflEditUnsavedCancel");
             QVERIFY(saveBtn && discardBtn && cancelBtn);
             QCOMPARE(saveBtn->text(), QStringLiteral("Save"));
-            QCOMPARE(discardBtn->text(), QStringLiteral("Don't save"));
+            QCOMPARE(discardBtn->text(), QStringLiteral("Drop them"));
             QCOMPARE(cancelBtn->text(), QStringLiteral("Keep editing"));
             verifiedSheet = true;
             discardBtn->click();

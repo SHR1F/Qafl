@@ -150,6 +150,17 @@ namespace Qafl
         return isolateLtr(latinNumericLocale().toString(dateTime.toLocalTime(), QStringLiteral("yyyy-MM-dd HH:mm")));
     }
 
+    QString formatFileSize(qint64 bytes)
+    {
+        constexpr qint64 Kilo = 1024;
+        if (bytes < Kilo) {
+            return QCoreApplication::translate("EntryPreviewWidget", "%n bytes", nullptr, int(bytes));
+        }
+        return bytes < Kilo * Kilo
+                   ? QCoreApplication::translate("EntryPreviewWidget", "%1 KB").arg(qRound(bytes / double(Kilo)))
+                   : QCoreApplication::translate("EntryPreviewWidget", "%1 MB").arg(bytes / double(Kilo * Kilo), 0, 'f', 1);
+    }
+
     QString formatBreadcrumb(const QStringList& parts, bool rtl)
     {
         QStringList cleaned;

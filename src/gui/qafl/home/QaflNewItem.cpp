@@ -781,6 +781,11 @@ namespace Qafl::NewItem
         }
     }
 
+    void createNamedLogin(QAction* newEntry, const QString& title)
+    {
+        createLoginForWebsite(newEntry, title, {});
+    }
+
     void applyPending(Entry* entry)
     {
         if (!isActive() || !pending.type) {
@@ -794,8 +799,10 @@ namespace Qafl::NewItem
                 attributes->set(QString::fromLatin1(field.name), QString(), field.protect);
             }
         }
-        if (!item.url.isEmpty()) {
+        if (!item.title.isEmpty()) {
             entry->setTitle(item.title);
+        }
+        if (!item.url.isEmpty()) {
             entry->setUrl(item.url);
         }
     }

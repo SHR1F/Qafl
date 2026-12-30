@@ -543,10 +543,18 @@ namespace Qafl
         if (m_end != End::Nothing && m_pressable) {
             const int side = Metrics::s(ArrowSide);
             end -= side;
-            const auto name = m_end == End::Outside ? QStringLiteral("external-link")
-                              : rtl                 ? QStringLiteral("chevron-left")
-                                                    : QStringLiteral("chevron-right");
-            icons()->icon(name, true, QColor(colors.textSecondary)).paint(&painter, visual({end, (height() - side) / 2, side, side}));
+            const auto name = m_end == End::Outside  ? QStringLiteral("external-link")
+                              : m_end == End::Unfold ? QStringLiteral("chevron-down")
+                              : rtl                  ? QStringLiteral("chevron-left")
+                                                     : QStringLiteral("chevron-right");
+            const QRect at = visual({end, (height() - side) / 2, side, side});
+            painter.save();
+            if (m_end == End::Unfold && isChecked()) {
+                painter.translate(0, 2 * QRectF(at).center().y());
+                painter.scale(1, -1);
+            }
+            icons()->icon(name, true, QColor(colors.textSecondary)).paint(&painter, at);
+            painter.restore();
             end -= Metrics::s(Metrics::Space3);
         }
         if (!m_endText.isEmpty() && !m_control) {

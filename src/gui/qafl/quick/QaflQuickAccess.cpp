@@ -13,6 +13,7 @@
  */
 
 #include "gui/qafl/quick/QaflQuickAccess.h"
+#include "gui/qafl/home/QaflNewItem.h"
 
 #include "autotype/AutoType.h"
 #include "autotype/AutoTypePlatform.h"
@@ -1348,24 +1349,7 @@ namespace Qafl
                         m_tabs->setCurrentIndex(index);
                     }
                 }
-                if (auto* action = m_window->findChild<QAction*>(QStringLiteral("actionEntryNew"))) {
-                    action->trigger();
-                } else {
-                    target->createEntry();
-                }
-                if (target->isEntryEditActive()) {
-                    auto* titleEdit = target->findChild<QLineEdit*>(QStringLiteral("qaflEditTitle"));
-                    if (!titleEdit) {
-                        titleEdit = target->currentWidget()
-                                        ? target->currentWidget()->findChild<QLineEdit*>(QStringLiteral("titleEdit"))
-                                        : nullptr;
-                    }
-                    if (titleEdit) {
-                        const QSignalBlocker blocker(titleEdit);
-                        titleEdit->setText(query);
-                        titleEdit->setCursorPosition(query.size());
-                    }
-                }
+                NewItem::createNamedLogin(m_window->findChild<QAction*>(QStringLiteral("actionEntryNew")), query);
             });
             auto* buttonRow = new QWidget(m_resultsHost);
             auto* buttonLayout = new QHBoxLayout(buttonRow);

@@ -39,6 +39,8 @@ namespace Qafl::NewItem
     QToolButton* createButton(QWidget* parent, QAction* newEntry, QAction* import);
     void applyPending(Entry* entry);
     void createLoginForWebsite(QAction* newEntry, const QString& title, const QString& url);
+    // A new login that already carries the name the person searched for.
+    void createNamedLogin(QAction* newEntry, const QString& title);
 
     const std::array<TypeInfo, TypeCount>& itemTypes();
     QString typeName(const TypeInfo& type);

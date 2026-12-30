@@ -88,6 +88,7 @@ namespace Qafl
             Nothing,
             Arrow,
             Outside, // opens something outside Qafl
+            Unfold, // opens more rows right under this one; checked while they show
         };
 
         explicit ListRow(QWidget* parent = nullptr);

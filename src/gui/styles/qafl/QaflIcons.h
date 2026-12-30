@@ -81,6 +81,8 @@ namespace Qafl::IconTheme
     void clearLetterTiles();
     QUrl normalizedOrigin(const Entry* entry);
     bool hasBuiltInBrand(const QUrl& origin);
+    // The picture an item of this name and address would get by itself, for a login still being written.
+    QPixmap draftIconPixmap(const QString& title, const QString& address, int number, IconSize size, const QWidget* widget, int tileSize);
     QPixmap entryIconPixmap(const Entry* entry, IconSize size, const QWidget* widget, int tileSize);
     QVariant entryListIcon(const Entry* entry, const QObject* modelParent);
 

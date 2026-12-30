@@ -5,6 +5,7 @@
 
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/entry/QaflEditCard_p.h"
+#include "gui/styles/qafl/QaflDateBox.h"
 #include "gui/styles/qafl/QaflMetrics.h"
 
 #include "gui/styles/qafl/QaflIcons.h"
@@ -152,19 +153,7 @@ namespace Qafl::Edit
             attrsBox->setTitle(QCoreApplication::translate("Qafl::Edit::Card", "Extra fields"));
         }
 
-        // A date and time is one left-to-right run; mirrored, "11 Dec 2026 14:27:36" read
-        // "36:27:14 2026 Dec 11" in Arabic.
-        if (auto* expiry = editor->findChild<QDateTimeEdit*>(QStringLiteral("expireDatePicker"))) {
-            const bool mirrored = expiry->isRightToLeft();
-            expiry->setLayoutDirection(Qt::LeftToRight);
-            if (mirrored) {
-                // Qt built the format mirrored ("ss:mm:HH yyyy MMM d"); start again from the locale's.
-                expiry->setDisplayFormat(expiry->locale().dateTimeFormat(QLocale::ShortFormat));
-            }
-            if (auto* text = expiry->findChild<QLineEdit*>()) {
-                text->setLayoutDirection(Qt::LeftToRight);
-            }
-        }
+        dressDateBox(editor->findChild<QDateTimeEdit*>(QStringLiteral("expireDatePicker")));
 
         // Form labels read like the rest of Qafl: "Username", not "Username:". The mnemonic stays.
         for (auto* label : editor->findChildren<QLabel*>()) {

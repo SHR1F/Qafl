@@ -11450,14 +11450,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>More options</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Advanced: Auto-Type, history, expiry</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Paste a setup key or otpauth:// link</source>
         <translation type="unfinished"></translation>
     </message>
@@ -11478,12 +11470,36 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Show more options</source>
-        <translation>Show more options</translation>
-    </message>
-    <message>
         <source>One-time code</source>
         <translation>One-time code</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n extra field(s)</source>
+        <translation>
+            <numerusform>%n extra field</numerusform>
+            <numerusform>%n extra fields</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n file(s)</source>
+        <translation>
+            <numerusform>%n file</numerusform>
+            <numerusform>%n files</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n recovery code(s)</source>
+        <translation>
+            <numerusform>%n recovery code</numerusform>
+            <numerusform>%n recovery codes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n window(s) named</source>
+        <translation>
+            <numerusform>%n window named</numerusform>
+            <numerusform>%n windows named</numerusform>
+        </translation>
     </message>
 </context>
 <context>

@@ -123,6 +123,7 @@ QToolButton[qaflFilterChip="true"]:hover {
 QToolButton[qaflFilterChip="true"]:focus {
     border: ${focus.border-width}px solid palette(highlight);
 }
+QToolButton#qt_calendar_monthbutton::menu-indicator,
 QToolButton#qaflMore::menu-indicator {
     image: none;
 }

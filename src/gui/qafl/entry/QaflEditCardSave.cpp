@@ -10,16 +10,19 @@
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "core/Entry.h"
+#include "core/EntryAttachments.h"
+#include "core/Group.h"
 #include "core/PasswordHealth.h"
 #include "gui/DatabaseWidget.h"
 #include "gui/PasswordGeneratorWidget.h"
 #include "gui/PasswordWidget.h"
 #include "gui/TotpSetupDialog.h"
 #include "gui/entry/EntryAttachmentsWidget.h"
+#include "gui/entry/EntryView.h"
+#include "gui/group/GroupView.h"
 
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
 #include <QScrollArea>
@@ -64,19 +67,37 @@ namespace Qafl::Edit::detail
                 attributes.set(recoveryKey, Watchtower::serializeRecoveryCodes(items), true);
             }
         }
+        if (!m_websiteFieldHost->isHidden()) {
+            for (const auto& line : m_websites) {
+                const auto address = line.edit->text().trimmed();
+                if (address.isEmpty()) {
+                    continue;
+                }
+                QString key = line.key;
+                for (int number = 0; key.isEmpty() || (line.key.isEmpty() && attributes.contains(key)); ++number) {
+                    const auto taken = number == 0 ? EntryAttributes::AdditionalUrlAttribute
+                                                   : QStringLiteral("%1_%2").arg(EntryAttributes::AdditionalUrlAttribute).arg(number);
+                    key = attributes.contains(taken) || m_originalAttributes.contains(taken) ? QString() : taken;
+                }
+                attributes.set(key, line.edit->text(), m_originalAttributes.isProtected(key));
+            }
+        }
         for (const auto& row : m_rows) {
             const auto key = row.nameValue();
             if (row.name && (key.isEmpty() || attributes.contains(key)
                              || EntryAttributes::isDefaultAttribute(key)
                              || EntryAttributes::isPasskeyAttribute(key) || isTotpKey(key)
                              || key == NewItem::TypeAttribute)) {
+                openFoldOf(row.name);
                 row.name->setFocus(Qt::OtherFocusReason);
                 m_scroll->ensureWidgetVisible(row.name);
-                QMessageBox::warning(this, tr("Field name"), tr("Enter a unique field name."));
+                showProblem(key.isEmpty() ? tr("Give this field a name.")
+                                          : tr("Another field is already called %1. Give this one its own name.")
+                                                .arg(isolateBidi(key)));
                 return false;
             }
             auto value = row.value();
-            if (row.textValue && !row.textValue->document()->isModified()) {
+            if (row.textValue && !row.textValue->document()->isModified() && m_originalAttributes.contains(row.key)) {
                 value = original(row.key);
             }
             if (!row.name && !m_create && !m_originalAttributes.contains(key) && value.isEmpty()) {
@@ -90,7 +111,8 @@ namespace Qafl::Edit::detail
     bool Card::writeFormToEntry(bool commitUpdate)
     {
         EntryAttributes attributes;
-        if (!collectAttributes(attributes) || !m_entry || m_retired) {
+        showProblem({});
+        if (!checkSequences() || !collectAttributes(attributes) || !m_entry || m_retired) {
             return false;
         }
         static const QRegularExpression newline(QStringLiteral("(?:\\r?\\n|\\r)"));
@@ -111,6 +133,7 @@ namespace Qafl::Edit::detail
         entry->setPassword(m_password->text());
         entry->setTags(tags.join(u';'));
         entry->setNotes(notes());
+        writeRare(entry, rare());
         if (commitUpdate) {
             const bool changed = entry->endUpdate();
             if (changed && m_database->isSearchActive() && m_database->currentSelectedEntry() == entry) {
@@ -133,6 +156,9 @@ namespace Qafl::Edit::detail
         if (!writeFormToEntry(true)) {
             return false;
         }
+        const QPointer<Entry> entry = m_entry;
+        const QPointer<DatabaseWidget> database = m_database;
+        const QPointer<Group> folder = rare().group != m_rareBefore.group ? chosenGroup() : nullptr;
         if (m_create && !m_createFinished) {
             m_createFinished = true;
             auto finishCb = std::move(m_finishCreate);
@@ -140,10 +166,24 @@ namespace Qafl::Edit::detail
             if (finishCb) {
                 finishCb(true);
             }
-            return true;
+        } else {
+            retire();
         }
-        retire();
+        moveTo(database, entry, folder);
         return true;
+    }
+
+    // An item that goes to another folder takes the person along when the list on screen no longer holds it.
+    void Card::moveTo(DatabaseWidget* database, Entry* entry, Group* folder)
+    {
+        if (!database || !entry || !folder || entry->group() == folder) {
+            return;
+        }
+        entry->setGroup(folder);
+        if (!database->isSearchActive() && database->currentGroup() != folder && !database->entryView()->indexFromEntry(entry).isValid()) {
+            database->groupView()->setCurrentGroup(folder);
+        }
+        database->entryView()->setCurrentEntry(entry);
     }
 
     void Card::updateStrength()
@@ -308,14 +348,15 @@ namespace Qafl::Edit::detail
         picker->hide();
         picker->linkAttachments(m_attachments.get());
         connect(picker, &EntryAttachmentsWidget::errorOccurred, this, [this](const QString& error) {
-            QMessageBox::warning(this, tr("Attach a file"), error);
+            showProblem(error);
         });
         const QScopedValueRollback picking(m_pickingAttachment, true);
         QMetaObject::invokeMethod(picker, "insertAttachments");
         delete picker;
-        if (m_entry && !m_retired && *m_attachments != *m_entry->attachments()) {
-            m_pendingAttachments->setText(tr("Attachments will be saved with this item."));
-            m_pendingAttachments->show();
+        if (m_entry && !m_retired) {
+            refreshFiles();
+            refreshFolds();
+            rebuildTabOrder();
         }
     }
 

@@ -828,7 +828,14 @@ private slots:
         action->trigger();
         cancelDraftPrompt.stop();
         QVERIFY(prompted && vault->isEntryEditActive() && !page->isVisible());
+        // Cancel asks too, because the draft has a change in it.
+        QTimer::singleShot(0, vault, [vault] {
+            auto* prompt = vault->findChild<QDialog*>("qaflEditUnsavedSheet");
+            QVERIFY(prompt);
+            prompt->findChild<QPushButton*>("qaflEditUnsavedDiscard")->click();
+        });
         vault->findChild<QPushButton*>("qaflEditCancel")->click();
+        QVERIFY(!vault->isEntryEditActive());
         QCoreApplication::processEvents();
         m_window->activateWindow();
         QCoreApplication::processEvents();

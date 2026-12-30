@@ -7,17 +7,23 @@
 
 #include "core/Totp.h"
 #include "gui/Icons.h"
+#include "gui/qafl/settings/QaflSettingsPages.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/styles/qafl/QaflMetrics.h"
+#include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
 #include "gui/tag/TagsEdit.h"
 
+#include <QAbstractButton>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QCoreApplication>
-#include <QDialog>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QProgressBar>
@@ -27,6 +33,7 @@
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <QWidget>
 
 #include <functional>
@@ -79,115 +86,16 @@ namespace Qafl::Edit::detail
         label->setPalette(palette);
     }
 
-    class UnsavedSheet final : public QDialog
-    {
-    public:
-        enum class Choice
-        {
-            KeepEditing,
-            Discard,
-            Save,
-        };
-
-        UnsavedSheet(const QString& question, QWidget* parent)
-            : QDialog(parent, Qt::Dialog | Qt::WindowTitleHint | Qt::CustomizeWindowHint)
-        {
-            setObjectName(QStringLiteral("qaflEditUnsavedSheet"));
-            setWindowTitle(QCoreApplication::translate("Qafl::Edit::Card", "Unsaved changes"));
-            setModal(true);
-
-            auto* layout = new QVBoxLayout(this);
-            layout->setContentsMargins(Metrics::margins(24, 20));
-            layout->setSpacing(Metrics::s(Metrics::Space3));
-
-            auto* titleLabel = new QLabel(question, this);
-            titleLabel->setObjectName(QStringLiteral("qaflEditUnsavedTitle"));
-            titleLabel->setTextFormat(Qt::PlainText);
-            titleLabel->setWordWrap(true);
-            Type::apply(titleLabel, Type::subtitle);
-            layout->addWidget(titleLabel);
-
-            auto* bodyLabel = new QLabel(
-                QCoreApplication::translate("Qafl::Edit::Card", "Choose whether to save your edits before leaving."),
-                this);
-            bodyLabel->setTextFormat(Qt::PlainText);
-            bodyLabel->setWordWrap(true);
-            Type::apply(bodyLabel, Type::caption);
-            applySecondaryColor(bodyLabel);
-            layout->addWidget(bodyLabel);
-
-            layout->addSpacing(4);
-
-            auto* actions = new QHBoxLayout;
-            actions->setContentsMargins(0, 0, 0, 0);
-            actions->setSpacing(Metrics::s(Metrics::Space2));
-            actions->addStretch(1);
-
-            auto* keep = new QPushButton(QCoreApplication::translate("Qafl::Edit::Card", "Keep editing"), this);
-            keep->setObjectName(QStringLiteral("qaflEditUnsavedCancel"));
-            keep->setProperty("qaflSecondaryButton", true);
-            keep->setAutoDefault(false);
-            connect(keep, &QPushButton::clicked, this, [this] {
-                m_choice = Choice::KeepEditing;
-                reject();
-            });
-
-            auto* discard = new QPushButton(QCoreApplication::translate("Qafl::Edit::Card", "Don't save"), this);
-            discard->setObjectName(QStringLiteral("qaflEditUnsavedDiscard"));
-            discard->setProperty("qaflSecondaryButton", true);
-            discard->setAutoDefault(false);
-            connect(discard, &QPushButton::clicked, this, [this] {
-                m_choice = Choice::Discard;
-                accept();
-            });
-
-            auto* save = new QPushButton(QCoreApplication::translate("Qafl::Edit::Card", "Save"), this);
-            save->setObjectName(QStringLiteral("qaflEditUnsavedSave"));
-            save->setProperty("qaflPrimaryButton", true);
-            save->setDefault(true);
-            connect(save, &QPushButton::clicked, this, [this] {
-                m_choice = Choice::Save;
-                accept();
-            });
-
-            actions->addWidget(keep);
-            actions->addWidget(discard);
-            actions->addWidget(save);
-            layout->addLayout(actions);
-
-            setMinimumWidth(Metrics::s(360));
-        }
-
-        Choice choice() const
-        {
-            return m_choice;
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override
-        {
-            QPainter painter(this);
-            painter.setRenderHint(QPainter::Antialiasing);
-            const auto colors = current();
-            painter.setBrush(QColor(colors.bgSurface));
-            painter.setPen(QPen(QColor(colors.borderStrong), 1.0));
-            painter.drawRoundedRect(
-                QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), Metrics::sf(10.0), Metrics::sf(10.0));
-        }
-
-    private:
-        Choice m_choice = Choice::KeepEditing;
-    };
-
     inline QString textEditStyle()
     {
         const auto colors = current();
-        return QStringLiteral("QTextEdit { border: 1px solid %1; border-radius: 6px;"
-                              " background: %2; padding: 3px; }"
-                              "QTextEdit:focus { border: 2px solid %3; padding: 2px; }")
+        return QStringLiteral("QTextEdit { border: 1px solid %1; border-radius: %4px;"
+                              " background: %2; padding: 3px 5px; }"
+                              "QTextEdit:focus { border: 2px solid %3; padding: 2px 4px; }")
             .arg(QColor(colors.borderInput).name(),
                  QColor(colors.bgSurface).name(),
-                 QColor(colors.accent).name());
+                 QColor(colors.accent).name())
+            .arg(Metrics::s(Metrics::RadiusControl));
     }
 
     class GhostButton final : public QToolButton
@@ -388,56 +296,134 @@ namespace Qafl::Edit::detail
         QRgb m_color = 0;
     };
 
-    class MoreOptionsButton final : public QToolButton
+    // A line that is a sentence and a switch. The whole line is the switch.
+    class SwitchLine final : public QWidget
     {
     public:
-        explicit MoreOptionsButton(QWidget* parent)
-            : QToolButton(parent)
+        SwitchLine(const QString& text, const char* name, QWidget* parent)
+            : QWidget(parent)
+            , m_words(new QLabel(text, this))
+            , m_check(new QCheckBox(this))
         {
-            setObjectName(QStringLiteral("qaflEditMoreOptions"));
-            setCheckable(true);
-            setChecked(false);
-            setAutoRaise(true);
-            setFocusPolicy(Qt::TabFocus);
+            auto* line = new QHBoxLayout(this);
+            line->setContentsMargins(0, 0, 0, 0);
+            line->setSpacing(Metrics::s(Metrics::Space3));
             setCursor(Qt::PointingHandCursor);
-            setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            setMinimumHeight(Metrics::s(36));
-            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-            Type::apply(this, Type::bodyStrong);
-            refreshIcon();
-            installThemeRefresh(this, [this] { refreshIcon(); });
-            connect(this, &QToolButton::toggled, this, [this](bool) { refreshIcon(); });
+            m_words->setTextFormat(Qt::PlainText);
+            m_words->setWordWrap(true);
+            Type::apply(m_words, Type::body);
+            m_check->setObjectName(QString::fromLatin1(name));
+            m_check->setAccessibleName(text);
+            SettingsPages::makeToggleSwitch(m_check);
+            line->addWidget(m_words, 1);
+            line->addWidget(m_check);
         }
 
-        void refreshIcon()
+        QCheckBox* check() const
         {
-            const bool open = isChecked();
-            const bool rtl = isRightToLeft();
-            const QString name = open ? QStringLiteral("chevron-down")
-                                      : (rtl ? QStringLiteral("chevron-left") : QStringLiteral("chevron-right"));
-            setIcon(icons()->icon(name, true, QColor(current().textSecondary)));
-            setIconSize(Metrics::size(16, 16));
+            return m_check;
+        }
+
+    protected:
+        void mouseReleaseEvent(QMouseEvent* event) override
+        {
+            if (event->button() == Qt::LeftButton && rect().contains(event->pos()) && m_check->isEnabled()) {
+                m_check->click();
+            }
+        }
+
+    private:
+        QLabel* const m_words;
+        QCheckBox* const m_check;
+    };
+
+    // A choice that leaves the wheel to the page unless the person is in it.
+    class Choice final : public QComboBox
+    {
+    public:
+        Choice(const QString& label, const char* name, QWidget* parent)
+            : QComboBox(parent)
+        {
+            setObjectName(QString::fromLatin1(name));
+            setAccessibleName(label);
+            setMinimumHeight(Metrics::s(36));
+            setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+            setMinimumContentsLength(8);
+            setFocusPolicy(Qt::StrongFocus);
+            setProperty("qaflOnTint", true);
+        }
+
+    protected:
+        void wheelEvent(QWheelEvent* event) override
+        {
+            if (hasFocus()) {
+                QComboBox::wheelEvent(event);
+            } else {
+                event->ignore();
+            }
+        }
+    };
+
+    // The item's picture with a small pencil: pressing it changes the picture.
+    class PictureButton final : public QAbstractButton
+    {
+    public:
+        explicit PictureButton(QWidget* parent)
+            : QAbstractButton(parent)
+        {
+            setFixedSize(Metrics::size(68, 68));
+            setFocusPolicy(Qt::TabFocus);
+            setCursor(Qt::PointingHandCursor);
+            setAttribute(Qt::WA_Hover);
+        }
+
+        void setPicture(const QPixmap& picture)
+        {
+            m_picture = picture;
+            update();
         }
 
     protected:
         void keyPressEvent(QKeyEvent* event) override
         {
-            if (((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter || event->key() == Qt::Key_Space)
-                 && !event->isAutoRepeat())) {
+            if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
                 click();
                 event->accept();
                 return;
             }
-            QToolButton::keyPressEvent(event);
+            QAbstractButton::keyPressEvent(event);
         }
 
-        void changeEvent(QEvent* event) override
+        void paintEvent(QPaintEvent*) override
         {
-            QToolButton::changeEvent(event);
-            if (event->type() == QEvent::LayoutDirectionChange) {
-                refreshIcon();
+            const auto colors = current();
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+            const int side = Metrics::s(64);
+            painter.drawPixmap(QStyle::visualRect(layoutDirection(), rect(), QRect(0, 0, side, side)), m_picture);
+
+            const int badge = Metrics::s(24);
+            const QRectF at(QStyle::visualRect(
+                layoutDirection(), rect(), QRect(width() - badge, height() - badge, badge, badge)));
+            painter.setPen(QPen(QColor(colors.bgSurface), Metrics::sf(2.0)));
+            painter.setBrush(QColor(isDown() || underMouse() ? colors.bgControlHover : colors.bgControl));
+            painter.drawEllipse(at.adjusted(1, 1, -1, -1));
+            const qreal inset = Metrics::sf(6.0);
+            icons()
+                ->icon(QStringLiteral("entry-edit"), true, QColor(colors.textPrimary))
+                .paint(&painter, at.adjusted(inset, inset, -inset, -inset).toRect());
+            if (Painter::shouldDrawFocusRing(this)) {
+                painter.setPen(QPen(QColor(colors.accent), focusRingWidth()));
+                painter.setBrush(Qt::NoBrush);
+                const qreal ring = focusRingWidth() / 2.0;
+                painter.drawRoundedRect(
+                    QRectF(rect()).adjusted(ring, ring, -ring, -ring), Metrics::sf(14.0), Metrics::sf(14.0));
             }
         }
+
+    private:
+        QPixmap m_picture;
     };
 
     class EditTags final : public TagsEdit
@@ -524,12 +510,13 @@ namespace Qafl::Edit::detail
                 return;
             }
             const auto colors = current();
-            const auto sheet = QStringLiteral("TagsEdit#qaflEditTags { border: 1px solid %1; border-radius: 6px;"
+            const auto sheet = QStringLiteral("TagsEdit#qaflEditTags { border: 1px solid %1; border-radius: %4px;"
                                              " background: %2; padding: 2px; }"
                                              "TagsEdit#qaflEditTags:focus { border: 2px solid %3; padding: 1px; }")
                                   .arg(QColor(colors.borderInput).name(),
                                        QColor(colors.bgSurface).name(),
-                                       QColor(colors.accent).name());
+                                       QColor(colors.accent).name())
+                                  .arg(Metrics::s(Metrics::RadiusControl));
             // setStyleSheet() sends StyleChange back to changeEvent(); only apply a changed sheet.
             if (styleSheet() != sheet) {
                 setStyleSheet(sheet);

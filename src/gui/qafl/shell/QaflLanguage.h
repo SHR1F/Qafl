@@ -24,6 +24,8 @@ namespace Qafl
     QString formatDate(const QDate& date);
     QString formatDate(const QDateTime& dateTime);
     QString formatDateTime(const QDateTime& dateTime);
+    // "812 bytes", "214 KB", "1.5 MB"
+    QString formatFileSize(qint64 bytes);
     QString formatBreadcrumb(const QStringList& parts, bool rtl);
     QString formatTitleParts(const QStringList& parts, bool rtl);
 }

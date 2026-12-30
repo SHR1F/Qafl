@@ -22,6 +22,8 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMap>
+#include <QMenu>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalBlocker>
@@ -54,9 +56,9 @@ namespace Qafl::Edit::detail
         return false;
     }
 
-    void Card::addTotpSection()
+    void Card::addTotpSection(QVBoxLayout* into)
     {
-        auto* host = new QWidget(m_bodyWidget);
+        auto* host = new QWidget(m_codeFold.body);
         host->setObjectName(QStringLiteral("qaflEditTotpRow"));
         auto* col = new QVBoxLayout(host);
         col->setContentsMargins(0, 0, 0, 0);
@@ -88,51 +90,8 @@ namespace Qafl::Edit::detail
         pasteRow->addWidget(m_otpPaste, 1);
         col->addLayout(pasteRow);
 
-        const auto applyOtpString = [this](const QString& raw) -> bool {
-            const QString trimmed = raw.trimmed();
-            if (trimmed.isEmpty()) {
-                return false;
-            }
-            QSharedPointer<Totp::Settings> settings;
-            if (trimmed.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
-                settings = Totp::parseSettings(trimmed);
-            } else if (trimmed.size() >= 16) {
-                settings = Totp::createSettings(trimmed);
-            }
-            if (settings && Totp::checkValidSettings(settings).isEmpty()) {
-                if (!m_totpDraft) {
-                    m_totpDraft = std::make_unique<Entry>();
-                }
-                m_totpDraft->setTotp(settings);
-                {
-                    const QSignalBlocker b(m_otpPaste);
-                    m_otpPaste->clear();
-                }
-                refreshTotpStatus();
-                return true;
-            }
-            return false;
-        };
-        connect(m_otpPaste, &QLineEdit::textEdited, this, [applyOtpString](const QString& raw) {
-            applyOtpString(raw);
-        });
-        connect(scanBtn, &QToolButton::clicked, this, [this, applyOtpString] {
-            if (auto* top = window()) {
-                if (auto* scanAction = top->findChild<QAction*>(QStringLiteral("qaflActionScanQr"))) {
-                    scanAction->setProperty("qaflOtpTarget", QVariant::fromValue(static_cast<QObject*>(m_otpPaste)));
-                    scanAction->trigger();
-                    return;
-                }
-            }
-            if (const auto* clip = QApplication::clipboard()) {
-                const QString clipText = clip->text().trimmed();
-                if (clipText.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)
-                    && applyOtpString(clipText)) {
-                    return;
-                }
-            }
-            openTotp();
-        });
+        connect(m_otpPaste, &QLineEdit::textEdited, this, &Card::takeOtpText);
+        connect(scanBtn, &QToolButton::clicked, this, &Card::scanOtp);
 
         m_totpStepLink = new QLabel(
             QStringLiteral("<a href=\"setup\">%1</a>").arg(tr("Set up step by step").toHtmlEscaped()), host);
@@ -165,8 +124,55 @@ namespace Qafl::Edit::detail
         savedRow->addStretch(1);
         col->addLayout(savedRow);
 
-        m_body->addWidget(host);
+        into->addWidget(host);
         refreshTotpStatus();
+    }
+
+    // A setup key or an otpauth:// link becomes the item's code as soon as it is whole. Anything else stays as typed.
+    bool Card::takeOtpText(const QString& raw)
+    {
+        const QString trimmed = raw.trimmed();
+        if (trimmed.isEmpty()) {
+            return false;
+        }
+        QSharedPointer<Totp::Settings> settings;
+        if (trimmed.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive)) {
+            settings = Totp::parseSettings(trimmed);
+        } else if (trimmed.size() >= 16) {
+            settings = Totp::createSettings(trimmed);
+        }
+        if (!settings || !Totp::checkValidSettings(settings).isEmpty()) {
+            return false;
+        }
+        if (!m_totpDraft) {
+            m_totpDraft = std::make_unique<Entry>();
+        }
+        m_totpDraft->setTotp(settings);
+        {
+            const QSignalBlocker b(m_otpPaste);
+            m_otpPaste->clear();
+        }
+        refreshTotpStatus();
+        return true;
+    }
+
+    // From the screen where the window can scan, else from a copied link, else step by step.
+    void Card::scanOtp()
+    {
+        if (auto* top = window()) {
+            if (auto* scanAction = top->findChild<QAction*>(QStringLiteral("qaflActionScanQr"))) {
+                scanAction->setProperty("qaflOtpTarget", QVariant::fromValue(static_cast<QObject*>(m_otpPaste)));
+                scanAction->trigger();
+                return;
+            }
+        }
+        if (const auto* clip = QApplication::clipboard()) {
+            const QString clipText = clip->text().trimmed();
+            if (clipText.startsWith(QLatin1String("otpauth://"), Qt::CaseInsensitive) && takeOtpText(clipText)) {
+                return;
+            }
+        }
+        openTotp();
     }
 
     void Card::refreshTotpStatus()
@@ -188,14 +194,18 @@ namespace Qafl::Edit::detail
         if (m_totpChangeLink) {
             m_totpChangeLink->setVisible(active);
         }
+        if (active && m_codeFold.row) {
+            m_codeFold.row->show();
+        }
+        refreshFolds();
     }
 
 
-    void Card::addRecoverySection()
+    void Card::addRecoverySection(QVBoxLayout* into)
     {
         const QString key = QString::fromLatin1(Watchtower::RecoveryCodesAttribute);
         const QString existing = original(key);
-        auto* host = new QWidget(m_bodyWidget);
+        auto* host = new QWidget(m_codeFold.body);
         host->setObjectName(QStringLiteral("qaflEditRecoverySection"));
         auto* row = new QHBoxLayout;
         row->setContentsMargins(0, 0, 0, 0);
@@ -211,6 +221,7 @@ namespace Qafl::Edit::detail
                        Metrics::s(140)));
         };
         connect(m_recoveryEdit, &QTextEdit::textChanged, this, resizeRecovery);
+        connect(m_recoveryEdit, &QTextEdit::textChanged, this, &Card::refreshFolds);
         resizeRecovery();
 
         if (maskedInitial) {
@@ -250,6 +261,7 @@ namespace Qafl::Edit::detail
         box->setContentsMargins(0, 0, 0, 0);
         box->addLayout(field(tr("Recovery codes"), m_recoveryEdit, row));
         m_recoveryHost = host;
+        into->addWidget(host);
     }
 
     QString Card::recoveryRaw() const
@@ -380,7 +392,10 @@ namespace Qafl::Edit::detail
     /// Adds one custom field row (key, value, protection toggle) to the editor.
     void Card::addAttribute(const QString& key, const QString& value, bool protect, bool newField, bool useSecurityCombo)
     {
-        auto* widget = new QWidget(m_attributesHost);
+        // What a type is made of stands on the page, what a person added waits under its row.
+        const bool own = newField || !m_templateFields.contains(key);
+        auto* list = own ? m_extras : m_attributes;
+        auto* widget = new QWidget(list->parentWidget());
         auto* fields = new QVBoxLayout(widget);
         fields->setContentsMargins(0, 0, 0, 0);
         fields->setSpacing(Metrics::s(Metrics::Space1));
@@ -453,19 +468,18 @@ namespace Qafl::Edit::detail
             valueWidget = textValue;
             valueRow->addWidget(textValue, 1);
         }
-        if (newField || !m_templateFields.contains(key)) {
-            auto* remove = new GhostButton(widget, [] {
-                return icons()->icon(QStringLiteral("trash"), true, QColor(current().textSecondary));
+        QToolButton* more = nullptr;
+        if (own) {
+            more = new GhostButton(widget, [] {
+                return icons()->icon(QStringLiteral("ellipsis"), true, QColor(current().textSecondary));
             });
-            remove->setObjectName(QStringLiteral("qaflEditRemoveAttribute"));
-            const auto updateActionNames = [remove, reveal, fieldName] {
+            more->setObjectName(QStringLiteral("qaflEditFieldMore"));
+            const auto updateActionNames = [more, reveal, fieldName] {
                 const auto currentName = fieldName();
-                const auto removeLabel =
-                    currentName.isEmpty() ? tr("Remove field") : tr("Remove %1").arg(currentName);
-                remove->setAccessibleName(removeLabel);
-                remove->setToolTip(removeLabel);
+                const auto target = currentName.isEmpty() ? tr("this field") : currentName;
+                more->setAccessibleName(tr("More for %1").arg(target));
+                more->setToolTip(tr("More for %1").arg(target));
                 if (reveal) {
-                    const auto target = currentName.isEmpty() ? tr("Field value") : currentName;
                     const auto label = (reveal->isChecked() ? tr("Hide %1") : tr("Show %1")).arg(target);
                     reveal->setAccessibleName(label);
                     reveal->setToolTip(label);
@@ -473,37 +487,164 @@ namespace Qafl::Edit::detail
             };
             updateActionNames();
             if (name) {
-                connect(name, &QLineEdit::textChanged, remove, updateActionNames);
+                connect(name, &QLineEdit::textChanged, more, updateActionNames);
             }
-            valueRow->addWidget(remove, 0, textValue ? Qt::AlignTop : Qt::AlignVCenter);
-            connect(remove, &QToolButton::clicked, this, [this, widget, lineValue, textValue] {
-                m_rows.removeIf([widget](const AttributeRow& row) { return row.widget == widget; });
-                widget->hide();
-                if (lineValue) {
-                    lineValue->setText({});
-                }
-                if (textValue) {
-                    textValue->setPlainText({});
-                }
-                m_attributesHost->setVisible(!m_rows.isEmpty());
-                widget->deleteLater();
-                rebuildTabOrder();
-            });
+            valueRow->addWidget(more, 0, textValue ? Qt::AlignTop : Qt::AlignVCenter);
+            connect(more, &QToolButton::clicked, this, [this, widget, more] { openFieldActions(widget, more); });
         }
         if (newField) {
             fields->addLayout(valueRow);
         } else {
             fields->addLayout(field(displayKey, valueWidget, valueRow));
         }
-        m_attributes->addWidget(widget);
-        m_rows.append({widget, key, name, lineValue, textValue, comboValue, protect});
-        m_attributesHost->show();
+        list->addWidget(widget);
+        m_rows.append({widget, list, key, name, lineValue, textValue, comboValue, protect, {}});
+        m_rows.last().atStart = m_rows.constLast().value();
+        list->parentWidget()->show();
+        refreshFolds();
         if (name) {
+            openFoldOf(widget);
+            widget->show(); // a layout shows it a turn later, too late for the focus
             rebuildTabOrder();
             name->setFocus(Qt::OtherFocusReason);
             name->selectAll();
             m_scroll->ensureWidgetVisible(name);
         }
+    }
+
+    // Rename, hide or show, remove: the three things a field of one's own can still need.
+    void Card::openFieldActions(QWidget* widget, QWidget* anchor)
+    {
+        const auto at = std::find_if(
+            m_rows.cbegin(), m_rows.cend(), [widget](const AttributeRow& row) { return row.widget == widget; });
+        if (at == m_rows.cend()) {
+            return;
+        }
+        const auto row = *at;
+        auto* menu = new QMenu(anchor);
+        menu->setObjectName(QStringLiteral("qaflEditFieldActions"));
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        const auto add = [this, menu](const char* name, const QString& icon, const QString& text, auto run) {
+            auto* action = menu->addAction(icons()->icon(icon), text);
+            action->setObjectName(QString::fromLatin1(name));
+            // The menu closes first: what runs here may take its button away.
+            connect(action, &QAction::triggered, this, run, Qt::QueuedConnection);
+        };
+        // A field is made again with its new shape: a hidden value and a shown one are different controls.
+        const auto remake = [this, widget, row](bool rename, bool protect) {
+            const auto index = row.host->indexOf(widget);
+            const QString value = row.value();
+            const bool isNew = row.name && !m_originalAttributes.contains(row.key);
+            const QString name = row.nameValue();
+            removeAttribute(widget);
+            addAttribute(isNew ? name : row.key, value, protect, rename || row.name);
+            auto& made = m_rows.last();
+            if (made.textValue) {
+                // Untouched text is saved from the original, line ends and all; this text may have been edited.
+                made.textValue->document()->setModified(true);
+            }
+            if (made.name) {
+                made.name->setText(name);
+                made.key = row.key;
+            }
+            row.host->removeWidget(made.widget);
+            row.host->insertWidget(index, made.widget);
+            made.widget->show();
+            if (rename && made.name) {
+                made.name->setFocus(Qt::OtherFocusReason);
+                made.name->selectAll();
+            }
+            rebuildTabOrder();
+        };
+        if (!row.name) {
+            add("qaflEditRenameAttribute", QStringLiteral("entry-edit"), tr("Rename"), [remake, row] {
+                remake(true, row.protectedValue);
+            });
+        }
+        if (row.protectedValue) {
+            add("qaflEditShowAttribute", QStringLiteral("password-show-on"), tr("Always show it"), [remake] {
+                remake(false, false);
+            });
+        } else {
+            add("qaflEditHideAttribute", QStringLiteral("password-show-off"), tr("Keep it hidden"), [remake] {
+                remake(false, true);
+            });
+        }
+        add("qaflEditRemoveAttribute", QStringLiteral("trash"), tr("Remove"), [this, widget] { removeAttribute(widget); });
+        menu->popup(anchor->mapToGlobal(
+            QPoint(anchor->isRightToLeft() ? 0 : anchor->width() - menu->sizeHint().width(), anchor->height())));
+    }
+
+    void Card::removeAttribute(QWidget* widget)
+    {
+        const auto at = std::find_if(
+            m_rows.begin(), m_rows.end(), [widget](const AttributeRow& row) { return row.widget == widget; });
+        if (at == m_rows.end()) {
+            return;
+        }
+        const auto row = *at;
+        m_rows.erase(at);
+        widget->hide();
+        if (row.lineValue) {
+            row.lineValue->setText({});
+        }
+        if (row.textValue) {
+            row.textValue->setPlainText({});
+        }
+        row.host->parentWidget()->setVisible(std::any_of(
+            m_rows.cbegin(), m_rows.cend(), [&row](const AttributeRow& other) { return other.host == row.host; }));
+        widget->deleteLater();
+        refreshFolds();
+        rebuildTabOrder();
+    }
+
+    // Another address of the same login, kept the way the browser part of the app reads it.
+    void Card::addWebsiteLine(const QString& key, const QString& address)
+    {
+        auto* line = new QWidget(m_websiteFieldHost);
+        auto* row = new QHBoxLayout(line);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(Metrics::s(Metrics::Space1));
+        auto* edit = this->line(tr("Another website"), "qaflEditMoreWebsite", address, true, line);
+        edit->setPlaceholderText(tr("Another website"));
+        row->addWidget(edit, 1);
+        auto* remove = new GhostButton(line, [] {
+            return icons()->icon(QStringLiteral("trash"), true, QColor(current().textSecondary));
+        });
+        remove->setObjectName(QStringLiteral("qaflEditRemoveWebsite"));
+        remove->setAccessibleName(tr("Remove this website"));
+        remove->setToolTip(tr("Remove this website"));
+        row->addWidget(remove);
+        m_websiteLines->addWidget(line);
+        line->show();
+        m_websites.append({line, key, edit});
+        connect(remove, &QToolButton::clicked, this, [this, line] {
+            m_websites.removeIf([line](const WebsiteLine& one) { return one.widget == line; });
+            line->hide();
+            line->deleteLater();
+            rebuildTabOrder();
+        });
+        rebuildTabOrder();
+    }
+
+    bool Card::websitesChanged() const
+    {
+        if (m_websiteFieldHost->isHidden()) {
+            return false;
+        }
+        QMap<QString, QString> before;
+        for (const auto& key : m_originalAttributes.customKeys()) {
+            if (key.startsWith(EntryAttributes::AdditionalUrlAttribute)) {
+                before.insert(key, original(key));
+            }
+        }
+        for (const auto& line : m_websites) {
+            const bool known = !line.key.isEmpty();
+            if (known ? before.take(line.key) != line.edit->text() : !line.edit->text().trimmed().isEmpty()) {
+                return true;
+            }
+        }
+        return !before.isEmpty();
     }
 
     void Card::addNewAttribute(const QString& label, bool protect)
@@ -532,7 +673,8 @@ namespace Qafl::Edit::detail
                                     || m_totpDraft->attributes()->value(key) != original(key))) {
                     return true;
                 }
-            } else if (!(m_recoveryEdit && key == QLatin1String(Watchtower::RecoveryCodesAttribute))) {
+            } else if (!(m_recoveryEdit && key == QLatin1String(Watchtower::RecoveryCodesAttribute))
+                       && !(!m_websiteFieldHost->isHidden() && key.startsWith(EntryAttributes::AdditionalUrlAttribute))) {
                 ++originalCount;
             }
         }
@@ -545,12 +687,18 @@ namespace Qafl::Edit::detail
         }
         int presentRows = 0;
         for (const auto& row : m_rows) {
-            if (row.name) {
+            const bool existed = m_originalAttributes.contains(row.key);
+            if (row.name && (!existed || row.nameValue() != row.key)) {
                 return true;
             }
-            const bool existed = m_originalAttributes.contains(row.key);
+            if (existed && row.protectedValue != m_originalAttributes.isProtected(row.key)) {
+                return true;
+            }
             if (existed) {
                 ++presentRows;
+            }
+            if (row.comboValue && row.value() == row.atStart) {
+                continue;
             }
             auto value = original(row.key);
             if (row.textValue) {
