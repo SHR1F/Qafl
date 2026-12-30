@@ -114,7 +114,7 @@ input.search-input:not([type="range"]):not([type="checkbox"]) {
 
 /* Two answers in one place, as tall as the taller: which one shows is not for the page to measure. */
 .either { display: grid; }
-.either > * { grid-area: 1 / 1; align-content: start; }
+.either > * { grid-area: 1 / 1; align-content: center; }
 .either > [aria-hidden="true"] { visibility: hidden; }
 .look-alike { border-radius: var(--radius); background: var(--danger-bg); }
 .look-alike .state-title { color: var(--danger); }
