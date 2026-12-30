@@ -553,7 +553,7 @@ Settings › Appearance offers a small set of tested choices, not endless knobs 
 ## 17. Where features live (added 2026-12-01)
 
 The toolbar keeps the live logo with the vault's name, search and ⋯ More; + New sits on the list. **The logo is the lock button** (`Ctrl+L` too): its tooltip says when the vault will lock, and the separate lock button and countdown are gone. Nothing KeePassXC can do becomes unreachable:
-- **+ New item:** Type picker, website-to-Login suggestions, and import. Ctrl+N opens the editor directly.
+- **+ New item:** the usual types as tiles, the rarer ones under "More types", a login for a website by its name, and import. Ctrl+N opens the editor directly. **Pasting a message** with a login, a network or a card in it (English or Arabic, with names in front of the values or without) shows which part goes where, passwords behind dots, and one button makes the item. Text without a login is offered as a secure note, and a line that found no place becomes the note of the item, so nothing is lost. Nothing is saved before Save, and nothing pasted stays in the window (`src/gui/qafl/home/QaflPaste.h`, tested by `testqaflpaste`).
 - **⋯ at the end of the top bar** opens the list of every command, grouped and searchable (the same list as `Ctrl K` without a question). The old menu with levels inside levels is gone.
 - **The icon by the clock (v2.0):** Open Qafl, Quick Access, Make a password, Lock now ("Lock all vaults" once more than one is open), Quit. A click on the icon itself still shows and hides the window. `Qafl::Tray`.
 - **Item ⋯ / right-click:** Copy ▸, One-time code ▸, Auto-Type, Open website, Tags ▸, Passkey ▸, SSH agent ▸, Download icon, Duplicate, Expire now, Move up/down, Delete.

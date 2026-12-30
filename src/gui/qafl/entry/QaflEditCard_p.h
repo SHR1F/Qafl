@@ -224,7 +224,7 @@ namespace Qafl::Edit::detail
         void collectTabWidgets(QLayout* layout, QList<QWidget*>& order) const;
         void focusNextField(QWidget* current);
 
-        DatabaseWidget* const m_database;
+        DatabaseWidget* m_database;
         const QPointer<Entry> m_entry;
         const QPointer<Group> m_group;
         const std::function<void()> m_openFullEditor;

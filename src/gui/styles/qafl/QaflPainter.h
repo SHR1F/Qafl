@@ -89,7 +89,8 @@ namespace Qafl::Painter
 
     // Insets around the visible card reserve space for its painted shadow.
     inline const QMargins popoverShadowMargins{14, 4, 14, 20};
-    void drawPopoverCard(QPainter& painter, const QRectF& cardRect);
+    // `forRows`: the ground of a page, so tiles and groups of rows show on it in the dark theme too.
+    void drawPopoverCard(QPainter& painter, const QRectF& cardRect, bool forRows = false);
 
     // The bolt shape: `start` is the corner radius on the leading side, `end` on the trailing side
     // (each is limited to half the height). Mirrored in a right-to-left layout.

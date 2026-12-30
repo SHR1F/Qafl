@@ -2232,6 +2232,110 @@ private slots:
         QCOMPARE(db->rootGroup()->entries().size(), afterSaveCount);
     }
 
+    void testNewItemFromMessage()
+    {
+        auto& window = createWindow();
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        auto db = makeVault("New items");
+        db->metadata()->setDefaultUserName("default-user");
+        auto* database = addOpenVault(window, db);
+        window.resize(1200, 760);
+        window.show();
+        window.activateWindow();
+        QTRY_VERIFY(window.isActiveWindow());
+
+        auto* button = window.findChild<QToolButton*>("qaflListNewItem");
+        auto* picker = button->findChild<QWidget*>("qaflNewItemPicker");
+        auto* search = picker->findChild<QLineEdit*>("qaflNewItemSearch");
+        auto* make = picker->findChild<QPushButton*>("qaflNewItemMake");
+        auto* again = picker->findChild<QPushButton*>("qaflNewItemAgain");
+        QVERIFY(search && make && again);
+        const auto rows = [picker] {
+            QStringList shown;
+            for (auto* row : picker->findChildren<Qafl::ValueRow*>()) {
+                shown << row->name() + QStringLiteral("=") + row->shownText();
+            }
+            return shown;
+        };
+        const auto paste = [&](const QString& text) {
+            QApplication::clipboard()->setText(text);
+            search->paste();
+        };
+
+        button->click();
+        paste(QStringLiteral("Hi Sara,\nSite: https://cedar.example\nUsername: sara.k\nPassword: Tr!p-4Kx9\nSee you soon"));
+        QVERIFY(!search->isVisible());
+        QVERIFY(make->isVisible());
+        QCOMPARE(rows(),
+                 (QStringList{"Name=Cedar",
+                              "Website=https://cedar.example",
+                              "Username=sara.k",
+                              "Password=",
+                              "The rest, kept as a note=Hi Sara,\nSee you soon"}));
+
+        // A second thought: the field is empty again, and so is what was found.
+        again->click();
+        QVERIFY(search->isVisible() && search->text().isEmpty());
+        QVERIFY(!make->isVisible());
+        QTRY_VERIFY(search->hasFocus());
+
+        paste(QStringLiteral("Site: https://cedar.example\nUsername: sara.k\nPassword: Tr!p-4Kx9\nSetup key: JBSWY3DPEHPK3PXPJBSW\nCall me"));
+        QTRY_VERIFY(make->hasFocus());
+        QTest::keyClick(make, Qt::Key_Return);
+        QTRY_VERIFY(database->isEntryEditActive());
+        QVERIFY(!picker->isVisible());
+        QVERIFY(rows().isEmpty());
+        QVERIFY(search->text().isEmpty());
+        auto* card = database->findChild<QWidget*>("qaflEditCard");
+        QVERIFY(card);
+        QCOMPARE(card->findChild<QLineEdit*>("qaflEditTitle")->text(), QStringLiteral("Cedar"));
+        QCOMPARE(card->findChild<QLineEdit*>("qaflEditUsername")->text(), QStringLiteral("sara.k"));
+        QVERIFY(db->rootGroup()->entries().isEmpty()); // nothing is kept before Save
+        card->findChild<QPushButton*>("qaflEditSave")->click();
+        QTRY_VERIFY(!database->isEntryEditActive());
+        QCOMPARE(db->rootGroup()->entries().size(), 1);
+        const auto* made = db->rootGroup()->entries().first();
+        QCOMPARE(made->title(), QStringLiteral("Cedar"));
+        QCOMPARE(made->url(), QStringLiteral("https://cedar.example"));
+        QCOMPARE(made->username(), QStringLiteral("sara.k"));
+        QCOMPARE(made->password(), QStringLiteral("Tr!p-4Kx9"));
+        QCOMPARE(made->notes(), QStringLiteral("Call me"));
+        QVERIFY(made->hasTotp());
+        QVERIFY(made->totpSettings()->key.startsWith(QLatin1String("JBSWY3DPEHPK3PXPJBSW")));
+
+        // A card and a network get the fields of their type.
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        const auto save = [&](const QString& text) {
+            button->click();
+            paste(text);
+            make->click();
+            QTRY_VERIFY(database->isEntryEditActive());
+            database->findChild<QPushButton*>("qaflEditSave")->click();
+            QTRY_VERIFY(!database->isEntryEditActive());
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        };
+        save(QStringLiteral("Sara Khalid\n4111 1111 1111 1111\n08/29\n123"));
+        QCOMPARE(db->rootGroup()->entries().size(), 2);
+        const auto* bankCard = db->rootGroup()->entries().last();
+        QCOMPARE(bankCard->attributes()->value("Qafl type"), QStringLiteral("card"));
+        QCOMPARE(bankCard->attributes()->value("Cardholder name"), QStringLiteral("Sara Khalid"));
+        QCOMPARE(bankCard->attributes()->value("Card number").remove(QLatin1Char(' ')), QStringLiteral("4111111111111111"));
+        QVERIFY(bankCard->attributes()->isProtected("Card number"));
+        QCOMPARE(bankCard->attributes()->value("Expiry date").remove(QLatin1Char(' ')), QStringLiteral("08/29"));
+        save(QStringLiteral("WIFI:T:WPA;S:Lotus;P:tea with mint;;"));
+        const auto* network = db->rootGroup()->entries().last();
+        QCOMPARE(network->attributes()->value("Qafl type"), QStringLiteral("wifi"));
+        QCOMPARE(network->attributes()->value("Network name"), QStringLiteral("Lotus"));
+        QCOMPARE(network->attributes()->value("Security type"), QStringLiteral("WPA2"));
+        QCOMPARE(network->password(), QStringLiteral("tea with mint"));
+
+        // The app may close with a new item open.
+        button->click();
+        search->setText(QStringLiteral("cedar.example"));
+        QTest::keyClick(search, Qt::Key_Return);
+        QTRY_VERIFY(database->isEntryEditActive());
+    }
+
     void testNewItemDirectCreation_data()
     {
         QTest::addColumn<QString>("theme");

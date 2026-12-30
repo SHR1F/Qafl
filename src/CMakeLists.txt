@@ -163,6 +163,8 @@ set(gui_SOURCES
         gui/qafl/shell/QaflTray.cpp # QAFL-HOOK: the tray menu
         gui/qafl/shell/QaflUndo.cpp # QAFL-HOOK: undo after a delete
         gui/qafl/home/QaflNewItem.cpp # QAFL-HOOK: Qafl styling
+        gui/qafl/home/QaflNewItemPicker.cpp # QAFL-HOOK: the window under New
+        gui/qafl/home/QaflPaste.cpp # QAFL-HOOK: a pasted message sorted into fields
         gui/qafl/onboarding/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/onboarding/QaflOnboardingWelcome.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
         gui/qafl/onboarding/QaflOnboardingUnlock.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state

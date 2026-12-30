@@ -138,6 +138,9 @@ add_unit_test(NAME testqaflwindows SOURCES TestQaflWindows.cpp LIBS ${TEST_LIBRA
 # Qafl: a folder in its own small window.
 add_unit_test(NAME testqaflfolder SOURCES TestQaflFolder.cpp LIBS ${TEST_LIBRARIES})
 
+# Qafl: a pasted message sorted into fields.
+add_unit_test(NAME testqaflpaste SOURCES TestQaflPaste.cpp LIBS ${TEST_LIBRARIES})
+
 # Qafl: taking a delete back.
 add_unit_test(NAME testqaflundo SOURCES TestQaflUndo.cpp LIBS ${TEST_LIBRARIES})
 

@@ -1058,6 +1058,55 @@ private slots:
         film("turn", 24);
     }
 
+    // The window under "New", empty, searched, and with a pasted message of every kind.
+    void newItemPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("new.kdbx"));
+        QVERIFY(writeVault(makeSampleVault(arabic), path));
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(800);
+        auto* button = window->findChild<QToolButton*>(QStringLiteral("qaflListNewItem"));
+        auto* picker = button->findChild<QWidget*>(QStringLiteral("qaflNewItemPicker"));
+        auto* field = picker->findChild<QLineEdit*>(QStringLiteral("qaflNewItemSearch"));
+        QVERIFY(button && picker && field);
+        const auto look = [&](const char* name, const QString& text) {
+            button->click();
+            settle(150);
+            field->setText(text);
+            settle(150);
+            shotWith(window.get(), picker, QStringLiteral("new-") + QLatin1String(name));
+        };
+        look("0-empty", {});
+        picker->findChild<QAbstractButton*>(QStringLiteral("qaflNewItemMore"))->click();
+        settle(100);
+        shotWith(window.get(), picker, QStringLiteral("new-1-more"));
+        look("2-search", arabic ? QStringLiteral("بطا") : QStringLiteral("ca"));
+        look("3-website", QStringLiteral("accounts.cedar.example"));
+        look("4-nothing", QStringLiteral("zzz"));
+        look("5-login",
+             arabic ? QStringLiteral("أهلًا سارة\nالموقع: https://portal.cedar.example/login\nاسم المستخدم: sara.khalid\n"
+                                     "كلمة المرور: Tr!p-4Kx9-moon\nنراكِ يوم الاثنين الساعة 9 عند البوابة الرئيسية")
+                    : QStringLiteral("Hi Sara,\nSign in at https://portal.cedar.example/login\nUsername: sara.khalid\n"
+                                     "Password: Tr!p-4Kx9-moon\nSee you on Monday at 9 by the main gate"));
+        if (auto* eye = picker->findChild<QToolButton*>(QStringLiteral("qaflNewItemEye")); eye && eye->isVisible()) {
+            eye->click();
+            settle(100);
+            shotWith(window.get(), picker, QStringLiteral("new-5-login-seen"));
+        }
+        look("6-wifi", QStringLiteral("WIFI:T:WPA;S:Lotus Guest;P:tea with mint;;"));
+        look("7-card", QStringLiteral("Sara Khalid\n4111 1111 1111 1111\n08/29\nCVV: 123"));
+        look("8-note", arabic ? QStringLiteral("رقم الخزانة في النادي\nالدور الثاني، يسار السلم") : QStringLiteral("Locker at the club\nSecond floor, left of the stairs"));
+        look("9-long", QStringLiteral("Username: sara\nPassword: a1b2c3d4\n") + QStringLiteral("One more line about the account and what it is for\n").repeated(40));
+        look("5-login",
+             arabic ? QStringLiteral("الموقع: portal.cedar.example\nاسم المستخدم: sara.khalid\nكلمة المرور: Tr!p-4Kx9-moon")
+                    : QStringLiteral("Site: portal.cedar.example\nUsername: sara.khalid\nPassword: Tr!p-4Kx9-moon"));
+        picker->findChild<QPushButton*>(QStringLiteral("qaflNewItemMake"))->click();
+        settle(400);
+        shot(window.get(), QStringLiteral("new-made"));
+    }
+
     // The logo while it speaks: one message arriving, one over another, one leaving, and one cut short.
     void logoMotion()
     {
@@ -1391,7 +1440,9 @@ private:
             }
         }
         if (click("qaflListNewItem")) {
-            shot(window.get(), vault + QStringLiteral("-new-item"));
+            if (auto* picker = QApplication::activePopupWidget()) {
+                shotWith(window.get(), picker, vault + QStringLiteral("-new-item"));
+            }
             QTest::keyClick(QApplication::focusWidget() ? QApplication::focusWidget() : window.get(), Qt::Key_Escape);
             settle();
         }

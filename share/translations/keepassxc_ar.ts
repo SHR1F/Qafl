@@ -14650,14 +14650,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 <context>
     <name>Qafl::NewItem</name>
     <message>
-        <source>What would you like to add?</source>
-        <translation>ماذا تريد أن تضيف؟</translation>
-    </message>
-    <message>
-        <source>Search for a website or a type</source>
-        <translation>ابحث عن موقع ويب أو نوع عنصر</translation>
-    </message>
-    <message>
         <source>Login</source>
         <translation>تسجيل دخول</translation>
     </message>
@@ -14702,10 +14694,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>ترخيص برنامج</translation>
     </message>
     <message>
-        <source>Import from 1Password, Bitwarden, Chrome or a CSV file</source>
-        <translation>استيراد من 1Password أو Bitwarden أو Chrome أو ملف CSV</translation>
-    </message>
-    <message>
         <source>Login for %1</source>
         <translation>تسجيل دخول إلى %1</translation>
     </message>
@@ -14720,6 +14708,98 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>New</source>
         <translation>جديد</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>الاسم</translation>
+    </message>
+    <message>
+        <source>Website</source>
+        <translation>الموقع</translation>
+    </message>
+    <message>
+        <source>Network name</source>
+        <translation>اسم الشبكة</translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation>اسم المستخدم</translation>
+    </message>
+    <message>
+        <source>Cardholder name</source>
+        <translation>اسم حامل البطاقة</translation>
+    </message>
+    <message>
+        <source>Card number</source>
+        <translation>رقم البطاقة</translation>
+    </message>
+    <message>
+        <source>Expiry date</source>
+        <translation>تاريخ الانتهاء</translation>
+    </message>
+    <message>
+        <source>Security code</source>
+        <translation>رمز الأمان</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>كلمة المرور</translation>
+    </message>
+    <message>
+        <source>One-time code</source>
+        <translation>الرمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>The key that makes the codes</source>
+        <translation>المفتاح الذي يولّد الرموز</translation>
+    </message>
+    <message>
+        <source>Your text</source>
+        <translation>النص الذي لصقته</translation>
+    </message>
+    <message>
+        <source>The rest, kept as a note</source>
+        <translation>الباقي، ويُحفظ كملاحظة</translation>
+    </message>
+    <message>
+        <source>There is no login in it, so it can be kept as a secure note.</source>
+        <translation>لا توجد فيه بيانات دخول، ويمكن حفظه كملاحظة آمنة.</translation>
+    </message>
+    <message>
+        <source>You can change all of it on the next page, before it is saved.</source>
+        <translation>يمكنك تغيير أي شيء في الصفحة التالية قبل الحفظ.</translation>
+    </message>
+    <message>
+        <source>Keep it as a note</source>
+        <translation>احفظه كملاحظة</translation>
+    </message>
+    <message>
+        <source>Make the item</source>
+        <translation>أنشئ العنصر</translation>
+    </message>
+    <message>
+        <source>Start over</source>
+        <translation>ابدأ من جديد</translation>
+    </message>
+    <message>
+        <source>Name a website, or paste a message with a login</source>
+        <translation>اكتب موقعًا، أو الصق رسالة فيها بيانات دخول</translation>
+    </message>
+    <message>
+        <source>Bring in passwords from another app</source>
+        <translation>انقل كلمات المرور من تطبيق آخر</translation>
+    </message>
+    <message>
+        <source>What are you adding?</source>
+        <translation>ماذا تضيف؟</translation>
+    </message>
+    <message>
+        <source>Keep this text?</source>
+        <translation>هل تحتفظ بهذا النص؟</translation>
+    </message>
+    <message>
+        <source>Qafl found this in your message</source>
+        <translation>هذا ما وجده قفل في رسالتك</translation>
     </message>
 </context>
 <context>

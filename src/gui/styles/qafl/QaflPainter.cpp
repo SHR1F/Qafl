@@ -347,7 +347,7 @@ namespace Qafl::Painter
         painter.drawText(rect, QFontMetricsF(font).elidedText(text, Qt::ElideRight, rect.width()), option);
     }
 
-    void drawPopoverCard(QPainter& painter, const QRectF& cardRect)
+    void drawPopoverCard(QPainter& painter, const QRectF& cardRect, bool forRows)
     {
         struct PopoverCacheEntry
         {
@@ -356,6 +356,7 @@ namespace Qafl::Painter
             quint64 generation = 0;
             bool dark = false;
             bool highContrast = false;
+            bool forRows = false;
             QPixmap pixmap;
         };
 
@@ -373,14 +374,14 @@ namespace Qafl::Painter
         const QPixmap* cached = nullptr;
         for (const auto& entry : std::as_const(cache)) {
             if (entry.size == logicalCardSize && entry.dprKey == dprKey && entry.generation == generation
-                && entry.dark == dark && entry.highContrast == highContrast) {
+                && entry.dark == dark && entry.highContrast == highContrast && entry.forRows == forRows) {
                 cached = &entry.pixmap;
                 break;
             }
         }
 
         if (!cached) {
-            constexpr qreal radius = 12.0;
+            const qreal radius = Metrics::sf(Metrics::RadiusContainer);
             constexpr int layers = 6;
             const auto colors = current();
             QColor shadow = dark ? QColor(colors.bgWindow).darker(300) : QColor(colors.textPrimary);
@@ -406,7 +407,7 @@ namespace Qafl::Painter
                 const auto bounds = localCard.adjusted(-spread, -spread * 0.25 + yOffset, spread, spread * 0.75 + yOffset);
                 cp.drawRoundedRect(bounds, radius + spread * 0.5, radius + spread * 0.5);
             }
-            cp.setBrush(QColor(colors.bgElevated));
+            cp.setBrush(QColor(forRows ? colors.bgSurface : colors.bgElevated));
             cp.setPen(QPen(QColor(colors.borderStrong), 1.0));
             cp.drawRoundedRect(localCard.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
             cp.end();
@@ -414,7 +415,7 @@ namespace Qafl::Painter
             if (cache.size() >= 8) {
                 cache.removeFirst();
             }
-            cache.append({logicalCardSize, dprKey, generation, dark, highContrast, pm});
+            cache.append({logicalCardSize, dprKey, generation, dark, highContrast, forRows, pm});
             cached = &cache.last().pixmap;
         }
 
