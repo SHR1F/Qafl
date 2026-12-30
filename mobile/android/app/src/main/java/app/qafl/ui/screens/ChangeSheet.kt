@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -185,17 +184,10 @@ private fun Step(
             .padding(start = m.space14, top = m.space10, bottom = m.space10),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(m.stepBadge).clip(CircleShape).background(if (mark == StepMark.Now) c.accent else if (mark == StepMark.Done) c.tint else c.field),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (mark == StepMark.Done) {
-                QIcon(QaflIcons.Check, c.tintText, size = m.iconSmall)
-            } else {
-                // The badge keeps its size, so its number does too; the step's words grow with the text.
-                val size = with(LocalDensity.current) { m.space14.toSp() }
-                Text(number.toString(), style = t.bodySmallStrong.copy(fontSize = size, lineHeight = size), color = if (mark == StepMark.Now) c.onAccent else c.text)
-            }
+        if (mark == StepMark.Done) {
+            Box(Modifier.size(m.stepBadge).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) { QIcon(QaflIcons.Check, c.tintText, size = m.iconSmall) }
+        } else {
+            StepNumber(number, if (mark == StepMark.Now) c.accent else c.field, if (mark == StepMark.Now) c.onAccent else c.text)
         }
         Column(Modifier.weight(1f).padding(horizontal = m.space12), verticalArrangement = Arrangement.spacedBy(m.space2)) {
             Text(title, style = t.bodyStrong, color = c.text)

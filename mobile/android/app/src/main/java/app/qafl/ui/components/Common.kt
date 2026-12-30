@@ -59,12 +59,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
@@ -85,7 +83,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -101,7 +98,6 @@ import app.qafl.ui.theme.LocalQaflColors
 import app.qafl.ui.theme.LocalQaflMetrics
 import app.qafl.ui.theme.Qafl
 import app.qafl.ui.theme.tileColors
-import app.qafl.ui.theme.trackedFor
 
 /**
  * Draws a 2 dp accent focus ring inside the control's bounds when keyboard-focused
@@ -265,17 +261,6 @@ fun rowShape(first: Boolean, last: Boolean): RoundedCornerShape {
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
 
-/** A section label above a card ("Recently used"). */
-@Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = Qafl.type.label.trackedFor(text),
-        color = Qafl.colors.textSecondary,
-        modifier = modifier.padding(horizontal = Qafl.metrics.space4).semantics { heading() },
-    )
-}
-
 /** Text that stays left to right inside an Arabic layout (emails, usernames, codes, URLs). */
 @Composable
 fun LtrText(
@@ -392,38 +377,6 @@ fun QaflChip(
         ) {
             if (selected) QIcon(QaflIcons.Check, c.tintText, size = m.space16)
             Text(text, style = Qafl.type.bodySmallStrong, color = if (selected) c.tintText else c.text)
-        }
-    }
-}
-
-/** A 44 dp square button inside a 48 dp touch target with a hairline border (lock and scan). */
-@Composable
-fun SquareIconButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = Qafl.colors
-    val m = Qafl.metrics
-    val shape = RoundedCornerShape(m.radiusSquareButton)
-    var focused by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .size(m.minTouchTarget)
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(m.squareButtonInner)
-                .clip(shape)
-                .background(c.card)
-                .border(
-                    width = if (focused) m.focusRingWidth else m.borderThin,
-                    color = if (focused) c.accent else c.hairline,
-                    shape = shape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            QIcon(icon, c.text)
         }
     }
 }
@@ -572,41 +525,6 @@ fun QaflButton(
     }
 }
 
-/** A countdown ring; [label] in the middle (seconds left). Moves because it carries information. */
-@Composable
-fun CountdownRing(
-    fraction: Float,
-    color: Color,
-    modifier: Modifier = Modifier,
-    size: Dp = DefaultQaflMetrics.countdownRing,
-    stroke: Dp = DefaultQaflMetrics.ringStroke,
-    label: String? = null,
-) {
-    val c = Qafl.colors
-    Box(
-        modifier
-            .size(size)
-            .drawBehind {
-                val w = stroke.toPx()
-                val inset = w / 2
-                val diameter = this.size.minDimension - 2 * inset
-                val topLeft = Offset(inset, inset)
-                val arcSize = Size(diameter, diameter)
-                drawArc(c.hairline, 0f, 360f, false, topLeft, arcSize, style = Stroke(w))
-                drawArc(color, -90f, 360f * fraction.coerceIn(0f, 1f), false, topLeft, arcSize, style = Stroke(w, cap = StrokeCap.Round))
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (label != null) {
-            Text(
-                label,
-                style = Qafl.type.micro,
-                color = c.text,
-            )
-        }
-    }
-}
-
 /** A row that can be tapped and long-pressed, at least 48 dp tall, with a keyboard focus ring. */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.tapRow(onClick: () -> Unit, onLongClick: (() -> Unit)? = null, label: String? = null): Modifier =
@@ -625,18 +543,3 @@ fun BarRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Un
     )
 }
 
-/** Small pill counter used on Safety. */
-@Composable
-fun CountPill(text: String, background: Color, color: Color) {
-    val m = Qafl.metrics
-    Box(
-        Modifier
-            .defaultMinSize(minWidth = m.countPillMinWidth, minHeight = m.countPillMinHeight)
-            .clip(RoundedCornerShape(m.radiusCountPill))
-            .background(background)
-            .padding(horizontal = m.space10),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = Qafl.type.label, color = color)
-    }
-}

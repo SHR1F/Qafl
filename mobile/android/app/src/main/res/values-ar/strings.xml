@@ -63,9 +63,9 @@
     <string name="howto_title">نقل خزنتك إلى هذا الهاتف</string>
     <string name="howto_step1">في قفل لسطح المكتب اختر حفظ نسخة وحدّد مجلد Google Drive أو Dropbox أو OneDrive. أو احتفظ بالخزنة هناك من الآن.</string>
     <string name="howto_step2">على هذا الهاتف ثبّت ذلك التطبيق وسجّل الدخول، ليظهر الملف لنظام أندرويد.</string>
-    <string name="howto_step3">اضغط افتح خزنتي واختر ملف ‎.kdbx.</string>
+    <string name="howto_step3">اضغط «افتح خزنتي» واختر ملفًا ينتهي بـ ⁨.kdbx⁩</string>
     <string name="howto_step4">افتحه بكلمة المرور الرئيسية. بعدها يعدّل الجهازان الملف نفسه.</string>
-    <string name="howto_note">لا يرفع قفل خزنتك أبدًا. تطبيق السحابة الذي تختاره يحفظ الملف، وقفل يقرؤه ويكتبه على هذا الهاتف فقط.</string>
+    <string name="howto_note">تطبيق السحابة الذي تختاره يحفظ الملف، وقفل يقرؤه ويكتبه على هذا الهاتف فقط.</string>
     <string name="create_title">خزنة جديدة</string>
     <string name="create_sub">اختر اسمًا وكلمة مرور رئيسية تتذكرها. لا أحد يستطيع إعادة تعيينها، ولا حتى قفل.</string>
     <string name="create_name">اسم الخزنة</string>
@@ -79,7 +79,6 @@
     <string name="switcher_title">خزناتك</string>
     <string name="lock_vault">قفل الخزنة</string>
     <string name="clear_search">مسح البحث</string>
-    <string name="chip_all">الكل</string>
     <string name="chip_logins">تسجيلات الدخول</string>
     <string name="chip_cards">بطاقات</string>
     <string name="chip_passkeys">مفاتيح المرور</string>
@@ -139,7 +138,6 @@
     <string name="scan_code">امسح رمز QR</string>
     <string name="codes_empty_title">لا رموز بعد</string>
     <string name="codes_empty_body">امسح الرمز الذي يعرضه الموقع، أو انقلها كلها من تطبيق المصادقة.</string>
-    <string name="to_fix">للإصلاح</string>
     <string name="safety_nothing_to_check">لا شيء لفحصه بعد</string>
     <string name="safety_checking">جارٍ الفحص…</string>
     <string name="unlock_opening">جارٍ فتح الخزنة…</string>
@@ -354,8 +352,6 @@
     <string name="passkey_confirm_title">أكّد أنك أنت</string>
     <string name="passkey_confirm_sub">تسجيل الدخول إلى %1$s باسم %2$s</string>
     <string name="passkey_unlock_action">فتح قفل</string>
-    <string name="passkey_locked_entry">افتح القفل لرؤية مفاتيح المرور</string>
-    <string name="passkey_count">%1$s · مفتاح مرور</string>
     <string name="settings_passkeys">مفاتيح المرور</string>
     <string name="settings_passkeys_sub">فعّل قفل في القائمة في الشاشة التالية.</string>
     <string name="settings_passkeys_on">يمكن لقفل حفظها واستخدامها.</string>
@@ -370,7 +366,6 @@
     <string name="save_update">تحديث %1$s</string>
     <string name="save_new">الحفظ عنصرًا جديدًا</string>
     <string name="save_button">حفظ</string>
-    <string name="save_nothing">لم تكن هناك كلمة مرور لحفظها.</string>
     <string name="save_done">حُفظ في قفل</string>
     <string name="save_item_title">الاسم</string>
     <string name="sort_title">الترتيب حسب</string>
@@ -430,30 +425,6 @@
         <item quantity="few">%d كلمات مرور تحتاج انتباهك</item>
         <item quantity="many">%d كلمة مرور تحتاج انتباهك</item>
         <item quantity="other">%d كلمة مرور تحتاج انتباهك</item>
-    </plurals>
-    <plurals name="reused_count">
-        <item quantity="zero">%d مكررة</item>
-        <item quantity="one">%d مكررة</item>
-        <item quantity="two">%d مكررة</item>
-        <item quantity="few">%d مكررة</item>
-        <item quantity="many">%d مكررة</item>
-        <item quantity="other">%d مكررة</item>
-    </plurals>
-    <plurals name="weak_count">
-        <item quantity="zero">%d ضعيفة</item>
-        <item quantity="one">%d ضعيفة</item>
-        <item quantity="two">%d ضعيفة</item>
-        <item quantity="few">%d ضعيفة</item>
-        <item quantity="many">%d ضعيفة</item>
-        <item quantity="other">%d ضعيفة</item>
-    </plurals>
-    <plurals name="other_count">
-        <item quantity="zero">%d منتهية</item>
-        <item quantity="one">%d منتهية</item>
-        <item quantity="two">%d منتهية</item>
-        <item quantity="few">%d منتهية</item>
-        <item quantity="many">%d منتهية</item>
-        <item quantity="other">%d منتهية</item>
     </plurals>
     <plurals name="item_reused">
         <item quantity="zero">غير مستخدمة في عناصر أخرى</item>
@@ -669,4 +640,5 @@
         <item quantity="many">بعد %d دقيقة من مغادرتك</item>
         <item quantity="other">بعد %d دقيقة من مغادرتك</item>
     </plurals>
+    <string name="howto_note_title">لا يرفع قفل خزنتك أبدًا</string>
 </resources>

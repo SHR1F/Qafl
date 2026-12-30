@@ -415,22 +415,6 @@ internal fun DoorSystemBars(navigation: Boolean, covered: Boolean = true) {
     DisposableEffect(view, dark, navigation) { onDispose { paint(light = !dark) } }
 }
 
-@Composable
-internal fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val m = Qafl.metrics
-    Text(
-        text,
-        style = Qafl.type.bodySmallStrong,
-        color = Qafl.colors.tintText,
-        modifier = modifier
-            .focusRing(m.radiusIconButton)
-            .clip(RoundedCornerShape(m.radiusIconButton))
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = m.minTouchTarget)
-            .padding(horizontal = m.space12, vertical = m.space14),
-    )
-}
-
 const val UNLOCK_VAULT_NAME_TAG = "unlock-vault-name"
 const val UNLOCK_FIELD_TAG = "unlock-field"
 const val UNLOCK_MESSAGE_TAG = "unlock-message"

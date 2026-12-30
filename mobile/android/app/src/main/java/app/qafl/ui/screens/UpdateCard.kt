@@ -112,7 +112,7 @@ internal fun UpdateCard(state: UpdateState, actions: SettingsActions) {
         when {
             state is UpdateState.Downloading && state.totalBytes > 0L -> {
                 val done = (state.downloadedBytes.toFloat() / state.totalBytes).coerceIn(0f, 1f)
-                LinearProgressIndicator(progress = { done }, modifier = bar, color = c.accent, trackColor = c.card)
+                LinearProgressIndicator(progress = { done }, modifier = bar, color = c.accent, trackColor = c.card, drawStopIndicator = {})
             }
             state is UpdateState.Downloading || state is UpdateState.Verifying || state is UpdateState.Installing ->
                 LinearProgressIndicator(modifier = bar, color = c.accent, trackColor = c.card)

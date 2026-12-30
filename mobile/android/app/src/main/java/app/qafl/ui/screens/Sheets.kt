@@ -19,8 +19,6 @@ package app.qafl.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,18 +27,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -73,8 +68,6 @@ import app.qafl.R
 import app.qafl.core.ItemSummary
 import app.qafl.data.VaultRef
 import app.qafl.ui.components.BarRow
-import app.qafl.ui.components.Crest
-import app.qafl.ui.components.GhostIconButton
 import app.qafl.ui.components.GroupCard
 import app.qafl.ui.components.HeaderButton
 import app.qafl.ui.components.LetterTile
@@ -85,9 +78,7 @@ import app.qafl.ui.components.LtrText
 import app.qafl.ui.components.QIcon
 import app.qafl.ui.components.QaflIcons
 import app.qafl.ui.components.SheetTitle
-import app.qafl.ui.components.SoftIcon
 import app.qafl.ui.components.focusRing
-import app.qafl.ui.components.groupedRow
 import app.qafl.ui.theme.Qafl
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -333,6 +324,8 @@ fun WifiQrContent(network: String, payload: String) {
 fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
     val c = Qafl.colors
     val m = Qafl.metrics
+    // A character's place grows with its size, so that large text never runs together.
+    val place = with(LocalDensity.current) { maxOf(m.largeTypeCharWidth, Qafl.type.secretLarge.fontSize.toDp() * 0.66f) }
     val chars = value.codePoints().toArray().map { String(Character.toChars(it)) }
     Column(
         Modifier
@@ -365,7 +358,7 @@ fun LargeTypeScreen(label: String, value: String, onClose: () -> Unit) {
                                     ch,
                                     style = Qafl.type.secretLarge,
                                     color = color,
-                                    modifier = Modifier.width(m.largeTypeCharWidth),
+                                    modifier = Modifier.width(place),
                                     textAlign = TextAlign.Center,
                                 )
                             }
@@ -391,8 +384,8 @@ fun LicencesScreen(text: String, onBack: () -> Unit) {
             .padding(horizontal = m.screenHorizontal, vertical = m.screenVertical),
     ) {
         BarRow {
-            GhostIconButton(QaflIcons.Back, stringResource(R.string.back), c.text, onBack, size = m.iconBar, directional = true)
-            Text(stringResource(R.string.settings_licences), style = Qafl.type.sheetTitle, color = c.text)
+            HeaderButton(QaflIcons.Back, stringResource(R.string.back), onBack, directional = true)
+            Text(stringResource(R.string.settings_licences), style = Qafl.type.screenTitle, color = c.text, modifier = Modifier.padding(start = m.space4).semantics { heading() })
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(top = m.space8)) {
             Text(

@@ -65,7 +65,7 @@
     <string name="howto_step2">On this phone, install that app and sign in, so the file is visible to Android.</string>
     <string name="howto_step3">Tap Open my vault and choose the .kdbx file.</string>
     <string name="howto_step4">Unlock it with your master password. Both devices then edit the same file.</string>
-    <string name="howto_note">Qafl never uploads your vault. The cloud app you choose keeps the file; Qafl only reads and writes it on this phone.</string>
+    <string name="howto_note">The cloud app you choose keeps the file. Qafl only reads and writes it on this phone.</string>
     <string name="create_title">New vault</string>
     <string name="create_sub">Choose a name and a master password you will remember. Nobody can reset it, not even Qafl.</string>
     <string name="create_name">Vault name</string>
@@ -79,7 +79,6 @@
     <string name="switcher_title">Your vaults</string>
     <string name="lock_vault">Lock</string>
     <string name="clear_search">Clear search</string>
-    <string name="chip_all">All</string>
     <string name="chip_logins">Logins</string>
     <string name="chip_cards">Cards</string>
     <string name="chip_passkeys">Passkeys</string>
@@ -139,7 +138,6 @@
     <string name="scan_code">Scan a QR code</string>
     <string name="codes_empty_title">No codes yet</string>
     <string name="codes_empty_body">Scan the code a site shows, or bring them all from your authenticator app.</string>
-    <string name="to_fix">To fix</string>
     <string name="safety_nothing_to_check">Nothing to check yet</string>
     <string name="safety_checking">Checking…</string>
     <string name="unlock_opening">Opening your vault…</string>
@@ -354,8 +352,6 @@
     <string name="passkey_confirm_title">Confirm it\'s you</string>
     <string name="passkey_confirm_sub">Sign in to %1$s as %2$s</string>
     <string name="passkey_unlock_action">Unlock Qafl</string>
-    <string name="passkey_locked_entry">Unlock to see your passkeys</string>
-    <string name="passkey_count">%1$s · passkey</string>
     <string name="settings_passkeys">Passkeys</string>
     <string name="settings_passkeys_sub">Turn on Qafl in the list on the next screen.</string>
     <string name="settings_passkeys_on">Qafl can save and use them.</string>
@@ -370,7 +366,6 @@
     <string name="save_update">Update %1$s</string>
     <string name="save_new">Save as a new item</string>
     <string name="save_button">Save</string>
-    <string name="save_nothing">There was no password to save.</string>
     <string name="save_done">Saved in Qafl</string>
     <string name="save_item_title">Name</string>
     <string name="sort_title">Sort by</string>
@@ -414,18 +409,6 @@
     <plurals name="need_attention">
         <item quantity="one">%d password needs attention</item>
         <item quantity="other">%d passwords need attention</item>
-    </plurals>
-    <plurals name="reused_count">
-        <item quantity="one">%d reused</item>
-        <item quantity="other">%d reused</item>
-    </plurals>
-    <plurals name="weak_count">
-        <item quantity="one">%d weak</item>
-        <item quantity="other">%d weak</item>
-    </plurals>
-    <plurals name="other_count">
-        <item quantity="one">%d expired</item>
-        <item quantity="other">%d expired</item>
     </plurals>
     <plurals name="item_reused">
         <item quantity="one">Also used in %d other item</item>
@@ -597,4 +580,5 @@
         <item quantity="one">%d min after you leave</item>
         <item quantity="other">%d min after you leave</item>
     </plurals>
+    <string name="howto_note_title">Qafl never uploads your vault</string>
 </resources>
