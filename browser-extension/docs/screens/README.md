@@ -17,7 +17,7 @@ Every surface is taken in `light`, `dark`, `ar` (Arabic, right to left) and `ar-
 | Popup, the door | `popup-locked`, `popup-waiting`, `popup-disconnected`, `popup-unassociated` |
 | Settings | `options`, `logo-options`, `logo-popup` |
 | Inline menu | `menu-logins`, `menu-generated`, `menu-code`, `menu-cross-site`, `menu-account`, `menu-no-account`, `menu-focus`, `menu-search`, `menu-other-site`, `menu-nothing-saved`, `menu-locked`, `menu-not-running`, `menu-not-paired` |
-| Save card | `save-card` |
+| Save card | `save-card`, `save-which`, `save-update`, `save-done` |
 
 The not connected, not paired and empty popups are drawn by rewriting the
 background's replies in the test page, because the fake desktop host does

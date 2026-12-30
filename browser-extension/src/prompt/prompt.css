@@ -14,24 +14,21 @@ body {
   from { opacity: 0; translate: 0 -8px; }
   to { opacity: 1; translate: 0 0; }
 }
-.prompt-header { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.prompt-header { display: flex; align-items: center; gap: 12px; }
 .prompt-header svg { flex: none; }
-.prompt-heading { margin: 0; font-family: var(--font-display); font-size: var(--text-heading); min-width: 0; overflow-wrap: anywhere; }
-.field { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 600; }
-.field input, .field select { font-weight: 400; width: 100%; min-height: var(--control-h-lg); border-radius: var(--radius); }
-.field input { font-family: var(--font-sans); }
-/* Passwords stay monospace so look-alike characters stay apart. */
-.field input.tech { font-family: var(--font-mono); }
-.secret-row { display: flex; gap: 6px; align-items: center; }
-.secret-row input { flex: 1; min-width: 0; }
-.secret-row .reveal { flex: none; border-radius: var(--radius); }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
-.more-wrap { position: relative; margin-inline-start: auto; }
-.more-menu {
-  position: absolute; inset-inline-end: 0; bottom: calc(100% + 6px); z-index: 1;
-  min-width: 190px; padding: 4px; border: 1px solid var(--border-strong); border-radius: var(--radius);
-  background: var(--bg-elevated); box-shadow: var(--shadow-popover);
-}
-.more-item { width: 100%; justify-content: start; text-align: start; }
-.prompt-status { margin: 8px 0 0; font-size: var(--text-sm); color: var(--danger); }
+.prompt-words { min-width: 0; display: grid; }
+.prompt-heading { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+.prompt-site { justify-self: start; max-width: 100%; color: var(--text-secondary); font-family: var(--font-sans); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.prompt-form { display: grid; gap: 12px; margin-top: 12px; }
+/* The card is the surface here, so its groups take the other one. */
+#prompt .group > * { background: var(--bg-surface-alt); }
+#prompt .line-button:hover { background: var(--bg-control); }
+#prompt .choice[aria-pressed="true"] { background: var(--accent-subtle); }
+.choice-name { font-weight: 600; }
+.choice-check { flex: none; width: 18px; display: inline-flex; color: var(--accent-subtle-text); }
+.prompt-note { margin: 0; padding-inline: 4px; color: var(--text-secondary); font-size: var(--text-sm); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.actions .primary { min-width: 88px; min-height: var(--control-h-lg); margin-inline-end: 4px; }
+.never { margin-inline-start: auto; }
+.prompt-status { margin: 0; font-size: var(--text-sm); color: var(--danger); }
 .prompt-status:empty { display: none; }

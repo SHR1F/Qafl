@@ -66,7 +66,7 @@ describe('English and Arabic translations', () => {
       .toContain('https://example.test');
     expect(inlineStrings.t('en', 'signingInAs', { account: 'sara@example.com' }))
       .toBe('Signing in as sara@example.com');
-    expect(promptStrings.t('ar', 'saveForSite', { site: 'example.com' }))
+    expect(promptStrings.t('ar', 'neverDone', { site: 'example.com' }))
       .toContain('example.com');
   });
 });

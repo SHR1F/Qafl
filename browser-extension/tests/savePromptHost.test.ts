@@ -78,4 +78,48 @@ describe('save prompt host', () => {
     expect(document.querySelector('iframe')).toBeTruthy();
     expect(sent.some(m => m.type === 'promptDone')).toBe(false);
   });
+
+  describe('with a dialog of the page open', () => {
+    // jsdom knows no modal dialogs, so say which one is.
+    const modal = (dialog: HTMLElement, isOpen: () => boolean) => {
+      const matches = dialog.matches.bind(dialog);
+      dialog.matches = (selector: string) => (selector === ':modal' ? isOpen() : matches(selector));
+      dialog.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10);
+    };
+
+    it('goes inside it, follows it out when it closes, and keeps asking for the same draft', () => {
+      vi.useFakeTimers();
+      showSavePrompt(draft);
+      const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
+      expect(iframe.parentElement).toBe(document.documentElement);
+      const dialog = document.createElement('dialog');
+      modal(dialog, () => dialog.hasAttribute('open'));
+      dialog.setAttribute('open', '');
+      document.body.append(dialog);
+      vi.advanceTimersByTime(500);
+      expect(iframe.parentElement).toBe(dialog);
+      dialog.removeAttribute('open');
+      vi.advanceTimersByTime(500);
+      expect(iframe.parentElement).toBe(document.documentElement);
+      expect(sent.some(m => m.type === 'promptDone')).toBe(false);
+      vi.useRealTimers();
+    });
+
+    it('once answered it is not moved again, so it cannot ask twice', () => {
+      vi.useFakeTimers();
+      showSavePrompt(draft);
+      const iframe = document.querySelector<HTMLIFrameElement>('iframe')!;
+      const token = new URLSearchParams(iframe.src.split('#')[1]).get('token')!;
+      const event = new MessageEvent('message', { data: { type: 'qafl:prompt-done', token }, origin: EXT });
+      Object.defineProperty(event, 'source', { value: iframe.contentWindow });
+      window.dispatchEvent(event);
+      const dialog = document.createElement('dialog');
+      modal(dialog, () => true);
+      dialog.setAttribute('open', '');
+      document.body.append(dialog);
+      vi.advanceTimersByTime(2000);
+      expect(iframe.parentElement).toBe(document.documentElement);
+      vi.useRealTimers();
+    });
+  });
 });

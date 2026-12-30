@@ -304,19 +304,46 @@ for (const look of LOOKS) {
   });
 
   test(`screens: save card (${look})`, async ({ sitePage: page }) => {
+    test.setTimeout(60_000);
     await dress(page, look);
-    await page.goto(siteUrl(LOGIN_HOST, '/spa.html'));
-    await page.locator('#username').click();
-    await page.keyboard.type(`screens-${look}-` + Date.now() + '@qafl.test');
-    await page.locator('#password').click();
-    await page.keyboard.type('e2e-screens-password-1');
-    await page.locator('#sign-in').click();
-    await expect.poll(() => page.frames().some(frame => frame.url().includes('/prompt.html')),
-      { timeout: 10_000 }).toBe(true);
-    await page.waitForTimeout(800);
-    const box = await page.locator('iframe[src*="prompt.html"]').boundingBox();
-    expect(box, 'the save card shows').not.toBeNull();
-    if (box) save(`save-card-${look}`, await page.screenshot({ clip: box }));
+    const card = async (name: string) => {
+      await page.waitForTimeout(700);
+      const box = await page.locator('iframe[src*="prompt.html"]').boundingBox();
+      expect(box, 'the save card shows').not.toBeNull();
+      if (box) {
+        const clip = { x: box.x - 16, y: Math.max(0, box.y - 12), width: box.width + 32, height: box.height + 40 };
+        save(`${name}-${look}`, await page.screenshot({ clip }));
+      }
+    };
+    const signIn = async (host: string, account: string, password: string) => {
+      await page.goto(siteUrl(host, '/spa.html'));
+      await page.locator('#username').click();
+      await page.keyboard.type(account);
+      await page.locator('#password').click();
+      await page.keyboard.type(password);
+      await page.locator('#sign-in').click();
+      await expect.poll(() => page.frames().some(frame => frame.url().includes('/prompt.html')),
+        { timeout: 10_000 }).toBe(true);
+      const prompt = page.frames().find(frame => frame.url().includes('/prompt.html'))!;
+      await expect(prompt.locator('.prompt-heading')).toBeVisible({ timeout: 10_000 });
+      return prompt;
+    };
+    // Another account on a site with one saved: a new login, or a new password for the saved one.
+    const fresh = await signIn(LOGIN_HOST, 'sara.khalid@qafl.test', 'e2e-screens-password-1');
+    await card('save-card');
+    await fresh.locator('#to-update').click();
+    await card('save-which');
+    await fresh.locator('.choice').first().click();
+    await card('save-update');
+    await fresh.locator('#save-new').click();
+    await fresh.locator('button.ghost', { hasText: isArabic(look) ? 'ليس الآن' : 'Not now' }).click();
+    await expect(page.locator('iframe[src*="prompt.html"]')).toHaveCount(0);
+    // Saved, and what the card says last: on a site of its own, so no other picture finds this login.
+    const done = await signIn('saved.qafl.test', `screens-${look}@qafl.test`, 'e2e-screens-password-2');
+    await done.locator('button.primary').click();
+    await expect(done.locator('#prompt[data-view="said"]')).toBeVisible({ timeout: 10_000 });
+    await card('save-done');
+    await expect(page.locator('iframe[src*="prompt.html"]')).toHaveCount(0, { timeout: 10_000 });
   });
 }
 
