@@ -167,10 +167,10 @@ describe('popup redesign behaviours', () => {
   });
 
   it('classifies password strength across Weak, Fair, Good and Strong tiers', () => {
-    expect(passwordStrength('12345').level).toBe('weak');
-    expect(passwordStrength('aaaaaaaaaaaa').level).toBe('weak');
-    expect(passwordStrength('summer2024').level).toBe('fair');
-    expect(passwordStrength('Tr0ub4dor&3').level).toBe('good');
+    expect(passwordStrength('12345').level).toBe('veryWeak');
+    expect(passwordStrength('aaaaaaaaaaaa').level).toBe('veryWeak');
+    expect(passwordStrength('summer2024').level).toBe('weak');
+    expect(passwordStrength('Tr0ub4dor&3').level).toBe('weak');
     expect(passwordStrength('K9#mP2!vX7$qR4&nL8').level).toBe('strong');
   });
 

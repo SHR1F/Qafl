@@ -14,7 +14,7 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import type { EntrySummary } from '../shared/contract';
-import { displayHost, el, icon, nameOf, siteTile, type PopupEnv } from './kit';
+import { displayHost, el, icon, nameOf, savedText, siteTile, siteTyped, type PopupEnv } from './kit';
 
 /** A row and the 2 px cut under it (--row-h-menu in tokens.css). */
 export const ROW_HEIGHT = 56;
@@ -46,8 +46,8 @@ export function rowElement(
   row.setAttribute('aria-label',
     [title, subtitle !== title ? subtitle : '', ...(entry.expired ? [env.t('expired')] : [])].filter(Boolean).join(', '));
 
-  const text = el('div', 'row-text', el('span', 'row-title', title));
-  if (subtitle && subtitle !== title) text.append(el('span', 'row-username', el('bdi', 'tech', subtitle)));
+  const text = el('div', 'row-text', savedText('span', 'row-title', 'auto', title));
+  if (subtitle && subtitle !== title) text.append(savedText('span', 'row-username', 'ltr', el('bdi', 'tech', subtitle)));
   // What Enter does with it: fill this page, or open its own site and sign in there.
   const hint = el('span', 'row-hint', env.t(env.forThisSite(entry) ? 'fillShort' : 'openShort'), el('kbd', '', '↵'));
   const go = icon('chevron', 16);
@@ -213,7 +213,8 @@ export function renderResults(
   container.className = 'results-list';
   const words = query.trim();
   if (!entries.length) {
-    const create = el('button', 'quiet create-query-btn', icon('plus', 16), env.t('createQuery', { query: words }));
+    const create = el('button', 'quiet create-query-btn', icon('plus', 16),
+      siteTyped(words) ? env.t('createQuery', { query: siteTyped(words) }) : env.t('newItem'));
     create.type = 'button';
     create.addEventListener('click', () => handlers.onCreateQuery?.(words));
     container.replaceChildren(el('div', 'empty-state no-results',

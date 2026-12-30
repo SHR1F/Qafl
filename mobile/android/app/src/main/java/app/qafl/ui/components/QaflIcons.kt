@@ -83,6 +83,7 @@ object QaflIcons {
     )
     val Plus = icon("plus", "M12 5v14M5 12h14", stroke = 2.2f)
     val Arrow = icon("arrow", "M5 12h14M13 6l6 6-6 6", stroke = 2f)
+    val Refresh = icon("refresh", "M20 7v5h-5m5 0a8 8 0 1 0-2 6")
     val Sync = icon("sync", "M20 12a8 8 0 0 1-14.3 4.9M4 12A8 8 0 0 1 18.3 7.1", "M18 3v4.5h-4.5M6 21v-4.5h4.5")
     val Fingerprint = icon(
         "fingerprint",
@@ -132,4 +133,14 @@ object QaflIcons {
     val Clipboard = icon("clipboard", rect(5f, 5f, 14f, 16f, 2.5f), "M9 5V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V5")
     val Layers = icon("layers", "M12 3.5l8.5 4.5-8.5 4.5-8.5-4.5z", "M3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5")
     val Download = icon("download", "M12 3.5v12", "M7.5 11l4.5 4.5 4.5-4.5", "M4.5 19.5h15")
+    /** What the list shows and in which order. */
+    val Tune = icon("tune", "M4 7h16M7 12h10M10 17h4", stroke = 1.9f)
+    val Edit = icon("edit", "M12 4.5H6.5A2 2 0 0 0 4.5 6.5v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V12", "M17.8 3.9a1.6 1.6 0 0 1 2.3 2.3l-8 8-3.1.8.8-3.1z")
+    val Trash = icon("trash", "M4 6.5h16M9 6.5V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v1.5M6 6.5l.7 12.1a2 2 0 0 0 2 1.9h6.6a2 2 0 0 0 2-1.9l.7-12.1M10 10.5v6M14 10.5v6")
+    val PasswordBox = icon("password", rect(3f, 6.5f, 18f, 11f, 2.5f), "M8 12h.3M12 12h.3M16 12h.3", stroke = 1.9f)
+    val Dice = icon("dice", rect(4f, 4f, 16f, 16f, 3f), "M8.5 8.5h.3M15.3 8.5h.3M12 12h.3M8.5 15.5h.3M15.3 15.5h.3", stroke = 1.9f)
+    val Keyboard = icon("keyboard", rect(2.5f, 6f, 19f, 12f, 2.5f), "M7 10h.3M10.3 10h.3M13.6 10h.3M17 10h.3M8.5 14.2h7")
+    val Cloud = icon("cloud", "M17.5 18.5H9a6.5 6.5 0 1 1 6.2-8.4h2.3a4.2 4.2 0 1 1 0 8.4z")
+    val Sun = icon("sun", circle(12f, 12f, 4f), "M12 2.8v1.9M12 19.3v1.9M2.8 12h1.9M19.3 12h1.9M5.5 5.5l1.3 1.3M17.2 17.2l1.3 1.3M5.5 18.5l1.3-1.3M17.2 6.8l1.3-1.3")
+    val Monitor = icon("monitor", rect(3f, 4f, 18f, 12.5f, 2.5f), "M12 16.5v3.5M8.5 20h7")
 }

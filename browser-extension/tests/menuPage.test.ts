@@ -375,8 +375,12 @@ describe('inline menu: the account being signed in to', () => {
     await loadMenu('password');
     const rows = [...doc().querySelectorAll<HTMLElement>('.entry-row')];
     expect(rows[0].dataset.uuid).toBe(bob.uuid);
-    expect(rows[0].querySelector('.last-used-tag')!.textContent).toBe('Last used here');
+    expect(rows[0].querySelector('.last-used-tag')!.textContent).toBe(' · Last used here');
+    // The account keeps its own dots when it is long; the note never shows by half.
+    expect(rows[0].querySelector('.caption-main')!.textContent).toBe(bob.username);
     expect(rows[1].querySelector('.last-used-tag')).toBeNull();
+    // A name is cut in its own direction, so a long English one keeps its beginning in Arabic too.
+    expect(rows[0].querySelector('strong')!.dir).toBe('auto');
     // Nothing is chosen until the person moves or clicks.
     expect(doc().querySelector('#entries [data-active="true"]')).toBeNull();
   });

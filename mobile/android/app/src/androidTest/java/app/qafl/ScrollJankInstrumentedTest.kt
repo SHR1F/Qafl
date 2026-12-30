@@ -22,7 +22,6 @@ import android.util.Log
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.metrics.performance.FrameData
@@ -126,7 +125,7 @@ class ScrollJankInstrumentedTest {
         compose.runOnUiThread { app.controller.tab = Tab.Safety }
         compose.waitForIdle()
         step("safety tab shown")
-        compose.onNodeWithTag(safetyCheckTag(SafetyCheck.Reused)).performScrollTo().performClick()
+        compose.onNodeWithTag(safetyCheckTag(SafetyCheck.Reused)).performClick()
         compose.waitForIdle()
         step("reused list shown")
         val safety = framesWhileScrolling(SAFETY_LIST_TAG)

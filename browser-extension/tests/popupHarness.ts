@@ -26,7 +26,7 @@ export const SETTINGS: Settings = {
     digits: true,
     symbols: true,
     avoidLookAlikes: true,
-    words: 4,
+    words: 7,
     separator: '-',
     capitalize: true,
   },
@@ -111,7 +111,6 @@ export function fakeBackground(handlers: {
       case 'fillTab':
       case 'fillGenerated':
         return reply({ filled: true });
-      case 'openInQafl':
         return reply({});
       case 'openAndFill':
         return reply({ opened: true });

@@ -40,7 +40,7 @@ describe('popup header', () => {
     const marks = document.querySelectorAll<SVGSVGElement>('#popup-header svg.live-mark');
     expect(marks).toHaveLength(1);
     expect(marks[0]!.dataset.state).toBe('open');
-    expect(document.querySelector('#open-qafl')?.textContent).toBe('Personal');
+    expect(document.querySelector('#vault-name')?.textContent).toBe('Personal');
     expect(document.querySelector('#popup-mark')?.getAttribute('aria-label')).toBe('Lock the vault now');
     expect([...document.querySelectorAll('.header-actions button')].map(b => b.getAttribute('aria-label')))
       .toEqual(['Make a password', 'New login', 'Settings']);
@@ -63,17 +63,20 @@ describe('popup header', () => {
     document.querySelector<HTMLButtonElement>('#new-item')!.click();
     expect(document.querySelector('#popup-detail #save-form')).toBeTruthy();
     expect(document.querySelector<HTMLElement>('#popup-list-pane')?.hidden).toBe(true);
-    expect(document.querySelector<HTMLInputElement>('#save-title')!.value).toBe('example.com');
+    expect(document.querySelector<HTMLInputElement>('#save-url')!.value).toBe('https://example.com/sign-in');
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(document.querySelector('#save-form')).toBeNull();
     expect(document.querySelector('.site-card')).toBeTruthy();
   });
 
-  it('settings open from their button, and the vault\'s name brings the Qafl app forward', async () => {
+  it('settings open from their button, and the vault\'s name leads back to the start', async () => {
     document.querySelector<HTMLButtonElement>('#open-settings')!.click();
     expect(openOptionsPage).toHaveBeenCalledTimes(1);
-    document.querySelector<HTMLButtonElement>('#open-qafl')!.click();
-    await vi.waitFor(() => expect(fake.calls('openInQafl')).toContainEqual({ type: 'openInQafl', uuid: 'uuid-alice' }));
+    document.querySelector<HTMLButtonElement>('#new-item')!.click();
+    expect(document.querySelector('#save-form')).toBeTruthy();
+    document.querySelector<HTMLButtonElement>('#vault-name')!.click();
+    expect(document.querySelector('#save-form')).toBeNull();
+    expect(document.querySelector('.site-card')).toBeTruthy();
   });
 
   it('the logo locks: the door covers at once, before the app answers, and nothing of the vault stays behind it', async () => {

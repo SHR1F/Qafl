@@ -15,7 +15,7 @@
 
 import type { EntrySummary, PopupHome, LookAlike } from '../shared/contract';
 import {
-  copyBadge, displayHost, el, icon, lineRow, nameOf, showCopied, siteTile, type CopyField, type PopupEnv,
+  copyBadge, displayHost, el, icon, lineRow, nameOf, savedText, showCopied, siteTile, type CopyField, type PopupEnv,
 } from './kit';
 import { mountRows, type MountedRows, type RowHandlers } from './results';
 import { watchCode } from './totp';
@@ -77,9 +77,9 @@ export function browseBuckets(home: PopupHome, items: readonly EntrySummary[] | 
 function siteCard(entry: EntrySummary, env: PopupEnv, onDetails: () => void, onFill: () => void):
 { element: HTMLElement; setSelected(selected: boolean): void; destroy(): void } {
   const title = nameOf(entry);
-  const who = el('span', 'site-card-who', el('strong', 'site-card-title', title));
+  const who = el('span', 'site-card-who', savedText('strong', 'site-card-title', 'auto', title));
   const account = entry.username || displayHost(entry.url);
-  if (account && account !== title) who.append(el('small', 'site-card-account', el('bdi', 'tech', account)));
+  if (account && account !== title) who.append(savedText('small', 'site-card-account', 'ltr', el('bdi', 'tech', account)));
   const more = icon('chevron', 18);
   more.classList.add('mirror');
   const details = el('button', 'ghost icon-button site-card-details', more);
@@ -237,10 +237,11 @@ export function renderHome(
     container.append(note('', 'globe', title, env.t(view.offersToSave ? 'noLoginsBody' : 'noLoginsQuiet'),
       { label: env.t('add'), id: 'add-login', onPress: () => handlers.onSaveLogin() }));
   } else if (!buckets.flat.length) {
-    const open = el('button', 'primary', env.t('openQafl'));
-    open.type = 'button';
-    open.addEventListener('click', () => void env.openInQafl());
-    container.append(el('div', 'empty-state', el('h2', '', env.t('emptyTitle')), el('p', '', env.t('emptyBody')), open));
+    const add = el('button', 'primary', env.t('newItem'));
+    add.type = 'button';
+    add.id = 'add-login';
+    add.addEventListener('click', () => handlers.onSaveLogin());
+    container.append(el('div', 'empty-state', el('h2', '', env.t('emptyTitle')), el('p', '', env.t('emptyBody')), add));
   }
 
   const offset = card ? 1 : 0;

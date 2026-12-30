@@ -37,7 +37,7 @@ const ERROR_MS = 6000;
 
 export function wireIsland(root: HTMLElement, spokenCount: (seconds: number) => string): Island {
   const button = root.querySelector<HTMLButtonElement>('#popup-mark')!;
-  const name = root.querySelector<HTMLElement>('#open-qafl')!;
+  const name = root.querySelector<HTMLElement>('#vault-name')!;
   const text = root.querySelector<HTMLElement>('#popup-toast')!;
   const count = root.querySelector<HTMLElement>('#island-count')!;
   const mark = liveMark(28);

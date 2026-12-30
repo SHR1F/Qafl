@@ -122,7 +122,6 @@ class UpdateUiTest {
                         onOpenAnother = {},
                         onCreateVault = {},
                         onLicences = {},
-                        onVerifyRelease = {},
                         onCheckUpdates = { checked = true },
                         onStartUpdate = { started = true },
                         onWhatsNew = { whatsNewUrl = it },
@@ -141,7 +140,7 @@ class UpdateUiTest {
 
         // Open About & help: version + Check for updates exist; Obtainium / Releases page are gone.
         compose.onNodeWithTag(settingsPageTag(SettingsPage.About)).performScrollTo().performClick()
-        compose.onNodeWithText("1.7.1").assertIsDisplayed()
+        compose.onNodeWithText("Qafl 1.7.1").assertIsDisplayed()
         compose.onNodeWithTag(SETTINGS_CHECK_UPDATES_TAG).performScrollTo().assertIsDisplayed().performClick()
         assertTrue(checked)
         compose.onNodeWithText("Obtainium", substring = true).assertDoesNotExist()

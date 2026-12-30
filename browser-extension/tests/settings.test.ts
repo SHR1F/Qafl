@@ -28,7 +28,7 @@ describe('settings', () => {
       clipboardClearSeconds: 30,
       generator: {
         mode: 'password', length: 20, letters: true, digits: true, symbols: true,
-        avoidLookAlikes: true, words: 4, separator: '-', capitalize: false,
+        avoidLookAlikes: true, words: 7, separator: '-', capitalize: false,
       },
     });
     expect(settings).toEqual(DEFAULT_SETTINGS);
