@@ -293,7 +293,7 @@ private slots:
     void vocabularyAndIcons()
     {
         auto& window = createWindow();
-        for (const auto* name : {"qaflMoreMenu", "menuView", "menuEntries"}) {
+        for (const auto* name : {"menuView", "menuEntries"}) {
             auto* menu = window.findChild<QMenu*>(name);
             QVERIFY(menu);
             for (const auto* action : menu->actions()) {

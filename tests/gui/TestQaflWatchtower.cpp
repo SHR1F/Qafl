@@ -848,7 +848,7 @@ private slots:
         QTRY_VERIFY(palette && palette->isVisible());
         search->setText("safety check");
         auto* results = palette->findChild<QListView*>("qaflCommandResults");
-        QTRY_COMPARE(results->model()->index(1, 0).data().toString(), QStringLiteral("Safety check"));
+        QTRY_COMPARE(results->currentIndex().data().toString(), QStringLiteral("Check my passwords"));
         QTest::keyClick(search, Qt::Key_Return);
         QTRY_VERIFY(inShell());
         QVERIFY(!palette->isVisible());

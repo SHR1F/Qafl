@@ -11234,7 +11234,7 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message numerus="yes">
         <source>Show all %n matching items</source>
         <translation>
-            <numerusform>Show %n matching item</numerusform>
+            <numerusform>Show the matching item</numerusform>
             <numerusform>Show all %n matching items</numerusform>
         </translation>
     </message>
@@ -11321,10 +11321,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Close vault</source>
         <translation>Close vault</translation>
-    </message>
-    <message>
-        <source>Merge from another vault…</source>
-        <translation>Merge from another vault…</translation>
     </message>
     <message>
         <source>Vault settings</source>
@@ -11504,18 +11500,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 </context>
 <context>
     <name>Qafl::QaflQuickAccess</name>
-    <message>
-        <source>Favourite</source>
-        <translation>Favourite</translation>
-    </message>
-    <message>
-        <source>Has a one-time code</source>
-        <translation>Has a one-time code</translation>
-    </message>
-    <message>
-        <source>Needs attention in Safety check</source>
-        <translation>Needs attention in Safety check</translation>
-    </message>
 </context>
 <context>
     <name>Qafl::Motion</name>

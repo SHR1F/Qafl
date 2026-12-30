@@ -127,10 +127,9 @@ namespace Qafl::Shell
         class SearchHintOverlay final : public QWidget
         {
         public:
-            SearchHintOverlay(QLineEdit* edit, DatabaseTabWidget* tabs)
+            explicit SearchHintOverlay(QLineEdit* edit)
                 : QWidget(edit)
                 , m_edit(edit)
-                , m_tabs(tabs)
             {
                 setObjectName(QStringLiteral("qaflSearchHint"));
                 setAttribute(Qt::WA_Hover, true);
@@ -140,8 +139,6 @@ namespace Qafl::Shell
                 setToolTip(Text::tr("Open quick command palette (Ctrl+K)"));
                 m_edit->installEventFilter(this);
                 connect(m_edit, &QLineEdit::textChanged, this, &SearchHintOverlay::sync);
-                connect(m_tabs, &DatabaseTabWidget::tabNameChanged, this, &SearchHintOverlay::refreshPlaceholder);
-                connect(m_tabs, &DatabaseTabWidget::activeDatabaseChanged, this, &SearchHintOverlay::refreshPlaceholder);
                 refreshPlaceholder();
                 sync();
                 installThemeRefresh(this, [this] {
@@ -152,11 +149,7 @@ namespace Qafl::Shell
 
             void refreshPlaceholder()
             {
-                const auto* current = m_tabs ? m_tabs->currentDatabaseWidget() : nullptr;
-                const QString name = vaultName(current);
-                const QString placeholder = name.isEmpty()
-                    ? Text::tr("Search")
-                    : Text::tr("Search in %1").arg(name);
+                const QString placeholder = Text::tr("Search, or type a command");
                 m_edit->setPlaceholderText(placeholder);
                 m_edit->setAccessibleName(placeholder);
                 m_edit->setToolTip(tooltip(Text::tr("Search"), QKeySequence::Find));
@@ -268,11 +261,10 @@ namespace Qafl::Shell
             }
 
             QLineEdit* const m_edit;
-            QPointer<DatabaseTabWidget> m_tabs;
         };
         }
 
-        void installSearch(DatabaseTabWidget* tabs, SearchWidget* search)
+        void installSearch(SearchWidget* search)
         {
             auto* edit = search->findChild<QLineEdit*>(QStringLiteral("searchEdit"));
             edit->setFixedHeight(Metrics::s(SearchHeight));
@@ -300,7 +292,7 @@ namespace Qafl::Shell
             // Keep shortcuts and keyboard navigation directed at the reparented search input.
             search->setFocusProxy(edit);
 
-            new SearchHintOverlay(edit, tabs);
+            new SearchHintOverlay(edit);
 
             layout->addStretch(1);
             layout->addWidget(field, 100);

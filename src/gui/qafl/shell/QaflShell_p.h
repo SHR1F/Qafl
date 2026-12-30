@@ -1578,33 +1578,26 @@ namespace Qafl::Shell
             return QStringLiteral("monitor");
         }
 
-        inline QMenu* createThemeSubmenu(QMenu* parent)
+        // Light, dark, or whatever Windows uses: one of the three is on.
+        inline void addThemeChoices(QWidget* window)
         {
-            auto* submenu = new QMenu(Text::tr("Theme"), parent);
-            submenu->setObjectName(QStringLiteral("qaflMoreThemeMenu"));
-            submenu->setIcon(icons()->icon(themeModeIconName(activeThemeMode())));
-
-            auto* group = new QActionGroup(submenu);
+            auto* group = new QActionGroup(window);
             group->setExclusive(true);
             QList<QAction*> actions;
-            auto syncHolder = std::make_shared<std::function<void()>>();
             const std::array<std::pair<const char*, QString>, 3> specs{{
                 {"qaflMoreThemeLight", QStringLiteral("light")},
                 {"qaflMoreThemeDark", QStringLiteral("dark")},
                 {"qaflMoreThemeAuto", QStringLiteral("auto")},
             }};
             for (const auto& [name, mode] : specs) {
-                auto* item = submenu->addAction(icons()->icon(themeModeIconName(mode)), themeModeLabel(mode));
+                auto* item = new QAction(icons()->icon(themeModeIconName(mode)), themeModeLabel(mode), window);
                 item->setObjectName(QLatin1String(name));
                 item->setCheckable(true);
                 item->setProperty("qaflThemeMode", mode);
                 group->addAction(item);
                 actions.append(item);
             }
-
-            *syncHolder = [submenu, actions] {
-                submenu->setTitle(Text::tr("Theme"));
-                submenu->setIcon(icons()->icon(themeModeIconName(activeThemeMode())));
+            const auto sync = [actions] {
                 const auto mode = activeThemeMode();
                 for (auto* item : actions) {
                     const QString itemMode = item->property("qaflThemeMode").toString();
@@ -1616,30 +1609,20 @@ namespace Qafl::Shell
             };
             for (auto* item : actions) {
                 const QString mode = item->property("qaflThemeMode").toString();
-                QObject::connect(item, &QAction::triggered, submenu, [mode, submenu, syncHolder] {
+                QObject::connect(item, &QAction::triggered, group, [mode, group, sync] {
                     applyThemeMode(mode);
                     // QAction toggles its checked state around the triggered emission;
                     // re-sync once activation has settled so the check mark sticks.
-                    QTimer::singleShot(0, submenu, [syncHolder] {
-                        if (*syncHolder) {
-                            (*syncHolder)();
-                        }
-                    });
+                    QTimer::singleShot(0, group, sync);
                 });
             }
-            (*syncHolder)();
-            QObject::connect(submenu, &QMenu::aboutToShow, submenu, [syncHolder] { (*syncHolder)(); });
-            QObject::connect(config(), &Config::changed, submenu, [syncHolder](Config::ConfigKey key) {
-                if (key == Config::GUI_ApplicationTheme && *syncHolder) {
-                    (*syncHolder)();
+            sync();
+            QObject::connect(config(), &Config::changed, group, [sync](Config::ConfigKey key) {
+                if (key == Config::GUI_ApplicationTheme) {
+                    sync();
                 }
             });
-            installThemeRefresh(submenu, [syncHolder] {
-                if (*syncHolder) {
-                    (*syncHolder)();
-                }
-            });
-            return submenu;
+            installThemeRefresh(window, sync);
         }
 
         inline QList<QWidget*> toolbarFocusOrder(const MainWindow* window)
@@ -1695,8 +1678,8 @@ namespace Qafl::Shell
 
         QString vaultName(const DatabaseWidget* current);
         void installVaultSwitcher(MainWindow* window, DatabaseTabWidget* tabs, VaultSwitcherButton* button);
-        void installSearch(DatabaseTabWidget* tabs, SearchWidget* search);
-        void installMore(MainWindow* window, DatabaseTabWidget* tabs, QToolButton* button);
+        void installSearch(SearchWidget* search);
+        void installCommands(MainWindow* window, DatabaseTabWidget* tabs, QToolButton* button);
     } // namespace detail
 } // namespace Qafl::Shell
 

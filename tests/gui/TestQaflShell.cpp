@@ -55,6 +55,7 @@
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/home/QaflHome.h"
 #include "gui/qafl/shell/QaflIsland.h"
+#include "gui/qafl/shell/QaflCommandPalette_p.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/qafl/home/QaflNewItem.h"
@@ -737,7 +738,7 @@ private slots:
 
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflCommandChip"));
         QVERIFY(!qaflWindow.findChild<QWidget*>("qaflSave"));
-        // The theme switch lives in the "..." menu submenu and Settings, not the top bar.
+        // The theme is chosen in the command list and in Settings, not in the top bar.
         for (const auto* themeWidget : {"qaflThemeSwitcher", "qaflThemeLight", "qaflThemeDark", "qaflThemeAuto", "qaflThemeCycle"}) {
             QVERIFY2(!qaflWindow.findChild<QWidget*>(themeWidget), themeWidget);
         }
@@ -759,7 +760,7 @@ private slots:
         QCOMPARE(switcher->height(), 42);
         QCOMPARE(searchField->maximumWidth(), 560);
         QCOMPARE(searchEdit->height(), 38);
-        QCOMPARE(searchEdit->placeholderText(), QString("Search in Personal"));
+        QCOMPARE(searchEdit->placeholderText(), QString("Search, or type a command"));
         QVERIFY(searchHint->isVisible());
         QCOMPARE(searchHint->layoutDirection(), Qt::LeftToRight);
         QVERIFY(searchHint->x() > searchEdit->width() / 2);
@@ -774,7 +775,7 @@ private slots:
         QCOMPARE(more->iconSize(), QSize(18, 18));
         QCOMPARE(more->toolButtonStyle(), Qt::ToolButtonIconOnly);
         QVERIFY(!more->icon().isNull());
-        QCOMPARE(more->accessibleName(), QString("More"));
+        QCOMPARE(more->accessibleName(), QString("All commands"));
 
         // Ctrl+F focuses the search field.
         qaflWindow.raise();
@@ -846,110 +847,76 @@ private slots:
         }
     }
 
-    void testMoreMenuCoversAllMenubarActions()
+    // The button at the end of the top bar opens the commands, and between them they hold everything the menu
+    // bar can do at that moment.
+    void testCommandsCoverAllMenubarActions()
     {
         auto& window = createWindow();
-        auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
-        QVERIFY(moreMenu);
+        const auto hideWindow = qScopeGuard([&] { window.hide(); });
+        window.resize(1200, 760);
+        Entry* selected = nullptr;
+        auto* dbWidget = addOpenVault(window, makeDemoVault("Personal", selected));
+        window.show();
+        window.activateWindow();
+        QApplication::setActiveWindow(&window);
+        dbWidget->entryView()->setCurrentEntry(selected);
+        QCoreApplication::processEvents();
 
-        // Opus App Menu layout with Appearance row + Items/Vault/Help sections + Power tools + Session controls:
-        const auto topActions = moreMenu->actions();
-#ifdef KPXC_FEATURE_NETWORK
-        QCOMPARE(topActions.size(), 24);
-#else
-        QCOMPARE(topActions.size(), 23);
-#endif
-        QList<QAction*> nonSeparators;
-        QList<int> separatorIndexes;
-        for (int i = 0; i < topActions.size(); ++i) {
-            if (topActions.at(i)->isSeparator()) {
-                separatorIndexes.append(i);
-            } else {
-                nonSeparators.append(topActions.at(i));
+        auto* more = window.findChild<QToolButton*>("qaflMore");
+        auto* palette = window.findChild<QWidget*>("qaflCommandPalette");
+        auto* results = window.findChild<QListView*>("qaflCommandResults");
+        QVERIFY(more && palette && results);
+        QVERIFY(!more->menu());
+        QCOMPARE(more->accessibleName(), QStringLiteral("All commands"));
+
+        const auto headings = [&] {
+            QStringList out;
+            for (int row = 0; row < results->model()->rowCount(); ++row) {
+                const auto index = results->model()->index(row, 0);
+                if (!index.flags().testFlag(Qt::ItemIsSelectable)) {
+                    out.append(index.data().toString());
+                }
             }
-        }
-#ifdef KPXC_FEATURE_NETWORK
-        QCOMPARE(nonSeparators.size(), 19);
-        QCOMPARE(separatorIndexes, (QList<int>{1, 6, 14, 17, 19}));
-#else
-        QCOMPARE(nonSeparators.size(), 18);
-        QCOMPARE(separatorIndexes, (QList<int>{1, 6, 13, 16, 18}));
-#endif
-
-        const auto itemId = [](const QAction* action) {
-            return action->menu() ? action->menu()->objectName() : action->objectName();
+            return out;
         };
-        const QStringList expectedOrder{
-            QStringLiteral("qaflMoreThemeMenu"),
-            QStringLiteral("qaflMoreNewItemMenu"),
-            QStringLiteral("actionPasswordGenerator"),
-            QStringLiteral("qaflMoreImportMenu"),
-            QStringLiteral("menuExport"),
-            QStringLiteral("actionDatabaseNew"),
-            QStringLiteral("actionDatabaseOpen"),
-#ifdef KPXC_FEATURE_NETWORK
-            QStringLiteral("qaflOpenFromCloud"),
-#endif
-            QStringLiteral("actionDatabaseSaveBackup"),
-            QStringLiteral("qaflRestoreBackupAsCopy"),
-            QStringLiteral("actionDatabaseSettings"),
-            QStringLiteral("actionSettings"),
-            QStringLiteral("actionKeyboardShortcuts"),
-            QStringLiteral("actionQaflHelp"),
-            QStringLiteral("qaflMoreOverflowMenu"),
-            QStringLiteral("actionLockDatabase"),
-            QStringLiteral("actionLockAllDatabases"),
-            QStringLiteral("actionDatabaseClose"),
-            QStringLiteral("actionQuit"),
+        const auto sources = [&] {
+            QHash<QString, QModelIndex> out;
+            for (int row = 0; row < results->model()->rowCount(); ++row) {
+                const auto index = results->model()->index(row, 0);
+                const auto name = index.data(Qafl::detail::SourceRole).toString();
+                if (!name.isEmpty()) {
+                    out.insert(name, index);
+                }
+            }
+            return out;
         };
-        QStringList actualOrder;
-        for (const QAction* action : nonSeparators) {
-            actualOrder.append(itemId(action));
+
+        // First the ones people look for, under what they are about. Pressing the button again closes them.
+        more->click();
+        QCoreApplication::processEvents();
+        QVERIFY(palette->isVisible());
+        const auto common = sources();
+        for (const auto* name : {"actionImport", "actionDatabaseMerge", "actionDatabaseSaveBackup", "actionPasswordGenerator",
+                                 "actionWatchtower", "actionLockDatabase", "actionSettings", "actionKeyboardShortcuts"}) {
+            QVERIFY2(common.contains(QLatin1String(name)), name);
         }
-        QCOMPARE(actualOrder, expectedOrder);
-        QVERIFY(!window.findChild<QAction*>("qaflFocusMode")->icon().pixmap({16, 16}).isNull());
+        QVERIFY(!common.contains(QStringLiteral("actionExportXML")));
+        more->click();
+        QCoreApplication::processEvents();
+        QVERIFY(!palette->isVisible());
 
-        // Items section: New item ▸, Password generator, Import ▸, Export ▸
-        auto* newItemMenu = nonSeparators.at(1)->menu();
-        QVERIFY(newItemMenu && !newItemMenu->icon().isNull());
-        QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionEntryNew")));
-        QVERIFY(newItemMenu->actions().contains(window.findChild<QAction*>("actionGroupNew")));
+        // Then every one of them.
+        more->click();
+        QCoreApplication::processEvents();
+        auto* searchEdit = window.findChild<QLineEdit*>("searchEdit");
+        QTest::keyClick(searchEdit, Qt::Key_End);
+        QCOMPARE(results->currentIndex().data().toString(), QStringLiteral("Every command"));
+        QTest::keyClick(searchEdit, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QVERIFY(palette->isVisible());
+        QCOMPARE(headings(), QStringList({"This item", "This vault", "Folders", "Tools", "Appearance", "Qafl"}));
+        const auto every = sources();
 
-        auto* importMenu = nonSeparators.at(3)->menu();
-        auto* exportMenu = nonSeparators.at(4)->menu();
-        QVERIFY(importMenu && !importMenu->icon().isNull());
-        QVERIFY(importMenu->actions().contains(window.findChild<QAction*>("actionImport")));
-        QVERIFY(exportMenu && !exportMenu->icon().isNull());
-
-        // Power tools ▸ (containing Vault ▸, Help ▸, Watchtower, Emergency sheet, etc.).
-        auto* overflowMenu = window.findChild<QMenu*>("qaflMoreOverflowMenu");
-        QVERIFY(overflowMenu && !overflowMenu->icon().isNull());
-        QMenu* helpMenu = window.findChild<QMenu*>("menuHelp");
-        QVERIFY(helpMenu && !helpMenu->icon().isNull());
-        QSet<const QAction*> overflowActions;
-        collectActions(overflowMenu, overflowActions);
-        auto* watchtower = window.findChild<QAction*>("actionWatchtower");
-        auto* generator = window.findChild<QAction*>("actionPasswordGenerator");
-        auto* emergencySheet = window.findChild<QAction*>("actionEmergencySheet");
-        QVERIFY(watchtower && generator && emergencySheet);
-        QVERIFY(overflowActions.contains(watchtower));
-        QVERIFY(helpMenu->actions().contains(watchtower));
-        QVERIFY(!window.findChild<QAction*>("actionLockAllDatabases")->isVisible());
-        auto* vaultMenu = window.findChild<QMenu*>("qaflMoreVaultMenu");
-        QVERIFY(vaultMenu);
-        for (const auto* name : {"actionLockDatabase", "actionLockAllDatabases", "actionDatabaseClose"}) {
-            QVERIFY(!vaultMenu->actions().contains(window.findChild<QAction*>(name)));
-        }
-        QCOMPARE(window.findChild<QAction*>("actionLockDatabase")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_L));
-        QCOMPARE(window.findChild<QAction*>("actionDatabaseClose")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_F4));
-#ifdef Q_OS_WIN
-        QCOMPARE(window.findChild<QAction*>("actionSettings")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Comma));
-        QCOMPARE(window.findChild<QAction*>("actionQuit")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Q));
-#endif
-        QVERIFY(nonSeparators.contains(generator));
-        QVERIFY(overflowActions.contains(emergencySheet));
-
-        // Walk both trees and verify every menubar action is reachable from More, while classic menubar stays intact.
         QStringList menubarNames;
         QSet<const QAction*> menubarActions;
         for (const QAction* top : window.menuBar()->actions()) {
@@ -960,41 +927,52 @@ private slots:
         }
         QCOMPARE(menubarNames,
                  (QStringList{"menuFile", "menuEntries", "menuGroups", "menuTools", "menuView", "menuHelp"}));
-
-        QSet<const QAction*> moreActions;
-        collectActions(moreMenu, moreActions);
-        QVERIFY(!menubarActions.isEmpty());
+        // These menus fill themselves in as they open: one command opens each of them.
+        QSet<const QAction*> behindAMenu;
+        for (const auto* name : {"menuEntryCopyAttribute", "menuTags", "menuRecentDatabases", "menuRemoteSync"}) {
+            if (const auto* menu = window.findChild<QMenu*>(QLatin1String(name))) {
+                if (menu->isEnabled() && menu->menuAction()->isVisible()) {
+                    QVERIFY2(every.contains(QLatin1String(name)), name);
+                }
+                collectActions(menu, behindAMenu);
+            }
+        }
+        // The themes have names of Qafl's own.
+        const QSet<QString> themes{"actionThemeAuto", "actionThemeLight", "actionThemeDark"};
+        int checked = 0;
         for (const QAction* action : menubarActions) {
-            QVERIFY2(moreActions.contains(action), qPrintable(action->objectName() + " / " + action->text()));
+            const auto name = action->objectName();
+            if (behindAMenu.contains(action) || themes.contains(name) || name.isEmpty() || action->isSeparator()
+                || !action->isEnabled() || !action->isVisible()) {
+                continue;
+            }
+            QVERIFY2(every.contains(name), qPrintable(name + " / " + action->text()));
+            QCOMPARE(every.value(name).data(Qafl::detail::ShortcutRole).toString(),
+                     action->shortcut().toString(QKeySequence::NativeText));
+            ++checked;
         }
-
-        // Arabic RTL mirroring and localized submenu labels.
-        {
-            const auto translators = installTestLanguage("ar");
-            kpxcApp->applyTheme();
-            auto& arWindow = createWindow();
-            auto* arMore = arWindow.findChild<QMenu*>("qaflMoreMenu");
-            QVERIFY(arMore);
-            QCOMPARE(arMore->layoutDirection(), Qt::RightToLeft);
-            auto* arNewItem = arWindow.findChild<QMenu*>("qaflMoreNewItemMenu");
-            auto* arImport = arWindow.findChild<QMenu*>("qaflMoreImportMenu");
-            auto* arOverflow = arWindow.findChild<QMenu*>("qaflMoreOverflowMenu");
-            auto* arVault = arWindow.findChild<QMenu*>("qaflMoreVaultMenu");
-            QVERIFY(arNewItem && arImport && arOverflow && arVault);
-            QCOMPARE(arNewItem->title(), QStringLiteral("عنصر جديد"));
-            QCOMPARE(arImport->title(), QStringLiteral("استيراد"));
-            QCOMPARE(arOverflow->title(), QStringLiteral("أدوات متقدمة"));
-            QCOMPARE(arVault->title(), QStringLiteral("الخزنة"));
+        QVERIFY2(checked > 30, qPrintable(QString::number(checked)));
+        for (const auto& index : every) {
+            QVERIFY2(!index.data(Qt::DecorationRole).value<QIcon>().isNull(), qPrintable(index.data().toString()));
         }
+        QCOMPARE(window.findChild<QAction*>("actionLockDatabase")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_L));
+        QCOMPARE(window.findChild<QAction*>("actionDatabaseClose")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_F4));
+#ifdef Q_OS_WIN
+        QCOMPARE(window.findChild<QAction*>("actionSettings")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Comma));
+        QCOMPARE(window.findChild<QAction*>("actionQuit")->shortcut(), QKeySequence(Qt::CTRL | Qt::Key_Q));
+#endif
+        QTest::keyClick(searchEdit, Qt::Key_Escape);
+        QVERIFY(!palette->isVisible());
+        dbWidget->database()->markAsClean();
 
-        // Classic theme has no Qafl More menu and keeps identical action shortcuts.
+        // Classic theme has no such button and keeps identical action shortcuts.
         QTest::qWait(20);
         const auto qaflShortcuts = collectShortcuts(&window);
         config()->set(Config::GUI_ApplicationTheme, "classic");
         kpxcApp->applyTheme();
         auto& classicWindow = createWindow();
         QTest::qWait(20);
-        QVERIFY(!classicWindow.findChild<QMenu*>("qaflMoreMenu"));
+        QVERIFY(!classicWindow.findChild<QToolButton*>("qaflMore"));
         for (const char* name : {"actionEntryNew",
                                  "actionDatabaseNew",
                                  "actionDatabaseOpen",
@@ -1055,12 +1033,11 @@ private slots:
         auto* toolbar = window.findChild<QToolBar*>("toolBar");
         auto* newItemButton = window.findChild<QToolButton*>("qaflListNewItem");
         auto* lockButton = window.findChild<QToolButton*>("qaflLock");
-        auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
         auto* saveAction = window.findChild<QAction*>("actionDatabaseSave");
         auto* copyPassword = window.findChild<QAction*>("actionEntryCopyPassword");
         auto* editEntry = window.findChild<QAction*>("actionEntryEdit");
         auto* deleteEntry = window.findChild<QAction*>("actionEntryDelete");
-        QVERIFY(toolbar && newItemButton && lockButton && moreMenu && saveAction && copyPassword && editEntry && deleteEntry);
+        QVERIFY(toolbar && newItemButton && lockButton && saveAction && copyPassword && editEntry && deleteEntry);
         QVERIFY(!toolbar->actions().contains(saveAction));
         QVERIFY(!toolbar->actions().contains(copyPassword));
         QVERIFY(!toolbar->actions().contains(editEntry));
@@ -1128,24 +1105,7 @@ private slots:
         clipboard()->clearCopiedText();
         QApplication::clipboard()->clear();
 
-        // 4. Delete the entry via the More menu (More > Entries > Delete).
-        QMenu* overflowSubmenu = nullptr;
-        for (QAction* act : moreMenu->actions()) {
-            if (act->menu() && act->menu()->objectName() == QStringLiteral("qaflMoreOverflowMenu")) {
-                overflowSubmenu = act->menu();
-                break;
-            }
-        }
-        QVERIFY(overflowSubmenu);
-        QMenu* entriesSubmenu = nullptr;
-        for (QAction* act : overflowSubmenu->actions()) {
-            if (act->menu() && act->menu()->objectName() == QStringLiteral("menuEntries")) {
-                entriesSubmenu = act->menu();
-                break;
-            }
-        }
-        QVERIFY(entriesSubmenu);
-        QVERIFY(entriesSubmenu->actions().contains(deleteEntry));
+        // 4. Delete the entry.
         QVERIFY(deleteEntry->isEnabled());
         MessageBox::setNextAnswer(MessageBox::Move);
         deleteEntry->trigger();
@@ -1153,16 +1113,7 @@ private slots:
         QVERIFY(created->isRecycled());
         QCOMPARE(db->rootGroup()->entries().size(), beforeCount);
 
-        // 5. Save via the More menu (More > Vault > Save) after changes.
-        QMenu* vaultSubmenu = nullptr;
-        for (QAction* act : overflowSubmenu->actions()) {
-            if (act->menu() && act->menu()->objectName() == QStringLiteral("qaflMoreVaultMenu")) {
-                vaultSubmenu = act->menu();
-                break;
-            }
-        }
-        QVERIFY(vaultSubmenu);
-        QVERIFY(vaultSubmenu->actions().contains(saveAction));
+        // 5. Save after changes.
         QVERIFY(db->isModified());
         QVERIFY(saveAction->isEnabled());
         saveAction->trigger();
@@ -1576,7 +1527,7 @@ private slots:
         QVERIFY(!dbWidget->findChild<QWidget*>("qaflRailTabs"));
 
         QCOMPARE(add->text(), QStringLiteral("جديد"));
-        QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث في الخزنة الشخصية"));
+        QCOMPARE(searchEdit->placeholderText(), QStringLiteral("ابحث، أو اكتب أمرًا"));
         QCOMPARE(safety->text(), QStringLiteral("الأمان"));
         QCOMPARE(tagsHeader->text(), QStringLiteral("الوسوم"));
         QCOMPARE(settings->text(), QStringLiteral("الإعدادات"));
@@ -3535,7 +3486,7 @@ private slots:
         dbWidget->database()->markAsClean();
     }
 
-    void testTopBarThemeSubmenuAndPalette()
+    void testThemeCommands()
     {
         auto& window = createWindow();
         const auto hideWindow = qScopeGuard([&] { window.hide(); });
@@ -3551,11 +3502,6 @@ private slots:
             QVERIFY2(!window.findChild<QWidget*>(QLatin1String(name)), name);
         }
 
-        auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
-        auto* themeMenu = window.findChild<QMenu*>("qaflMoreThemeMenu");
-        QVERIFY(moreMenu && themeMenu);
-        QVERIFY(moreMenu->actions().contains(themeMenu->menuAction()));
-        QCOMPARE(themeMenu->title(), QStringLiteral("Theme"));
         auto* lightAction = window.findChild<QAction*>("qaflMoreThemeLight");
         auto* darkAction = window.findChild<QAction*>("qaflMoreThemeDark");
         auto* autoAction = window.findChild<QAction*>("qaflMoreThemeAuto");
@@ -3941,11 +3887,9 @@ private slots:
             QVERIFY(!overlay->findChild<QAbstractAnimation*>("qaflWindowFade"));
         }
 
-        // 2. Opens from top-bar ⋯ menu.
-        auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
+        // 2. Opens from its action.
         auto* shortcutsAction = window.findChild<QAction*>("actionKeyboardShortcuts");
-        QVERIFY(moreMenu && shortcutsAction);
-        QVERIFY(moreMenu->actions().contains(shortcutsAction));
+        QVERIFY(shortcutsAction);
         shortcutsAction->trigger();
         QCoreApplication::processEvents();
         QVERIFY(overlay->isVisible());
@@ -4258,16 +4202,6 @@ private slots:
 
             saveCompositeShot(window, nullptr, dir.filePath("main-warm-light.png"));
 
-            // 4. More menu open (light)
-            auto* more = window.findChild<QToolButton*>("qaflMore");
-            auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
-            QVERIFY(more && moreMenu);
-            moreMenu->popup(more->mapToGlobal(QPoint(0, more->height())));
-            QCoreApplication::processEvents();
-            const QPoint moreOffset =
-                more->mapTo(&window, QPoint(more->width() - moreMenu->width(), more->height() + 2));
-            saveCompositeShot(window, moreMenu, dir.filePath("more-menu-light.png"), moreOffset);
-            moreMenu->hide();
 
             // 5. Vault switcher open with two vaults (light)
             Entry* workEntry = nullptr;
@@ -4309,16 +4243,6 @@ private slots:
 
             saveCompositeShot(window, nullptr, dir.filePath("main-night-dark.png"));
 
-            // More menu open (dark)
-            auto* more = window.findChild<QToolButton*>("qaflMore");
-            auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
-            QVERIFY(more && moreMenu);
-            moreMenu->popup(more->mapToGlobal(QPoint(0, more->height())));
-            QCoreApplication::processEvents();
-            const QPoint moreOffset =
-                more->mapTo(&window, QPoint(more->width() - moreMenu->width(), more->height() + 2));
-            saveCompositeShot(window, moreMenu, dir.filePath("more-menu-dark.png"), moreOffset);
-            moreMenu->hide();
         }
 
         // 3. Arabic warm light
@@ -4348,15 +4272,6 @@ private slots:
             QCOMPARE(settings->text(), QStringLiteral("الإعدادات"));
             saveCompositeShot(window, nullptr, dir.filePath("main-arabic-warm-light.png"));
 
-            // More menu open (Arabic RTL)
-            auto* more = window.findChild<QToolButton*>("qaflMore");
-            auto* moreMenu = window.findChild<QMenu*>("qaflMoreMenu");
-            QVERIFY(more && moreMenu);
-            moreMenu->popup(more->mapToGlobal(QPoint(0, more->height())));
-            QCoreApplication::processEvents();
-            const QPoint moreOffset = more->mapTo(&window, QPoint(0, more->height() + 2));
-            saveCompositeShot(window, moreMenu, dir.filePath("more-menu-ar.png"), moreOffset);
-            moreMenu->hide();
         }
 
         // 4. Home screenshots: home-light.png, home-dark.png, home-ar.png, home-name-prompt-light.png

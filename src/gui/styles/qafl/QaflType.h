@@ -19,6 +19,7 @@
 #define QAFLTYPE_H
 
 #include <QFont>
+#include <QTextCharFormat>
 
 class QWidget;
 
@@ -55,12 +56,16 @@ namespace Qafl::Type
     QFont pageTitle();
     QFont vaultName();
     QFont sectionHeading();
+    QFont searchText(); // the one line that Quick Access is about
     QFont badge();
     QFont keycap();
     QFont keycapMono();
     QFont tileLetters(); // for letter tiles: turned into a shape and scaled, never drawn as text
     QFont largeTypeChar();
     QFont largeTypeIndex();
+
+    // Letters inside a line that are the ones someone typed.
+    QTextCharFormat matched(const QColor& color);
 
     using Style = QFont (*)();
     void apply(QWidget* widget, Style style);

@@ -61,7 +61,7 @@ TestGui (35 flows) and TestGuiBrowser (4) now run on **Classic**. The business l
 | Copy password (+ clipboard clear timer) | same test | covered |
 | Lock / save | same test + R8 lock countdown tests | covered |
 | Tabs (several vaults) | `testVaultSwitcherAndTabBar` | covered |
-| Every menu action reachable, shortcuts unchanged | `testMoreMenuCoversAllMenubarActions`, `testShortcutParity`, R10 `TestQaflMenus` (no action lost, states unchanged) | covered |
+| Every menu action reachable, shortcuts unchanged | `testCommandsCoverAllMenubarActions`, `testShortcutParity`, R10 `TestQaflMenus` (no action lost, states unchanged) | covered |
 | Create vault (wizard) | TestQaflNewVault | covered |
 | Search / search + edit | TestQaflCommandPalette, TestQaflShell sidebar | partial (search box placement yes; edit-from-search no) |
 | TOTP setup + display | TestQaflLayout / R4 tests (display) | partial (setup dialog not in Qafl theme) |

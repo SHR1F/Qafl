@@ -136,7 +136,7 @@ namespace Qafl::Shell
     using detail::command;
     using detail::countdownMinutes;
     using detail::tooltip;
-    using detail::installMore;
+    using detail::installCommands;
     using detail::installSearch;
     using detail::installVaultSwitcher;
     using detail::sidebarFor;
@@ -447,7 +447,7 @@ namespace Qafl::Shell
         island->setNameButton(switcher);
         installVaultSwitcher(window, tabs, switcher);
         toolbar->insertWidget(searchItem, island);
-        installSearch(tabs, search);
+        installSearch(search);
         auto* toolbarSpacer = new ToolbarSpacer(toolbar);
         auto* spacerItem = toolbar->addWidget(toolbarSpacer);
 
@@ -622,7 +622,7 @@ namespace Qafl::Shell
             });
         }
 
-        auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("More"));
+        auto* more = toolbarButton(toolbar, "qaflMore", Text::tr("All commands"));
         more->setToolButtonStyle(Qt::ToolButtonIconOnly);
         more->setFixedSize(Metrics::s(ButtonHeight), Metrics::s(ButtonHeight));
         const auto updateMoreIcon = [more, island] {
@@ -633,11 +633,11 @@ namespace Qafl::Shell
         };
         updateMoreIcon();
         installThemeRefresh(more, updateMoreIcon);
-        more->setAccessibleName(Text::tr("More"));
-        more->setToolTip(Text::tr("More"));
+        more->setAccessibleName(Text::tr("All commands"));
+        more->setToolTip(Text::tr("All commands"));
         {
             const Qafl::Trace::Scope trace("cold-shell-more-menu");
-            installMore(window, tabs, more);
+            installCommands(window, tabs, more);
         }
         toolbar->addWidget(more);
         more->setIconSize(Metrics::size(TopBarIconSize, TopBarIconSize));

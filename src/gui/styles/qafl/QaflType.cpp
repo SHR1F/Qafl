@@ -354,6 +354,11 @@ namespace Qafl::Type
         return heading(scaledPxFont(15.0, QFont::DemiBold));
     }
 
+    QFont searchText()
+    {
+        return scaledPxFont(18.0, QFont::Normal);
+    }
+
     QFont badge()
     {
         return scaledPxFont(11.5, QFont::DemiBold);
@@ -395,6 +400,14 @@ namespace Qafl::Type
         font.setPointSizeF(qMax<qreal>(8.0, 10.5 * baseSize(QApplication::font()) / 12.0));
         font.setWeight(QFont::Normal);
         return font;
+    }
+
+    QTextCharFormat matched(const QColor& color)
+    {
+        QTextCharFormat format;
+        format.setForeground(color);
+        format.setFontWeight(QFont::Bold);
+        return format;
     }
 
     void apply(QWidget* widget, Style style)

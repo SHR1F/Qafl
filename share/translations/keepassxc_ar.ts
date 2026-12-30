@@ -11872,16 +11872,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>البحث السريع</translation>
     </message>
     <message>
-        <source>Search items and actions</source>
-        <translation>ابحث في العناصر والإجراءات</translation>
-    </message>
-    <message>
         <source>Quick search results</source>
         <translation>نتائج البحث السريع</translation>
-    </message>
-    <message>
-        <source>(Untitled)</source>
-        <translation>(بلا عنوان)</translation>
     </message>
     <message>
         <source>Favorites</source>
@@ -11920,40 +11912,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>فتح قاعدة بيانات</translation>
     </message>
     <message>
-        <source>Switch list style to Columns</source>
-        <translation>تبديل عرض القائمة إلى الأعمدة</translation>
-    </message>
-    <message>
-        <source>Switch list style to Cards</source>
-        <translation>تبديل عرض القائمة إلى البطاقات</translation>
-    </message>
-    <message>
         <source>Unlock database</source>
         <translation>إلغاء قفل قاعدة البيانات</translation>
-    </message>
-    <message>
-        <source>Unlock this database to search its items.</source>
-        <translation>ألغِ قفل قاعدة البيانات للبحث في عناصرها.</translation>
-    </message>
-    <message>
-        <source>Open a database to search its items.</source>
-        <translation>افتح قاعدة بيانات للبحث في عناصرها.</translation>
-    </message>
-    <message>
-        <source>No matching items or actions.</source>
-        <translation>لا توجد عناصر أو إجراءات مطابقة.</translation>
-    </message>
-    <message>
-        <source>↑/↓ Move   Enter Select   Esc Close</source>
-        <translation>&#x2066;↑/↓&#x2069; تنقّل   &#x2066;Enter&#x2069; اختيار   &#x2066;Esc&#x2069; إغلاق</translation>
-    </message>
-    <message>
-        <source>Ctrl+B Username   Ctrl+C Password   Ctrl+U URL   Ctrl+T TOTP   Shift+Enter Open URL</source>
-        <translation>&#x2066;Ctrl+B&#x2069; اسم المستخدم   &#x2066;Ctrl+C&#x2069; كلمة المرور   &#x2066;Ctrl+U&#x2069; الرابط   &#x2066;Ctrl+T&#x2069; الرمز المؤقت   &#x2066;Shift+Enter&#x2069; فتح الرابط</translation>
-    </message>
-    <message>
-        <source>Copied to clipboard</source>
-        <translation>تم النسخ إلى الحافظة</translation>
     </message>
     <message>
         <source>Emergency sheet…</source>
@@ -11963,21 +11923,16 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Safety check</source>
         <translation>فحص الأمان</translation>
     </message>
-    <message>
-        <source>New item named “%1”</source>
-        <translation>عنصر جديد باسم «&#x2068;%1&#x2069;»</translation>
-    </message>
     <message numerus="yes">
         <source>Show all %n matching items</source>
-        <translation><numerusform>عرض جميع العناصر المطابقة (%n)</numerusform><numerusform>عرض العنصر المطابق</numerusform><numerusform>عرض العنصرين المطابقين</numerusform><numerusform>عرض جميع العناصر المطابقة (%n)</numerusform><numerusform>عرض جميع العناصر المطابقة (%n)</numerusform><numerusform>عرض جميع العناصر المطابقة (%n)</numerusform></translation>
-    </message>
-    <message>
-        <source>↑↓ to move · Enter to open · Ctrl C to copy password</source>
-        <translation>&#x2066;↑↓&#x2069; للتنقّل · &#x2066;Enter&#x2069; للفتح · &#x2066;Ctrl C&#x2069; لنسخ كلمة المرور</translation>
-    </message>
-    <message>
-        <source>↑↓ to move · Enter to open</source>
-        <translation>&#x2066;↑↓&#x2069; للتنقّل · &#x2066;Enter&#x2069; للفتح</translation>
+        <translation>
+            <numerusform>عرض كل العناصر المطابقة</numerusform>
+            <numerusform>عرض العنصر المطابق</numerusform>
+            <numerusform>عرض العنصرين المطابقين</numerusform>
+            <numerusform>عرض كل العناصر المطابقة (%n)</numerusform>
+            <numerusform>عرض كل العناصر المطابقة (%n)</numerusform>
+            <numerusform>عرض كل العناصر المطابقة (%n)</numerusform>
+        </translation>
     </message>
     <message>
         <source>Import…</source>
@@ -11994,10 +11949,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Open vault</source>
         <translation>افتح خزنة</translation>
-    </message>
-    <message>
-        <source>Unlock vault</source>
-        <translation>افتح قفل الخزنة</translation>
     </message>
     <message>
         <source>Back up vault</source>
@@ -12164,10 +12115,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>إغلاق الخزنة</translation>
     </message>
     <message>
-        <source>Merge from another vault…</source>
-        <translation>دمج من خزنة أخرى…</translation>
-    </message>
-    <message>
         <source>Vault settings</source>
         <translation>إعدادات الخزنة</translation>
     </message>
@@ -12222,6 +12169,162 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Collapse sidebar</source>
         <translation>طي الشريط الجانبي</translation>
+    </message>
+    <message>
+        <source>Nothing for “%1”. Showing “%2”, the same keys in the other language.</source>
+        <translation>لا شيء لـ «⁨%1⁩». نعرض «⁨%2⁩»، المفاتيح نفسها باللغة الأخرى.</translation>
+    </message>
+    <message>
+        <source>Nothing matches “%1”</source>
+        <translation>لا شيء يطابق «⁨%1⁩»</translation>
+    </message>
+    <message>
+        <source>Qafl looked in titles, usernames, websites and tags.</source>
+        <translation>بحث قفل في العناوين وأسماء المستخدمين والمواقع والوسوم.</translation>
+    </message>
+    <message>
+        <source>New item “%1”</source>
+        <translation>عنصر جديد باسم «⁨%1⁩»</translation>
+    </message>
+    <message>
+        <source>Enter</source>
+        <translation>Enter</translation>
+    </message>
+    <message>
+        <source>Commands</source>
+        <translation>الأوامر</translation>
+    </message>
+    <message>
+        <source>Look through the commands</source>
+        <translation>تصفّح الأوامر</translation>
+    </message>
+    <message>
+        <source>Every command</source>
+        <translation>كل الأوامر</translation>
+    </message>
+    <message>
+        <source>Try another word for it. Backspace brings all the commands back.</source>
+        <translation>جرّب كلمة أخرى. مفتاح الحذف للخلف يعيد كل الأوامر.</translation>
+    </message>
+    <message>
+        <source>Look in notes and other fields too</source>
+        <translation>البحث في الملاحظات والحقول الأخرى أيضًا</translation>
+    </message>
+    <message>
+        <source>Type a command</source>
+        <translation>اكتب أمرًا</translation>
+    </message>
+    <message>
+        <source>Open vault…</source>
+        <translation>فتح خزنة…</translation>
+    </message>
+    <message>
+        <source>New vault…</source>
+        <translation>خزنة جديدة…</translation>
+    </message>
+    <message>
+        <source>Open from cloud…</source>
+        <translation>فتح من السحابة…</translation>
+    </message>
+    <message>
+        <source>Bring in passwords…</source>
+        <translation>إحضار كلمات المرور…</translation>
+    </message>
+    <message>
+        <source>Merge another vault…</source>
+        <translation>دمج خزنة أخرى…</translation>
+    </message>
+    <message>
+        <source>Back up now</source>
+        <translation>نسخ احتياطي الآن</translation>
+    </message>
+    <message>
+        <source>Open a backup as a copy…</source>
+        <translation>فتح نسخة احتياطية كنسخة منفصلة…</translation>
+    </message>
+    <message>
+        <source>Change the master password</source>
+        <translation>تغيير كلمة المرور الرئيسية</translation>
+    </message>
+    <message>
+        <source>Make a password</source>
+        <translation>إنشاء كلمة مرور</translation>
+    </message>
+    <message>
+        <source>Check my passwords</source>
+        <translation>فحص كلمات المرور</translation>
+    </message>
+    <message>
+        <source>Vault numbers and reports</source>
+        <translation>أرقام الخزنة وتقاريرها</translation>
+    </message>
+    <message>
+        <source>Classic KeePassXC look</source>
+        <translation>شكل KeePassXC الكلاسيكي</translation>
+    </message>
+    <message>
+        <source>Lock now</source>
+        <translation>القفل الآن</translation>
+    </message>
+    <message>
+        <source>Help</source>
+        <translation>المساعدة</translation>
+    </message>
+    <message>
+        <source>Copy another field…</source>
+        <translation>نسخ حقل آخر…</translation>
+    </message>
+    <message>
+        <source>Tags…</source>
+        <translation>الوسوم…</translation>
+    </message>
+    <message>
+        <source>Open a recent vault…</source>
+        <translation>فتح خزنة حديثة…</translation>
+    </message>
+    <message>
+        <source>Sync with a server…</source>
+        <translation>المزامنة مع خادم…</translation>
+    </message>
+    <message>
+        <source>This item</source>
+        <translation>هذا العنصر</translation>
+    </message>
+    <message>
+        <source>This vault</source>
+        <translation>هذه الخزنة</translation>
+    </message>
+    <message>
+        <source>Folders</source>
+        <translation>المجلدات</translation>
+    </message>
+    <message>
+        <source>Tools</source>
+        <translation>الأدوات</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>المظهر</translation>
+    </message>
+    <message>
+        <source>Open this vault</source>
+        <translation>فتح هذه الخزنة</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>Follow the theme of Windows</source>
+        <translation>اتباع مظهر Windows</translation>
+    </message>
+    <message>
+        <source>Show the list in columns</source>
+        <translation>عرض القائمة كأعمدة</translation>
+    </message>
+    <message>
+        <source>Show the list as cards</source>
+        <translation>عرض القائمة كبطاقات</translation>
     </message>
 </context>
 <context>
@@ -14014,10 +14117,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>إغلاق الخزنة</translation>
     </message>
     <message>
-        <source>Search in %1</source>
-        <translation>ابحث في %1</translation>
-    </message>
-    <message>
         <source>Search</source>
         <translation>بحث</translation>
     </message>
@@ -14222,10 +14321,6 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>مساعدة</translation>
     </message>
     <message>
-        <source>Everything KeePassXC can do</source>
-        <translation>كل ما يستطيع KeePassXC فعله</translation>
-    </message>
-    <message>
         <source>Lock</source>
         <translation>قفل</translation>
     </message>
@@ -14357,6 +14452,14 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Clear</source>
         <translation>مسح</translation>
     </message>
+    <message>
+        <source>All commands</source>
+        <translation>كل الأوامر</translation>
+    </message>
+    <message>
+        <source>Search, or type a command</source>
+        <translation>ابحث، أو اكتب أمرًا</translation>
+    </message>
 </context>
 <context>
     <name>QaflMenus</name>
@@ -14391,10 +14494,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Lock</source>
         <translation>القفل</translation>
-    </message>
-    <message>
-        <source>Settings and reports</source>
-        <translation>الإعدادات والتقارير</translation>
     </message>
     <message>
         <source>Passkeys</source>
@@ -14551,16 +14650,8 @@ Example: JBSWY3DPEHPK3PXP</source>
         <translation>الإعدادات…</translation>
     </message>
     <message>
-        <source>Hide sidebar</source>
-        <translation>إخفاء الشريط الجانبي</translation>
-    </message>
-    <message>
         <source>Show sidebar</source>
         <translation>إظهار الشريط الجانبي</translation>
-    </message>
-    <message>
-        <source>Lock Qafl</source>
-        <translation>قفل تطبيق قفل</translation>
     </message>
     <message>
         <source>Close vault</source>
@@ -20613,16 +20704,8 @@ Replace it with the encrypted copy from %3?</source>
 <context>
     <name>Qafl::QaflQuickAccess</name>
     <message>
-        <source>Search your vault</source>
-        <translation>ابحث في خزنتك</translation>
-    </message>
-    <message>
         <source>(Protected)</source>
         <translation>(محمي)</translation>
-    </message>
-    <message>
-        <source>(Untitled)</source>
-        <translation>(بدون عنوان)</translation>
     </message>
     <message>
         <source>No shortcut is set</source>
@@ -20653,32 +20736,8 @@ Replace it with the encrypted copy from %3?</source>
         <translation>تم النسخ</translation>
     </message>
     <message>
-        <source>Open anywhere with %1</source>
-        <translation>افتح من أي مكان باستخدام %1</translation>
-    </message>
-    <message>
-        <source>Unlock a vault to search</source>
-        <translation>افتح قبوًا للبحث</translation>
-    </message>
-    <message>
         <source>Unlock</source>
         <translation>فتح القفل</translation>
-    </message>
-    <message>
-        <source>No items match &quot;%1&quot;</source>
-        <translation>لا توجد عناصر مطابقة لـ &quot;%1&quot;</translation>
-    </message>
-    <message>
-        <source>Create item</source>
-        <translation>إنشاء عنصر</translation>
-    </message>
-    <message>
-        <source>Best match · for %1</source>
-        <translation>أفضل تطابق · لـ %1</translation>
-    </message>
-    <message>
-        <source>Other items</source>
-        <translation>عناصر أخرى</translation>
     </message>
     <message>
         <source>Results</source>
@@ -20705,10 +20764,6 @@ Replace it with the encrypted copy from %3?</source>
         <translation>نسخ اسم المستخدم</translation>
     </message>
     <message>
-        <source>Copy code</source>
-        <translation>نسخ الرمز</translation>
-    </message>
-    <message>
         <source>Open site</source>
         <translation>فتح الموقع</translation>
     </message>
@@ -20721,16 +20776,64 @@ Replace it with the encrypted copy from %3?</source>
         <translation>المستخدمة مؤخرًا</translation>
     </message>
     <message>
-        <source>Favourite</source>
-        <translation>مفضّل</translation>
+        <source>Search Qafl</source>
+        <translation>ابحث في قفل</translation>
     </message>
     <message>
-        <source>Has a one-time code</source>
-        <translation>فيه رمز لمرة واحدة</translation>
+        <source>Fill username and password</source>
+        <translation>ملء اسم المستخدم وكلمة المرور</translation>
     </message>
     <message>
-        <source>Needs attention in Safety check</source>
-        <translation>يحتاج انتباهك في فحص الأمان</translation>
+        <source>Copy one-time code</source>
+        <translation>نسخ الرمز لمرة واحدة</translation>
+    </message>
+    <message>
+        <source>Open website</source>
+        <translation>فتح الموقع</translation>
+    </message>
+    <message>
+        <source>Show in Qafl</source>
+        <translation>العرض في قفل</translation>
+    </message>
+    <message>
+        <source>Actions</source>
+        <translation>الإجراءات</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>رجوع</translation>
+    </message>
+    <message>
+        <source>No vault is open</source>
+        <translation>لا توجد خزنة مفتوحة</translation>
+    </message>
+    <message>
+        <source>Open one in Qafl, then search it from anywhere.</source>
+        <translation>افتح خزنة في قفل، ثم ابحث فيها من أي مكان.</translation>
+    </message>
+    <message>
+        <source>Open Qafl</source>
+        <translation>فتح قفل</translation>
+    </message>
+    <message>
+        <source>What you save in Qafl can be found here from any program.</source>
+        <translation>كل ما تحفظه في قفل تجده هنا من أي برنامج.</translation>
+    </message>
+    <message>
+        <source>New item</source>
+        <translation>عنصر جديد</translation>
+    </message>
+    <message>
+        <source>For %1</source>
+        <translation>لـ %1</translation>
+    </message>
+    <message>
+        <source>Filling is turned off for this item</source>
+        <translation>الملء متوقف لهذا العنصر</translation>
+    </message>
+    <message>
+        <source>Back to the results</source>
+        <translation>رجوع إلى النتائج</translation>
     </message>
 </context>
 <context>

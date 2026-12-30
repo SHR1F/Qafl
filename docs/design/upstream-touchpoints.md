@@ -34,6 +34,7 @@ Qafl theme logic lives in `src/gui/styles/qafl/`. Batch 11 also changes the them
 | `src/CMakeLists.txt` | `../share/fonts/qaflfonts.qrc` alongside the Qafl icon and brand resources | embed the Qafl font files and their SIL OFL 1.1 license |
 | `src/CMakeLists.txt` | `gui/styles/qafl/QaflCards.cpp # QAFL-HOOK: Qafl card list` | build the entry card delegate and column-state controller |
 | `src/CMakeLists.txt` | `gui/qafl/shell/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search` | build the command palette |
+| `src/CMakeLists.txt` | `QaflShellCommands.cpp`, `QaflCommandPaletteCommands.cpp`, `QaflKeyboardLayout.cpp`, `QaflSearchRow.cpp` and `quick/QaflQuickParts.cpp` | build the list of every command, the other-keyboard search and the rows both searches share |
 | `src/CMakeLists.txt` | `gui/qafl/shell/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay` | build the keyboard shortcuts overlay |
 | `src/CMakeLists.txt` | `gui/qafl/home/QaflNewItem.cpp # QAFL-HOOK: Qafl styling` | build the New item picker and entry templates |
 | `src/CMakeLists.txt` | `QaflOnboarding.cpp` source and `SKIP_AUTOUIC` | build the Qafl screens using the existing generated unlock UI header |

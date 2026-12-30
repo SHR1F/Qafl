@@ -18,6 +18,7 @@
 #include "core/Config.h"
 #include "core/Entry.h"
 #include "core/EntryAttributes.h"
+#include "core/Group.h"
 #include "core/Totp.h"
 #include "crypto/Crypto.h"
 #include "gui/styles/qafl/QaflMetrics.h"
@@ -30,6 +31,7 @@
 #include "gui/MainWindow.h"
 #include "gui/PasswordWidget.h"
 #include "gui/qafl/quick/QaflQuickAccess.h"
+#include "gui/qafl/quick/QaflQuickParts.h"
 #include "gui/widgets/ShortcutWidget.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
@@ -37,6 +39,7 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QDesktopServices>
+#include <QDialog>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFrame>
@@ -46,6 +49,7 @@
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStackedWidget>
@@ -137,19 +141,21 @@ private slots:
     void brandMarkIsTheAppTile()
     {
         // Rendered without opening the panel, so focus and the hotkey state stay as the other tests expect.
-        auto* mark = panel()->findChild<QWidget*>(QStringLiteral("qaflQuickBrandMark"));
+        auto* mark = panel()->findChild<Qafl::Quick::Bolt*>();
         QVERIFY(mark);
-        QVERIFY(mark->width() > 0 && mark->width() == mark->height());
+        mark->resize(200, 60);
+        const auto tile = mark->tile();
+        QVERIFY(tile.width() > 0 && tile.width() == tile.height());
 
-        QImage drawn(mark->size(), QImage::Format_ARGB32_Premultiplied);
+        QImage drawn(tile.size(), QImage::Format_ARGB32_Premultiplied);
         drawn.fill(Qt::transparent);
-        mark->render(&drawn, {}, {}, QWidget::DrawChildren);
+        mark->render(&drawn, {}, tile, QWidget::DrawChildren);
 
-        QImage expected(mark->size(), QImage::Format_ARGB32_Premultiplied);
+        QImage expected(tile.size(), QImage::Format_ARGB32_Premultiplied);
         expected.fill(Qt::transparent);
         {
             QPainter painter(&expected);
-            icons()->applicationIcon().paint(&painter, QRect(QPoint(0, 0), mark->size()));
+            icons()->applicationIcon().paint(&painter, QRect(QPoint(0, 0), tile.size()));
         }
         QCOMPARE(drawn, expected);
     }
@@ -196,22 +202,42 @@ private slots:
         panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
         QCoreApplication::processEvents();
         QTRY_COMPARE(QApplication::focusWidget(), searchEdit());
+        // Tab opens everything that can be done with the item; the arrows walk through it.
         QTest::keyClick(searchEdit(), Qt::Key_Tab);
-        auto* first = button(QStringLiteral("qaflQuickCopyPasswordButton"));
-        auto* second = button(QStringLiteral("qaflQuickCopyUsernameButton"));
-        QVERIFY(first && second);
-        QTRY_COMPARE(QApplication::focusWidget(), first);
-        QTest::keyClick(first, Qt::Key_Right);
-        QTRY_COMPARE(QApplication::focusWidget(), second);
-        QTest::keyClick(second, Qt::Key_Backtab);
-        QTRY_COMPARE(QApplication::focusWidget(), first);
-        QTest::keyClick(first, Qt::Key_Backtab);
-        QTRY_COMPARE(QApplication::focusWidget(), searchEdit());
+        QVERIFY(panel()->isShowingActions());
+        const auto actions = shownActions();
+        QCOMPARE(names(actions),
+                 QStringList({"qaflQuickFillButton", "qaflQuickCopyPasswordButton", "qaflQuickCopyUsernameButton",
+                              "qaflQuickShowButton"}));
+        QTRY_COMPARE(QApplication::focusWidget(), actions.at(0));
+        QTest::keyClick(actions.at(0), Qt::Key_Up);
+        QCOMPARE(QApplication::focusWidget(), actions.at(0));
+        QTest::keyClick(actions.at(0), Qt::Key_Down);
+        QCOMPARE(QApplication::focusWidget(), actions.at(1));
+        QTest::keyClick(actions.at(1), Qt::Key_Tab);
+        QCOMPARE(QApplication::focusWidget(), actions.at(2));
+        QTest::keyClick(actions.at(2), Qt::Key_Backtab);
+        QCOMPARE(QApplication::focusWidget(), actions.at(1));
+        // Esc goes one step back, then closes.
+        QTest::keyClick(actions.at(1), Qt::Key_Escape);
+        QVERIFY(panel()->isVisible());
+        QVERIFY(!panel()->isShowingActions());
+        QCOMPARE(QApplication::focusWidget(), searchEdit());
+        // So does Shift+Tab on the first one.
+        QTest::keyClick(searchEdit(), Qt::Key_Tab);
+        QTest::keyClick(panel()->focusWidget(), Qt::Key_Backtab);
+        QVERIFY(!panel()->isShowingActions());
+        // Typing on the actions page looks for something else.
+        QTest::keyClick(searchEdit(), Qt::Key_Tab);
+        QTest::keyClick(panel()->focusWidget(), Qt::Key_K);
+        QVERIFY(!panel()->isShowingActions());
+        QCOMPARE(searchEdit()->text(), QStringLiteral("k"));
+        QCOMPARE(QApplication::focusWidget(), searchEdit());
         QTest::keyClick(searchEdit(), Qt::Key_Escape);
         QVERIFY(!panel()->isVisible());
     }
 
-    void bestMatchShowsCardAndFillKeycap()
+    void matchForTheWindowBehind()
     {
         const auto database = makeDatabase(QStringLiteral("Personal"));
         auto* entry = addEntry(database->rootGroup(), "GitHub", "developer");
@@ -224,46 +250,24 @@ private slots:
         panel()->showForWindowTitle(QStringLiteral("GitHub \u00b7 Sign in - Browser"));
         QCoreApplication::processEvents();
         QVERIFY(panel()->isVisible());
-
-        auto* bestTitle = label(QStringLiteral("qaflQuickBestTitle"));
-        QVERIFY(bestTitle);
-        QCOMPARE(bestTitle->text(), QString("GitHub"));
-        auto* fill = label(QStringLiteral("qaflQuickFillKeycap"));
-        QVERIFY(fill && fill->isVisible());
-        QCOMPARE(fill->text(), QStringLiteral("Enter"));
-        auto* subtitle = label(QStringLiteral("qaflQuickBestSubtitle"));
-        QVERIFY(subtitle);
-        QVERIFY(subtitle->text().contains(QStringLiteral("developer")));
-        QVERIFY(subtitle->text().contains(QStringLiteral("github.com")));
-        const auto sections = sectionTexts();
-        QVERIFY(std::any_of(sections.cbegin(), sections.cend(), [](const QString& text) {
-            return text.startsWith(QStringLiteral("Best match"));
-        }));
-        QVERIFY(button(QStringLiteral("qaflQuickCopyPasswordButton")));
-        QVERIFY(button(QStringLiteral("qaflQuickCopyUsernameButton")));
-        QVERIFY(button(QStringLiteral("qaflQuickOpenSiteButton")));
-        // Each chip's keycap sits inside the chip with room above and below, so its border never
-        // runs along the chip's own border (desktop audit 2026-12, finding 18).
-        for (const auto* name : {"qaflQuickCopyPasswordButton", "qaflQuickCopyUsernameButton", "qaflQuickOpenSiteButton"}) {
-            auto* chip = button(QLatin1String(name));
-            auto* cap = chip->findChild<QLabel*>(QStringLiteral("qaflQuickKeycap"));
-            QVERIFY2(cap, name);
-            QVERIFY2(cap->y() >= 3 && cap->geometry().bottom() <= chip->height() - 4,
-                     qPrintable(QStringLiteral("%1: keycap y %2..%3 in a %4 px chip")
-                                    .arg(QLatin1String(name))
-                                    .arg(cap->y())
-                                    .arg(cap->geometry().bottom())
-                                    .arg(chip->height())));
-        }
-        QVERIFY(fill->height() < fill->parentWidget()->height());
-        // Every action shows its whole label (the button holds a label and a keycap).
-        for (const auto* name :
-             {"qaflQuickCopyPasswordButton", "qaflQuickCopyUsernameButton", "qaflQuickOpenSiteButton"}) {
-            auto* action = button(QString::fromLatin1(name));
-            auto* text = action->findChild<QLabel*>(QStringLiteral("qaflQuickActionLabel"));
-            QVERIFY2(text && text->width() >= text->sizeHint().width(), name);
-        }
+        // Only what belongs to that window, and whose window it is.
+        QCOMPARE(panel()->resultTitles(), QStringList{"GitHub"});
         QCOMPARE(panel()->selectedEntry(), entry);
+        QVERIFY(label(QStringLiteral("qaflQuickContext"))->text().contains(QStringLiteral("Browser")));
+        const auto* row = results()->chosenRow();
+        QVERIFY(row);
+        QCOMPARE(row->username, QStringLiteral("developer"));
+        QCOMPARE(row->host, QStringLiteral("github.com"));
+        QCOMPARE(row->sequence, QStringLiteral("{USERNAME}{TAB}{PASSWORD}{ENTER}"));
+        // The panel is as high as what it shows, and everything lies inside it.
+        QCOMPARE(results()->verticalScrollBar()->maximum(), 0);
+        for (const auto* name : {"qaflQuickActionsHint", "qaflQuickCopyHint", "qaflQuickCloseHint"}) {
+            auto* hint = button(QLatin1String(name));
+            QVERIFY2(hint && hint->isVisible(), name);
+            QVERIFY2(hint->width() >= hint->sizeHint().width(), name);
+            QVERIFY2(hint->parentWidget()->rect().contains(hint->geometry()), name);
+        }
+        QVERIFY(button(QStringLiteral("qaflQuickBackHint"))->isHidden());
         // Review aid: QAFL_SHOT_DIR=<dir> saves the panel as it looks.
         const auto shots = qEnvironmentVariable("QAFL_SHOT_DIR");
         if (!shots.isEmpty()) {
@@ -272,44 +276,52 @@ private slots:
         }
     }
 
-    void conditionalButtonsAbsentWithoutTotpAndUrl()
+    // Only what the item has can be copied or opened.
+    void actionsFollowTheItem()
     {
         const auto database = makeDatabase(QStringLiteral("Personal"));
-        auto* entry = addEntry(database->rootGroup(), "Plain Notes Login", "plain-user");
-        entry->setPassword("fixture-password");
-        addAssociation(entry, "PlainApp", "{USERNAME}{TAB}{PASSWORD}{ENTER}");
+        auto* plain = addEntry(database->rootGroup(), "Plain Login", "plain-user");
+        plain->setPassword("fixture-password");
+        auto* codeOnly = addEntry(database->rootGroup(), "Code Only", QString());
+        codeOnly->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
+        auto* full = addEntry(database->rootGroup(), "Everything", "full-user");
+        full->setPassword("fixture-password");
+        full->setUrl("https://full.example");
+        full->setTotp(Totp::createSettings("JBSWY3DPEHPK3PXP"));
         addTab(database);
 
-        panel()->showForWindowTitle(QStringLiteral("PlainApp - Sign in"));
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
         QCoreApplication::processEvents();
-        QVERIFY(panel()->isVisible());
-        QVERIFY(button(QStringLiteral("qaflQuickCopyPasswordButton")));
-        QVERIFY(button(QStringLiteral("qaflQuickCopyUsernameButton")));
-        QVERIFY(!button(QStringLiteral("qaflQuickCopyCodeButton")));
-        QVERIFY(!button(QStringLiteral("qaflQuickOpenSiteButton")));
-        QCOMPARE(panel()->selectedEntry(), entry);
+        const auto actionsOf = [&](const Entry* entry) {
+            searchEdit()->setText(entry->title());
+            QTest::keyClick(searchEdit(), Qt::Key_Tab);
+            const auto shown = names(shownActions());
+            QTest::keyClick(panel()->focusWidget(), Qt::Key_Escape);
+            return shown;
+        };
+        QCOMPARE(actionsOf(plain),
+                 QStringList({"qaflQuickFillButton", "qaflQuickCopyPasswordButton", "qaflQuickCopyUsernameButton",
+                              "qaflQuickShowButton"}));
+        QCOMPARE(actionsOf(codeOnly),
+                 QStringList({"qaflQuickFillButton", "qaflQuickCopyCodeButton", "qaflQuickShowButton"}));
+        QVERIFY(button(QStringLiteral("qaflQuickCopyHint"))->isHidden());
+        QCOMPARE(actionsOf(full),
+                 QStringList({"qaflQuickFillButton", "qaflQuickCopyPasswordButton", "qaflQuickCopyUsernameButton",
+                              "qaflQuickCopyCodeButton", "qaflQuickOpenSiteButton", "qaflQuickShowButton"}));
+        QVERIFY(button(QStringLiteral("qaflQuickCopyHint"))->isVisible());
+
+        // The page is as wide as the panel, and its rows follow each other without a gap or an overlap.
+        QTest::keyClick(searchEdit(), Qt::Key_Tab);
+        int bottom = button(QStringLiteral("qaflQuickBack"))->geometry().bottom();
+        for (const auto* action : shownActions()) {
+            QCOMPARE(action->geometry().top(), bottom + 1);
+            bottom = action->geometry().bottom();
+        }
+        QCOMPARE(button(QStringLiteral("qaflQuickBack"))->parentWidget()->height(), bottom + 1);
     }
 
-    // An item with no password or username used to offer Copy password and Copy username anyway
-    // (desktop audit, round 2). Chips now follow the fields the item has.
-    void copyChipsOnlyForFieldsTheItemHas()
-    {
-        const auto database = makeDatabase(QStringLiteral("Personal"));
-        auto* entry = addEntry(database->rootGroup(), "Code Only", QString());
-        addAssociation(entry, "CodeApp", "{TOTP}{ENTER}");
-        addTab(database);
-
-        panel()->showForWindowTitle(QStringLiteral("CodeApp - Verify"));
-        QCoreApplication::processEvents();
-        QVERIFY(panel()->isVisible());
-        QCOMPARE(panel()->selectedEntry(), entry);
-        QVERIFY(!button(QStringLiteral("qaflQuickCopyPasswordButton")));
-        QVERIFY(!button(QStringLiteral("qaflQuickCopyUsernameButton")));
-    }
-
-    // With nothing typed and no match for the window, the list is the items used most recently,
-    // under "Recently used", and a title in another script lines up with the rest of the row.
-    void recentItemsAndTitleAlignment()
+    // With nothing typed and no match for the window, the list is the items used most recently.
+    void recentItems()
     {
         const auto database = makeDatabase(QStringLiteral("Personal"));
         auto* older = addEntry(database->rootGroup(), "Older Login", "older-user");
@@ -326,15 +338,11 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(panel()->isVisible());
         QCOMPARE(panel()->selectedEntry(), newer);
-        bool heading = false;
-        for (auto* label : panel()->findChildren<QLabel*>()) {
-            heading = heading || label->text() == QStringLiteral("Recently used");
-        }
-        QVERIFY(heading);
-        for (auto* title : panel()->findChildren<QLabel*>(QStringLiteral("qaflQuickResultTitle"))) {
-            QVERIFY(title->alignment() & Qt::AlignAbsolute);
-            QVERIFY(title->alignment() & Qt::AlignLeft);
-        }
+        QCOMPARE(panel()->resultTitles(), QStringList({newer->title(), older->title()}));
+        QTest::keyClick(searchEdit(), Qt::Key_Down);
+        QCOMPARE(panel()->selectedEntry(), older);
+        QTest::keyClick(searchEdit(), Qt::Key_Down);
+        QCOMPARE(panel()->selectedEntry(), older);
     }
 
     void searchAcrossTwoDatabasesAndVaultNames()
@@ -350,7 +358,7 @@ private slots:
         panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
         QCoreApplication::processEvents();
         QVERIFY(panel()->isVisible());
-        auto* vaults = label(QStringLiteral("qaflQuickVaults"));
+        auto* vaults = label(QStringLiteral("qaflQuickContext"));
         QVERIFY(vaults);
         QCOMPARE(vaults->text(), QStringLiteral("Personal \u00b7 Work"));
 
@@ -360,7 +368,6 @@ private slots:
         QCOMPARE(panel()->resultTitles(), QStringList{"Acme Mail"});
         searchEdit()->setText(QStringLiteral("gardener"));
         QCOMPARE(panel()->resultTitles(), QStringList{"Garden Planner"});
-        QVERIFY(sectionTexts().contains(QStringLiteral("Results")));
     }
 
     void copyActionsAndOpenUrl()
@@ -389,9 +396,9 @@ private slots:
             }
             QVERIFY(countdown.size() > previous);
             QCOMPARE(clipboard()->secondsToClear(), 10);
-            auto* toast = label(QStringLiteral("qaflQuickToast"));
-            QVERIFY(toast && toast->isVisible());
-            QCOMPARE(toast->text(), toastText);
+            auto* bolt = panel()->findChild<Qafl::Quick::Bolt*>();
+            QVERIFY(bolt && bolt->isVisible());
+            QCOMPARE(bolt->text(), toastText);
             QTRY_VERIFY_WITH_TIMEOUT(!panel()->isVisible(), 2500);
             clipboard()->clearCopiedText();
         };
@@ -450,12 +457,16 @@ private slots:
         QCoreApplication::processEvents();
         const QString query = QStringLiteral("Brand New Login XYZ");
         searchEdit()->setText(query);
-        auto* noResults = label(QStringLiteral("qaflQuickNoResults"));
-        QVERIFY(noResults);
-        QVERIFY(noResults->text().contains(query));
-        auto* create = button(QStringLiteral("qaflQuickCreateButton"));
-        QVERIFY(create);
-        create->click();
+        using Kind = Qafl::Quick::Row::Kind;
+        QCOMPARE(results()->rows().size(), 2);
+        QCOMPARE(results()->rows().at(0).kind, Kind::Nothing);
+        QVERIFY(results()->rows().at(0).title.contains(query));
+        QCOMPARE(results()->rows().at(1).kind, Kind::Command);
+        QVERIFY(!panel()->selectedEntry());
+        // There is nothing to act on, so Tab stays where it is.
+        QTest::keyClick(searchEdit(), Qt::Key_Tab);
+        QVERIFY(!panel()->isShowingActions());
+        QTest::keyClick(searchEdit(), Qt::Key_Return);
         QVERIFY(!panel()->isVisible());
         QTRY_VERIFY(widget->isEntryEditActive());
         auto* titleEdit = widget->findChild<QLineEdit*>(QStringLiteral("qaflEditTitle"));
@@ -467,28 +478,141 @@ private slots:
         QTRY_VERIFY(!widget->isEntryEditActive());
     }
 
-    void allLockedShowsUnlock()
+    // Every vault is locked: the small unlock window comes first, and the panel right after the right password.
+    void lockedVaultIsUnlockedOnTheWay()
     {
-        auto* widget = new DatabaseWidget(QFINDTESTDATA("../data/RecycleBinWithData.kdbx"), m_tabs);
+        QTemporaryDir directory;
+        const auto path = directory.filePath(QStringLiteral("locked.kdbx"));
+        {
+            const auto database = makeDatabase(QStringLiteral("Personal"));
+            addEntry(database->rootGroup(), "Cedar Bank", "cedar-user");
+            database->setFilePath(path);
+            QString error;
+            QVERIFY2(database->save(Database::Atomic, {}, &error), qPrintable(error));
+        }
+        auto* widget = new DatabaseWidget(path, m_tabs);
         m_tabs->addDatabaseTab(widget);
         QVERIFY(widget->isLocked());
         QCoreApplication::processEvents();
 
         panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
         QCoreApplication::processEvents();
-        QVERIFY(panel()->isVisible());
-        auto* unlockLabel = label(QStringLiteral("qaflQuickUnlockLabel"));
-        QVERIFY(unlockLabel && unlockLabel->isVisible());
-        QCOMPARE(unlockLabel->text(), QStringLiteral("Unlock a vault to search"));
-        auto* unlock = button(QStringLiteral("qaflQuickUnlockButton"));
-        QVERIFY(unlock);
-        unlock->click();
         QVERIFY(!panel()->isVisible());
-        auto* page = widget->currentWidget();
-        QVERIFY(page);
-        auto* field = page->findChild<PasswordWidget*>(QStringLiteral("editPassword"));
+        QPointer<QDialog> question = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        QVERIFY(question);
+        // Closing it closes the whole thing.
+        question->reject();
+        QCoreApplication::processEvents();
+        QVERIFY(!panel()->isVisible());
+
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        question = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        QVERIFY(question);
+        auto* field = question->findChild<PasswordWidget*>(QStringLiteral("editPassword"));
         QVERIFY(field);
-        QTRY_VERIFY(field->hasFocus() || field->focusProxy()->hasFocus());
+        field->setText(QStringLiteral("quick-access-fixture"));
+        QTest::keyClick(field->findChild<QLineEdit*>(), Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(panel()->isVisible(), 20000);
+        QVERIFY(!widget->isLocked());
+        QCOMPARE(panel()->resultTitles(), QStringList{"Cedar Bank"});
+
+        // The vault locks behind the open panel: nothing of it stays on the screen or in the panel.
+        QVERIFY(widget->lock());
+        QVERIFY(!panel()->isVisible());
+        QVERIFY(panel()->resultTitles().isEmpty());
+        QVERIFY(results()->rows().isEmpty());
+    }
+
+    void noVaultOpen()
+    {
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        QVERIFY(panel()->isVisible());
+        QCOMPARE(results()->rows().size(), 2);
+        QCOMPARE(results()->rows().at(0).title, QStringLiteral("No vault is open"));
+        QTest::keyClick(searchEdit(), Qt::Key_Return);
+        QVERIFY(!panel()->isVisible());
+    }
+
+    void otherKeyboardLayout()
+    {
+        const auto database = makeDatabase(QStringLiteral("Personal"));
+        addEntry(database->rootGroup(), "Lumen Bank", "sara");
+        addTab(database);
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        using Kind = Qafl::Quick::Row::Kind;
+
+        searchEdit()->setText(QStringLiteral("lumen"));
+        QCOMPARE(results()->rows().first().kind, Kind::Item);
+        const auto typed = QStringLiteral("\u0645\u0639\u0629\u062b\u0649"); // the keys of "lumen" on an Arabic keyboard
+        searchEdit()->setText(typed);
+        QCOMPARE(results()->rows().first().kind, Kind::Note);
+        QVERIFY(results()->rows().first().title.contains(typed));
+        QCOMPARE(panel()->resultTitles(), QStringList{"Lumen Bank"});
+        QVERIFY(panel()->selectedEntry());
+    }
+
+    void showInTheWindow()
+    {
+        const auto database = makeDatabase(QStringLiteral("Personal"));
+        auto* group = new Group;
+        group->setName("Banks");
+        group->setParent(database->rootGroup());
+        auto* entry = addEntry(group, "Cedar Bank", "cedar-user");
+        addEntry(database->rootGroup(), "Other", "other-user");
+        auto* widget = addTab(database);
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        searchEdit()->setText(QStringLiteral("cedar"));
+        QTest::keyClick(searchEdit(), Qt::Key_Tab);
+        button(QStringLiteral("qaflQuickShowButton"))->click();
+        QVERIFY(!panel()->isVisible());
+        QTRY_COMPARE(widget->currentSelectedEntry(), entry);
+        QCOMPARE(widget->currentGroup(), group);
+    }
+
+    // An item that must not be filled says so instead of closing without a word.
+    void fillingTurnedOff()
+    {
+        const auto database = makeDatabase(QStringLiteral("Personal"));
+        auto* entry = addEntry(database->rootGroup(), "Never Typed", "user");
+        entry->setPassword("fixture-password");
+        entry->setAutoTypeEnabled(false);
+        addTab(database);
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        QTest::keyClick(searchEdit(), Qt::Key_Return);
+        QVERIFY(panel()->isVisible());
+        QVERIFY(!panel()->findChild<Qafl::Quick::Bolt*>()->text().isEmpty());
+    }
+
+    void mouseChoosesAndRuns()
+    {
+        const auto database = makeDatabase(QStringLiteral("Personal"));
+        auto* first = addEntry(database->rootGroup(), "Mouse One", "one");
+        auto* second = addEntry(database->rootGroup(), "Mouse Two", "two");
+        addTab(database);
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        searchEdit()->setText(QStringLiteral("mouse"));
+        QCOMPARE(panel()->selectedEntry(), first);
+        auto* list = results();
+        const auto row = list->visualRect(list->model()->index(1, 0));
+        // A press on the row chooses it and nothing more.
+        QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, row.center());
+        QCOMPARE(panel()->selectedEntry(), second);
+        QVERIFY(panel()->isVisible());
+        // A press on the word at its end does what Enter does.
+        QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, QPoint(row.right() - 30, row.center().y()));
+        QVERIFY(!panel()->isVisible());
+
+        // The window is larger than the panel that is seen: a press beside the panel closes it.
+        panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
+        QCoreApplication::processEvents();
+        QVERIFY(panel()->isVisible());
+        QTest::mouseClick(panel(), Qt::LeftButton, {}, QPoint(2, panel()->height() - 2));
+        QVERIFY(!panel()->isVisible());
     }
 
     void matchesForWindowTitleRefactor()
@@ -570,46 +694,31 @@ private slots:
         QVERIFY2(median < 8.0, qPrintable(QStringLiteral("median keystroke %1 ms exceeds 8 ms budget").arg(median, 0, 'f', 3)));
     }
 
-    void actionChipsStayWhileTyping()
+    // While the panel is open its window stays the same, and nothing is built for a keystroke.
+    void typingBuildsAndMovesNothing()
     {
-        const auto database = makeDatabase(QStringLiteral("Chips"));
-        for (int i = 0; i < 3; ++i) {
-            auto* entry = addEntry(database->rootGroup(), QString("Chip Portal %1").arg(i), QString("chip-%1").arg(i));
-            entry->setUrl(QString("https://chip-%1.example").arg(i));
-            entry->setPassword(QString("chip-fixture-%1").arg(i));
+        const auto database = makeDatabase(QStringLiteral("Steady"));
+        for (int i = 0; i < 9; ++i) {
+            addEntry(database->rootGroup(), QString("Steady Portal %1").arg(i), QString("steady-%1").arg(i));
         }
-        auto* plain = addEntry(database->rootGroup(), "Chip Notes", "chip-notes");
-        plain->setPassword("chip-notes-fixture");
         addTab(database);
         QCoreApplication::processEvents();
-
         panel()->showForWindowTitle(QStringLiteral("Unrelated Window"));
         QCoreApplication::processEvents();
-        QVERIFY(panel()->isVisible());
-
-        // Typing on to another item that needs the same chips keeps the chips: building and
-        // polishing them again on every keystroke was most of the time a keystroke took.
-        searchEdit()->setText(QStringLiteral("chip portal 0"));
-        const QPointer<QPushButton> copy = button(QStringLiteral("qaflQuickCopyPasswordButton"));
-        const QPointer<QPushButton> site = button(QStringLiteral("qaflQuickOpenSiteButton"));
-        QVERIFY(copy);
-        QVERIFY(site);
-        searchEdit()->setText(QStringLiteral("chip portal 1"));
-        QCOMPARE(panel()->selectedEntry()->title(), QStringLiteral("Chip Portal 1"));
-        QVERIFY2(copy && button(QStringLiteral("qaflQuickCopyPasswordButton")) == copy.data(),
-                 "typing built the Copy password chip again");
-        QVERIFY2(site && button(QStringLiteral("qaflQuickOpenSiteButton")) == site.data(),
-                 "typing built the Open site chip again");
-        QVERIFY(copy->isVisibleTo(panel()));
-        QCOMPARE(panel()->findChildren<QPushButton*>(QStringLiteral("qaflQuickCopyPasswordButton")).size(), 1);
-
-        // An item that needs other chips gets its own, with none left over from the last item.
-        searchEdit()->setText(QStringLiteral("chip notes"));
-        QCOMPARE(panel()->selectedEntry(), plain);
-        QVERIFY(button(QStringLiteral("qaflQuickCopyPasswordButton")));
-        QVERIFY(!button(QStringLiteral("qaflQuickOpenSiteButton")));
-        QVERIFY(!site);
-        QCOMPARE(panel()->findChildren<QPushButton*>(QStringLiteral("qaflQuickCopyPasswordButton")).size(), 1);
+        const auto window = panel()->geometry();
+        const auto field = searchEdit()->geometry();
+        const auto widgets = panel()->findChildren<QWidget*>();
+        int highest = 0;
+        for (const auto* query : {"s", "steady", "steady portal 1", "nothing at all", ""}) {
+            searchEdit()->setText(QLatin1String(query));
+            QCOMPARE(panel()->geometry(), window);
+            QCOMPARE(searchEdit()->geometry(), field);
+            QCOMPARE(panel()->findChildren<QWidget*>(), widgets);
+            QCOMPARE(results()->verticalScrollBar()->maximum(), 0);
+            highest = qMax(highest, results()->geometry().bottom());
+        }
+        QVERIFY(highest < panel()->height());
+        QCOMPARE(panel()->resultTitles().size(), 6);
     }
 
     void rtlMirrors()
@@ -630,14 +739,17 @@ private slots:
         QCoreApplication::processEvents();
         QVERIFY(panel()->isVisible());
         QCOMPARE(panel()->layoutDirection(), Qt::RightToLeft);
-        auto* brand = panel()->findChild<QWidget*>(QStringLiteral("qaflQuickBrandMark"));
+        const auto* brand = panel()->findChild<Qafl::Quick::Bolt*>();
         QVERIFY(brand);
-        QVERIFY(brand->mapToGlobal(QPoint(0, 0)).x() > searchEdit()->mapToGlobal(QPoint(0, 0)).x());
-        for (const auto* keycap : panel()->findChildren<QLabel*>()) {
-            if (keycap->property("qaflKeycap").toBool()) {
-                QCOMPARE(keycap->layoutDirection(), Qt::LeftToRight);
-            }
-        }
+        QVERIFY(brand->mapTo(panel(), brand->tile().topLeft()).x() > searchEdit()->geometry().right());
+        QVERIFY(searchEdit()->geometry().left() > label(QStringLiteral("qaflQuickContext"))->geometry().right());
+        QVERIFY(searchEdit()->alignment().testFlag(Qt::AlignRight));
+        QVERIFY(button(QStringLiteral("qaflQuickActionsHint"))->x() > button(QStringLiteral("qaflQuickCloseHint"))->x());
+        // The arrow back to the results points the other way.
+        QTest::keyClick(searchEdit(), Qt::Key_Tab);
+        QVERIFY(panel()->isShowingActions());
+        QTest::keyClick(panel()->focusWidget(), Qt::Key_Right);
+        QVERIFY(!panel()->isShowingActions());
     }
 
     void secretsNotExposed()
@@ -675,9 +787,11 @@ private slots:
                     }
                 }
             }
-            for (const auto& title : panel()->resultTitles()) {
-                for (const auto& secret : secrets) {
-                    QVERIFY2(!title.contains(secret), qPrintable(title));
+            for (const auto& row : results()->rows()) {
+                for (const auto& text : {row.title, row.username, row.host, row.detail}) {
+                    for (const auto& secret : secrets) {
+                        QVERIFY2(!text.contains(secret), qPrintable(text));
+                    }
                 }
             }
         };
@@ -686,6 +800,9 @@ private slots:
         QCoreApplication::processEvents();
         assertClean();
         searchEdit()->setText(entry->title());
+        assertClean();
+        QTest::keyClick(searchEdit(), Qt::Key_Tab);
+        QVERIFY(panel()->isShowingActions());
         assertClean();
     }
 
@@ -724,6 +841,9 @@ private slots:
                 if (!lbl->isHidden()) {
                     texts.append(lbl->text());
                 }
+            }
+            for (const auto& row : results()->rows()) {
+                texts << row.title << row.username << row.host;
             }
             return texts;
         };
@@ -784,67 +904,32 @@ private slots:
         }
     }
 
-    void bestCardSelectionAndEmptyUsername()
+    void severalMatchesForTheWindow()
     {
         const auto database = makeDatabase(QStringLiteral("Personal"));
-        auto* best = addEntry(database->rootGroup(), QStringLiteral("GitHub"), QStringLiteral("dev"));
-        best->setPassword(QStringLiteral("pass-1"));
-        best->setUrl(QStringLiteral("https://github.com/login"));
-        addAssociation(best, QStringLiteral("GitHub"), QStringLiteral("{USERNAME}{TAB}{PASSWORD}{ENTER}"));
-
-        auto* second = addEntry(database->rootGroup(), QStringLiteral("No Username Entry"), QString());
-        second->setPassword(QStringLiteral("pass-2"));
-        // Best-match mode lists only items that match the window, so the second item matches too.
-        addAssociation(second, QStringLiteral("GitHub*"), QStringLiteral("{PASSWORD}{ENTER}"));
+        for (int i = 0; i < 11; ++i) {
+            auto* entry = addEntry(database->rootGroup(), QString("GitHub %1").arg(i), QString("dev-%1").arg(i));
+            entry->setPassword(QStringLiteral("fixture"));
+            addAssociation(entry, QStringLiteral("GitHub*"), QString("{USERNAME}%1").arg(i));
+        }
+        addEntry(database->rootGroup(), "Somewhere else", "other");
         addTab(database);
-
         panel()->showForWindowTitle(QStringLiteral("GitHub - Sign in"));
         QCoreApplication::processEvents();
         QVERIFY(panel()->isVisible());
-
-        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        auto* bestCard = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickBestCard"));
-        QVERIFY(bestCard);
-        QCOMPARE(bestCard->property("qaflQuickSelected").toBool(), true);
-        QVERIFY(label(QStringLiteral("qaflQuickFillKeycap")));
-
-        // Empty username row omits qaflQuickResultUsername so the title stays vertically centered.
-        auto* secondRow = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickRow"));
-        QVERIFY(secondRow);
-        QVERIFY(!secondRow->findChild<QLabel*>(QStringLiteral("qaflQuickResultUsername")));
-        auto* rowTitle = secondRow->findChild<QLabel*>(QStringLiteral("qaflQuickResultTitle"));
-        QVERIFY(rowTitle);
-        QVERIFY(qAbs(rowTitle->geometry().center().y() - secondRow->rect().center().y()) <= 2);
-
-        // Rows follow the main list: density row height and the list icon tile size.
-        QCOMPARE(secondRow->height(), Qafl::Metrics::listRowHeight());
-        QCOMPARE(bestCard->height(), Qafl::Metrics::listRowHeight());
-        auto* tile = secondRow->findChild<QLabel*>(QStringLiteral("qaflQuickTile"));
-        QVERIFY(tile);
-        QCOMPARE(tile->width(), Qafl::Metrics::listIconTileSize());
-        QVERIFY(bestCard->findChild<QLabel*>(QStringLiteral("qaflQuickTotpIndicator")) == nullptr
-                || best->hasValidTotp());
-
-        // Arrowing down clears the highlight and Fill [Enter] hint on the best-match card.
-        QTest::keyClick(searchEdit(), Qt::Key_Down);
-        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QCOMPARE(panel()->selectedEntry(), second);
-        bestCard = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickBestCard"));
-        secondRow = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickRow"));
-        QVERIFY(bestCard && secondRow);
-        QCOMPARE(bestCard->property("qaflQuickSelected").toBool(), false);
-        QVERIFY(!label(QStringLiteral("qaflQuickFillKeycap")));
-        QVERIFY(!label(QStringLiteral("qaflQuickFillText")));
-        QCOMPARE(secondRow->property("qaflQuickSelected").toBool(), true);
-
-        // Arrowing back up restores selection on the best-match card.
-        QTest::keyClick(searchEdit(), Qt::Key_Up);
-        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QCOMPARE(panel()->selectedEntry(), best);
-        bestCard = panel()->findChild<QFrame*>(QStringLiteral("qaflQuickBestCard"));
-        QVERIFY(bestCard);
-        QCOMPARE(bestCard->property("qaflQuickSelected").toBool(), true);
-        QVERIFY(label(QStringLiteral("qaflQuickFillKeycap")));
+        // Up to nine accounts of one site; six are seen at once, whole, and the others by moving on.
+        QCOMPARE(panel()->resultTitles().size(), 9);
+        QVERIFY(!panel()->resultTitles().contains(QStringLiteral("Somewhere else")));
+        const auto height = results()->visualRect(results()->model()->index(0, 0)).height();
+        QCOMPARE(results()->height(), 6 * height);
+        for (int i = 0; i < 8; ++i) {
+            QTest::keyClick(searchEdit(), Qt::Key_Down);
+        }
+        QVERIFY(results()->viewport()->rect().contains(results()->visualRect(results()->currentIndex())));
+        QCOMPARE(results()->chosenRow()->sequence,
+                 QString(results()->chosenRow()->username).replace(QStringLiteral("dev-"), QStringLiteral("{USERNAME}")));
+        QTest::keyClick(searchEdit(), Qt::Key_PageUp);
+        QCOMPARE(results()->currentIndex().row(), 2);
     }
 
     void settingsRegistration()
@@ -970,17 +1055,29 @@ private:
         return panel() ? panel()->findChild<QPushButton*>(objectName) : nullptr;
     }
 
-    QStringList sectionTexts() const
+    Qafl::Quick::ResultList* results() const
     {
-        QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-        QStringList texts;
-        if (!panel()) {
-            return texts;
+        return panel() ? panel()->findChild<Qafl::Quick::ResultList*>() : nullptr;
+    }
+
+    QList<Qafl::Quick::ActionRow*> shownActions() const
+    {
+        QList<Qafl::Quick::ActionRow*> shown;
+        for (auto* row : panel()->findChildren<Qafl::Quick::ActionRow*>()) {
+            if (row->isVisible()) {
+                shown.append(row);
+            }
         }
-        for (auto* section : panel()->findChildren<QLabel*>(QStringLiteral("qaflQuickSection"))) {
-            texts.append(section->text());
+        return shown;
+    }
+
+    static QStringList names(const QList<Qafl::Quick::ActionRow*>& actions)
+    {
+        QStringList names;
+        for (const auto* action : actions) {
+            names.append(action->objectName());
         }
-        return texts;
+        return names;
     }
 
     QTemporaryDir m_configDir;

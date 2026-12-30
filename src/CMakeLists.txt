@@ -139,7 +139,7 @@ set(gui_SOURCES
         gui/qafl/shell/QaflShellSidebarEvents.cpp # QAFL-HOOK: Qafl main window sidebar events and refresh
         gui/qafl/shell/QaflShellVaultSwitcher.cpp # QAFL-HOOK: Qafl vault switcher menu
         gui/qafl/shell/QaflShellSearch.cpp # QAFL-HOOK: Qafl toolbar search hint
-        gui/qafl/shell/QaflShellMoreMenu.cpp # QAFL-HOOK: Qafl More menu sync
+        gui/qafl/shell/QaflShellCommands.cpp # QAFL-HOOK: commands only Qafl has, and the button that lists all of them
         gui/qafl/home/QaflHome.cpp # QAFL-HOOK: Qafl Home view
         gui/qafl/home/QaflHomeWidget.cpp # QAFL-HOOK: Qafl Home view
         gui/styles/qafl/QaflMenus.cpp # QAFL-HOOK: Qafl menus
@@ -151,7 +151,11 @@ set(gui_SOURCES
         gui/qafl/entry/QaflTypeCards.cpp # QAFL-HOOK: what each kind of item saves and how it reads
         gui/qafl/shell/QaflCommandPalette.cpp # QAFL-HOOK: Qafl quick search
         gui/qafl/shell/QaflCommandPaletteLifecycle.cpp # QAFL-HOOK: Qafl quick search lifecycle
+        gui/qafl/shell/QaflCommandPaletteCommands.cpp # QAFL-HOOK: every command, for the search
+        gui/qafl/shell/QaflKeyboardLayout.cpp # QAFL-HOOK: the same keys on the other keyboard
+        gui/qafl/shell/QaflSearchRow.cpp # QAFL-HOOK: a row of results, for both searches
         gui/qafl/quick/QaflQuickAccess.cpp # QAFL-HOOK: Ctrl+Shift+Space quick access panel
+        gui/qafl/quick/QaflQuickParts.cpp # QAFL-HOOK: what the quick access panel is made of
         gui/qafl/shell/QaflShortcuts.cpp # QAFL-HOOK: Qafl keyboard shortcuts overlay
         gui/qafl/home/QaflNewItem.cpp # QAFL-HOOK: Qafl styling
         gui/qafl/onboarding/QaflOnboarding.cpp # QAFL-HOOK: Qafl welcome, unlock card, and empty state
