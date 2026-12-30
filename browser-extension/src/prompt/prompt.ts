@@ -15,7 +15,7 @@
 
 import { request } from '../shared/contract';
 import type { BackgroundEvent, Group, SaveDraft, SaveTarget } from '../shared/contract';
-import { endMotion, refusedMoment, savedMoment, waitingMoment } from '../shared/motion';
+import { endMotion, openMoment, refusedMoment, savedMoment, waitingMoment } from '../shared/motion';
 import { avatar, icon, liveMark } from '../shared/ui';
 import type { IconName } from '../shared/ui';
 import { t } from './strings';
@@ -58,6 +58,8 @@ interface Card {
   password: string;
   group: string;
   said: string;
+  /** The vault was opened from this card: its logo opens with the last word. */
+  opened?: boolean;
   /** The last word offers Undo. */
   undo?: boolean;
 }
@@ -200,7 +202,7 @@ function draw(focus?: string): void {
   if (!state) return;
   const target = state.targets.find(item => item.uuid === state.chosen);
   // The live mark tells the person this card is Qafl's, not the page's.
-  const mark = liveMark(28, state.view === 'kept' ? 'locked' : 'open');
+  const mark = liveMark(28, state.view === 'kept' || (state.view === 'said' && state.opened) ? 'locked' : 'open');
   const site = node('bdi', 'prompt-site tech', state.draft.site);
   site.dir = 'ltr';
   const header = node('header', 'prompt-header', mark,
@@ -213,7 +215,9 @@ function draw(focus?: string): void {
     root.setAttribute('role', 'status');
     root.replaceChildren(header);
     if (state.undo) header.append(undoButton(state, mark, statusEl));
-    savedMoment(mark);
+    if (state.opened) openMoment(mark);
+    else savedMoment(mark);
+    state.opened = false;
     reportHeight();
     return;
   }
@@ -357,6 +361,7 @@ function drawKept(state: Card, header: HTMLElement, mark: SVGSVGElement, statusE
 async function resume(state: Card): Promise<void> {
   if (busy) return;
   state.view = state.asked;
+  state.opened = true;
   draw();
   await save(state, root.querySelector<SVGSVGElement>('.live-mark')!);
 }
@@ -406,6 +411,7 @@ async function save(state: Card, mark: SVGSVGElement): Promise<void> {
     draw();
     return;
   }
+  state.opened = false;
   endMotion(mark);
   if (primary) primary.disabled = false;
   if (statusEl) statusEl.textContent = t(language, 'error');

@@ -419,6 +419,76 @@ for (const look of LOOKS) {
   });
 }
 
+/**
+ * The real motions, one picture every 40 ms: the page's own clock for them is held, and moved by hand.
+ * The numbers are checked by tests/motion.test.ts; these are for looking at.
+ */
+async function holdMotion(target: Page | Frame): Promise<void> {
+  await target.evaluate(() => {
+    const held = globalThis as unknown as { heldFrame?: FrameRequestCallback; heldAnimations: Animation[] };
+    held.heldAnimations = [];
+    window.requestAnimationFrame = callback => {
+      held.heldFrame = callback;
+      return 1;
+    };
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, ...options: Parameters<Element['animate']>) {
+      const animation = animate.apply(this, options);
+      animation.pause();
+      held.heldAnimations.push(animation);
+      return animation;
+    };
+  });
+}
+
+async function moveMotion(target: Page | Frame, at: number): Promise<void> {
+  await target.evaluate(ms => {
+    const held = globalThis as unknown as { heldFrame?: FrameRequestCallback; heldAnimations: Animation[] };
+    const frame = held.heldFrame;
+    held.heldFrame = undefined;
+    frame?.(1000 + ms);
+    for (const animation of held.heldAnimations) {
+      if (animation.playState === 'paused') animation.currentTime = ms;
+    }
+  }, at);
+}
+
+test('motion: the vault opens, locks, and a login is saved', async ({ extContext }) => {
+  test.setTimeout(120_000);
+  const look: Look = 'ar-dark';
+  setHostLocked(true);
+  const popup = await extContext.newPage();
+  const shoot = async (name: string, at: number) => {
+    const clip = await popup.locator('body').boundingBox();
+    if (clip) save(`motion-${name}-${String(at).padStart(3, '0')}`, await popup.screenshot({ clip }));
+  };
+  try {
+    await openPopup(popup, look);
+    await expect(popup.locator('body')).toHaveAttribute('data-state', 'locked', { timeout: 15_000 });
+    await holdMotion(popup);
+    await popup.locator('#state-action').click();
+    await expect(popup.locator('.door-layer')).toHaveCount(1, { timeout: 15_000 });
+    for (let at = 0; at < 520; at += 40) {
+      await moveMotion(popup, at);
+      await shoot('open', at);
+    }
+    await moveMotion(popup, 520);
+    await expect(popup.locator('.door-layer')).toHaveCount(0);
+    await shoot('open', 520);
+    await holdMotion(popup);
+    setHostLocked(true);
+    await popup.locator('#popup-mark').click();
+    await expect(popup.locator('.door-lock')).toBeVisible();
+    for (let at = 0; at <= 400; at += 40) {
+      await moveMotion(popup, at);
+      await shoot('lock', at);
+    }
+  } finally {
+    await popup.close();
+    setHostLocked(false);
+  }
+});
+
 for (const look of LOOKS) {
   test(`screens: popup waiting for the app (${look})`, async ({ extContext }) => {
     setHostLocked(true);

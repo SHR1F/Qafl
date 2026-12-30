@@ -301,6 +301,8 @@ describe('save card: the vault locked before it was saved', () => {
     vaultLocked = false;
     button('Open the vault').click();
     await vi.waitFor(() => expect(heading()).toBe('Saved in Personal'));
+    // The logo ends open, whatever moved.
+    expect(doc().querySelector('.live-mark')?.getAttribute('data-state')).toBe('open');
     expect(sent.filter(m => m.type === 'saveLogin').at(-1)!.draft).toMatchObject({ username: 'alice', password: 'secret-1' });
   });
 
