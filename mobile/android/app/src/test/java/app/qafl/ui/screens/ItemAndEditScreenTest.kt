@@ -88,7 +88,7 @@ class ItemAndEditScreenTest {
         assertEquals(listOf("UserName"), copied)
         val row = compose.onNodeWithText("sara.k@mail.com").fetchSemanticsNode().config
         assertEquals("Copied", row.getOrNull(SemanticsProperties.StateDescription))
-        compose.onNodeWithText("482 913").performClick()
+        compose.onNodeWithText("482 913").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(COPIED_CODE, copied.last())
         assertNull(compose.onNodeWithText("sara.k@mail.com").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
