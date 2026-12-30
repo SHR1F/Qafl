@@ -46,11 +46,12 @@ namespace Qafl::Shell
     bool moveFocus(MainWindow* window, DatabaseWidget* database, bool next);
     void insertSidebarInFocusOrder(QList<QWidget*>& sequence, QWidget* groupView);
     bool isHomeVisible(const DatabaseWidget* database);
-    void hideHome(DatabaseWidget* database);
+    void showList(DatabaseWidget* database);
+    // True while the vault is being listed with nothing chosen, so its first item must not open.
+    bool isOpeningToday(const QWidget* view);
     void showSafety(DatabaseWidget* database);
     bool restoreSidebarSearch(DatabaseWidget* database);
     QString sidebarSearchTitle(const QString& query);
-    void refreshCategoriesNow(DatabaseWidget* database);
     QString formatLockCountdown(int remainingMs);
     // How long before the idle lock the mark starts to warn; negative for never.
     int lockWarningMs(int idleTimeoutMs);

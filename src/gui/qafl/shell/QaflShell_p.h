@@ -137,7 +137,7 @@ namespace Qafl::Shell
         constexpr int NewItemIconSize = 14;
         constexpr int NewItemIconGap = 6;
         constexpr int NewItemHorizontalPadding = 12;
-        constexpr int CategoriesDebounceMs = 120;
+        constexpr int CountsDebounceMs = 120;
 
         struct Text
         {
@@ -734,11 +734,6 @@ namespace Qafl::Shell
                 }
             }
 
-            void setCountRevealOnHover(bool reveal)
-            {
-                m_countOnHoverOnly = reveal;
-            }
-
             void setArrowHandler(std::function<void(int)> handler)
             {
                 m_onArrow = std::move(handler);
@@ -848,19 +843,17 @@ namespace Qafl::Shell
                 }
 
                 if (collapsed) {
-                    if (m_count > 0) {
+                    if (m_count > 0 && m_warningBadge) {
                         const QRect dotLogical(iconRect.right() - 4, iconRect.top() - 2, 7, 7);
                         painter.setPen(QPen(QColor(colors.bgSurface), 1.0));
-                        painter.setBrush(QColor(m_warningBadge ? colors.warningIcon : colors.accent));
+                        painter.setBrush(QColor(colors.warningIcon));
                         painter.drawEllipse(QRectF(visual(dotLogical)));
                     }
                     return;
                 }
 
                 int trailingReserve = 12;
-                const bool showCount = m_count > 0
-                                       && (!m_countOnHoverOnly || isChecked() || hasFocus() || underMouse()
-                                           || m_hover.value() > 0.005);
+                const bool showCount = m_count > 0;
                 if (showCount) {
                     const QString countText = QString::number(m_count);
                     if (m_warningBadge && m_count > 0) {
@@ -905,7 +898,6 @@ namespace Qafl::Shell
             std::function<void(int)> m_onArrow;
             int m_count = -1;
             bool m_warningBadge = false;
-            bool m_countOnHoverOnly = false;
         };
 
         class RailDivider final : public QWidget
@@ -928,6 +920,8 @@ namespace Qafl::Shell
             }
         };
 
+        // The one surface that the whole page stands on. While the list and an open item share the page, only
+        // the item has a surface (Layout's detail sheet) and the list stands on the window itself.
         class SheetFrame final : public QFrame
         {
         public:
@@ -943,23 +937,26 @@ namespace Qafl::Shell
                 applyPalette();
             }
 
+            void follow(QStackedWidget* pages)
+            {
+                m_pages = pages;
+                connect(pages, &QStackedWidget::currentChanged, this, [this] { update(); });
+            }
+
         protected:
             void paintEvent(QPaintEvent*) override
             {
-                if (!isActive()) {
+                const auto* page = m_pages ? m_pages->currentWidget() : nullptr;
+                if (!isActive() || (page && page->property("qaflNoSheet").toBool())) {
                     return;
                 }
-                const auto colors = current();
                 QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                painter.setBrush(QColor(colors.bgSurface));
-                painter.setPen(isHighContrast() ? QPen(QColor(colors.borderSubtle), 1.0) : QPen(Qt::NoPen));
-                painter.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5),
-                                        Metrics::sf(Metrics::RadiusContainer),
-                                        Metrics::sf(Metrics::RadiusContainer));
+                Painter::drawSheet(painter, QRectF(rect()));
             }
 
         private:
+            QPointer<QStackedWidget> m_pages;
+
             void applyPalette()
             {
                 const bool active = isActive();
@@ -1047,92 +1044,6 @@ namespace Qafl::Shell
 
         // A sidebar section label that collapses its section (polish guide D: "Categories ⌄").
         // 12 px secondary semibold text, a chevron, a 6 px hover fill and the shared keyboard focus ring.
-        class CollapsibleHeading final : public QToolButton
-        {
-        public:
-            CollapsibleHeading(const char* name, const QString& title, QWidget* parent, int topMargin = 0)
-                : QToolButton(parent)
-                , m_topMargin(topMargin)
-            {
-                setObjectName(QLatin1String(name));
-                setText(title);
-                setAccessibleName(title);
-                setCheckable(true);
-                setChecked(true);
-                setFocusPolicy(Qt::StrongFocus);
-                setAttribute(Qt::WA_Hover, true);
-                setCursor(Qt::PointingHandCursor);
-                setFixedHeight(Metrics::s(28) + Metrics::s(topMargin));
-                setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-                Type::apply(this, Type::captionStrong);
-                connect(this, &QToolButton::toggled, this, [this](bool expanded) {
-                    setAccessibleDescription(expanded ? Text::tr("Expanded") : Text::tr("Collapsed"));
-                    update();
-                });
-                setAccessibleDescription(Text::tr("Expanded"));
-            }
-
-        protected:
-            void keyPressEvent(QKeyEvent* event) override
-            {
-                if ((event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) && !event->isAutoRepeat()) {
-                    click();
-                    event->accept();
-                    return;
-                }
-                QToolButton::keyPressEvent(event);
-            }
-
-            void paintEvent(QPaintEvent*) override
-            {
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const auto colors = current();
-                const QRect body = rect().adjusted(0, Metrics::s(m_topMargin), 0, 0);
-                const QRectF pill = QRectF(body).adjusted(Metrics::sf(4), 1, Metrics::sf(-4), -1);
-                if (isEnabled() && underMouse()) {
-                    painter.setPen(Qt::NoPen);
-                    painter.setBrush(QColor(colors.bgControlHover));
-                    painter.drawRoundedRect(pill, Metrics::sf(Metrics::RadiusControl), Metrics::sf(Metrics::RadiusControl));
-                }
-                if (Painter::shouldDrawFocusRing(this)) {
-                    Painter::drawFocusRing(painter, pill, Metrics::sf(Metrics::RadiusControl));
-                }
-                const int side = Metrics::s(Metrics::Space3);
-                const int chevron = Metrics::s(12);
-                const QRect labelRect = QStyle::visualRect(
-                    layoutDirection(), body, body.adjusted(side, 0, -(side + chevron + Metrics::s(4)), 0));
-                painter.setPen(QColor(isEnabled() ? colors.textSecondary : colors.textDisabled));
-                painter.setFont(font());
-                painter.drawText(labelRect,
-                                 QStyle::visualAlignment(layoutDirection(), Qt::AlignLeading | Qt::AlignVCenter),
-                                 painter.fontMetrics().elidedText(text(), Qt::ElideRight, labelRect.width()));
-                // Chevron after the label: down when open, toward the reading direction when closed.
-                const int textWidth = qMin(labelRect.width(), painter.fontMetrics().horizontalAdvance(text()));
-                const QPointF center = QStyle::visualRect(layoutDirection(),
-                                                          body,
-                                                          QRect(side + textWidth + Metrics::s(4),
-                                                                body.top() + (body.height() - chevron) / 2,
-                                                                chevron,
-                                                                chevron))
-                                           .center();
-                const qreal a = Metrics::sf(3.0);
-                const qreal dir = isRightToLeft() ? -1.0 : 1.0;
-                const QPolygonF arrow = isChecked()
-                                            ? QPolygonF{center + QPointF(-a, -a / 2), center + QPointF(0, a / 2),
-                                                        center + QPointF(a, -a / 2)}
-                                            : QPolygonF{center + QPointF(-a / 2 * dir, -a), center + QPointF(a / 2 * dir, 0),
-                                                        center + QPointF(-a / 2 * dir, a)};
-                painter.setPen(QPen(QColor(colors.textSecondary), Metrics::sf(1.4), Qt::SolidLine, Qt::RoundCap,
-                                    Qt::RoundJoin));
-                painter.setBrush(Qt::NoBrush);
-                painter.drawPolyline(arrow);
-            }
-
-        private:
-            const int m_topMargin;
-        };
-
         class FolderHoverAnimator final : public QObject
         {
         public:
@@ -1419,11 +1330,9 @@ namespace Qafl::Shell
                                    opt.state & QStyle::State_Enabled ? QIcon::Normal : QIcon::Disabled);
                 }
 
-                // Right-aligned tabular folder item count, revealed on hover, selection or focus.
+                // The number of items, in tabular figures at the row's end.
                 int trailingReserve = 10;
-                const bool showCount = entryCount > 0
-                                       && (selected || hoverT > 0.005 || stateHovered
-                                           || opt.state.testFlag(QStyle::State_HasFocus));
+                const bool showCount = entryCount > 0;
                 if (showCount) {
                     const QString countText = QString::number(entryCount);
                     const QFont countFont = tabularCaptionFont();
@@ -1477,12 +1386,9 @@ namespace Qafl::Shell
                     DatabaseTabWidget* tabs,
                     QAction* safetyCheck,
                     QAction* settingsAction,
-                    QAction* autoTypeAction,
                     QLineEdit* searchEdit);
 
             bool restoreSidebarSearch();
-
-            void refreshCategoriesNow();
 
             void refreshCounts();
 
@@ -1524,6 +1430,7 @@ namespace Qafl::Shell
 
             void bindSafetyAnalysis();
 
+
             void onDatabaseUnlocked();
 
             void setSafetyAttention(int count);
@@ -1534,9 +1441,11 @@ namespace Qafl::Shell
 
             void openBackupSettings(QAction* settingsAction);
 
-            void showHome();
-
-            void hideHome();
+            void showVault();
+            // True only while showVault() fills the list: its first item must not open by itself then.
+            bool isOpeningToday() const;
+            // Brings the list and the item page back from Safety or the browser page.
+            void showList();
 
             void insertFocusOrder(QList<QWidget*>& sequence);
 
@@ -1553,11 +1462,7 @@ namespace Qafl::Shell
 
             void moveSidebarFocus(QWidget* from, int delta);
 
-            void scheduleCategoriesRefresh();
-
-            void updateCategoryButton(int index);
-
-            void refreshCategoryIcon(int index);
+            void scheduleCountsRefresh();
 
             void activateSearch(const QString& query);
 
@@ -1574,14 +1479,9 @@ namespace Qafl::Shell
             const QPointer<QLineEdit> m_searchEdit;
             GroupView* const m_groups;
             TagView* const m_tags;
-            SidebarButton* const m_home;
             SidebarButton* const m_all;
-            SidebarButton* const m_favorites;
             SidebarButton* const m_codes;
-            SidebarButton* const m_passkeysBtn;
             SidebarButton* const m_safety;
-            CollapsibleHeading* const m_categoriesHeader;
-            QWidget* const m_categoriesContainer;
             QLabel* const m_foldersHeader;
             RailDivider* const m_footerDivider;
             SidebarButton* const m_recycle;
@@ -1613,11 +1513,7 @@ namespace Qafl::Shell
             bool m_autoCollapsed = false;
             bool m_userOverrodeAuto = false;
             bool m_applyingAutoCollapse = false;
-            std::array<SidebarButton*, NewItem::TypeCount> m_categoryButtons{};
-            NewItem::TypeCounts m_categoryCounts{};
-            QTimer m_categoriesTimer;
-            bool m_categoriesInitialized = false;
-            bool m_hasAnyCategory = false;
+            QTimer m_countsTimer;
             QStackedWidget* m_contentStack = nullptr;
             QWidget* m_listPane = nullptr;
             Home::Widget* m_homePage = nullptr;
@@ -1630,7 +1526,7 @@ namespace Qafl::Shell
             QLabel* m_returnContext = nullptr;
             QPointer<QWidget> m_editReturnBar;
             QPointer<Entry> m_returnEntry;
-            bool m_suppressLeaveHome = false;
+            bool m_openingToday = false;
             QString m_sidebarQuery;
             QPersistentModelIndex m_hiddenRecycleIndex;
             QPersistentModelIndex m_groupBeforePress;
@@ -1753,6 +1649,7 @@ namespace Qafl::Shell
                                      "qaflVaultSwitcher",
                                      "searchEdit",
                                      "qaflSyncChip",
+                                     "qaflListNewItem",
                                      "qaflMore"}) {
                 if (auto* widget = window->findChild<QWidget*>(QLatin1String(name))) {
                     order.append(widget);

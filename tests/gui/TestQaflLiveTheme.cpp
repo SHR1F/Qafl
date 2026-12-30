@@ -157,9 +157,8 @@ private slots:
         QVERIFY(vault);
 
         auto* allBtn = vault->findChild<QToolButton*>(QStringLiteral("qaflAllItems"));
-        auto* homeBtn = vault->findChild<QToolButton*>(QStringLiteral("qaflHome"));
         auto* safetyBtn = vault->findChild<QToolButton*>(QStringLiteral("qaflSafetyCheck"));
-        QVERIFY(allBtn && homeBtn && safetyBtn);
+        QVERIFY(allBtn && safetyBtn);
 
         allBtn->click();
         QCoreApplication::processEvents();
@@ -235,12 +234,12 @@ private slots:
         assertLuma(sidebar, true, "Sidebar Dark");
         assertLuma(bannerContent, true, "Banner Dark");
 
-        // 3. Visit Home page in Dark, then switch live to Light via App Menu switcher.
-        homeBtn->click();
+        // 3. Visit Today in Dark, then switch live to Light via App Menu switcher.
+        allBtn->click();
         QCoreApplication::processEvents();
         auto* homePage = vault->findChild<QWidget*>(QStringLiteral("qaflHomePage"));
         QVERIFY(homePage && homePage->isVisible());
-        assertLuma(homePage, true, "Home Dark");
+        assertLuma(homePage, true, "Today Dark");
 
         auto* moreLight = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeLight"));
         auto* moreDark = m_window->findChild<QAction*>(QStringLiteral("qaflMoreThemeDark"));
@@ -252,8 +251,8 @@ private slots:
         QVERIFY(!Qafl::isDark());
         QVERIFY(themeLight->isChecked());
         QVERIFY(moreLight->isChecked());
-        assertLuma(homePage, false, "Home Light");
-        assertLuma(bannerContent, false, "Banner Light after Home");
+        assertLuma(homePage, false, "Today Light");
+        assertLuma(bannerContent, false, "Banner Light after Today");
 
         // 4. Visit Safety Check in Light, then switch live to Dark.
         safetyBtn->click();

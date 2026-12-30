@@ -787,6 +787,7 @@ MainWindow::MainWindow()
 
 MainWindow::~MainWindow()
 {
+    disconnect(m_searchWidget, nullptr, this, nullptr); // QAFL-HOOK: losing focus while closing must not reach parts that are gone
     if (m_quickAccess) {
         m_quickAccess->unregisterShortcut();
     }
@@ -1615,7 +1616,7 @@ void MainWindow::keyPressEvent(QKeyEvent* event)
                 dbWidget->focusOnEntries(true);
                 return;
             } else if (event->key() == Qt::Key_F6 && Qafl::isActive()) { // QAFL-HOOK: focus the Qafl sidebar
-                if (auto* sidebar = dbWidget->findChild<QWidget*>(QStringLiteral("qaflHome")); sidebar && sidebar->isVisible()) {
+                if (auto* sidebar = dbWidget->findChild<QWidget*>(QStringLiteral("qaflAllItems")); sidebar && sidebar->isVisible()) {
                     sidebar->setFocus(Qt::ShortcutFocusReason);
                     return;
                 }

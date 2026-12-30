@@ -420,10 +420,10 @@ EntryPreviewWidget* DatabaseWidget::previewWidget() // QAFL-HOOK: lazy m_preview
     connect(m_previewView, &EntryPreviewWidget::entryUrlActivated, this, &DatabaseWidget::openUrlForEntry);
     connect(m_previewView, &EntryPreviewWidget::copyTextRequested, this, &DatabaseWidget::setClipboardTextAndMinimize);
     connect(m_groupView, &GroupView::groupFocused, this, [this] {
-        if (!Qafl::isActive() || !Qafl::Edit::isEditing(this)) {
+        if (!Qafl::isActive() || (!Qafl::Edit::isEditing(this) && !currentSelectedEntry())) {
             m_previewView->setGroup(currentGroup());
         }
-    }); // QAFL-HOOK: preserve the editor when the folder tree receives focus
+    }); // QAFL-HOOK: keep the editor and the chosen item when the folder tree receives focus
     m_previewInserted = true;
     if (currentWidget()) {
         m_previewView->setDatabaseMode(currentMode());

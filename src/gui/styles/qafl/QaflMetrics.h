@@ -68,6 +68,9 @@ namespace Qafl::Metrics
     constexpr int RadiusSmall = 6;
     constexpr int RadiusControl = 10;
     constexpr int RadiusContainer = 14;
+    // The one surface of a page, and the row of the list that is part of it.
+    constexpr int RadiusSheet = 18;
+    constexpr int RadiusJoinedRow = 12;
     // The bolt: nearly square where it starts, round where it ends. Primary buttons, the selected
     // place in the sidebar and the island share it.
     constexpr int RadiusBoltStart = 9;

@@ -182,6 +182,40 @@ namespace Qafl::Painter
         painter.restore();
     }
 
+    void drawSheet(QPainter& painter, const QRectF& rect, bool rightToLeft, qreal openTop, qreal openBottom)
+    {
+        const Tokens t = current();
+        const qreal line = isHighContrast() ? 1.5 : 1.0;
+        const QRectF body = rect.adjusted(line / 2.0, line / 2.0, -line / 2.0, -line / 2.0);
+        const qreal radius = Metrics::sf(Metrics::RadiusSheet);
+        const bool open = openTop >= 0.0 && openBottom > openTop;
+        QPainterPath shape;
+        shape.addRoundedRect(body, radius, radius);
+        // A row at the very end of the sheet meets a straight edge, not a round corner.
+        for (const bool top : {true, false}) {
+            if (open && (top ? openTop < rect.top() + radius : openBottom > rect.bottom() - radius)) {
+                const qreal x = rightToLeft ? body.right() - radius : body.left();
+                const qreal y = top ? body.top() : body.bottom() - radius;
+                QPainterPath corner;
+                corner.addRect(QRectF(x, y, radius, radius));
+                shape = shape.united(corner);
+            }
+        }
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.fillPath(shape, QColor(t.bgSurface));
+        if (open) {
+            QPainterPath kept;
+            kept.addRect(rect);
+            QPainterPath gap;
+            const qreal edge = 2.0 * line;
+            gap.addRect(QRectF(rightToLeft ? rect.right() - edge : rect.left(), openTop, edge, openBottom - openTop));
+            painter.setClipPath(kept.subtracted(gap), Qt::IntersectClip);
+        }
+        painter.strokePath(shape, QPen(QColor(isHighContrast() ? t.borderStrong : t.borderSubtle), line));
+        painter.restore();
+    }
+
     void drawPopoverCard(QPainter& painter, const QRectF& cardRect)
     {
         struct PopoverCacheEntry
@@ -1611,6 +1645,14 @@ namespace Qafl::Painter
                 storage.item.palette.setColor(QPalette::All, QPalette::HighlightedText, c(t.textPrimary));
                 storage.item.palette.setColor(QPalette::Disabled, QPalette::HighlightedText, c(t.textDisabled));
                 item = &storage.item;
+            }
+            if (item && item->direction == Qt::RightToLeft && !item->text.isEmpty() && !item->text.isRightToLeft()) {
+                // Dates, numbers and addresses keep their own reading order inside an Arabic table.
+                if (item != &storage.item) {
+                    storage.item = *item;
+                    item = &storage.item;
+                }
+                storage.item.text = QChar(0x2068) + storage.item.text + QChar(0x2069);
             }
             const auto view = item ? sidebarView(item->widget) : nullptr;
             const auto model = view ? qobject_cast<TagModel*>(view->model()) : nullptr;

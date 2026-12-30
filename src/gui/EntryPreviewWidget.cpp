@@ -182,6 +182,7 @@ void EntryPreviewWidget::setEntry(Entry* selectedEntry)
 void EntryPreviewWidget::setGroup(Group* selectedGroup)
 {
     if (m_currentGroup == selectedGroup) {
+        if (Qafl::isActive() && selectedGroup) refresh(); // QAFL-HOOK: Today comes and goes with the list's items
         return;
     }
 

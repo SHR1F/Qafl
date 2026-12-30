@@ -638,11 +638,6 @@ namespace Qafl::IconTheme
         return icon;
     }
 
-    QIcon homeIcon()
-    {
-        return outlineIcon(QStringLiteral("house"));
-    }
-
     QString letters(QStringView title)
     {
         const auto codePoints = title.toUcs4();
@@ -719,6 +714,50 @@ namespace Qafl::IconTheme
         return hash % WarmLightTokens.letterTiles.size();
     }
 
+    namespace
+    {
+        // The octagon of the lattice's turned wood: Qafl's own tile shape in all three apps (DESIGN.md section 13).
+        QPolygonF tileShape(qreal edge)
+        {
+            const qreal cut = edge * 0.24;
+            return {{cut, 0}, {edge - cut, 0}, {edge, cut}, {edge, edge - cut}, {edge - cut, edge}, {cut, edge}, {0, edge - cut}, {0, cut}};
+        }
+    } // namespace
+
+    // A card, a note or a key has no site and no letters worth showing: its kind stands on the same tile.
+    QPixmap typeTile(const NewItem::TypeInfo& type, int size, qreal scale)
+    {
+        const auto key = QStringLiteral("type/%1/%2/%3/%4")
+                             .arg(QLatin1String(type.id))
+                             .arg(size)
+                             .arg(scale, 0, 'g', 17)
+                             .arg(isDark());
+        auto& cache = letterTiles();
+        if (const auto pixmap = cache.object(key)) {
+            return *pixmap;
+        }
+        const auto& hues = current().letterTiles;
+        const auto colors = hues[static_cast<std::size_t>(type.hue) % hues.size()];
+        const int side = qRound(size * scale);
+        QPixmap pixmap(side, side);
+        pixmap.setDevicePixelRatio(scale);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(colors.background));
+        const qreal edge = pixmap.deviceIndependentSize().width();
+        painter.drawPolygon(tileShape(edge));
+        const int glyph = qRound(edge * 0.56);
+        const int inset = qRound((edge - glyph) / 2.0);
+        icons()
+            ->icon(QLatin1String(type.icon), true, QColor(colors.foreground))
+            .paint(&painter, QRect(inset, inset, glyph, glyph));
+        painter.end();
+        cache.insert(key, new QPixmap(pixmap), qsizetype(side) * side * 4);
+        return pixmap;
+    }
+
     QPixmap letterTile(const QString& letters, int hue, int size, qreal scale)
     {
         const auto key = QStringLiteral("%1/%2/%3/%4/%5")
@@ -749,10 +788,7 @@ namespace Qafl::IconTheme
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(colors.background));
         const qreal edge = rect.width();
-        // The octagon of the lattice's turned wood: Qafl's own tile shape in all three apps (DESIGN.md section 13).
-        const qreal cut = edge * 0.24;
-        painter.drawPolygon(QPolygonF{{cut, 0}, {edge - cut, 0}, {edge, cut}, {edge, edge - cut},
-                                      {edge - cut, edge}, {cut, edge}, {0, edge - cut}, {0, cut}});
+        painter.drawPolygon(tileShape(edge));
 
         // Scale the glyph artwork with the icon so labels fit every tile size.
         QPainterPath glyphs;
@@ -857,8 +893,7 @@ namespace Qafl::IconTheme
             const auto mode = Settings::letterTiles();
             const auto origin = normalizedOrigin(entry);
             if (entry->iconNumber() == 0 && !origin.isValid()) {
-                const auto typeIcon = icons()->icon(QLatin1String(NewItem::detectType(entry).icon));
-                return {withBadge(typeIcon.pixmap(QSize(tileSize, tileSize), scale))};
+                return {withBadge(typeTile(NewItem::detectType(entry), tileSize, scale)), true};
             }
             if (mode == Settings::LetterTiles::Never
                 || (mode == Settings::LetterTiles::Default && entry->iconNumber() != 0)) {

@@ -36,9 +36,9 @@ class QIcon;
 class QLabel;
 class QModelIndex;
 class QProgressBar;
+class QSplitter;
 class QToolButton;
 class QVariant;
-class QVBoxLayout;
 class QWidget;
 
 namespace Qafl::NewItem
@@ -101,7 +101,16 @@ namespace Qafl::Cards
     bool setEntryListState(EntryView* view, const QByteArray& state);
     QIcon entryDragIcon(const QVariant& decoration);
     QString letterGroupKey(const QString& title);
-    void addSortControl(EntryView* view, QVBoxLayout* layout, QWidget* before);
+    // Puts the list's name, sorting and selecting above the list, inside `splitter`.
+    void addHead(EntryView* view, QSplitter* splitter);
+    // While the open item shares the page, the list stands on the window and its chosen row runs into
+    // the item's sheet (Layout's detail sheet).
+    void setSplit(EntryView* view, bool split);
+    // That row's visible part in the viewport, empty while none or more than one is chosen.
+    QRect joinedRow(const EntryView* view);
+    // Choosing several items: a check box on each row, and a click adds or removes it.
+    bool isSelecting(const EntryView* view);
+    void setSelecting(EntryView* view, bool selecting);
     bool hasDateSections(const EntryView* view);
     bool isSectionHeader(const QModelIndex& index);
     QModelIndex firstEntryIndex(const EntryView* view);
@@ -110,6 +119,8 @@ namespace Qafl::Cards
     int entryCount(const EntryView* view);
     void resetTypeFilter(EntryView* view);
     const NewItem::TypeInfo* activeTypeFilter(const EntryView* view);
+    // What to say when the filters leave nothing to show; empty while there are none.
+    QString emptyFilterText(const EntryView* view);
 } // namespace Qafl::Cards
 
 #endif // QAFL_CARDS_H

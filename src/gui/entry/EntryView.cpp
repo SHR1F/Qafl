@@ -28,10 +28,12 @@
 #include <QPainter>
 #include <QShortcut>
 #include <QStyledItemDelegate>
+#include <QTimer> // QAFL-HOOK: fit the columns once the window has settled
 #include <QWindow>
 
 #include "gui/Icons.h"
 #include "gui/SortFilterHideProxyModel.h"
+#include "gui/qafl/shell/QaflShell.h" // QAFL-HOOK: opening on Today
 #include "gui/styles/qafl/QaflCards.h" // QAFL-HOOK: card list
 
 #define ICON_ONLY_SECTION_SIZE 26
@@ -137,7 +139,7 @@ EntryView::EntryView(QWidget* parent)
     connect(header(), SIGNAL(sectionMoved(int, int, int)), SIGNAL(viewStateChanged()));
     connect(header(), SIGNAL(sectionResized(int, int, int)), SIGNAL(viewStateChanged()));
     connect(header(), SIGNAL(sortIndicatorChanged(int, Qt::SortOrder)), SLOT(sortIndicatorChanged(int, Qt::SortOrder)));
-    Qafl::Cards::polishEntryList(this, m_model, [this](bool restored) { if (restored) m_columnsNeedRelayout = false; if (m_columnsNeedRelayout && isVisible()) { m_columnsNeedRelayout = false; fitColumnsToWindow(); } }); // QAFL-HOOK: switch entry list styles and date sections
+    Qafl::Cards::polishEntryList(this, m_model, [this](bool restored) { if (restored) m_columnsNeedRelayout = false; if (m_columnsNeedRelayout && isVisible()) { m_columnsNeedRelayout = false; QTimer::singleShot(0, this, &EntryView::fitColumnsToWindow); } }); // QAFL-HOOK: switch entry list styles and date sections
 }
 
 void EntryView::contextMenuShortcutPressed()
@@ -226,7 +228,8 @@ void EntryView::displaySearch(const QList<Entry*>& entries)
     m_model->setEntries(entries);
     if (!Qafl::Cards::isEntryListActive(this)) header()->showSection(EntryModel::ParentGroup); // QAFL-HOOK: show the group in the card subtitle
 
-    setFirstEntryActive();
+    if (Qafl::Shell::isOpeningToday(this)) emit entrySelectionChanged(nullptr); // QAFL-HOOK: the vault opens on Today, not on its first item
+    else setFirstEntryActive();
 
     // Reset sort column to 'Group', overrides DatabaseWidgetStateSync
     if (!Qafl::Cards::isEntryListActive(this)) m_sortModel->sort(EntryModel::ParentGroup, Qt::AscendingOrder); // QAFL-HOOK: preserve card search sort
@@ -553,7 +556,7 @@ void EntryView::showEvent(QShowEvent* event)
     // Check if header columns need to be resized to sensible defaults.
     // This is only needed if no previous view state has been loaded.
     if (m_columnsNeedRelayout && !Qafl::Cards::isEntryListActive(this)) { // QAFL-HOOK: defer the initial column fit in cards mode
-        fitColumnsToWindow();
+        QTimer::singleShot(0, this, &EntryView::fitColumnsToWindow); // QAFL-HOOK: it runs the event loop, which must not happen while the window is still showing its parts
         m_columnsNeedRelayout = false;
     }
 }

@@ -15,6 +15,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "gui/qafl/shell/QaflDetailSheet.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/qafl/shell/QaflLayout_p.h"
 
@@ -33,6 +34,7 @@
 #include "gui/qafl/home/QaflNewItem.h"
 #include "gui/styles/qafl/QaflPainter.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
 #include "gui/styles/qafl/QaflTrace.h"
 #include "gui/qafl/entry/QaflQrScanner.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
@@ -124,72 +126,6 @@ namespace Qafl::Layout
 
     namespace
     {
-        class BulkAction final : public QPushButton
-        {
-        public:
-            BulkAction(const char* name, QWidget* parent, bool danger = false)
-                : QPushButton(parent)
-                , m_danger(danger)
-            {
-                setObjectName(QLatin1String(name));
-                setFixedHeight(Metrics::s(40));
-                setFocusPolicy(Qt::StrongFocus);
-                setAttribute(Qt::WA_Hover);
-            }
-
-        protected:
-            void keyPressEvent(QKeyEvent* event) override
-            {
-                if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
-                    event->accept();
-                    if (!event->isAutoRepeat()) {
-                        click();
-                    }
-                    return;
-                }
-                QPushButton::keyPressEvent(event);
-            }
-
-            void paintEvent(QPaintEvent*) override
-            {
-                const auto colors = current();
-                QStyleOptionButton option;
-                initStyleOption(&option);
-                QPainter painter(this);
-                painter.setRenderHint(QPainter::Antialiasing);
-                const QRectF outline = QRectF(rect()).adjusted(1, 1, -1, -1);
-                if (isEnabled() && (underMouse() || isDown())) {
-                    painter.setPen(Qt::NoPen);
-                    const auto pressed = isDown() && !isHighContrast();
-                    painter.setBrush(QColor(pressed ? colors.borderSubtle : colors.bgControlHover));
-                    painter.drawRoundedRect(
-                        outline, Metrics::sf(Metrics::RadiusContainer), Metrics::sf(Metrics::RadiusContainer));
-                }
-                if (option.state.testFlag(QStyle::State_HasFocus)) {
-                    const int ringWidth = focusRingWidth();
-                    const qreal inset = ringWidth / 2.0;
-                    painter.setPen(QPen(QColor(colors.accent), ringWidth));
-                    painter.setBrush(Qt::NoBrush);
-                    painter.drawRoundedRect(QRectF(rect()).adjusted(inset, inset, -inset, -inset),
-                                            Metrics::sf(Metrics::RadiusContainer),
-                                            Metrics::sf(Metrics::RadiusContainer));
-                }
-
-                const auto direction = layoutDirection();
-                const auto iconRect = QStyle::visualRect(
-                    direction, rect(), QRect(Metrics::s(12), Metrics::s(11), Metrics::s(18), Metrics::s(18)));
-                icon().paint(&painter, iconRect, Qt::AlignCenter, isEnabled() ? QIcon::Normal : QIcon::Disabled);
-                const auto label = rect().adjusted(Metrics::s(40), 0, Metrics::s(-12), 0);
-                painter.setPen(QColor(!isEnabled() ? colors.textDisabled : m_danger ? colors.danger : colors.textPrimary));
-                painter.drawText(QStyle::visualRect(direction, rect(), label),
-                                 QStyle::visualAlignment(direction, Qt::AlignLeading | Qt::AlignVCenter),
-                                 fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
-            }
-
-        private:
-            const bool m_danger;
-        };
-
         class BulkSelection final : public QScrollArea
         {
         public:
@@ -207,45 +143,68 @@ namespace Qafl::Layout
                 setColor(viewport(), &Tokens::bgSurface, {QPalette::Base, QPalette::Window});
 
                 auto* body = new QWidget;
-                auto* layout = new QVBoxLayout(body);
-                layout->setContentsMargins(Metrics::margins(24, 22));
-                layout->setSpacing(0);
-                m_heading = new QLabel(body);
-                m_heading->setObjectName(QStringLiteral("qaflBulkCount"));
-                Type::apply(m_heading, Type::detailTitle);
-                m_heading->setTextFormat(Qt::PlainText);
-                m_heading->setWordWrap(true);
-                layout->addWidget(m_heading);
-                layout->addSpacing(14);
+                auto* sides = new QHBoxLayout(body);
+                sides->setContentsMargins(Metrics::margins(22, 22));
+                auto* column = new QWidget(body);
+                column->setMaximumWidth(Metrics::s(ColumnWidth));
+                sides->addStretch(1);
+                sides->addWidget(column, 100);
+                sides->addStretch(1);
+                auto* layout = new QVBoxLayout(column);
+                layout->setContentsMargins(0, 0, 0, 0);
+                layout->setSpacing(Metrics::s(14));
+                layout->addStretch(2);
 
-                m_tileStack = new QWidget(body);
-                m_tileStack->setFixedHeight(Metrics::s(32));
+                m_tileStack = new QWidget(column);
+                m_tileStack->setFixedHeight(Metrics::s(TileSide));
+                // The first one lies on top of the pile.
                 for (int i = 0; i < 5; ++i) {
                     auto* tile = new QLabel(m_tileStack);
                     tile->setObjectName(QStringLiteral("qaflBulkTile"));
-                    tile->setFixedSize(Metrics::s(32), Metrics::s(32));
+                    tile->setFixedSize(Metrics::size(TileSide, TileSide));
+                    tile->lower();
                     m_tiles.append(tile);
                 }
                 m_overflow = new QLabel(m_tileStack);
                 m_overflow->setObjectName(QStringLiteral("qaflBulkOverflow"));
                 m_overflow->setAlignment(Qt::AlignCenter);
-                m_overflow->setMinimumSize(Metrics::s(32), Metrics::s(32));
-                m_overflow->setAutoFillBackground(true);
-                setColor(m_overflow, &Tokens::bgSurfaceAlt, {QPalette::Window});
+                Type::apply(m_overflow, Type::controlLabel);
                 setColor(m_overflow, &Tokens::textSecondary, {QPalette::WindowText});
                 m_tileStack->installEventFilter(this);
                 layout->addWidget(m_tileStack);
-                layout->addSpacing(18);
 
-                m_favorite = new BulkAction("qaflBulkFavorite", body);
-                m_move = new BulkAction("qaflBulkMove", body);
-                m_tag = new BulkAction("qaflBulkTag", body);
-                m_delete = new BulkAction("qaflBulkDelete", body, true);
-                for (auto* action : actions()) {
-                    layout->addWidget(action);
-                    action->installEventFilter(this);
+                m_heading = new QLabel(column);
+                m_heading->setObjectName(QStringLiteral("qaflBulkCount"));
+                Type::apply(m_heading, Type::pageTitle);
+                m_heading->setTextFormat(Qt::PlainText);
+                m_heading->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+                m_heading->setWordWrap(true);
+                layout->addWidget(m_heading);
+
+                auto* rows = new RowList(column);
+                const auto action = [rows](const char* name, const QString& icon) {
+                    auto* row = new ListRow(rows);
+                    row->setObjectName(QLatin1String(name));
+                    row->setGlyph(icon);
+                    rows->addRow(row);
+                    return row;
+                };
+                m_move = action("qaflBulkMove", QStringLiteral("document-open"));
+                m_tag = action("qaflBulkTag", QStringLiteral("tag"));
+                m_favorite = action("qaflBulkFavorite", QStringLiteral("star"));
+                m_delete = action("qaflBulkDelete", QStringLiteral("trash"));
+                m_delete->setDanger(true);
+                layout->addWidget(rows);
+                m_done = new QPushButton(column);
+                m_done->setObjectName(QStringLiteral("qaflBulkDone"));
+                m_done->setProperty("qaflQuietButton", true);
+                m_done->setAutoDefault(false);
+                Type::apply(m_done, Type::controlLabel);
+                layout->addWidget(m_done, 0, Qt::AlignHCenter);
+                layout->addStretch(3);
+                for (auto* control : actions()) {
+                    control->installEventFilter(this);
                 }
-                layout->addStretch();
                 setWidget(body);
                 body->setAutoFillBackground(true);
                 setColor(body, &Tokens::bgSurface, {QPalette::Window});
@@ -263,14 +222,11 @@ namespace Qafl::Layout
                 connect(&Settings::changes(), &Settings::Changes::letterTilesChanged, this, &BulkSelection::refresh);
                 IconTheme::watchDatabaseIcons(this, [this] { refresh(); });
                 installThemeRefresh(this, [this] {
-                    if (!m_delete) {
-                        return;
-                    }
-                    refreshIcons();
                     refresh();
                 });
 
-                connect(m_favorite, &QPushButton::clicked, this, [this] {
+                connect(m_done, &QPushButton::clicked, this, &BulkSelection::leave);
+                connect(m_favorite, &QAbstractButton::clicked, this, [this] {
                     const auto entries = selection();
                     if (canEdit(entries)) {
                         const bool favorite = !allFavorites(entries);
@@ -283,20 +239,19 @@ namespace Qafl::Layout
                         refresh();
                     }
                 });
-                connect(m_move, &QPushButton::clicked, this, &BulkSelection::moveToFolder);
-                connect(m_tag, &QPushButton::clicked, this, &BulkSelection::addTag);
-                connect(m_delete, &QPushButton::clicked, this, [this] {
+                connect(m_move, &QAbstractButton::clicked, this, &BulkSelection::moveToFolder);
+                connect(m_tag, &QAbstractButton::clicked, this, &BulkSelection::addTag);
+                connect(m_delete, &QAbstractButton::clicked, this, [this] {
                     if (canDelete(selection())) {
                         m_database->deleteSelectedEntries();
                     }
                 });
-                refreshIcons();
                 refresh();
             }
 
             QList<QWidget*> actions() const
             {
-                return {m_favorite, m_move, m_tag, m_delete};
+                return {m_move, m_tag, m_favorite, m_delete, m_done};
             }
 
         protected:
@@ -317,15 +272,8 @@ namespace Qafl::Layout
                 } else if (!isHidden() && event->type() == QEvent::KeyPress) {
                     auto* key = static_cast<QKeyEvent*>(event);
                     if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier) {
-                        const auto entries = selection();
-                        if (entries.size() >= 2) {
-                            const auto index = m_view->currentIndex();
-                            auto* entry = m_view->selectionModel()->isSelected(index) ? m_view->entryFromIndex(index)
-                                                                                    : nullptr;
-                            m_view->setCurrentEntry(entry ? entry : entries.first());
-                            m_view->setFocus(Qt::OtherFocusReason);
-                            return true;
-                        }
+                        leave();
+                        return true;
                     }
                 } else if (event->type() == QEvent::FocusIn && watched != m_view) {
                     ensureWidgetVisible(static_cast<QWidget*>(watched), 0, 4);
@@ -339,15 +287,32 @@ namespace Qafl::Layout
                 if (!m_delete) {
                     return;
                 }
-                if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange) {
-                    refreshIcons();
-                    refresh();
-                } else if (event->type() == QEvent::LanguageChange) {
+                if (event->type() == QEvent::StyleChange || event->type() == QEvent::ThemeChange
+                    || event->type() == QEvent::LanguageChange) {
                     refresh();
                 }
             }
 
         private:
+            static constexpr int ColumnWidth = 360;
+            static constexpr int TileSide = 48;
+
+            // Back to one item: the one that was chosen last, or none when nothing was chosen.
+            void leave()
+            {
+                const auto entries = selection();
+                const auto index = m_view->currentIndex();
+                auto* entry = m_view->selectionModel()->isSelected(index) ? m_view->entryFromIndex(index) : nullptr;
+                Cards::setSelecting(m_view, false);
+                m_view->setCurrentEntry(entry ? entry : entries.value(0));
+                m_view->setFocus(Qt::OtherFocusReason);
+            }
+
+            qsizetype least() const
+            {
+                return Cards::isSelecting(m_view) ? 1 : 2;
+            }
+
             QList<Entry*> selection() const
             {
                 if (!isActive() || !m_database->isEntryViewActive() || m_database->isEntryEditActive()) {
@@ -363,7 +328,7 @@ namespace Qafl::Layout
 
             bool canEdit(const QList<Entry*>& entries) const
             {
-                return entries.size() >= 2 && canEditEntries(m_database)
+                return entries.size() >= least() && canEditEntries(m_database)
                        && std::none_of(entries.cbegin(), entries.cend(), [](const Entry* entry) {
                               return entry->isRecycled();
                           });
@@ -371,20 +336,12 @@ namespace Qafl::Layout
 
             bool canDelete(const QList<Entry*>& entries) const
             {
-                return entries.size() >= 2 && canEditEntries(m_database)
+                return entries.size() >= least() && canEditEntries(m_database)
                        && entries.size() == m_view->numberOfSelectedEntries()
                        && std::all_of(entries.cbegin(), entries.cend(), [recycled = entries.first()->isRecycled()](
                                                                          const Entry* entry) {
                               return entry->isRecycled() == recycled;
                           });
-            }
-
-            void refreshIcons()
-            {
-                m_favorite->setIcon(IconTheme::favoriteStar(false));
-                m_move->setIcon(icons()->icon("document-open"));
-                m_tag->setIcon(icons()->icon("tag"));
-                m_delete->setIcon(icons()->icon("entry-delete"));
             }
 
             void refresh()
@@ -393,7 +350,7 @@ namespace Qafl::Layout
                     return;
                 }
                 const auto entries = selection();
-                const bool bulk = entries.size() >= 2;
+                const bool bulk = entries.size() >= 2 || (Cards::isSelecting(m_view) && m_database->isEntryViewActive());
                 if (bulk != !isHidden()) {
                     m_details->setVisible(!bulk);
                     setVisible(bulk);
@@ -405,7 +362,10 @@ namespace Qafl::Layout
                     return;
                 }
 
-                m_heading->setText(EntryPreviewWidget::tr("%n items selected", nullptr, entries.size()));
+                m_heading->setText(entries.isEmpty()
+                                       ? EntryPreviewWidget::tr("Choose items in the list")
+                                       : EntryPreviewWidget::tr("%n items selected", nullptr, entries.size()));
+                m_tileStack->setVisible(!entries.isEmpty());
                 for (int i = 0; i < m_tiles.size(); ++i) {
                     auto* tile = m_tiles.at(i);
                     tile->setVisible(i < entries.size());
@@ -417,11 +377,13 @@ namespace Qafl::Layout
                 m_overflow->setVisible(extra > 0);
                 m_overflow->setText(extra > 0 ? EntryPreviewWidget::tr("+%1").arg(formatNumber(extra)) : QString());
                 positionTiles();
-                m_favorite->setText(allFavorites(entries) ? EntryPreviewWidget::tr("Remove from favorites")
-                                                        : EntryPreviewWidget::tr("Add to favorites"));
-                m_move->setText(EntryPreviewWidget::tr("Move to folder…"));
-                m_tag->setText(EntryPreviewWidget::tr("Add tag…"));
-                m_delete->setText(EntryPreviewWidget::tr("Delete…"));
+                m_favorite->setWords(!entries.isEmpty() && allFavorites(entries)
+                                         ? EntryPreviewWidget::tr("Remove from favorites")
+                                         : EntryPreviewWidget::tr("Add to favorites"));
+                m_move->setWords(EntryPreviewWidget::tr("Move to folder…"));
+                m_tag->setWords(EntryPreviewWidget::tr("Add tag…"));
+                m_delete->setWords(EntryPreviewWidget::tr("Delete…"));
+                m_done->setText(EntryPreviewWidget::tr("Cancel"));
                 const bool editable = canEdit(entries);
                 m_favorite->setEnabled(editable);
                 m_move->setEnabled(editable);
@@ -430,20 +392,22 @@ namespace Qafl::Layout
                 parentWidget()->setVisible(!config()->get(Config::GUI_HidePreviewPanel).toBool());
             }
 
+            // Overlapped like a small pile, in the middle.
             void positionTiles()
             {
-                constexpr int step = 26;
+                const int side = Metrics::s(TileSide);
+                const int step = side - Metrics::s(14);
                 const auto bounds = m_tileStack->rect();
                 const auto direction = m_tileStack->layoutDirection();
-                for (int i = 0; i < m_tiles.size(); ++i) {
-                    auto* tile = m_tiles.at(i);
-                    tile->setGeometry(QStyle::visualRect(
-                        direction, bounds, QRect(i * Metrics::s(step), 0, Metrics::s(32), Metrics::s(32))));
+                const int shown = qMin<int>(m_tiles.size(), selection().size());
+                const int more = m_overflow->isHidden() ? 0 : m_overflow->sizeHint().width() + Metrics::s(10);
+                int left = (bounds.width() - (shown > 0 ? (shown - 1) * step + side : 0) - more) / 2;
+                for (int i = 0; i < shown; ++i) {
+                    m_tiles.at(i)->setGeometry(QStyle::visualRect(direction, bounds, QRect(left, 0, side, side)));
+                    left += step;
                 }
-                const int width = qMax(Metrics::s(32), m_overflow->sizeHint().width() + Metrics::s(12));
-                const QRect overflow(
-                    static_cast<int>(m_tiles.size()) * Metrics::s(step) + Metrics::s(10), 0, width, Metrics::s(32));
-                m_overflow->setGeometry(QStyle::visualRect(direction, bounds, overflow));
+                m_overflow->setGeometry(
+                    QStyle::visualRect(direction, bounds, QRect(left + side - step + Metrics::s(4), 0, more, side)));
             }
 
             void closeOnLockOrReload(QDialog& dialog)
@@ -569,10 +533,11 @@ namespace Qafl::Layout
             QWidget* m_tileStack;
             QList<QLabel*> m_tiles;
             QLabel* m_overflow;
-            BulkAction* m_favorite;
-            BulkAction* m_move;
-            BulkAction* m_tag;
-            BulkAction* m_delete = nullptr;
+            ListRow* m_favorite;
+            ListRow* m_move;
+            ListRow* m_tag;
+            ListRow* m_delete = nullptr;
+            QPushButton* m_done = nullptr;
             bool m_applying = false;
         };
 
@@ -595,6 +560,12 @@ namespace Qafl::Layout
             previewCard(preview)->apply(cards);
             splitter->refresh();
             splitter->setSizes(sizesForPreview(splitter, splitter->orientation()));
+            // Today belongs to the cards; the table has details below it only for an item.
+            if (auto* page = qobject_cast<EntryPreviewWidget*>(preview)) {
+                if (auto* database = databaseWidget(page); database && !database->currentSelectedEntry()) {
+                    page->setGroup(database->currentGroup());
+                }
+            }
         }
     } // namespace
 
@@ -661,9 +632,7 @@ namespace Qafl::Layout
                 const Qafl::Trace::Scope tagsTrace("cold-layout-tagssection");
                 polishTagsSection(groupSplitter, tagView, tagsTitle);
             }
-            if (auto layout = qobject_cast<QVBoxLayout*>(previewSplitter->parentWidget()->layout())) {
-                Cards::addSortControl(qobject_cast<EntryView*>(entryView), layout, previewSplitter);
-            }
+            Cards::addHead(qobject_cast<EntryView*>(entryView), previewSplitter);
             restorePreviewOnShow(previewSplitter);
             auto* preview = qobject_cast<EntryPreviewWidget*>(previewSplitter->widget(1));
             new BulkSelection(databaseWidget(preview), preview);
@@ -671,6 +640,7 @@ namespace Qafl::Layout
                 applyPreviewLayout(previewSplitter);
             });
             applyPreviewLayout(previewSplitter);
+            installDetailSheet(previewSplitter, qobject_cast<EntryView*>(entryView));
         };
 
         auto* vault = databaseWidget(groupSplitter);
@@ -756,8 +726,11 @@ namespace Qafl::Layout
     {
         if (isActive()) {
             Home::insertInFocusOrder(sequence, entryView);
-            auto pane = entryView->parentWidget()->parentWidget();
-            for (const auto* name : {"qaflCardSort", "qaflTypeFilter", "qaflListNewItem"}) {
+            const auto* pane = entryView->parentWidget(); // the list and its head
+            if (!pane) {
+                return;
+            }
+            for (const auto* name : {"qaflTypeFilter", "qaflCardSort", "qaflSelectSeveral"}) {
                 const auto index = sequence.indexOf(entryView);
                 if (index >= 0) {
                     if (auto* control = pane->findChild<QToolButton*>(QLatin1String(name))) {

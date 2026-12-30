@@ -210,6 +210,143 @@ namespace
         return db;
     }
 
+    // The vault of the design's own pictures: 28 made-up items with a few things to fix.
+    QSharedPointer<Database> makeSampleVault(bool arabic)
+    {
+        struct Item
+        {
+            const char *id, *en, *ar, *user, *site, *type, *flags, *folder;
+        };
+        static const Item items[] = {
+            {"lumen", "Lumen Bank", "بنك لومن", "sara.khalid", "lumen.example", "login", "fch", "finance"},
+            {"noor", "Noor Mail", "بريد النور", "sara@noor.example", "mail.noor.example", "login", "ch", "personal"},
+            {"kestrel", "Kestrel Code", "كيستريل كود", "sara-k", "kestrel.example", "login", "cfhp", "work"},
+            {"cedar", "Cedar Health", "بوابة الأرز الصحية", "sara.khalid", "cedar.example", "login", "ch", "personal"},
+            {"tide", "Tide Airlines", "طيران المد", "SM2290", "tide.example", "login", "w", "travel"},
+            {"nilemart", "Nile Mart", "نايل مارت", "sara@noor.example", "nilemart.example", "login", "r", "shopping"},
+            {"debit", "Lumen debit card", "بطاقة بنك لومن", "4417", "lumen.example", "card", "f", "finance"},
+            {"wifi", "Home Wi-Fi", "واي فاي البيت", "Khalid-5G", "", "wifi", "f", "personal"},
+            {"atlas", "Atlas Travel", "سفريات الأطلس", "sara.m", "atlas.example", "login", "", "travel"},
+            {"amber", "Amber Tickets", "تذاكر الكهرمان", "sara@noor.example", "amber.example", "login", "", "travel"},
+            {"cloud", "Cloudberry Drive", "سحابة التوت", "sara@noor.example", "cloudberry.example", "login", "c", "work"},
+            {"coral", "Coral Chat", "دردشة المرجان", "sara.k", "coral.example", "login", "", "personal"},
+            {"ember", "Ember Games", "ألعاب الجمر", "sara_plays", "ember.example", "login", "c", "personal"},
+            {"felucca", "Felucca Design", "فلوكة للتصميم", "sara@work.example", "felucca.example", "login", "p", "work"},
+            {"halo", "Halo Music", "موسيقى الهالة", "sara_reads", "halo.example", "login", "", "personal"},
+            {"harbor", "Harbor Insurance", "تأمين المرفأ", "sara.m", "harbor.example", "login", "x", "finance"},
+            {"indigo", "Indigo Pay", "إنديجو للدفع", "0100 555 0142", "indigo.example", "login", "c", "finance"},
+            {"juniper", "Juniper Films", "أفلام العرعر", "sara@noor.example", "juniper.example", "login", "", "personal"},
+            {"api", "Kestrel API key", "مفتاح كيستريل البرمجي", "sara-k", "kestrel.example", "key", "", "work"},
+            {"maple", "Maple Market", "سوق القيقب", "sara@noor.example", "maple.example", "login", "r", "shopping"},
+            {"papyrus", "Papyrus Notes", "دفتر البردي", "sara@noor.example", "papyrus.example", "login", "", "work"},
+            {"quartz", "Quartz Hosting", "استضافة الكوارتز", "sara-k", "quartz.example", "login", "c", "work"},
+            {"tamr", "Tamr Delivery", "توصيل تمر", "sara@noor.example", "tamr.example", "login", "", "shopping"},
+            {"trip", "Aswan trip notes", "ملاحظات رحلة أسوان", "", "", "note", "", "travel"},
+            {"me", "Sara Khalid", "سارة خالد", "sara@noor.example", "", "id", "", "personal"},
+            {"vista", "Vista Hotels", "فنادق الأفق", "sara.m", "vista.example", "login", "e", "travel"},
+            {"willow", "Willow School", "مدرسة الصفصاف", "s.khalid", "willow.example", "login", "", "personal"},
+            {"zephyr", "Zephyr Fit", "زفير للياقة", "sara_reads", "zephyr.example", "login", "", "personal"},
+        };
+        struct Folder
+        {
+            const char *id, *en, *ar;
+        };
+        static const Folder folders[] = {{"personal", "Personal", "شخصي"},
+                                         {"work", "Work", "العمل"},
+                                         {"finance", "Money", "المال"},
+                                         {"travel", "Travel", "السفر"},
+                                         {"shopping", "Shopping", "التسوّق"}};
+        auto db = makeEmptyVault();
+        const auto name = arabic ? QStringLiteral("شخصي") : QStringLiteral("Personal");
+        db->metadata()->setName(name);
+        db->rootGroup()->setName(name);
+        QHash<QString, Group*> groups;
+        for (const auto& folder : folders) {
+            auto* group = new Group();
+            group->setUuid(QUuid::createUuid());
+            group->setName(QString::fromUtf8(arabic ? folder.ar : folder.en));
+            group->setParent(db->rootGroup());
+            groups.insert(QString::fromLatin1(folder.id), group);
+        }
+        QRandomGenerator rng(20261230);
+        const auto now = QDateTime::currentDateTimeUtc();
+        int index = 0;
+        for (const auto& item : items) {
+            const QString type = QString::fromLatin1(item.type);
+            const QString flags = QString::fromLatin1(item.flags);
+            const QString user = QString::fromUtf8(item.user);
+            auto* entry = new Entry();
+            entry->setUuid(QUuid::createUuid());
+            entry->setTitle(QString::fromUtf8(arabic ? item.ar : item.en));
+            entry->setUsername(type == u"card" ? QString() : user);
+            if (*item.site) {
+                entry->setUrl(QStringLiteral("https://") + QString::fromLatin1(item.site));
+            }
+            if (type == u"card") {
+                entry->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("card"));
+                entry->attributes()->set(QStringLiteral("Cardholder name"), QStringLiteral("SARA KHALID"));
+                entry->attributes()->set(QStringLiteral("Card number"), QStringLiteral("4000 0012 3456 4417"), true);
+                entry->attributes()->set(QStringLiteral("Expiry date"), QStringLiteral("08/29"));
+                entry->attributes()->set(QStringLiteral("Security code"), QStringLiteral("417"), true);
+                entry->attributes()->set(QStringLiteral("PIN"), QStringLiteral("2046"), true);
+            } else if (type == u"wifi") {
+                entry->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("wifi"));
+                entry->setPassword(QStringLiteral("blue-lantern-42-river"));
+            } else if (type == u"note") {
+                entry->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("secure-note"));
+                entry->setNotes(arabic ? QStringLiteral("العبّارة 8:30 من المرسى القديم.\nمفتاح الغرفة عند الاستقبال.")
+                                       : QStringLiteral("Ferry at 8:30 from the old pier.\nRoom key is at the desk."));
+            } else if (type == u"id") {
+                entry->attributes()->set(QStringLiteral("Qafl type"), QStringLiteral("identity"));
+                entry->attributes()->set(QStringLiteral("First name"), QStringLiteral("Sara"));
+                entry->attributes()->set(QStringLiteral("Last name"), QStringLiteral("Khalid"));
+                entry->attributes()->set(QStringLiteral("Email"), user);
+            } else {
+                QString password;
+                static const char alphabet[] = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-!#%";
+                for (int i = 0; i < 19; ++i) {
+                    password.append(QChar::fromLatin1(alphabet[rng.bounded(int(sizeof(alphabet) - 1))]));
+                }
+                entry->setPassword(flags.contains(u'r')   ? QStringLiteral("Orchard-Lamp-7719")
+                                   : flags.contains(u'w') ? QStringLiteral("travel2019")
+                                                          : password);
+            }
+            if (flags.contains(u'c')) {
+                entry->attributes()->set(Totp::ATTRIBUTE_OTP,
+                                         QStringLiteral("otpauth://totp/%1:sara?secret=JBSWY3DPEHPK3PXP&issuer=%1")
+                                             .arg(QString::fromLatin1(item.id)),
+                                         true);
+            }
+            if (flags.contains(u'p')) {
+                entry->attributes()->set(EntryAttributes::KPEX_PASSKEY_USERNAME, user);
+                entry->attributes()->set(EntryAttributes::KPEX_PASSKEY_RELYING_PARTY, QString::fromLatin1(item.site));
+                entry->attributes()->set(EntryAttributes::KPEX_PASSKEY_CREDENTIAL_ID, QStringLiteral("c2FtcGxl"), true);
+                entry->attributes()->set(
+                    EntryAttributes::KPEX_PASSKEY_PRIVATE_KEY_PEM, QStringLiteral("made-up sample, not a key"), true);
+            }
+            QStringList tags;
+            if (flags.contains(u'f')) {
+                tags.append(QStringLiteral("favorite"));
+            }
+            if (type == u"card" || flags.contains(u'h')) {
+                tags.append(arabic ? QStringLiteral("مشترك") : QStringLiteral("shared"));
+            }
+            entry->setTags(tags.join(u','));
+            entry->setGroup(groups.value(QString::fromLatin1(item.folder)));
+            auto times = entry->timeInfo();
+            times.setCreationTime(now.addDays(flags.contains(u'x') ? -900 : -40 - index));
+            times.setLastModificationTime(now.addDays(flags.contains(u'x') ? -820 : -12 - index));
+            times.setLastAccessTime(now.addSecs(-3600 * (index + 1)));
+            if (flags.contains(u'e')) {
+                times.setExpires(true);
+                times.setExpiryTime(now.addDays(12));
+            }
+            entry->setTimeInfo(times);
+            ++index;
+        }
+        return db;
+    }
+
     bool writeVault(const QSharedPointer<Database>& db, const QString& path)
     {
         QFile file(path);
@@ -259,6 +396,7 @@ private slots:
         kpxcApp->applyTheme();
         QVERIFY(writeVault(makeLargeVault(), m_dir.filePath(QStringLiteral("large.kdbx"))));
         QVERIFY(writeVault(makeEmptyVault(), m_dir.filePath(QStringLiteral("empty.kdbx"))));
+        QVERIFY(writeVault(makeSampleVault(arabic), m_dir.filePath(QStringLiteral("sample.kdbx"))));
         m_closer.setInterval(30);
         connect(&m_closer, &QTimer::timeout, this, [this] {
             if (m_capturePending && QApplication::activeModalWidget()) {
@@ -300,6 +438,11 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(edit->property("qaflUnlockError").toBool(), 15000);
         settle(400);
         shot(window.get(), QStringLiteral("large-unlock-error"));
+    }
+
+    void sampleVault()
+    {
+        vaultScreens(QStringLiteral("sample"));
     }
 
     void largeVault()
@@ -362,24 +505,9 @@ private:
             }
             return false;
         };
-        click("qaflHome");
-        shot(window.get(), vault + QStringLiteral("-home"));
         click("qaflAllItems");
-        shot(window.get(), vault + QStringLiteral("-all-items"));
-        if (auto* tabs = window->findChild<DatabaseTabWidget*>()) {
-            if (auto* dbw = tabs->currentDatabaseWidget()) {
-                const auto entries = dbw->database()->rootGroup()->entriesRecursive();
-                if (!entries.isEmpty()) {
-                    // A login with every field, and one with missing fields.
-                    for (auto* e : entries) {
-                        if (e->title().startsWith(QStringLiteral("Bank 9")) || e->title() == QStringLiteral("Mail 8")) {
-                            dbw->setCurrentWidget(dbw); // keep the list
-                            break;
-                        }
-                    }
-                }
-            }
-        }
+        settle(900);
+        shot(window.get(), vault + QStringLiteral("-today"));
         if (auto* view = window->findChild<QAbstractItemView*>(QStringLiteral("entryView"))) {
             if (view->model() && view->model()->rowCount() > 2) {
                 view->setCurrentIndex(view->model()->index(2, 0));
@@ -392,6 +520,27 @@ private:
                     shot(window.get(), vault + QStringLiteral("-editor"));
                     click("qaflEditCancel");
                 }
+                if (click("qaflSelectSeveral")) {
+                    for (const int row : {1, 2, 4}) {
+                        view->selectionModel()->select(view->model()->index(row, 0),
+                                                       QItemSelectionModel::Select | QItemSelectionModel::Rows);
+                    }
+                    settle(200);
+                    shot(window.get(), vault + QStringLiteral("-select-several"));
+                    click("qaflSelectSeveral");
+                }
+            }
+        }
+        for (const auto* name : {"qaflTypeFilter", "qaflMore"}) {
+            if (auto* button = window->findChild<QAbstractButton*>(QLatin1String(name))) {
+                QTimer::singleShot(150, this, [this, vault, name] {
+                    if (auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
+                        shot(menu, vault + QStringLiteral("-menu-") + QLatin1String(name));
+                        menu->close();
+                    }
+                });
+                button->click();
+                settle(300);
             }
         }
         if (click("qaflListNewItem")) {
@@ -404,10 +553,6 @@ private:
         shot(window.get(), vault + QStringLiteral("-safety-check"));
         click("qaflOneTimeCodes");
         shot(window.get(), vault + QStringLiteral("-one-time-codes"));
-        click("qaflPasskeys");
-        shot(window.get(), vault + QStringLiteral("-passkeys"));
-        click("qaflFavorites");
-        shot(window.get(), vault + QStringLiteral("-favorites"));
         click("qaflRecycleBin");
         shot(window.get(), vault + QStringLiteral("-recycle-bin"));
         click("qaflAllItems");
@@ -428,17 +573,16 @@ private:
             quick->hidePanel();
             settle();
         }
-        // The ⋯ menu.
-        if (auto* more = window->findChild<QAbstractButton*>(QStringLiteral("qaflMore"))) {
-            QTimer::singleShot(250, this, [this, vault] {
-                if (auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget())) {
-                    shot(menu, vault + QStringLiteral("-more-menu"));
-                    menu->close();
-                }
-            });
-            more->click();
-            settle(400);
-        }
+        // The narrow window: the sidebar is icons only.
+        window->resize(820, windowSize().height());
+        settle(300);
+        shot(window.get(), vault + QStringLiteral("-narrow"));
+        window->resize(windowSize());
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Columns);
+        settle(300);
+        shot(window.get(), vault + QStringLiteral("-columns"));
+        Qafl::Settings::setListStyle(Qafl::Settings::ListStyle::Cards);
+        settle(200);
     }
 
     void shot(QWidget* widget, const QString& name)

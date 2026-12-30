@@ -11138,34 +11138,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 </context>
 <context>
     <name>Qafl::Home</name>
-    <message numerus="yes">
-        <source>Locks after %n minute(s)</source>
-        <translation>
-            <numerusform>Locks after %n minute</numerusform>
-            <numerusform>Locks after %n minutes</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n item(s) need attention</source>
-        <translation>
-            <numerusform>%n item needs attention</numerusform>
-            <numerusform>%n items need attention</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n login(s) without 2FA</source>
-        <translation>
-            <numerusform>%n login without 2FA</numerusform>
-            <numerusform>%n logins without 2FA</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n sign-in upgrade(s) available</source>
-        <translation>
-            <numerusform>%n sign-in upgrade available</numerusform>
-            <numerusform>%n sign-in upgrades available</numerusform>
-        </translation>
-    </message>
     <message>
         <source>Add your name</source>
         <translation>Add your name</translation>
@@ -11173,17 +11145,6 @@ Example: JBSWY3DPEHPK3PXP</source>
     <message>
         <source>Needs attention</source>
         <translation>Needs attention</translation>
-    </message>
-    <message>
-        <source>Checking your vault…</source>
-        <translation>Checking your vault…</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n item(s) have weak or reused passwords</source>
-        <translation>
-            <numerusform>%n item has a weak or reused password</numerusform>
-            <numerusform>%n items have weak or reused passwords</numerusform>
-        </translation>
     </message>
     <message>
         <source>Show all</source>
@@ -11201,9 +11162,47 @@ Example: JBSWY3DPEHPK3PXP</source>
         <source>Open URL</source>
         <translation>Open URL</translation>
     </message>
-    <message>
-        <source>Copied to clipboard</source>
-        <translation>Copied to clipboard</translation>
+    <message numerus="yes">
+        <source>%n password(s) have leaked</source>
+        <translation>
+            <numerusform>%n password has leaked</numerusform>
+            <numerusform>%n passwords have leaked</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 and %n more share a password</source>
+        <translation>
+            <numerusform>%1 and %n more share a password</numerusform>
+            <numerusform>%1 and %n more share a password</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n password(s) are easy to guess</source>
+        <translation>
+            <numerusform>%n password is easy to guess</numerusform>
+            <numerusform>%n passwords are easy to guess</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 expires in %n day(s)</source>
+        <translation>
+            <numerusform>%1 expires tomorrow</numerusform>
+            <numerusform>%1 expires in %n days</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more item(s) to look at in Safety</source>
+        <translation>
+            <numerusform>%n more item to look at in Safety</numerusform>
+            <numerusform>%n more items to look at in Safety</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) to look at in Safety</source>
+        <translation>
+            <numerusform>%n item to look at in Safety</numerusform>
+            <numerusform>%n items to look at in Safety</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -11372,13 +11371,6 @@ Example: JBSWY3DPEHPK3PXP</source>
 </context>
 <context>
     <name>Qafl::Shell</name>
-    <message numerus="yes">
-        <source>%1, %n item(s)</source>
-        <translation>
-            <numerusform>%1, %n item</numerusform>
-            <numerusform>%1, %n items</numerusform>
-        </translation>
-    </message>
     <message numerus="yes">
         <source>Locks in %n min</source>
         <translation>
