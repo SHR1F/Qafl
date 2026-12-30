@@ -422,7 +422,11 @@ for (const look of LOOKS) {
       await openPopup(popup, look);
       await expect(popup.locator('.look-alike')).toBeVisible({ timeout: 10_000 });
       await popupShot(popup, `popup-look-alike-${look}`);
+      // The popup made the window narrow; a click beyond its edge would reach nothing.
+      await popup.close();
       await page.bringToFront();
+      // Another height than before, or Playwright leaves the window as it is.
+      await page.setViewportSize({ width: 1100, height: 780 });
       await clickFieldIcon(page, page.locator('#email').first());
       const menu = await menuFrame(page);
       await expect(menu.locator('.look-alike[role="alert"]')).toBeVisible({ timeout: 10_000 });

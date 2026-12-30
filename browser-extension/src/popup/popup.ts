@@ -24,7 +24,7 @@ import {
   type Settings,
 } from '../shared/contract';
 import { clipboardDigest } from '../shared/clipboard';
-import { foldDoor, pictureOf } from '../shared/door';
+import { endFold, foldDoor, pictureOf } from '../shared/door';
 import { otherLayout } from '../shared/keyboardLayout';
 import { applyLanguage, resolveLanguage, watchLanguage, type UiLanguage } from '../shared/language';
 import { boltMoment, lockMoment } from '../shared/motion';
@@ -710,6 +710,7 @@ async function afterSessionChange(): Promise<void> {
   pendingEnter = undefined;
   if (view === 'item' || view === 'site') view = 'home';
   if (!isUnlocked()) {
+    endFold();
     forgetVault();
     searching = false;
     render();
@@ -730,7 +731,8 @@ async function afterSessionChange(): Promise<void> {
   const picture = door ? pictureOf(door) : undefined;
   clearPane();
   render();
-  foldDoor(picture, island.mark);
+  // The app often says "open" twice. The second time the door is gone already, and its fold goes on.
+  if (picture) foldDoor(picture, island.mark);
   if (needle && query.trim() === needle) void runSearch(needle);
   if (view === 'save') document.getElementById(focusedInForm || 'save-username')?.focus();
   else focusDefault();
