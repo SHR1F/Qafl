@@ -125,6 +125,8 @@ interface Host {
     fun openUrl(url: String)
     fun openAutofillSettings()
     fun openPasskeySettings()
+    /** Chrome's own page where it is told to fill with another service. */
+    fun openChromeAutofillSettings() {}
     /** Ask where to save an encrypted copy of the open vault (Settings, Backup & export). */
     fun exportVaultCopy(suggestedName: String) {}
     /** Android 13+: the system's per-app language page. */
@@ -182,6 +184,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
     var biometricAvailable by mutableStateOf(false)
         private set
     var autofillServiceEnabled by mutableStateOf(false)
+        private set
+
+    /** Android 14+: Qafl is switched on as a place for passkeys. */
+    var passkeysEnabled by mutableStateOf(false)
         private set
 
     // Vault tab.
@@ -472,15 +478,16 @@ class AppController(private val context: Context, val graph: AppGraph) {
     /** Refreshes biometric availability and autofill service status off the main thread. */
     fun refreshSettingsChecks() {
         scope.launch {
-            val (bioOk, afOk) = withContext(Dispatchers.IO) {
+            val (bioOk, afOk, pkOk) = withContext(Dispatchers.IO) {
                 val bio = graph.biometric.available()
                 val af = runCatching {
                     context.getSystemService(AutofillManager::class.java)?.hasEnabledAutofillServices() == true
                 }.getOrDefault(false)
-                bio to af
+                Triple(bio, af, app.qafl.passkey.passkeysEnabled(context))
             }
             biometricAvailable = bioOk
             autofillServiceEnabled = afOk
+            passkeysEnabled = pkOk
         }
     }
 

@@ -246,6 +246,19 @@ class MainActivity : FragmentActivity(), Host {
         }
     }
 
+    override fun openChromeAutofillSettings() {
+        // Chrome 135+ has a page for this, and so have the browsers built on it: with more than one, Android asks which.
+        val intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+            .addCategory(Intent.CATEGORY_DEFAULT)
+            .addCategory(Intent.CATEGORY_APP_BROWSER)
+            .addCategory(Intent.CATEGORY_PREFERENCE)
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            controller.toast.show(getString(R.string.settings_chrome_missing))
+        }
+    }
+
     private companion object {
         const val STATE_RELINKING_URI = "app.qafl.RELINKING_URI"
     }
