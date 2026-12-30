@@ -127,7 +127,7 @@ void TagView::contextMenuRequested(const QPoint& pos)
         } else if (selected == remove) {
             if (savedSearch) {
                 m_db->metadata()->deleteSavedSearch(name);
-            } else if (MessageBox::question(this, tr("Remove tag"), tr("Remove '%1' from every item in this vault?").arg(name),
+            } else if (MessageBox::question(this, tr("Confirm Remove Tag"), tr("Remove '%1' from every item in this vault?").arg(name),
                                             MessageBox::Remove | MessageBox::Cancel) == MessageBox::Remove
                        && m_db.toWeakRef() == database) {
                 m_db->removeTag(name);

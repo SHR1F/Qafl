@@ -316,6 +316,39 @@ namespace Qafl
                 return palette;
             }
 
+            // Every label with more than one line comes through here.
+            void drawItemText(QPainter* painter,
+                              const QRect& rect,
+                              int alignment,
+                              const QPalette& palette,
+                              bool enabled,
+                              const QString& text,
+                              QPalette::ColorRole role) const override
+            {
+                if (!(alignment & Qt::TextWordWrap) || role == QPalette::NoRole || !text.isRightToLeft()) {
+                    BaseStyle::drawItemText(painter, rect, alignment, palette, enabled, text, role);
+                    return;
+                }
+                const auto pen = painter->pen();
+                painter->setPen(QPen(palette.brush(role), pen.widthF()));
+                Painter::drawWrapped(painter, rect, alignment, text);
+                painter->setPen(pen);
+            }
+
+            // The field of a list that can be typed in leaves room for the whole ring around the two.
+            QRect subControlRect(ComplexControl control,
+                                 const QStyleOptionComplex* option,
+                                 SubControl part,
+                                 const QWidget* widget) const override
+            {
+                const auto rect = BaseStyle::subControlRect(control, option, part, widget);
+                const auto* list = control == CC_ComboBox && part == SC_ComboBoxEditField
+                                       ? qstyleoption_cast<const QStyleOptionComboBox*>(option)
+                                       : nullptr;
+                const int ring = focusRingWidth() - 1;
+                return list && list->editable ? rect.adjusted(ring, ring, -ring, -ring) : rect;
+            }
+
             void polish(QWidget* widget) override
             {
                 // Stamp the generation this widget was polished with, so LazyThemeRepolish does
@@ -858,7 +891,7 @@ QAbstractSpinBox {
     border: 1px solid palette(shadow);
     border-radius: 6px;
 }
-QAbstractSpinBox:focus, QSlider:focus {
+QAbstractSpinBox:focus, QSlider:focus, QAbstractButton[qaflLinkButton="true"][qaflUsesKeys="false"]:focus {
     border: ${focus.width}px solid palette(highlight);
 }
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {

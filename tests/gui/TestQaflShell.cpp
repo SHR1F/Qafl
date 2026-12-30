@@ -1413,7 +1413,7 @@ private slots:
         for (int row = 0; row < classicTagView->model()->rowCount(); ++row) {
             QVERIFY(!classicTagView->isRowHidden(row));
             if (classicTagView->model()->index(row, 0).data(Qt::DisplayRole).toString()
-                == QStringLiteral("All Entries")) {
+                == QCoreApplication::translate("TagModel", "All Entries")) { // the words are the same in both looks
                 sawClassicAllEntries = true;
             }
         }
@@ -5164,13 +5164,15 @@ private slots:
         QCoreApplication::processEvents();
         QTRY_COMPARE(browserBtn->text(), QStringLiteral("Browser extension off"));
 
-        // Clicking the row opens the Browser & passkeys page.
+        // The row opens what it is about: the browser page of the settings.
         browserBtn->click();
-        QCoreApplication::processEvents();
-        auto* hubHost = dbWidget->findChild<QWidget*>("qaflBrowserHubHost");
-        QVERIFY(hubHost);
-        QTRY_VERIFY(hubHost->isVisible());
-        QVERIFY(browserBtn->isChecked());
+        auto* settings = window.findChild<ApplicationSettingsWidget*>(QStringLiteral("settingsWidget"));
+        QVERIFY(settings);
+        QTRY_VERIFY(settings->isVisible());
+        auto* passkeys = settings->findChild<QAbstractButton*>(QStringLiteral("qaflSettingsPasskeys"));
+        QVERIFY(passkeys);
+        QTRY_VERIFY(passkeys->isVisible());
+        QVERIFY(passkeys->isEnabled());
 #else
         QVERIFY(false);
 #endif

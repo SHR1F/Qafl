@@ -22,19 +22,19 @@
 #include "gui/qafl/updater/QaflReleaseKey.h"
 #include "gui/qafl/updater/QaflReleaseSignature.h"
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/windows/QaflWindowForm.h"
 #include "gui/styles/qafl/QaflPalette.h"
 #include "gui/styles/qafl/QaflType.h"
 
 #include "config-keepassx.h"
 #include "core/Clock.h"
 #include "core/Config.h"
-#include "gui/Icons.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
-#include <QEvent>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -52,8 +52,9 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTextBrowser>
+#include <QTextDocument>
 #include <QTimer>
-#include <QVBoxLayout>
+#include <QtMath>
 
 #include <algorithm>
 #include <array>
@@ -107,139 +108,91 @@ namespace Qafl::Updater
     {
         setObjectName(QStringLiteral("qaflUpdateDialog"));
         setAttribute(Qt::WA_DeleteOnClose);
-        setWindowFlags(Qt::Dialog | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
-        setWindowTitle(Text::tr("Software update"));
-        setMinimumWidth(Metrics::s(480));
-        resize(Metrics::s(520), Metrics::s(420));
-
-        auto* root = new QVBoxLayout(this);
-        root->setContentsMargins(
-            Metrics::s(Metrics::Space6), Metrics::s(Metrics::Space6), Metrics::s(Metrics::Space6), Metrics::s(20));
-        root->setSpacing(Metrics::s(14));
-
-        auto* header = new QHBoxLayout();
-        header->setContentsMargins(0, 0, 0, 0);
-        header->setSpacing(Metrics::s(14));
-
-        m_iconLabel = new QLabel(this);
-        m_iconLabel->setFixedSize(Metrics::s(48), Metrics::s(48));
-        if (icons()) {
-            m_iconLabel->setPixmap(icons()->applicationIcon().pixmap(Metrics::size(48, 48), devicePixelRatioF()));
-        }
-        header->addWidget(m_iconLabel, 0, Qt::AlignTop);
-
-        auto* headingCol = new QVBoxLayout();
-        headingCol->setContentsMargins(0, Metrics::s(2), 0, 0);
-        headingCol->setSpacing(Metrics::s(Metrics::Space1));
-
-        m_titleLabel = new QLabel(this);
-        m_titleLabel->setObjectName(QStringLiteral("qaflUpdateTitle"));
-        m_titleLabel->setTextFormat(Qt::PlainText);
-        m_titleLabel->setWordWrap(true);
-        m_titleLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(m_titleLabel, Type::title);
-        headingCol->addWidget(m_titleLabel);
-
-        m_versionLabel = new QLabel(this);
+        setProperty("qaflSheetRoom", 500);
+        Windows::Form form(this);
+        m_versionLabel = form.say({});
         m_versionLabel->setObjectName(QStringLiteral("qaflUpdateVersion"));
-        m_versionLabel->setTextFormat(Qt::PlainText);
-        m_versionLabel->setProperty("qaflSecondary", true);
-        m_versionLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(m_versionLabel, Type::caption);
-        headingCol->addWidget(m_versionLabel);
-
-        header->addLayout(headingCol, 1);
-        root->addLayout(header);
 
         m_notesView = new QTextBrowser(this);
         m_notesView->setObjectName(QStringLiteral("qaflUpdateNotes"));
+        m_notesView->setAccessibleName(Text::tr("What is new"));
         m_notesView->setOpenExternalLinks(true);
-        m_notesView->setFrameShape(QFrame::StyledPanel);
+        m_notesView->setFrameShape(QFrame::NoFrame);
+        m_notesView->document()->setDocumentMargin(0);
+        m_notesView->document()->setIndentWidth(Metrics::s(18));
+        // As high as what is new needs, up to about ten lines.
+        connect(m_notesView->document()->documentLayout(),
+                &QAbstractTextDocumentLayout::documentSizeChanged,
+                m_notesView,
+                [this](const QSizeF& size) {
+                    m_notesView->setFixedHeight(qMin(qCeil(size.height()) + Metrics::s(2), Metrics::s(220)));
+                });
         Type::apply(m_notesView, Type::body);
-        root->addWidget(m_notesView, 1);
-
-        m_statusLabel = new QLabel(this);
-        m_statusLabel->setObjectName(QStringLiteral("qaflUpdateStatus"));
-        m_statusLabel->setTextFormat(Qt::PlainText);
-        m_statusLabel->setWordWrap(true);
-        m_statusLabel->setProperty("qaflSecondary", true);
-        m_statusLabel->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
-        Type::apply(m_statusLabel, Type::caption);
-        m_statusLabel->hide();
-        root->addWidget(m_statusLabel);
+        const auto ink = [this] {
+            auto palette = m_notesView->palette();
+            palette.setColor(QPalette::Base, QColor(current().bgSurface));
+            palette.setColor(QPalette::Text, QColor(current().textPrimary));
+            m_notesView->setPalette(palette);
+        };
+        ink();
+        installThemeRefresh(m_notesView, ink);
+        form.add(m_notesView);
 
         m_progressBar = new QProgressBar(this);
         m_progressBar->setObjectName(QStringLiteral("qaflUpdateProgress"));
-        m_progressBar->setTextVisible(false);
-        m_progressBar->setFixedHeight(Metrics::s(6));
+        Windows::makeThin(m_progressBar);
         m_progressBar->hide();
-        root->addWidget(m_progressBar);
+        form.add(m_progressBar);
 
-        auto* actions = new QHBoxLayout();
-        actions->setContentsMargins(0, Metrics::s(Metrics::Space1), 0, 0);
-        actions->setSpacing(Metrics::s(Metrics::Space2));
+        m_statusLabel = form.say({});
+        m_statusLabel->setObjectName(QStringLiteral("qaflUpdateStatus"));
 
-        m_skipButton = new QPushButton(Text::tr("Skip this version"), this);
-        m_skipButton->setObjectName(QStringLiteral("qaflUpdateSkip"));
-        m_skipButton->setProperty("qaflDialogAction", QStringLiteral("ghost"));
-        Type::apply(m_skipButton, Type::body);
-        connect(m_skipButton, &QPushButton::clicked, this, [this] {
-            if (!m_release.version.isEmpty()) {
-                setSkippedVersion(m_release.version);
-            }
-            close();
-        });
-        actions->addWidget(m_skipButton);
+        m_primaryButton = new QPushButton(Text::tr("Update"), this);
+        m_primaryButton->setObjectName(QStringLiteral("qaflUpdateNow"));
+        m_primaryButton->setDefault(true);
+        connect(m_primaryButton, &QPushButton::clicked, this, &UpdateDialog::startUpdateDownload);
 
-        m_openWebButton = new QPushButton(Text::tr("Open releases page"), this);
+        m_openWebButton = new QPushButton(Text::tr("Open its page"), this);
         m_openWebButton->setObjectName(QStringLiteral("qaflUpdateWeb"));
-        m_openWebButton->setProperty("qaflDialogAction", QStringLiteral("ghost"));
-        Type::apply(m_openWebButton, Type::body);
         connect(m_openWebButton, &QPushButton::clicked, this, [this] {
             const QUrl target = m_release.htmlUrl.isValid()
                                     ? m_release.htmlUrl
                                     : QUrl(QString::fromLatin1(ReleasesWebUrl));
             QDesktopServices::openUrl(target);
         });
-        m_openWebButton->hide();
-        actions->addWidget(m_openWebButton);
 
-        actions->addStretch(1);
+        m_skipButton = new QPushButton(Text::tr("Skip this version"), this);
+        m_skipButton->setObjectName(QStringLiteral("qaflUpdateSkip"));
+        connect(m_skipButton, &QPushButton::clicked, this, [this] {
+            if (!m_release.version.isEmpty()) {
+                setSkippedVersion(m_release.version);
+            }
+            close();
+        });
 
         m_laterButton = new QPushButton(Text::tr("Later"), this);
         m_laterButton->setObjectName(QStringLiteral("qaflUpdateLater"));
-        Type::apply(m_laterButton, Type::body);
         connect(m_laterButton, &QPushButton::clicked, this, [this] {
             if (m_downloading) {
                 Manager::instance()->cancelDownload();
                 m_downloading = false;
                 updateControlStates(false);
-                m_statusLabel->setText(Text::tr("Download canceled."));
-                m_statusLabel->show();
+                say(Text::tr("Stopped. Nothing was changed."));
                 m_progressBar->hide();
             } else {
                 close();
             }
         });
-        actions->addWidget(m_laterButton);
-
-        m_primaryButton = new QPushButton(Text::tr("Update now"), this);
-        m_primaryButton->setObjectName(QStringLiteral("qaflUpdateNow"));
-        m_primaryButton->setDefault(true);
-        m_primaryButton->setProperty("qaflPrimary", true);
-        Type::apply(m_primaryButton, Type::bodyStrong);
-        connect(m_primaryButton, &QPushButton::clicked, this, &UpdateDialog::startUpdateDownload);
-        actions->addWidget(m_primaryButton);
-
-        root->addLayout(actions);
+        form.endWith(m_primaryButton, {m_openWebButton}, m_laterButton);
+        Windows::setLook(m_skipButton, Windows::Look::Words);
+        form.lastLine()->addWidget(m_skipButton); // after the stretch, away from the others
+        setTabOrder(m_laterButton, m_skipButton);
 
         auto* mgr = Manager::instance();
         connect(mgr, &Manager::downloadProgress, this, &UpdateDialog::onDownloadProgress);
         connect(mgr, &Manager::verifyingChecksum, this, &UpdateDialog::onVerifyingChecksum);
         connect(mgr, &Manager::installerReady, this, &UpdateDialog::onInstallerReady);
         connect(mgr, &Manager::downloadFailed, this, &UpdateDialog::onDownloadFailed);
-
-        applyPalette();
     }
 
     UpdateDialog::~UpdateDialog()
@@ -253,40 +206,36 @@ namespace Qafl::Updater
     {
         m_release = {};
         m_unverifiedUpdate = false;
-        m_openWebButton->setText(Text::tr("Open releases page"));
-        m_titleLabel->setText(Text::tr("Checking for updates…"));
-        m_versionLabel->setText(Text::tr("Current version: %1").arg(isolateLtr(currentAppVersion())));
+        m_openWebButton->setText(Text::tr("Open its page"));
+        setWindowTitle(Text::tr("Checking for updates…"));
+        m_versionLabel->setText(Text::tr("You have %1.").arg(isolateLtr(currentAppVersion())));
         m_notesView->hide();
-        m_statusLabel->setText(Text::tr("Connecting securely to GitHub Releases…"));
-        m_statusLabel->show();
+        say(QString());
         m_progressBar->setRange(0, 0);
         m_progressBar->show();
         m_skipButton->hide();
         m_openWebButton->hide();
         m_primaryButton->hide();
         m_laterButton->setText(Text::tr("Close"));
+        Windows::setLook(m_laterButton, Windows::Look::Other);
     }
 
     void UpdateDialog::showRelease(const ReleaseInfo& info)
     {
         m_release = info;
         m_unverifiedUpdate = false;
-        m_titleLabel->setText(Text::tr("Qafl %1 is available").arg(isolateLtr(info.version)));
-        m_versionLabel->setText(
-            Text::tr("Installed: %1 · Latest: %2").arg(isolateLtr(currentAppVersion()), isolateLtr(info.version)));
-        if (info.releaseNotes.isEmpty()) {
-            m_notesView->setPlainText(Text::tr("Includes the latest improvements, security updates, and fixes."));
-        } else {
-            m_notesView->setMarkdown(info.releaseNotes);
-        }
-        m_notesView->show();
-        m_statusLabel->setText(Text::tr("Verified via SHA-256 checksum from GitHub Releases before installation."));
-        m_statusLabel->show();
+        setWindowTitle(Text::tr("Qafl %1 is ready").arg(isolateLtr(info.version)));
+        m_versionLabel->setText(Text::tr("You have %1.").arg(isolateLtr(currentAppVersion())));
+        showNotes(info);
+        say(Text::tr("Your vault locks, Qafl restarts, and you are back in a moment. Before that it checks that the update "
+                     "really comes from Qafl."));
         m_progressBar->hide();
         m_skipButton->show();
         m_openWebButton->hide();
-        m_primaryButton->setText(Text::tr("Update now"));
+        m_primaryButton->setText(Text::tr("Update"));
         m_primaryButton->show();
+        Windows::setLook(m_openWebButton, Windows::Look::Other);
+        Windows::setLook(m_laterButton, Windows::Look::Words);
         m_laterButton->setText(Text::tr("Later"));
         updateControlStates(false);
     }
@@ -296,23 +245,18 @@ namespace Qafl::Updater
         m_release = info;
         m_unverifiedUpdate = true;
         m_downloading = false;
-        m_titleLabel->setText(Text::tr("Qafl %1 is available").arg(isolateLtr(info.version)));
-        m_versionLabel->setText(
-            Text::tr("Installed: %1 · Latest: %2").arg(isolateLtr(currentAppVersion()), isolateLtr(info.version)));
-        if (info.releaseNotes.isEmpty()) {
-            m_notesView->setPlainText(Text::tr("Includes the latest improvements, security updates, and fixes."));
-        } else {
-            m_notesView->setMarkdown(info.releaseNotes);
-        }
-        m_notesView->show();
-        m_statusLabel->setText(
-            Text::tr("This update could not be verified, so Qafl will not install it automatically."));
-        m_statusLabel->show();
+        setWindowTitle(Text::tr("Qafl %1 is ready").arg(isolateLtr(info.version)));
+        m_versionLabel->setText(Text::tr("You have %1.").arg(isolateLtr(currentAppVersion())));
+        showNotes(info);
+        say(
+            Text::tr("Qafl could not check that this update really comes from Qafl, so it does not install it by itself."));
         m_progressBar->hide();
         m_skipButton->show();
-        m_openWebButton->setText(Text::tr("Open release page"));
+        m_openWebButton->setText(Text::tr("Open its page"));
         m_openWebButton->show();
         m_primaryButton->hide();
+        Windows::setLook(m_openWebButton, Windows::Look::Main);
+        Windows::setLook(m_laterButton, Windows::Look::Words);
         m_laterButton->setText(Text::tr("Later"));
         m_laterButton->setEnabled(true);
     }
@@ -321,33 +265,34 @@ namespace Qafl::Updater
     {
         m_release = {};
         m_unverifiedUpdate = false;
-        m_openWebButton->setText(Text::tr("Open releases page"));
-        m_titleLabel->setText(Text::tr("Qafl is up to date"));
-        m_versionLabel->setText(Text::tr("Current version: %1").arg(isolateLtr(currentAppVersion())));
+        m_openWebButton->setText(Text::tr("Open its page"));
+        setWindowTitle(Text::tr("You have the newest Qafl"));
+        m_versionLabel->setText(Text::tr("You have %1.").arg(isolateLtr(currentAppVersion())));
         m_notesView->hide();
-        m_statusLabel->setText(Text::tr("You are already running the latest version of Qafl."));
-        m_statusLabel->show();
+        say(QString());
         m_progressBar->hide();
         m_skipButton->hide();
         m_openWebButton->hide();
         m_primaryButton->hide();
         m_laterButton->setText(Text::tr("Close"));
+        Windows::setLook(m_laterButton, Windows::Look::Main);
     }
 
     void UpdateDialog::showError(const QString& message)
     {
         m_unverifiedUpdate = false;
-        m_openWebButton->setText(Text::tr("Open releases page"));
-        m_titleLabel->setText(Text::tr("Could not check for updates"));
-        m_versionLabel->setText(Text::tr("Current version: %1").arg(isolateLtr(currentAppVersion())));
+        m_openWebButton->setText(Text::tr("Open its page"));
+        setWindowTitle(Text::tr("Could not check for updates"));
+        m_versionLabel->setText(Text::tr("You have %1.").arg(isolateLtr(currentAppVersion())));
         m_notesView->hide();
-        m_statusLabel->setText(message);
-        m_statusLabel->show();
+        say(message);
         m_progressBar->hide();
         m_skipButton->hide();
         m_openWebButton->show();
         m_primaryButton->hide();
         m_laterButton->setText(Text::tr("Close"));
+        Windows::setLook(m_openWebButton, Windows::Look::Main);
+        Windows::setLook(m_laterButton, Windows::Look::Words);
     }
 
     UpdateDialog* UpdateDialog::openForCheck(QWidget* parent)
@@ -384,14 +329,6 @@ namespace Qafl::Updater
         return dlg;
     }
 
-    void UpdateDialog::changeEvent(QEvent* event)
-    {
-        QDialog::changeEvent(event);
-        if (event->type() == QEvent::PaletteChange || event->type() == QEvent::StyleChange) {
-            applyPalette();
-        }
-    }
-
     void UpdateDialog::reject()
     {
         if (m_downloading) {
@@ -401,24 +338,20 @@ namespace Qafl::Updater
         QDialog::reject();
     }
 
-    void UpdateDialog::applyPalette()
+    void UpdateDialog::say(const QString& text)
     {
-        if (!isActive() || m_applyingPalette) {
-            return;
-        }
-        m_applyingPalette = true;
-        const auto colors = current();
-        QPalette dlgPal = palette();
-        dlgPal.setColor(QPalette::Window, QColor(colors.bgWindow));
-        setPalette(dlgPal);
+        m_statusLabel->setText(text);
+        m_statusLabel->setVisible(!text.isEmpty());
+    }
 
-        if (m_notesView) {
-            QPalette notesPal = m_notesView->palette();
-            notesPal.setColor(QPalette::Base, QColor(colors.bgSurface));
-            notesPal.setColor(QPalette::Text, QColor(colors.textPrimary));
-            m_notesView->setPalette(notesPal);
+    void UpdateDialog::showNotes(const ReleaseInfo& info)
+    {
+        if (info.releaseNotes.isEmpty()) {
+            m_notesView->setPlainText(Text::tr("Small improvements and fixes."));
+        } else {
+            m_notesView->setMarkdown(info.releaseNotes);
         }
-        m_applyingPalette = false;
+        m_notesView->show();
     }
 
     void UpdateDialog::startUpdateDownload()
@@ -432,8 +365,7 @@ namespace Qafl::Updater
         m_downloading = true;
         m_downloadTimer.invalidate();
         updateControlStates(true);
-        m_statusLabel->setText(Text::tr("Downloading SHA-256 checksums…"));
-        m_statusLabel->show();
+        say(Text::tr("Getting ready…"));
         m_progressBar->setRange(0, 0);
         m_progressBar->show();
         Manager::instance()->downloadAndVerify(m_release);
@@ -459,19 +391,19 @@ namespace Qafl::Updater
             m_progressBar->setRange(0, 100);
             m_progressBar->setValue(static_cast<int>((received * 100) / total));
             if (!speedText.isEmpty()) {
-                m_statusLabel->setText(Text::tr("Downloading installer… %1 of %2 · %3")
+                say(Text::tr("%1 of %2 is here, %3")
                                            .arg(formatBytes(received), formatBytes(total), speedText));
             } else {
-                m_statusLabel->setText(
-                    Text::tr("Downloading installer… %1 of %2").arg(formatBytes(received), formatBytes(total)));
+                say(
+                    Text::tr("%1 of %2 is here").arg(formatBytes(received), formatBytes(total)));
             }
         } else {
             m_progressBar->setRange(0, 0);
             if (!speedText.isEmpty()) {
-                m_statusLabel->setText(
-                    Text::tr("Downloading installer… %1 · %2").arg(formatBytes(received), speedText));
+                say(
+                    Text::tr("%1 is here, %2").arg(formatBytes(received), speedText));
             } else {
-                m_statusLabel->setText(Text::tr("Downloading installer… %1").arg(formatBytes(received)));
+                say(Text::tr("%1 is here").arg(formatBytes(received)));
             }
         }
     }
@@ -482,13 +414,13 @@ namespace Qafl::Updater
             return;
         }
         m_progressBar->setRange(0, 0);
-        m_statusLabel->setText(Text::tr("Verifying SHA-256 checksum…"));
+        say(Text::tr("Checking that it really comes from Qafl…"));
     }
 
     void UpdateDialog::onInstallerReady(const QString& path, const ReleaseInfo&)
     {
         m_downloading = false;
-        m_statusLabel->setText(Text::tr("Checksum verified. Starting installer…"));
+        say(Text::tr("It does. Starting…"));
         QString launchErr;
         if (!Manager::launchVerifiedInstaller(path, &launchErr)) {
             onDownloadFailed(launchErr);
@@ -503,8 +435,7 @@ namespace Qafl::Updater
         m_downloading = false;
         updateControlStates(false);
         m_progressBar->hide();
-        m_statusLabel->setText(error);
-        m_statusLabel->show();
+        say(error);
         m_openWebButton->show();
     }
 
@@ -517,6 +448,6 @@ namespace Qafl::Updater
     {
         m_primaryButton->setEnabled(!busy);
         m_skipButton->setEnabled(!busy);
-        m_laterButton->setText(busy ? Text::tr("Cancel") : Text::tr("Later"));
+        m_laterButton->setText(busy ? Text::tr("Stop") : Text::tr("Later"));
     }
 } // namespace Qafl::Updater

@@ -56,9 +56,10 @@
 #include "gui/group/GroupView.h"
 #include "gui/reports/ReportsDialog.h"
 #include "gui/qafl/shell/QaflLayout.h" // QAFL-HOOK: Qafl layout
-#include "gui/styles/qafl/QaflMotion.h" // QAFL-HOOK: recycle undo toast
+#include "gui/qafl/shell/QaflUndo.h" // QAFL-HOOK: undo after a delete
 #include "gui/qafl/home/QaflNewItem.h" // QAFL-HOOK: New item template
 #include "gui/qafl/entry/QaflEdit.h" // QAFL-HOOK: declare the in-place editor
+#include "gui/qafl/entry/QaflFolder.h" // QAFL-HOOK: a folder is edited in a small window
 #include "gui/qafl/onboarding/QaflOnboarding.h" // QAFL-HOOK: card list empty state
 #include "gui/styles/qafl/QaflPalette.h" // QAFL-HOOK: gate the empty state on the Qafl theme
 #include "gui/styles/qafl/QaflTrace.h" // QAFL-HOOK: search/unlock trace scopes
@@ -897,25 +898,8 @@ void DatabaseWidget::deleteEntries(QList<Entry*> selectedEntries, bool confirm)
     }
     GuiTools::deleteEntriesResolveReferences(this, selectedEntries, permanent);
 
-    if (!undoEntries.isEmpty() && !isLocked()) { // QAFL-HOOK: offer Undo for entries moved to the recycle bin
-        undoEntries.removeIf([](const auto& entry) { return !entry || !entry->isRecycled(); });
-        if (!undoEntries.isEmpty()) {
-            const auto* first = undoEntries.first().data();
-            const bool showTitle = undoEntries.size() == 1 && !first->title().isEmpty()
-                                   && !m_db->metadata()->protectTitle()
-                                   && !first->attributes()->isProtected(EntryAttributes::TitleKey);
-            const auto message = showTitle
-                ? tr("Moved '%1' to Recycle bin").arg(first->title())
-                : tr("Moved %n item(s) to Recycle bin", nullptr, undoEntries.size());
-            if (auto* toast = Qafl::Motion::showActionToast(this, message, tr("Undo"), [this, undoEntries] {
-                    for (const auto& entry : undoEntries) {
-                        Qafl::Layout::restoreRecycledEntry(this, entry);
-                    }
-                })) {
-                connect(this, &DatabaseWidget::databaseLocked, toast, &QWidget::close);
-                connect(this, &DatabaseWidget::databaseReplaced, toast, &QWidget::close);
-            }
-        }
+    if (!undoEntries.isEmpty()) { // QAFL-HOOK: offer Undo for entries moved to the recycle bin
+        Qafl::Undo::offerItems(this, undoEntries);
     }
 
     // Select the row above the deleted entries
@@ -1412,7 +1396,12 @@ void DatabaseWidget::deleteGroup()
                                            MessageBox::Move | MessageBox::Cancel,
                                            MessageBox::Cancel);
         if (result == MessageBox::Move) {
+            const QPointer<Group> parent = currentGroup->parentGroup(); // QAFL-HOOK: a folder can come back too
+            const int place = parent ? int(parent->children().indexOf(currentGroup)) : -1; // QAFL-HOOK
             m_db->recycleGroup(currentGroup);
+            if (Qafl::isActive() && parent) { // QAFL-HOOK: offer Undo for a folder moved to the recycle bin
+                Qafl::Undo::offerFolder(this, currentGroup, parent, place);
+            }
         }
     }
 }
@@ -1605,6 +1594,15 @@ void DatabaseWidget::switchToEntryEdit(Entry* entry, bool create)
 void DatabaseWidget::switchToGroupEdit(Group* group, bool create)
 {
     if (!create && Qafl::isActive() && !Qafl::Edit::allowLeaving(this)) return; // QAFL-HOOK: resolve the current draft before editing a folder
+    if (Qafl::isActive()) { // QAFL-HOOK: a folder is edited in a small window over the vault
+        Qafl::Folder::edit(this, group, create ? m_newParent.data() : group->parentGroup(), create,
+                           [self = QPointer<DatabaseWidget>(this), create](bool accepted) {
+                               if (self && create) {
+                                   self->switchToMainView(accepted);
+                               }
+                           });
+        return;
+    }
     auto* editor = editGroupWidget();
     editor->loadGroup(group, create, m_db);
     setCurrentWidget(editor);

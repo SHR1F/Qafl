@@ -33,6 +33,7 @@
 #include "gui/qafl/settings/QaflSettings.h"
 #include "core/Database.h"
 #include "core/Entry.h"
+#include "core/EntryAttributes.h"
 #include "core/Group.h"
 #include "core/Metadata.h"
 #include "core/Totp.h"
@@ -51,12 +52,19 @@
 #include "gui/databasekey/PasswordEditWidget.h"
 #include "gui/dbsettings/DatabaseSettingsDialog.h"
 #include "gui/entry/EntryView.h"
+#include "gui/group/GroupView.h"
+#include "gui/qafl/entry/QaflPasskeys.h"
 #include "gui/qafl/quick/QaflQuickAccess.h"
 #include "gui/qafl/safety/QaflSafetyPins.h"
 #include "gui/qafl/safety/QaflWatchtower.h"
 #include "gui/qafl/shell/QaflLanguage.h"
+#include "gui/qafl/shell/QaflShell.h"
+#include "gui/qafl/shell/QaflIsland.h"
+#include "gui/qafl/shell/QaflTray.h"
 #include "gui/styles/qafl/QaflMotion.h"
 #include "gui/styles/qafl/QaflPalette.h"
+#include "gui/styles/qafl/QaflRows.h"
+#include "gui/wizard/NewDatabaseWizard.h"
 #include "keys/CompositeKey.h"
 #include "keys/PasswordKey.h"
 
@@ -83,7 +91,6 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QTemporaryDir>
-#include <QScrollArea>
 #include <QTest>
 #include <QTimer>
 #include <QToolBar>
@@ -863,6 +870,139 @@ private slots:
         shot(window.get(), QStringLiteral("safety-asks-today"));
     }
 
+    // What no other round of pictures shows: making a vault, the browser page, folders and more than one item.
+    void otherPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("other.kdbx"));
+        QVERIFY(writeVault(makeSampleVault(arabic), path));
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(800);
+
+        NewDatabaseWizard wizard(window.get());
+        wizard.show();
+        settle(200);
+        for (int step = 1; step <= 3; ++step) {
+            shotWith(window.get(), &wizard, QStringLiteral("other-new-vault-%1").arg(step));
+            if (auto* name = wizard.findChild<QLineEdit*>(QStringLiteral("databaseName")); name && name->isVisible()) {
+                name->setText(arabic ? QStringLiteral("خزنة البيت") : QStringLiteral("Home"));
+            }
+            for (auto* field : wizard.findChildren<QLineEdit*>()) {
+                if (field->isVisible() && field->echoMode() == QLineEdit::Password) {
+                    field->setText(QStringLiteral("river lantern 48 maple"));
+                }
+            }
+            settle(100);
+            shotWith(window.get(), &wizard, QStringLiteral("other-new-vault-%1-filled").arg(step));
+            if (step < 3) {
+                wizard.next();
+                settle(150);
+            }
+        }
+        wizard.hide();
+
+        auto* tabs = window->findChild<DatabaseTabWidget*>();
+        QVERIFY(tabs && tabs->currentDatabaseWidget());
+        auto* vault = tabs->currentDatabaseWidget();
+        auto* tray = Qafl::Tray::makeMenu(window.get());
+        tray->popup(window->mapToGlobal(QPoint(480, 300)));
+        settle(200);
+        shotWith(window.get(), tray, QStringLiteral("other-tray"));
+        tray->close();
+        delete tray;
+        Qafl::Passkeys::open(vault);
+        settle(300);
+        auto* passkeys = QApplication::activeModalWidget();
+        QVERIFY(passkeys);
+        shotWith(window.get(), passkeys, QStringLiteral("other-passkeys"));
+        passkeys->close();
+        settle(100);
+
+        if (auto* all = window->findChild<QAbstractButton*>(QStringLiteral("qaflAllItems"))) {
+            all->click();
+        }
+        vault->entryView()->setFocus();
+        QTest::keyClick(vault->entryView(), Qt::Key_A, Qt::ControlModifier);
+        settle(200);
+        shot(window.get(), QStringLiteral("other-many"));
+        for (const auto* name : {"qaflBulkMove", "qaflBulkTag"}) {
+            auto* row = window->findChild<Qafl::ListRow*>(QLatin1String(name));
+            QVERIFY(row);
+            QTimer::singleShot(400, this, [this, &window, name] {
+                auto* sheet = QApplication::activeModalWidget();
+                QVERIFY(sheet);
+                shotWith(window.get(), sheet, QStringLiteral("other-") + QLatin1String(name));
+                sheet->close();
+            });
+            row->click();
+        }
+
+        config()->set(Config::Browser_Enabled, true);
+        vault->groupView()->setCurrentGroup(vault->database()->rootGroup()->children().at(1));
+        vault->switchToGroupEdit();
+        settle(300);
+        auto* folder = QApplication::activeModalWidget();
+        QVERIFY(folder);
+        shotWith(window.get(), folder, QStringLiteral("other-folder"));
+        folder->findChild<QAbstractButton*>(QStringLiteral("qaflFolderMore"))->click();
+        settle(100);
+        shotWith(window.get(), folder, QStringLiteral("other-folder-more"));
+        if (auto* scroll = folder->findChild<QScrollArea*>()) {
+            scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+            settle(100);
+            shotWith(window.get(), folder, QStringLiteral("other-folder-more-end"));
+        }
+        folder->findChild<QAbstractButton*>(QStringLiteral("qaflFolderMore"))->click();
+        settle(100);
+        shotWith(window.get(), folder, QStringLiteral("other-folder-again"));
+        folder->findChild<QAbstractButton*>(QStringLiteral("qaflFolderShare"))->click();
+        settle(100);
+        shotWith(window.get(), QApplication::activeModalWidget(), QStringLiteral("other-folder-share"));
+        QApplication::activeModalWidget()->close();
+        folder->close();
+    }
+
+    // Taking a delete back: one item, several, a folder, and what the logo says afterwards.
+    void undoPages()
+    {
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("undo.kdbx"));
+        QVERIFY(writeVault(makeSampleVault(arabic), path));
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(800);
+        auto* vault = window->findChild<DatabaseTabWidget*>()->currentDatabaseWidget();
+        auto* island = window->findChild<Qafl::Shell::Island*>(QStringLiteral("qaflIsland"));
+        QVERIFY(vault && island);
+        if (auto* all = window->findChild<QAbstractButton*>(QStringLiteral("qaflAllItems"))) {
+            all->click();
+        }
+        vault->entryView()->setFocus();
+        vault->entryView()->setCurrentEntry(vault->entryView()->entryFromIndex(vault->entryView()->model()->index(2, 0)));
+        settle(200);
+        shot(window.get(), QStringLiteral("undo-before"));
+        vault->deleteEntries(vault->entryView()->selectedEntries(), false);
+        settle(500);
+        shot(window.get(), QStringLiteral("undo-one"));
+        QVERIFY(island->handlePress());
+        settle(500);
+        shot(window.get(), QStringLiteral("undo-back"));
+        for (const int count : {2, 3, 14}) {
+            QList<Entry*> some;
+            for (auto* entry : vault->database()->rootGroup()->entriesRecursive()) {
+                if (!entry->isRecycled() && some.size() < count) {
+                    some << entry;
+                }
+            }
+            vault->deleteEntries(some, false);
+            settle(500);
+            shot(window.get(), QStringLiteral("undo-many-%1").arg(count));
+            QVERIFY(island->handlePress());
+            settle(300);
+        }
+    }
+
     // The pins while they move: frame by frame, for a look at how one moment replaces another.
     void safetyMotion()
     {
@@ -916,6 +1056,57 @@ private slots:
         weak->setPassword(QStringLiteral("password"));
         Qafl::Watchtower::Analysis::forDatabase(db.data())->request(true);
         film("turn", 24);
+    }
+
+    // The logo while it speaks: one message arriving, one over another, one leaving, and one cut short.
+    void logoMotion()
+    {
+        Qafl::Motion::setEnabledOverride(true);
+        const auto restore = qScopeGuard([] { Qafl::Motion::setEnabledOverride(std::nullopt); });
+        const bool arabic = qEnvironmentVariable("QAFL_SCREENS_LANG") == QStringLiteral("ar");
+        const auto path = m_dir.filePath(QStringLiteral("logo.kdbx"));
+        QVERIFY(writeVault(makeSampleVault(arabic), path));
+        auto window = newWindow();
+        window->openDatabase(path, QString::fromLatin1(VaultPassword));
+        settle(1500);
+        auto* vault = window->findChild<DatabaseTabWidget*>()->currentDatabaseWidget();
+        auto* island = window->findChild<Qafl::Shell::Island*>(QStringLiteral("qaflIsland"));
+        QVERIFY(vault && island);
+        const auto film = [&](const char* name, int frames) {
+            QList<QPair<qint64, QPixmap>> taken;
+            QElapsedTimer clock;
+            clock.start();
+            for (int i = 0; i < frames; ++i) {
+                taken.append({clock.elapsed(), island->grab()});
+                settle(16);
+            }
+            for (int i = 0; i < taken.size(); ++i) {
+                taken.at(i).second.save(
+                    QDir(outDir()).filePath(prefix()
+                                            + QStringLiteral("logo-%1-%2-%3ms.png")
+                                                  .arg(QLatin1String(name))
+                                                  .arg(i, 2, 10, QLatin1Char('0'))
+                                                  .arg(taken.at(i).first, 4, 10, QLatin1Char('0'))));
+            }
+        };
+        const auto remove = [&] {
+            for (auto* entry : vault->database()->rootGroup()->entriesRecursive()) {
+                if (!entry->isRecycled()) {
+                    vault->deleteEntries({entry}, false);
+                    return;
+                }
+            }
+        };
+        remove();
+        film("1-says", 22);
+        QVERIFY(island->handlePress());
+        film("2-undone", 22);
+        settle(2000);
+        film("3-leaves", 8);
+        remove();
+        settle(60);
+        QVERIFY(island->handlePress());
+        film("4-cut-short", 22);
     }
 
     // Hundreds of items with long names in both languages, for rows and cards that run out of room.

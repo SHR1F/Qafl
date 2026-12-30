@@ -207,6 +207,9 @@ QAbstractButton[qaflLinkButton="true"][qaflAfterIcon="true"] {
 QAbstractButton[qaflLinkButton="true"]:focus {
     border: ${focus.width}px solid palette(highlight);
 }
+QAbstractButton[qaflLinkButton="true"][qaflUsesKeys="false"]:focus {
+    border: 2px solid transparent;
+}
 #qaflUnlockMethods {
     background: palette(light);
     border: 1px solid palette(mid);

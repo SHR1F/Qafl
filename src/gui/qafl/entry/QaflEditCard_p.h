@@ -29,6 +29,7 @@
 class DatabaseWidget;
 class EntryAttachments;
 class Group;
+struct IconStruct;
 class PasswordGeneratorWidget;
 class TotpSetupDialog;
 
@@ -306,4 +307,15 @@ namespace Qafl::Edit::detail
         bool m_autoTitle = false;
         bool m_ready = false; // the page is built, so its rows and picture can follow the fields
     };
+
+    // "Work / Clients": the way to a folder, without the vault's own name in front of every one.
+    QString pathOf(const Group* group);
+    bool isInside(const Group* group, const Group* ancestor);
+
+    // A picture for an item, or for a folder where there is no `address`.
+    void choosePicture(DatabaseWidget* database,
+                       const QUuid& owner,
+                       const IconStruct& now,
+                       const std::optional<QString>& address,
+                       const std::function<void(const IconStruct&)>& chosen);
 } // namespace Qafl::Edit::detail

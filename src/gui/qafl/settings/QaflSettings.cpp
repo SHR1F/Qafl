@@ -313,7 +313,9 @@ namespace Qafl::Settings
     QLocale uiLocale()
     {
         const auto language = config()->get(Config::GUI_Language).toString();
-        return language.isEmpty() || language == QLatin1String("system") ? QLocale() : QLocale(language);
+        const auto locale = language.isEmpty() || language == QLatin1String("system") ? QLocale() : QLocale(language);
+        // The Emirates' Arabic has the month names everybody knows and the 0-9 of every other number in Qafl.
+        return locale.language() == QLocale::Arabic ? QLocale(QLocale::Arabic, QLocale::UnitedArabEmirates) : locale;
     }
 
     int cardWidth(int fallbackWidth)

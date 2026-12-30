@@ -51,6 +51,7 @@
 #include "gui/qafl/entry/QaflEdit.h"
 #include "gui/qafl/safety/QaflSafetySummary.h"
 #include "gui/styles/qafl/QaflIcons.h"
+#include "gui/qafl/shell/QaflIsland.h"
 #include "gui/qafl/shell/QaflLanguage.h"
 #include "gui/qafl/shell/QaflLayout.h"
 #include "gui/styles/qafl/QaflPalette.h"
@@ -1794,7 +1795,7 @@ private slots:
                  qPrintable(status->text()));
         QCOMPARE(Qafl::Cards::entryCount(view), entries.size());
         QCOMPARE(model->rowCount(), entries.size() + 6);
-        const auto year = locale.language() == QLocale::Arabic ? QStringLiteral("٢٠٢٥") : QStringLiteral("2025");
+        const auto year = QStringLiteral("2025"); // Arabic has the same digits here
         const QStringList sections = rtl ? QStringList({"اليوم", "أمس", "هذا الأسبوع", "هذا الشهر"})
                                          : QStringList({"Today", "Yesterday", "This week", "This month"});
         QStringList labels;
@@ -2026,27 +2027,18 @@ private slots:
         database->entryView()->setCurrentEntry(entry);
         database->entryView()->setFocus();
 
-        const auto currentToast = [&] {
-            for (auto* toast : fixture.window->findChildren<QWidget*>("qaflActionToast")) {
-                if (toast->isVisible()) {
-                    return toast;
-                }
-            }
-            return static_cast<QWidget*>(nullptr);
-        };
+        // The logo says it, with "Undo" beside it (TestQaflUndo has the rest).
+        auto* island = fixture.window->findChild<Qafl::Shell::Island*>("qaflIsland");
+        QVERIFY(island);
         database->deleteEntries({entry}, false);
         QVERIFY(entry->isRecycled());
-        QTRY_VERIFY(currentToast());
-        auto* undo = currentToast()->findChild<QPushButton*>("qaflToastUndo");
-        QVERIFY(undo);
-        QCOMPARE(undo->text(), QStringLiteral("Undo"));
-        undo->click();
+        QCOMPARE(island->kind(), Qafl::Shell::Island::Kind::Undo);
+        QCOMPARE(island->actionText(), QStringLiteral("Undo"));
+        QVERIFY(island->handlePress());
         QCOMPARE(entry->group(), original);
-        QVERIFY(!currentToast());
 
         database->entryView()->setFocus();
         database->deleteEntries({entry}, false);
-        QTRY_VERIFY(currentToast());
         QTest::keyClick(database->entryView(), Qt::Key_Z, Qt::ControlModifier);
         QTRY_COMPARE(entry->group(), original);
 
@@ -2765,7 +2757,7 @@ private slots:
         QTest::keyClick(view, Qt::Key_A, Qt::ControlModifier);
 
         QTimer::singleShot(0, this, [&] {
-            auto* popup = qobject_cast<QDialog*>(QApplication::activePopupWidget());
+            auto* popup = qobject_cast<QDialog*>(QApplication::activeModalWidget());
             QVERIFY(popup);
             const auto dismiss = qScopeGuard([popup] {
                 if (popup->isVisible()) {

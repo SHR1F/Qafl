@@ -800,8 +800,7 @@ namespace Qafl::SettingsPages
         page.scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         page.scroll->setWidgetResizable(true);
         page.scroll->viewport()->setAutoFillBackground(false);
-        page.scroll->verticalScrollBar()->setAttribute(Qt::WA_OpaquePaintEvent, false);
-        page.scroll->verticalScrollBar()->setProperty("qaflSeeThrough", true);
+        Painter::seeThrough(page.scroll->verticalScrollBar());
 
         auto* centeredHost = new CenteredPageHost(ColumnMaxWidth, HorizontalPadding, page.scroll);
         page.host = centeredHost;
@@ -1166,17 +1165,6 @@ namespace Qafl::SettingsPages
         configureDialogChrome(settings);
         auto* controller = new SettingsController(settings);
         controller->setObjectName(QStringLiteral("qaflSettingsController"));
-    }
-
-    void openGeneralBackups(ApplicationSettingsWidget* settings)
-    {
-        if (settings) {
-            auto* controller =
-                settings->findChild<QObject*>(QStringLiteral("qaflSettingsController"), Qt::FindDirectChildrenOnly);
-            if (auto* pages = dynamic_cast<SettingsController*>(controller)) {
-                pages->openBackups();
-            }
-        }
     }
 
     void openSection(ApplicationSettingsWidget* settings, const QString& sectionId)

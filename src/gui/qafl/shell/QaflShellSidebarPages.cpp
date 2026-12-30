@@ -9,7 +9,6 @@
 #include "gui/qafl/shell/QaflShell_p.h"
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_BROWSER
-#include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #endif
 #include "gui/qafl/entry/QaflQrScanner.h"
@@ -205,76 +204,6 @@ namespace Qafl::Shell
                 m_pinnedButtons.append(btn);
             }
             applyRailState();
-            refresh();
-        }
-
-        QWidget* Sidebar::createBrowserPlaceholder(QWidget* parent, QAction* settingsAction)
-        {
-            auto* page = new QWidget(parent);
-            page->setObjectName(QStringLiteral("qaflBrowserHubPlaceholder"));
-            auto* layout = new QVBoxLayout(page);
-            layout->setContentsMargins(Metrics::margins(32, 32));
-            layout->setSpacing(Metrics::s(Metrics::Space3));
-            auto* title = new QLabel(Text::tr("Browser & passkeys"), page);
-            title->setObjectName(QStringLiteral("qaflBrowserHubTitle"));
-            Type::apply(title, Type::pageTitle);
-            auto* desc = new QLabel(
-                Text::tr("Connect your browser extension to autofill logins, verification codes, and passkeys from this vault."),
-                page);
-            desc->setWordWrap(true);
-            desc->setProperty("qaflSecondary", true);
-            Type::apply(desc, Type::body);
-            layout->addWidget(title);
-            layout->addWidget(desc);
-            if (settingsAction) {
-                auto* btn = new QPushButton(Text::tr("Open browser settings…"), page);
-                btn->setProperty("qaflSecondaryButton", true);
-                btn->setFixedHeight(Metrics::buttonHeight());
-                connect(btn, &QPushButton::clicked, settingsAction, &QAction::trigger);
-                layout->addWidget(btn, 0, Qt::AlignLeading);
-            }
-            layout->addStretch(1);
-            return page;
-        }
-
-        void Sidebar::setBrowserHubWidget(QWidget* hubWidget)
-        {
-            if (!m_browserPageHost || !hubWidget) {
-                return;
-            }
-            auto* layout = qobject_cast<QVBoxLayout*>(m_browserPageHost->layout());
-            if (!layout) {
-                return;
-            }
-            if (m_browserPlaceholder) {
-                m_browserPlaceholder->hide();
-            }
-            if (m_browserHubWidget && m_browserHubWidget != hubWidget) {
-                layout->removeWidget(m_browserHubWidget);
-                m_browserHubWidget->deleteLater();
-            }
-            m_browserHubWidget = hubWidget;
-            hubWidget->setParent(m_browserPageHost);
-            layout->addWidget(hubWidget, 1);
-            hubWidget->show();
-        }
-
-        bool Sidebar::isBrowserHubVisible() const
-        {
-            return m_contentStack && m_browserPageHost && m_contentStack->currentWidget() == m_browserPageHost;
-        }
-
-        void Sidebar::showBrowserHub()
-        {
-            if (!m_contentStack || !m_browserPageHost || m_database->isLocked() || !Edit::allowLeaving(m_database)) {
-                refresh();
-                return;
-            }
-            if (!m_database->isEntryViewActive()) {
-                m_database->switchToMainView();
-            }
-            dismissSafetyReturn();
-            m_contentStack->setCurrentWidget(m_browserPageHost);
             refresh();
         }
 
@@ -757,7 +686,8 @@ namespace Qafl::Shell
             }
         }
 
-        void Sidebar::openBackupSettings(QAction* settingsAction)
+        // The right page, and the keyboard on the choice it was opened for.
+        void Sidebar::openSettings(QAction* settingsAction, const QString& section, const char* choice)
         {
             auto* settings = window()->findChild<ApplicationSettingsWidget*>(QStringLiteral("settingsWidget"));
             if (!settings || !settingsAction || !settingsAction->isEnabled()) {
@@ -767,7 +697,10 @@ namespace Qafl::Shell
                 settingsAction->trigger();
             }
             if (settings->isVisible()) {
-                SettingsPages::openGeneralBackups(settings);
+                SettingsPages::openSection(settings, section);
+                if (auto* wanted = choice ? settings->findChild<QWidget*>(QLatin1String(choice)) : nullptr) {
+                    wanted->setFocus(Qt::OtherFocusReason);
+                }
             }
         }
 

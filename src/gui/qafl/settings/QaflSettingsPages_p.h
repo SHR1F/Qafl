@@ -67,7 +67,6 @@ namespace Qafl::SettingsPages::detail
         public:
             explicit SettingsController(ApplicationSettingsWidget* dialog);
 
-            void openBackups();
             void openSectionById(const QString& sectionId);
             QFrame* cloudSyncSlotFrame() const;
 
@@ -120,6 +119,7 @@ namespace Qafl::SettingsPages::detail
             void attachBrowserWidget(QWidget* browserWidget);
             void buildBrowserRows(QWidget* browserWidget);
             Section addBrowserList(CalmPage& page, QWidget* browserWidget);
+            void addPasskeysRow(CalmPage& page, Section& section);
             Section addBrowserAsking(CalmPage& page, QWidget* browserWidget);
             Section addBrowserMatching(CalmPage& page, QWidget* browserWidget);
             Section addBrowserSetup(CalmPage& page, QWidget* browserWidget);

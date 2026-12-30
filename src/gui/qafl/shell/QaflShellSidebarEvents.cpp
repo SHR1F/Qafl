@@ -8,7 +8,6 @@
 #include "gui/qafl/shell/QaflShell_p.h"
 #include "config-keepassx.h"
 #ifdef KPXC_FEATURE_BROWSER
-#include "gui/qafl/settings/QaflBrowserHub.h"
 #include "gui/qafl/entry/QaflEnrollTotp.h"
 #endif
 #include "gui/qafl/entry/QaflQrScanner.h"
@@ -352,16 +351,12 @@ namespace Qafl::Shell
             const auto search = m_database->getCurrentSearch();
             const bool inReports = m_database->currentMode() == DatabaseWidget::Mode::ReportsMode;
             const bool safety = isSafetyVisible() && !inReports;
-            const bool browser = isBrowserHubVisible() && !inReports;
             const bool codes = isCodesVisible() && !inReports;
-            const bool entries = !safety && !codes && !browser && !inReports;
+            const bool entries = !safety && !codes && !inReports;
             m_all->setChecked(entries && search == u"*");
             m_codes->setChecked(codes || (entries && isCodesQuery(search)));
             m_safety->setChecked(safety);
             refreshBrowserStatus();
-            if (m_browserBtn) {
-                m_browserBtn->setChecked(browser);
-            }
             bool pinnedActive = false;
             for (auto* btn : m_pinnedButtons) {
                 const bool matched = entries && btn->property("qaflPinnedQuery").toString() == search;

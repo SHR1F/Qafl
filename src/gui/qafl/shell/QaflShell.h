@@ -67,8 +67,6 @@ namespace Qafl::Shell
     // instead of being cut inside a word. The full line goes in the tooltip.
     QString compactStatus(const QString& full, const QFontMetrics& metrics, int width);
     void setCloudSyncStatus(DatabaseWidget* database, const QString& subtitle, int statusKind = 0);
-    void setBrowserHubWidget(DatabaseWidget* database, QWidget* hubWidget);
-    void showBrowserHub(DatabaseWidget* database);
 }
 
 #endif // QAFL_SHELL_H

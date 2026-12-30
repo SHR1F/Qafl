@@ -1353,12 +1353,13 @@ void EditEntryWidget::updateEntryData(Entry* entry) const
     if (isModified() && password != trimmed_password) {
         auto spacesMessageBox = MessageBox::question(
             nullptr,
-            "Remove Spaces in Password?",
-            "There are leading and/or trailing spaces in your password, would you like to remove them?",
+            tr("Remove Spaces in Password?"), // QAFL-HOOK: the question can be translated
+            tr("There are leading and/or trailing spaces in your password, would you like to remove them?"), // QAFL-HOOK
             MessageBox::Remove | MessageBox::Cancel,
             MessageBox::Remove);
 
         if (spacesMessageBox == MessageBox::Remove) {
+            password = trimmed_password; // QAFL-HOOK: what is saved has no spaces either
             m_mainUi->passwordEdit->setText(trimmed_password);
         }
     }
