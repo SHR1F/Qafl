@@ -310,8 +310,10 @@ class ScreensScreenshotTest(private val variant: ScreenshotVariant) {
                     places = vaults.associate { it.uri to it.place },
                     currentVaultUri = vaults.first().uri,
                     version = "0.1.0",
+                    showAutofill = true,
+                    autofillEnabled = true,
                 ),
-                SettingsActions({}, {}, {}, {}, {}, {}, {}, {}),
+                SettingsActions({}, {}, {}, {}, {}, {}, {}),
                 0.dp,
             )
         }

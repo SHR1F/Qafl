@@ -173,14 +173,14 @@ Coming back after a lock opens the sheet at the same step. Put away, the change 
 - An item created from autofill gets its `androidapp://` link automatically (§6.3).
 
 ### 5.7 Settings tab
-Short, in this order:
-- **Unlock:** biometric on/off; ask for the master password every 7 / **14** / 30 days; auto-lock when the phone locks (on) and after leaving Qafl for 1 / **2** / 5 / 15 minutes.
-- **Autofill:** turn on Qafl autofill (opens the system setting), inline suggestions, autofill in browsers.
-- **Clipboard:** clear after 10 / **30** / 60 / 90 s.
-- **Appearance:** theme, accent.
-- **Security:** allow screenshots (off), lock all vaults.
-- **Vaults:** opened vaults, open another, create a vault.
-- **About:** version, licences, verify release.
+- **One sentence first:** "Opens with *your fingerprint* and locks *2 min after you leave*. Fills in *apps and browsers*." It says how Qafl behaves now, and the marked words are buttons that change it. An update, when there is one, comes under it.
+- **Five pages**, each with its present state under its name. Every line is the control itself: a switch, a value that opens its choices, or a way to a page.
+  1. **Unlock and privacy:** fingerprint or face; the master password every 7 / **14** / 30 days; lock when the phone locks (on) and after leaving for 1 / **2** / 5 / 15 minutes; clear what is copied after 10 / **30** / 60 / 90 s; allow screenshots (off).
+  2. **Filling and passkeys:** what Android has to allow, with a tick when it is on and *Turn on* when it is not (filling, passkeys on Android 14+), and Chrome's own switch, which Qafl can open but not read. Then: fill in browsers, logins above the keyboard, copy the one-time code too, offer to save (all on).
+  3. **Look and language:** light, dark or like the phone, as three small pictures; six accents; the language (Android 13+); start with search (off).
+  4. **Vaults and backup:** the vaults with their lock open or closed, open another, create one; an encrypted copy; how to bring a vault here; lock now.
+  5. **About and updates:** the version, check for updates, verify the release, licences.
+- With large text a value stands under its name and the three pictures under each other.
 
 ### 5.8 First run
 The top half is the door with the closed ق and the title; under it one group of three choices:
