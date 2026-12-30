@@ -323,15 +323,25 @@ namespace Qafl
     void ListRow::syncHoverControl()
     {
         if (m_control && m_controlOnHover) {
-            m_control->setVisible(isEnabled() && (underMouse() || hasFocus() || m_control->hasFocus()));
+            m_control->setVisible(isEnabled() && (m_hovered || hasFocus() || m_control->hasFocus()));
         }
     }
 
     bool ListRow::event(QEvent* event)
     {
-        if (event->type() == QEvent::HoverEnter || event->type() == QEvent::HoverLeave
-            || event->type() == QEvent::EnabledChange) {
+        switch (event->type()) {
+        case QEvent::HoverEnter:
+        case QEvent::HoverLeave:
+            m_hovered = event->type() == QEvent::HoverEnter;
             syncHoverControl();
+            break;
+        case QEvent::Hide:
+            // A row that comes back under a pointer that has left would keep its button for good.
+            m_hovered = false;
+            syncHoverControl();
+            break;
+        case QEvent::EnabledChange: syncHoverControl(); break;
+        default: break;
         }
         return QAbstractButton::event(event);
     }
