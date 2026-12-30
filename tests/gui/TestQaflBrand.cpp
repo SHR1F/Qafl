@@ -194,10 +194,10 @@ private slots:
             setLanguage(QString::fromLatin1(language));
             QCOMPARE(Qafl::Watchtower::reuseText(1), QStringLiteral("Used in 1 item"));
             QCOMPARE(Qafl::Watchtower::reuseText(5), QStringLiteral("Used in 5 items"));
-            QCOMPARE(QCoreApplication::translate("Qafl::Home", "%n login(s) without 2FA", nullptr, 5),
-                     QStringLiteral("5 logins without 2FA"));
-            QCOMPARE(QCoreApplication::translate("Qafl::Home", "Locks after %n minute(s)", nullptr, 15),
-                     QStringLiteral("Locks after 15 minutes"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Home", "%n password(s) have leaked", nullptr, 5),
+                     QStringLiteral("5 passwords have leaked"));
+            QCOMPARE(QCoreApplication::translate("Qafl::Home", "%n more item(s) to look at in Safety", nullptr, 15),
+                     QStringLiteral("15 more items to look at in Safety"));
         }
     }
 
