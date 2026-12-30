@@ -119,7 +119,7 @@ export function renderSaveForm(
     el('div', 'group',
       row(env.t('saveFormWebsite'), url),
       row(env.t('username'), username),
-      row(env.t('password'), password, another, reveal)),
+      row(env.t('password'), password, reveal, another)),
     el('div', 'pane-actions', save, cancel));
   form.id = 'save-form';
   form.noValidate = true;

@@ -11,7 +11,7 @@ body[data-layout="wide"] { width: 680px; }
 h1, h2, p { margin: 0; }
 h1, h2 { font-weight: 600; line-height: 1.3; }
 
-.popup-shell { display: flex; flex-direction: column; max-height: 580px; }
+.popup-shell { display: flex; flex-direction: column; max-height: 600px; }
 [data-state="loading"] .popup-shell { min-height: 340px; }
 [data-layout="wide"] .popup-shell { height: 540px; }
 
