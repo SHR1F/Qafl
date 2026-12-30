@@ -25,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.hasSetTextAction
@@ -97,6 +98,12 @@ class DoorTest {
         for (ms in 0..200) assertEquals(0f, LockMotion.opening(ms.toFloat()).fold)
     }
 
+    /** With the clock stopped, a change reaches the screens only when it is sent on. */
+    private fun change(block: () -> Unit) = compose.runOnUiThread {
+        block()
+        Snapshot.sendApplyNotifications()
+    }
+
     private fun unlockState(working: Boolean = false, errors: Int = 0) =
         UnlockUiState("Personal", null, biometricReady = false, usesKeyFile = false, working = working, error = "Wrong password.".takeIf { errors > 0 }, errorCount = errors)
 
@@ -116,12 +123,14 @@ class DoorTest {
     fun aWrongPasswordLiftsThePinsAndLeavesTheBolt() {
         var state by mutableStateOf(unlockState())
         compose.setContent {
-            CompositionLocalProvider(LocalDoor provides door) { QaflTheme { UnlockScreen(state, {}, {}, {}, {}) } }
+            CompositionLocalProvider(LocalDoor provides door) {
+                QaflTheme { CompositionLocalProvider(LocalReducedMotion provides false) { UnlockScreen(state, {}, {}, {}, {}) } }
+            }
         }
         compose.onNodeWithTag(UNLOCK_FIELD_TAG).performTextInput("hunter2")
         compose.onNodeWithTag(UNLOCK_FIELD_TAG).performImeAction()
         compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { state = unlockState(errors = 1) }
+        change { state = unlockState(errors = 1) }
         compose.mainClock.advanceTimeUntil(timeoutMillis = 400) { door.pose.right > 5f && door.pose.left > 5f }
         assertEquals(0f, door.pose.bolt)
         compose.mainClock.advanceTimeBy(500)
@@ -147,11 +156,12 @@ class DoorTest {
             }
         }
         compose.waitForIdle()
-        compose.runOnIdle {
+        compose.mainClock.autoAdvance = false
+        change {
             assertTrue(door.beginOpening(still = false))
             open = true
         }
-        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeByFrame()
         assertTrue(door.opening)
         compose.onNodeWithTag("logo").performClick()
