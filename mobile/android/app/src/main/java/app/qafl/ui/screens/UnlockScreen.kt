@@ -153,8 +153,7 @@ fun UnlockScreen(
     val focus = remember { FocusRequester() }
     val refused = remember { mutableIntStateOf(state.errorCount) }
     val opened by remember(lock) { derivedStateOf { lock.pose.fold > 0.5f } }
-    DoorShows(lock, unlock = true)
-    remember(lock) { if (!lock.closes) lock.rest() }
+    DoorShows(lock, unlock = true) { if (!closes) rest() }
     DoorSystemBars(navigation = true, covered = !opened)
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     LaunchedEffect(leaving) { if (leaving) keyboard.clearFocus() }

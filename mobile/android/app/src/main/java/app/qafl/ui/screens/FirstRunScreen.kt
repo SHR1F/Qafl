@@ -112,12 +112,11 @@ fun FirstRunScreen(
     val lock = rememberDoor()
     val still = Qafl.reducedMotion
     val writes = remember { write && !still }
-    remember(lock) { if (writes) lock.blank() else lock.rest() }
     LaunchedEffect(lock) {
         if (write) onWritten()
         if (writes) lock.write()
     }
-    DoorShows(lock)
+    DoorShows(lock) { if (writes) blank() else rest() }
     DoorSystemBars(navigation = false)
     Column(Modifier.fillMaxSize().background(c.screen).verticalScroll(rememberScrollState())) {
         Door(lock, Modifier.fillMaxWidth()) {
@@ -258,11 +257,10 @@ fun CreateVaultScreen(
     val still = Qafl.reducedMotion
     val strong = password.isNotEmpty() && (state.quality == PasswordQuality.GOOD || state.quality == PasswordQuality.EXCELLENT)
     val repeated = strong && confirm == password
-    remember(lock) { lock.hang() }
     LaunchedEffect(strong, state.working) { if (!state.working) lock.movePin(right = true, home = strong, still = still) }
     LaunchedEffect(repeated, state.working) { if (!state.working) lock.movePin(right = false, home = repeated, still = still) }
     LaunchedEffect(state.working) { if (state.working && !still) lock.waitForKey() }
-    DoorShows(lock)
+    DoorShows(lock) { hang() }
     DoorSystemBars(navigation = false)
 
     Column(Modifier.fillMaxSize().background(c.screen)) {

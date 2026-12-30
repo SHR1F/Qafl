@@ -298,9 +298,13 @@ class DoorState {
     }
 }
 
-/** Counts the screens that show the door, so that an opening knows there is one to open. */
+/**
+ * For a screen that shows the door. [stand] says how its lock stands in the very first frame. The
+ * screens are counted, so that an opening knows there is a door to open.
+ */
 @Composable
-internal fun DoorShows(door: DoorState, unlock: Boolean = false) {
+internal fun DoorShows(door: DoorState, unlock: Boolean = false, stand: DoorState.() -> Unit) {
+    remember(door) { door.apply(stand) }
     DisposableEffect(door) {
         door.showing++
         if (unlock) door.unlocking++
