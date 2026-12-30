@@ -180,6 +180,9 @@ export class SavePipeline {
     await this.deliver(tabId, stored);
   }
 
+  /** The app can say "open" several times in a row: each tab is looked at once. */
+  private readonly offering = new Set<number>();
+
   /** The vault opened: the sign-ins that waited for it are looked at now. */
   async onUnlocked(): Promise<void> {
     for (const tabId of Object.keys(await this.waiting())) await this.offerWaiting(Number(tabId));
@@ -210,14 +213,19 @@ export class SavePipeline {
   }
 
   private async offerWaiting(tabId: number): Promise<void> {
-    if (this.deps.session.getState?.().connection.kind !== 'unlocked') return;
-    const pending = (await this.waiting())[tabId];
-    if (!pending) return;
-    // On another site the question would come out of nowhere: it waits for the way back.
-    const url = await this.deps.tabUrl?.(tabId).catch(() => undefined);
-    if (url !== undefined && registrableDomain(url) !== registrableDomain(pending.url)) return;
-    await this.dropWaiting(tabId);
-    await this.buildAndOffer(tabId, pending);
+    if (this.offering.has(tabId) || this.deps.session.getState?.().connection.kind !== 'unlocked') return;
+    this.offering.add(tabId);
+    try {
+      const pending = (await this.waiting())[tabId];
+      if (!pending) return;
+      // On another site the question would come out of nowhere: it waits for the way back.
+      const url = await this.deps.tabUrl?.(tabId).catch(() => undefined);
+      if (url !== undefined && registrableDomain(url) !== registrableDomain(pending.url)) return;
+      await this.dropWaiting(tabId);
+      await this.buildAndOffer(tabId, pending);
+    } finally {
+      this.offering.delete(tabId);
+    }
   }
 
   async forgetTab(tabId: number): Promise<void> {
