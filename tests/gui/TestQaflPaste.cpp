@@ -7,6 +7,7 @@
 
 #include "gui/qafl/home/QaflPaste.h"
 
+#include <QElapsedTimer>
 #include <QTest>
 
 using namespace Qafl::Paste;
