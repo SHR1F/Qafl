@@ -46,6 +46,7 @@ import app.qafl.ui.screens.PromptRow
 import app.qafl.ui.screens.PromptSheet
 import app.qafl.ui.screens.SheetUnlock
 import app.qafl.ui.screens.isolated
+import app.qafl.ui.screens.rowKeys
 import app.qafl.ui.theme.Qafl
 
 data class SheetUiState(
@@ -109,7 +110,8 @@ fun AutofillSheet(
                         SearchField(state.query, onQuery, stringResource(R.string.autofill_search_all), height = m.minTouchTarget)
                     }
                 }
-                itemsIndexed(state.results, key = { _, item -> item.id }) { i, item ->
+                val keys = rowKeys(state.results.map { it.id })
+                itemsIndexed(state.results, key = { i, _ -> keys[i] }) { i, item ->
                     OptionRow(item, Modifier.groupedRow(i == 0, i == state.results.lastIndex, Qafl.colors.card), best = false, onFill = onFill)
                 }
                 if (state.results.isEmpty() && state.query.isNotBlank()) {
@@ -117,7 +119,8 @@ fun AutofillSheet(
                 }
             }
             else -> {
-                itemsIndexed(state.matches, key = { _, item -> item.id }) { i, item ->
+                val keys = rowKeys(state.matches.map { it.id })
+                itemsIndexed(state.matches, key = { i, _ -> keys[i] }) { i, item ->
                     OptionRow(item, Modifier.groupedRow(i == 0, false, Qafl.colors.card), best = i == 0, onFill = onFill)
                 }
                 item(key = "footer") {

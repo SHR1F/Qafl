@@ -441,6 +441,19 @@ private fun FilterHeader(filter: String, count: Int, onShowAll: () -> Unit) {
     }
 }
 
+/**
+ * A lazy key for every row: its id, and a number after it where a vault repeats one. Two rows with
+ * the same key would stop the app, and such a vault could not be opened at all.
+ */
+internal fun rowKeys(ids: List<String>): List<String> {
+    val seen = HashMap<String, Int>(ids.size * 2)
+    return ids.map { id ->
+        val before = seen[id] ?: 0
+        seen[id] = before + 1
+        if (before == 0) id else "$id#$before"
+    }
+}
+
 /** One block of item rows; every row is its own lazy item, so a long list stays quick. */
 internal fun LazyListScope.itemRows(
     prefix: String,
@@ -449,7 +462,8 @@ internal fun LazyListScope.itemRows(
     onLongPress: (ItemSummary) -> Unit,
     onCopy: (ItemSummary) -> Unit,
 ) {
-    itemsIndexed(list, key = { _, item -> "$prefix:${item.id}" }, contentType = { _, _ -> "row" }) { index, item ->
+    val keys = rowKeys(list.map { it.id })
+    itemsIndexed(list, key = { i, _ -> "$prefix:${keys[i]}" }, contentType = { _, _ -> "row" }) { index, item ->
         ItemRow(
             item = item,
             onOpen = { onOpen(item) },

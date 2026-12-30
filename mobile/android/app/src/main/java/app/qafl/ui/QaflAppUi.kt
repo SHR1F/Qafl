@@ -240,14 +240,13 @@ fun QaflAppUi(controller: AppController) {
                         )
                     }
                 }
-                current != null && top is Route.Scan -> key(controller.scanAttempt) {
-                    app.qafl.ui.screens.ScanScreen(
-                        onText = { controller.onScanned(it, top.forEdit) },
-                        onClose = { controller.back() },
-                        onTypeKey = { controller.typeScanKey(top.forEdit) },
-                        message = controller.scanMessage,
-                    )
-                }
+                current != null && top is Route.Scan -> app.qafl.ui.screens.ScanScreen(
+                    onText = { controller.onScanned(it, top.forEdit) },
+                    onClose = { controller.back() },
+                    onTypeKey = { controller.typeScanKey(top.forEdit) },
+                    message = controller.scanMessage,
+                    attempt = controller.scanAttempt,
+                )
                 current != null && top is Route.Search -> Box(Modifier.fillMaxSize().outsideDoor(door)) { SearchPage(controller, current) }
                 current != null && top is Route.Item -> ItemPage(controller, current, top.id)
                 current != null && top is Route.LargeType -> {

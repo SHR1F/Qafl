@@ -97,7 +97,13 @@ class CodesScreenTest {
         // Typing makes the list short, and the field stays.
         state = CodesTabState(listOf(row(1)), query = "Site 1")
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Search codes").assertExists()
+        val field = compose.onNodeWithContentDescription("Search codes")
+        field.assertExists()
+        // Nor does it move when nothing matches and there is no time to count.
+        val top = field.fetchSemanticsNode().boundsInRoot.top
+        state = CodesTabState(emptyList(), query = "Site 100")
+        compose.waitForIdle()
+        assertEquals(top, field.fetchSemanticsNode().boundsInRoot.top, 0.5f)
     }
 
     /** Refused for good, Android shows nothing when it is asked again: the button leads to its settings. */
