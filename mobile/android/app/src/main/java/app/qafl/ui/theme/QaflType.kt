@@ -195,7 +195,7 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily, display: FontFamily): QaflTy
         // breaks a short Arabic word (a title such as "قفل") across two lines.
         largeTitle = s(30, 40, FontWeight.SemiBold, family = display),
         hero = s(26, 36, FontWeight.SemiBold, family = display),
-        itemTitle = s(23, 32, FontWeight.SemiBold, family = display),
+        itemTitle = s(25, 34, FontWeight.SemiBold, family = display),
         stat = s(30, 40, FontWeight.SemiBold, family = display),
         screenTitle = s(20, 28, FontWeight.SemiBold, family = display),
         sheetTitle = s(17, 24, FontWeight.SemiBold, family = display),
@@ -210,7 +210,7 @@ fun qaflTypeFor(sans: FontFamily, mono: FontFamily, display: FontFamily): QaflTy
         tabActive = s(12, 16, FontWeight.SemiBold),
         tab = s(12, 16, FontWeight.Medium),
         micro = s(11, 11, FontWeight.SemiBold),
-        code = s(26, 32, FontWeight.Medium, 1.0, mono),
+        code = s(32, 40, FontWeight.Medium, 1.0, mono),
         codeLarge = s(28, 34, FontWeight.Medium, 1.5, mono),
         codeList = s(24, 30, FontWeight.Medium, 1.0, mono),
         secretDots = s(18, 24, FontWeight.Normal, 2.5),

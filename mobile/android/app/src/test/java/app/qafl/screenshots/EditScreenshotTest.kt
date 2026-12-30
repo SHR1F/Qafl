@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import app.qafl.core.PasswordQuality
 import app.qafl.ui.screens.DeleteContent
+import app.qafl.ui.screens.DiscardContent
 import app.qafl.ui.screens.EditActions
 import app.qafl.ui.screens.EditFieldUi
 import app.qafl.ui.screens.EditItemScreen
@@ -29,6 +30,7 @@ import app.qafl.ui.screens.EditState
 import app.qafl.ui.screens.GeneratorActions
 import app.qafl.ui.screens.GeneratorContent
 import app.qafl.ui.screens.GeneratorState
+import app.qafl.ui.screens.ItemMenuActions
 import app.qafl.ui.screens.ItemMenuContent
 import app.qafl.ui.screens.OldEditsContent
 import app.qafl.ui.screens.SheetFrame
@@ -62,7 +64,7 @@ class EditScreenshotTest(private val variant: ScreenshotVariant) {
         compose.onRoot().captureRoboImage(screenshotPath(name, variant))
     }
 
-    private val noActions = EditActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    private val noActions = EditActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
     @Test
     fun editLogin() = shot("30_edit_login") {
@@ -107,7 +109,6 @@ class EditScreenshotTest(private val variant: ScreenshotVariant) {
                 otp = "",
                 favorite = false,
                 folderPath = "",
-                confirmDiscard = true,
                 dirty = true,
             ),
             noActions,
@@ -125,10 +126,13 @@ class EditScreenshotTest(private val variant: ScreenshotVariant) {
     fun typePicker() = shot("33_type_picker") { SheetFrame { TypePickerContent(showMore = true, onMore = {}, onPick = {}) } }
 
     @Test
-    fun itemMenu() = shot("34_item_menu") { SheetFrame { ItemMenuContent(true, {}, {}, {}, {}) } }
+    fun itemMenu() = shot("34_item_menu") { SheetFrame { ItemMenuContent(ItemMenuActions({}, {}, {}, {}, {})) } }
 
     @Test
-    fun deleteConfirm() = shot("35_delete") { SheetFrame { DeleteContent("GitHub", true, {}, {}) } }
+    fun deleteConfirm() = shot("35_delete") { SheetFrame { DeleteContent("GitHub", false, {}, {}) } }
+
+    @Test
+    fun discard() = shot("37_discard") { SheetFrame { DiscardContent("GitHub", isNew = false, {}, {}) } }
 
     @Test
     fun oldEdits() = shot("36_old_edits") {

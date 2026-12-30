@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -61,6 +63,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
 import app.qafl.ui.theme.DefaultQaflMetrics
@@ -93,10 +96,13 @@ fun LiveLogo(size: Dp, modifier: Modifier = Modifier, pose: () -> LockPose = { O
  * The logo at the start of a header: the button that locks the vault, and the place where Qafl says
  * one short thing (DESIGN.md §14.2, §23). The bolt slides out of it with the words and covers [rest]
  * for a moment; when something was saved its two pins hop.
+ *
+ * Without a [lockLabel] the logo is only there while it says something: the header of a page that
+ * has a way back in the logo's place.
  */
 @Composable
 fun LogoIsland(
-    lockLabel: String,
+    lockLabel: String?,
     onLock: () -> Unit,
     modifier: Modifier = Modifier,
     rest: @Composable RowScope.() -> Unit,
@@ -135,20 +141,27 @@ fun LogoIsland(
     }
     Box(modifier, contentAlignment = Alignment.CenterStart) {
         Row(
-            Modifier.padding(start = m.minTouchTarget).graphicsLayer { alpha = (1f - 3f * out.value).coerceAtLeast(0f) },
+            Modifier.padding(start = if (lockLabel != null) m.minTouchTarget else 0.dp).graphicsLayer { alpha = (1f - 3f * out.value).coerceAtLeast(0f) },
             verticalAlignment = Alignment.CenterVertically,
             content = rest,
         )
         told?.let { LogoMessage(it, { out.value }) { toasts?.dismiss() } }
-        Box(
-            Modifier
-                .size(m.minTouchTarget)
-                .focusRing(m.radiusIconButton)
-                .clip(RoundedCornerShape(m.radiusIconButton))
-                .clickable(role = Role.Button, onClickLabel = lockLabel, onClick = onLock)
-                .semantics { contentDescription = lockLabel },
-            contentAlignment = Alignment.Center,
-        ) { LiveLogo(m.logoHeader, Modifier.doorLogo()) { pose } }
+        if (lockLabel != null) {
+            Box(
+                Modifier
+                    .size(m.minTouchTarget)
+                    .focusRing(m.radiusIconButton)
+                    .clip(RoundedCornerShape(m.radiusIconButton))
+                    .clickable(role = Role.Button, onClickLabel = lockLabel, onClick = onLock)
+                    .semantics { contentDescription = lockLabel },
+                contentAlignment = Alignment.Center,
+            ) { LiveLogo(m.logoHeader, Modifier.doorLogo()) { pose } }
+        } else if (told != null) {
+            Box(
+                Modifier.size(m.minTouchTarget).graphicsLayer { alpha = (4f * out.value).coerceAtMost(1f) },
+                contentAlignment = Alignment.Center,
+            ) { LiveLogo(m.logoHeader) { pose } }
+        }
     }
 }
 
@@ -158,7 +171,38 @@ private fun LogoMessage(message: ToastMessage, out: () -> Float, onDismiss: () -
     val m = Qafl.metrics
     val t = Qafl.type
     val door = Qafl.door
-    Row(
+    val words: @Composable () -> Unit = {
+        Text(
+            message.text,
+            style = t.bodySmallStrong,
+            color = door.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.layoutId(MessagePart.Text),
+        )
+        if (message.detail != null) Text(message.detail, style = t.bodySmall, color = door.pin, maxLines = 1, modifier = Modifier.layoutId(MessagePart.Detail))
+        val action = message.action
+        if (action != null) {
+            Text(
+                action.label,
+                style = t.bodySmallStrong,
+                color = door.pin,
+                maxLines = 1,
+                modifier = Modifier
+                    .layoutId(MessagePart.Action)
+                    .focusRing(DefaultQaflMetrics.radiusIconButton)
+                    .clip(RoundedCornerShape(m.radiusIconButton))
+                    .clickable(role = Role.Button) {
+                        onDismiss()
+                        action.onClick()
+                    }
+                    .heightIn(min = m.toastHeight)
+                    .padding(horizontal = m.space8, vertical = m.space12),
+            )
+        }
+    }
+    Layout(
+        words,
         Modifier
             .heightIn(min = m.toastHeight)
             .drawWithContent {
@@ -190,37 +234,27 @@ private fun LogoMessage(message: ToastMessage, out: () -> Float, onDismiss: () -
             .clickable(enabled = message.action == null, onClick = onDismiss)
             .padding(start = m.minTouchTarget + m.space4, end = m.space18)
             .semantics(mergeDescendants = message.action == null) { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(m.space8),
-    ) {
-        Text(
-            message.text,
-            style = t.bodySmallStrong,
-            color = door.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (message.detail != null) Text(message.detail, style = t.bodySmall, color = door.pin, maxLines = 1)
-        val action = message.action
-        if (action != null) {
-            Text(
-                action.label,
-                style = t.bodySmallStrong,
-                color = door.pin,
-                maxLines = 1,
-                modifier = Modifier
-                    .focusRing(DefaultQaflMetrics.radiusIconButton)
-                    .clip(RoundedCornerShape(m.radiusIconButton))
-                    .clickable(role = Role.Button) {
-                        onDismiss()
-                        action.onClick()
-                    }
-                    .heightIn(min = m.toastHeight)
-                    .padding(horizontal = m.space8, vertical = m.space12),
-            )
+    ) { parts, constraints ->
+        // What happened is always there in full; the detail after it gives way when both don't fit.
+        val gap = m.space8.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        fun part(which: MessagePart) = parts.firstOrNull { it.layoutId == which }
+        val action = part(MessagePart.Action)?.measure(loose)
+        val room = constraints.maxWidth - if (action != null) action.width + gap else 0
+        val text = part(MessagePart.Text)!!.measure(loose.copy(maxWidth = room.coerceAtLeast(0)))
+        val detail = part(MessagePart.Detail)?.takeIf { text.width + gap + it.maxIntrinsicWidth(constraints.maxHeight) <= room }?.measure(loose)
+        val placed = listOfNotNull(text, detail, action)
+        val height = placed.maxOf { it.height }.coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(placed.sumOf { it.width } + gap * (placed.size - 1), height) {
+            var x = 0
+            for (p in placed) {
+                p.placeRelative(x, (height - p.height) / 2)
+                x += p.width + gap
+            }
         }
     }
 }
+
+private enum class MessagePart { Text, Detail, Action }
 
 private const val MESSAGE_FONT_LIMIT = 1.5f

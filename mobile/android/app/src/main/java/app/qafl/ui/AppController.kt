@@ -40,6 +40,7 @@ import app.qafl.data.VaultRef
 import app.qafl.data.errorMessage
 import app.qafl.ui.components.Tab
 import app.qafl.ui.components.ToastState
+import app.qafl.ui.components.ToastAction
 import app.qafl.ui.components.Told
 import app.qafl.ui.screens.CodeRowUi
 import app.qafl.ui.screens.CodeUi
@@ -70,6 +71,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -93,7 +95,8 @@ sealed interface Sheet {
     data class WifiQr(val network: String, val payload: String) : Sheet
     data class TypePicker(val showMore: Boolean = false) : Sheet
     data object Generator : Sheet
-    data class ItemMenu(val item: ItemSummary, val hasHistory: Boolean) : Sheet
+    /** [largeKey]: the secret that Large type shows; null when the item has none. */
+    data class ItemMenu(val item: ItemSummary, val largeKey: String?, val hasWebsite: Boolean) : Sheet
     data class Delete(val item: ItemSummary, val toRecycleBin: Boolean) : Sheet
     /** Pick a folder: for the editor ([itemId] null) or to move an item. */
     data class Folders(val itemId: String?) : Sheet
@@ -314,6 +317,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         otherKeys = null
         searchedFor = null
         cachedIndex = null
+        copied = null
         filter = FILTER_ALL
         tab = Tab.Vault
         autoPromptedFor = null
@@ -822,6 +826,20 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     private fun clearsIn(): String = context.getString(R.string.toast_clears_in, graph.settings.value.clipboardSeconds)
 
+    /** What was copied a moment ago (the item and the field), so that its row can say so. */
+    var copied by mutableStateOf<Pair<String, String>?>(null)
+        private set
+    private var copiedJob: Job? = null
+
+    private fun markCopied(id: String, key: String) {
+        copied = id to key
+        copiedJob?.cancel()
+        copiedJob = scope.launch {
+            delay(COPIED_MS)
+            copied = null
+        }
+    }
+
     fun copyField(id: String, key: String, label: String) {
         val open = session.open.value ?: return
         val bytes = try {
@@ -832,6 +850,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         if (bytes.isEmpty()) return
         val sensitive = key != "UserName" && key != "URL" && key != "Title"
         graph.clipboard.copy(bytes, sensitive, graph.settings.value.clipboardSeconds)
+        markCopied(id, key)
         toast.show(context.getString(R.string.toast_copied, label), clearsIn())
     }
 
@@ -843,6 +862,7 @@ class AppController(private val context: Context, val graph: AppGraph) {
         graph.clipboard.copy(bytes, true, graph.settings.value.clipboardSeconds)
         view.code.fill(0)
         view.nextCode.fill(0)
+        markCopied(id, app.qafl.ui.screens.COPIED_CODE)
         toast.show(context.getString(R.string.toast_code_copied), clearsIn())
     }
 
@@ -1063,6 +1083,16 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
     }
 
+    /** Shows the key of the one-time code in the editor. */
+    fun openOtp() {
+        edit = edit?.copy(otpOpen = true)
+    }
+
+    /** The editor asked, and the answer was to go on. */
+    fun keepEditing() {
+        edit = edit?.copy(confirmDiscard = false)
+    }
+
     fun discardEdit() {
         edit = null
         editFolderId = null
@@ -1180,8 +1210,9 @@ class AppController(private val context: Context, val graph: AppGraph) {
 
     fun openItemMenu(item: ItemSummary) {
         val open = session.open.value ?: return
-        val hasHistory = runCatching { open.vault.history(item.id).any { it.passwordChanged } }.getOrDefault(false)
-        sheet = Sheet.ItemMenu(item, hasHistory)
+        val detail = runCatching { open.vault.item(item.id) }.getOrNull() ?: return
+        val secrets = detail.fields.filter { it.protected }.map { it.key }
+        sheet = Sheet.ItemMenu(item, secrets.firstOrNull { it == "Password" } ?: secrets.firstOrNull(), detail.url != null)
     }
 
     fun duplicate(item: ItemSummary) {
@@ -1200,15 +1231,23 @@ class AppController(private val context: Context, val graph: AppGraph) {
         }
     }
 
+    /** The folder [item] is in, when its name leaves no doubt which one that is. */
+    private fun folderOf(open: OpenVault, item: ItemSummary): String? =
+        runCatching { open.vault.folders() }.getOrDefault(emptyList())
+            .filter { if (item.folder.isEmpty()) it.path.isEmpty() else it.path.substringAfterLast(" / ") == item.folder }
+            .singleOrNull()?.id
+
+    /** Deletes at once when that can be undone from the message; asks first when it can't. */
     fun askDelete(item: ItemSummary) {
         val open = session.open.value ?: return
         // If the vault can't say, warn: a delete that turns out to be recoverable is the safe mistake.
         val toBin = runCatching { open.vault.deletesToRecycleBin() }.getOrDefault(false)
-        sheet = Sheet.Delete(item, toBin)
+        if (toBin && folderOf(open, item) != null) delete(item) else sheet = Sheet.Delete(item, toBin)
     }
 
     fun delete(item: ItemSummary) {
         sheet = null
+        val folder = session.open.value?.let { folderOf(it, item) }
         scope.launch {
             val outcome = runCatching { session.change { it.deleteItem(item.id) } }
             val result = outcome.getOrNull()
@@ -1221,10 +1260,30 @@ class AppController(private val context: Context, val graph: AppGraph) {
             revealed.clear()
             routes = routes.filterNot { it is Route.Item && it.id == item.id }
             val saveOutcome = result.second
-            if (saveOutcome == app.qafl.data.SaveOutcome.Conflict || saveOutcome == app.qafl.data.SaveOutcome.OfflineOnly) {
+            val undo = if (result.first && folder != null) {
+                ToastAction(context.getString(R.string.undo)) { undoDelete(item.id, folder) }
+            } else {
+                null
+            }
+            if (saveOutcome == app.qafl.data.SaveOutcome.Conflict || (saveOutcome == app.qafl.data.SaveOutcome.OfflineOnly && undo == null)) {
                 toastSave(saveOutcome)
             } else {
-                toast.show(context.getString(if (result.first) R.string.toast_deleted_bin else R.string.toast_deleted))
+                toast.show(context.getString(if (result.first && undo == null) R.string.toast_deleted_bin else R.string.toast_deleted), action = undo)
+            }
+        }
+    }
+
+    /** Puts a deleted item back where it was. */
+    private fun undoDelete(id: String, folder: String) {
+        scope.launch {
+            val outcome = runCatching { session.change { it.moveItem(id, folder) } }
+            if (session.open.value == null) return@launch
+            if (outcome.isFailure) {
+                toast.show(context.getString(R.string.error_save_failed), isError = true)
+            } else if (outcome.getOrNull()?.second == app.qafl.data.SaveOutcome.Conflict) {
+                toastSave(app.qafl.data.SaveOutcome.Conflict)
+            } else {
+                toast.show(context.getString(R.string.toast_restored), told = Told.Saved)
             }
         }
     }
@@ -1239,6 +1298,10 @@ class AppController(private val context: Context, val graph: AppGraph) {
             toastSave(outcome.getOrNull()?.second)
         }
     }
+
+    /** How many earlier passwords the item keeps. */
+    fun earlierPasswords(open: OpenVault, id: String): Int =
+        runCatching { open.vault.history(id).count { it.passwordChanged } }.getOrDefault(0)
 
     fun showHistory(item: ItemSummary) {
         val open = session.open.value ?: return
@@ -1770,3 +1833,6 @@ fun filterItems(all: List<ItemSummary>, filter: String): List<ItemSummary> {
 
 /** How many of the last used items stand above the list. */
 private const val RECENT_ITEMS = 4
+
+/** How long a row says that it was copied. */
+private const val COPIED_MS = 2600L
