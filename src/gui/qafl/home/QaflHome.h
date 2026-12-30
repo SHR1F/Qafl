@@ -99,6 +99,7 @@ namespace Qafl::Home
         void refreshNamePrompt();
         void refreshStaticText();
         void refreshAdvice();
+        void refreshDates(const Watchtower::Report* found, bool open, int told);
         void refreshLastBackup();
         void rebuildTiles();
         void placeTiles();
