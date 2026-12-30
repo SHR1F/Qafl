@@ -32,3 +32,5 @@ body {
 .never { margin-inline-start: auto; }
 .prompt-status { margin: 0; font-size: var(--text-sm); color: var(--danger); }
 .prompt-status:empty { display: none; }
+.kept { display: flex; align-items: start; gap: 12px; margin: 0; padding: 12px; border-radius: var(--radius); background: var(--warning-bg); text-wrap: pretty; }
+.kept svg { flex: none; color: var(--warning-icon); }

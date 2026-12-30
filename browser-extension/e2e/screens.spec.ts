@@ -368,6 +368,18 @@ for (const look of LOOKS) {
     await fresh.locator('#save-new').click();
     await fresh.locator('button.ghost', { hasText: isArabic(look) ? 'ليس الآن' : 'Not now' }).click();
     await expect(page.locator('iframe[src*="prompt.html"]')).toHaveCount(0);
+    // The vault locks before Save is pressed: the login waits on the card.
+    const kept = await signIn('kept.qafl.test', `kept-${look}@qafl.test`, 'e2e-screens-password-3');
+    setHostLocked(true);
+    try {
+      await kept.locator('button.primary').click();
+      await expect(kept.locator('#prompt')).toHaveAttribute('data-view', 'kept', { timeout: 10_000 });
+      await card('save-kept');
+      await kept.locator('button.ghost').last().click();
+      await expect(page.locator('iframe[src*="prompt.html"]')).toHaveCount(0);
+    } finally {
+      setHostLocked(false);
+    }
     // Saved, and what the card says last: on a site of its own, so no other picture finds this login.
     const done = await signIn('saved.qafl.test', `screens-${look}@qafl.test`, 'e2e-screens-password-2');
     await done.locator('button.primary').click();

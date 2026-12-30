@@ -166,6 +166,7 @@ describe('inline menu and save prompt UI regressions', () => {
         }
         return Promise.resolve({ ok: true, value: [{ name: 'Browser', uuid: 'g1', path: 'Browser' }] });
       }
+      if (msg.type === 'getSession') return Promise.resolve({ ok: true, value: { connection: { kind: 'unlocked', databases: ['Main'] } } });
       if (msg.type === 'saveLogin') {
         return Promise.resolve({ ok: true, value: { saved: false } });
       }

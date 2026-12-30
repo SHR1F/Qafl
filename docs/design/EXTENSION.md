@@ -144,6 +144,8 @@ The popup opens small and answers "sign me in here". It grows to two columns onl
 - **New password for {name}?** when the username matches a saved login: that login is chosen, **Update** changes only its password, and a line says the old one stays in its history. The old password is never asked for or shown. *Save as a second account* turns the card into a new login.
 - **Which account changed?** when the page never said who signed in and several logins are saved, or after *Update a saved login instead*. Picking one leads to the question above, so nothing is changed on the first press.
 - **Add {username} to {name}?** when a suggested password was kept before the account was typed.
+- **Not saved yet** when the vault locked before Save was pressed: the login stays on the card, **Open the vault** asks the app, and the save goes through by itself when the vault opens, from there or from anywhere. *Drop it* lets it go.
+- A sign-in that succeeded while the vault was locked waits without a word, in memory only, for up to ten minutes and as long as its tab lives. When the vault opens it is compared like any other: offered when it is new, dropped when it was saved all along, and never asked about over another site.
 - Then it says what it did, *Saved in {vault}*, with a hop of the pins in the logo, and goes by itself. If Qafl refuses, the card stays with everything typed and says why.
 - The card asks the background for the site's logins itself (names and usernames, up to 8; the content script never sees them, and never any password), and the background updates only one of the site's own logins.
 - When the page opens a modal dialog, the card goes inside it, since everything else is unclickable then; when the dialog closes it comes back out.

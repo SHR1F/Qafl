@@ -39,6 +39,12 @@ interface StoredDraft {
   delivered?: boolean;
 }
 
+/** Sign-ins that succeeded while the vault was locked, by tab. In memory only, like the drafts. */
+type Waiting = Record<string, PendingSubmit>;
+const WAITING_KEY = 'waitingSaves';
+/** How long a sign-in waits for the vault, and how long a card that could not save keeps its draft. */
+export const WAIT_TTL_MS = 10 * 60_000;
+
 export interface SessionStorageLike {
   get(key: string): Promise<Record<string, unknown>>;
   set(items: Record<string, unknown>): Promise<void>;
@@ -54,6 +60,8 @@ export interface SavePipelineDeps {
   sendToTopFrame(tabId: number, draft: SaveDraft): Promise<unknown>;
   /** Close a prompt already shown in the tab's top frame. */
   withdraw?(tabId: number): Promise<unknown>;
+  /** The address the tab shows now. */
+  tabUrl?(tabId: number): Promise<string | undefined>;
   now?(): number;
 }
 
@@ -69,6 +77,10 @@ function draftKey(tabId: number): string {
  * password. A navigation is only a guess: when the page it leads to asks for
  * the password again, the sign-in failed and the draft is withdrawn. Drafts live 2 minutes in session storage so the prompt
  * survives one navigation.
+ *
+ * With the vault locked nothing can be compared, so the sign-in waits, for up to ten minutes and as
+ * long as its tab lives. When the vault opens it is looked at like any other: offered when it is new,
+ * dropped without a word when it was saved all along.
  */
 export class SavePipeline {
   private pending = new Map<number, PendingSubmit>();
@@ -150,6 +162,7 @@ export class SavePipeline {
     }
     if (page.intent !== 'login' || !page.kinds.includes('password') || registrableDomain(page.url) !== guess.site) return;
     this.guessed.delete(tabId);
+    await this.dropWaiting(tabId);
     const stored = await this.readStored(tabId);
     if (!stored) return;
     await this.clearDraft(tabId);
@@ -159,14 +172,59 @@ export class SavePipeline {
   /** Deliver a pending undelivered draft once the top frame finishes loading. */
   async onTabComplete(tabId: number): Promise<void> {
     const stored = await this.readStored(tabId);
-    if (!stored || stored.delivered) return;
+    if (!stored) {
+      await this.offerWaiting(tabId);
+      return;
+    }
+    if (stored.delivered) return;
     await this.deliver(tabId, stored);
+  }
+
+  /** The vault opened: the sign-ins that waited for it are looked at now. */
+  async onUnlocked(): Promise<void> {
+    for (const tabId of Object.keys(await this.waiting())) await this.offerWaiting(Number(tabId));
+  }
+
+  /** The card could not save its login: it keeps the draft for as long as a sign-in may wait. */
+  async holdDraft(tabId: number): Promise<void> {
+    const stored = await this.readStored(tabId);
+    if (!stored) return;
+    await this.deps.storage.set({ [draftKey(tabId)]: { ...stored, expiresAt: this.now() + WAIT_TTL_MS } }).catch(() => {});
+  }
+
+  private async waiting(): Promise<Waiting> {
+    const data = await this.deps.storage.get(WAITING_KEY).catch((): Record<string, unknown> => ({}));
+    const all = (data[WAITING_KEY] ?? {}) as Waiting;
+    return Object.fromEntries(Object.entries(all).filter(([, pending]) => this.now() - pending.ts <= WAIT_TTL_MS));
+  }
+
+  private async setWaiting(all: Waiting): Promise<void> {
+    await (Object.keys(all).length ? this.deps.storage.set({ [WAITING_KEY]: all }) : this.deps.storage.remove(WAITING_KEY))
+      .catch(() => {});
+  }
+
+  private async dropWaiting(tabId: number): Promise<PendingSubmit | undefined> {
+    const { [tabId]: pending, ...rest } = await this.waiting();
+    if (pending) await this.setWaiting(rest);
+    return pending;
+  }
+
+  private async offerWaiting(tabId: number): Promise<void> {
+    if (this.deps.session.getState?.().connection.kind !== 'unlocked') return;
+    const pending = (await this.waiting())[tabId];
+    if (!pending) return;
+    // On another site the question would come out of nowhere: it waits for the way back.
+    const url = await this.deps.tabUrl?.(tabId).catch(() => undefined);
+    if (url !== undefined && registrableDomain(url) !== registrableDomain(pending.url)) return;
+    await this.dropWaiting(tabId);
+    await this.buildAndOffer(tabId, pending);
   }
 
   async forgetTab(tabId: number): Promise<void> {
     this.pending.delete(tabId);
     this.guessed.delete(tabId);
     this.identifiers.delete(tabId);
+    await this.dropWaiting(tabId);
     await this.clearDraft(tabId);
   }
 
@@ -213,7 +271,12 @@ export class SavePipeline {
       || settings.neverSaveSites.includes(hostOf(pending.url))) return;
 
     const existing = await this.deps.session.findForSave(pending.url).catch(() => undefined);
-    if (!existing) return;
+    if (!existing) {
+      if (this.deps.session.getState?.().connection.kind === 'locked' && stillGood()) {
+        await this.setWaiting({ ...(await this.waiting()), [tabId]: pending });
+      }
+      return;
+    }
     // "Alice@Mail.example " and "alice@mail.example" are one account: never offer to save it twice.
     if (existing.some(entry => entry.password === pending.password
       && (entry.username === pending.username || sameAccount(entry.username, pending.username)))) {
