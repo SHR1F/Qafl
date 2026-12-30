@@ -126,7 +126,10 @@ namespace Qafl::Undo
 
     void offer(QWidget* where, const QString& what, std::function<void()> back)
     {
-        auto* window = where->window();
+        auto* window = where ? where->window() : nullptr;
+        if (!window) {
+            return;
+        }
         DatabaseWidget* vault = nullptr;
         for (auto* widget = where; widget && !vault; widget = widget->parentWidget()) {
             vault = qobject_cast<DatabaseWidget*>(widget);
