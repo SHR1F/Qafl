@@ -57,11 +57,14 @@ function deliverDraft(draft: SaveDraft) {
 let storedLanguage: 'en' | 'ar' | undefined;
 let targets: { uuid: string; title: string; username: string }[] = [];
 let saveWorks = true;
+let vaultLocked = false;
+let notify: ((message: unknown) => void) | undefined;
 
 beforeEach(() => {
   storedLanguage = undefined;
   targets = [];
   saveWorks = true;
+  vaultLocked = false;
   sent = [];
   posted = [];
   vi.stubGlobal('chrome', {
@@ -71,6 +74,7 @@ beforeEach(() => {
     },
     runtime: {
       id: 'fixture',
+      onMessage: { addListener: (listener: (message: unknown) => void) => { notify = listener; } },
       sendMessage: async (message: Record<string, unknown>) => {
         sent.push(message);
         const reply = (value: unknown) => ({ ok: true, value });
@@ -82,8 +86,10 @@ beforeEach(() => {
               { name: 'Work', uuid: 'work-uuid', path: 'Work' },
             ]);
           case 'secrets': return reply({ uuid: message.uuid, password: 'old-secret' });
-          case 'saveLogin': return reply({ saved: saveWorks });
-          case 'getSession': return reply({ connection: { kind: 'unlocked', databases: ['Personal'] } });
+          case 'saveLogin': return reply({ saved: saveWorks && !vaultLocked });
+          case 'unlock':
+          case 'getSession':
+            return reply({ connection: vaultLocked ? { kind: 'locked' } : { kind: 'unlocked', databases: ['Personal'] } });
           case 'neverSave': return reply({});
           case 'saveTargets': return reply(targets);
           default: return reply(undefined);
@@ -267,5 +273,44 @@ describe('save card: a new password for a saved login', () => {
     deliverDraft({ ...saveDraft, username: 'mallory' });
     await new Promise(resolve => setTimeout(resolve, 10));
     expect(field('username').value).toBe('alice');
+  });
+});
+
+describe('save card: the vault locked before it was saved', () => {
+  const waiting = async (draft = saveDraft) => {
+    await show(draft);
+    vaultLocked = true;
+    field('username')?.dispatchEvent(new win.Event('input'));
+    doc().querySelector<HTMLButtonElement>('button.primary')!.click();
+    await vi.waitFor(() => expect(heading()).toBe('Not saved yet'));
+  };
+
+  it('keeps the login on the card, and saves it when the vault is opened from there', async () => {
+    await waiting();
+    expect(doc().querySelector('.kept')?.textContent)
+      .toBe('The vault is locked. Qafl keeps this login here and saves it when you open the vault.');
+    expect(doc().querySelector('.live-mark')?.getAttribute('data-state')).toBe('locked');
+    button('Open the vault').click();
+    await vi.waitFor(() => expect(doc().querySelector('#prompt-status')?.textContent).toBe('The vault is still locked.'));
+    expect(button('Open the vault').disabled).toBe(false);
+    vaultLocked = false;
+    button('Open the vault').click();
+    await vi.waitFor(() => expect(heading()).toBe('Saved in Personal'));
+    expect(sent.filter(m => m.type === 'saveLogin').at(-1)!.draft).toMatchObject({ username: 'alice', password: 'secret-1' });
+  });
+
+  it('goes on by itself when the vault is opened elsewhere, with the answer that was given', async () => {
+    targets = [{ uuid: 'u-existing', title: 'Example', username: 'alice' }];
+    await waiting(updateDraft);
+    vaultLocked = false;
+    notify!({ type: 'sessionChanged', session: { connection: { kind: 'unlocked', databases: ['Personal'] } } });
+    await vi.waitFor(() => expect(heading()).toBe('Saved in Personal'));
+    expect(sent.filter(m => m.type === 'saveLogin').at(-1)!.draft).toMatchObject({ updateUuid: 'u-existing', password: 'secret-2' });
+  });
+
+  it('Drop it closes the card', async () => {
+    await waiting();
+    button('Drop it').click();
+    expect(closed()).toBe(true);
   });
 });

@@ -93,6 +93,8 @@ function broadcastSession(state: SessionState): void {
   if (state.connection.kind !== 'unlocked') {
     void signIns.endAll().catch(() => {});
     void autoSignIn.endAll().catch(() => {});
+  } else {
+    void pipeline.onUnlocked().catch(() => {});
   }
   const event: BackgroundEvent = { type: 'sessionChanged', session: state };
   void toolbar.stateChanged().catch(() => {});
@@ -153,6 +155,7 @@ const pipeline = new SavePipeline({
   storage: draftStorage(),
   sendToTopFrame: (tabId, draft) => chrome.tabs.sendMessage(tabId, { type: 'saveDraft', draft }, { frameId: 0 }),
   withdraw: tabId => chrome.tabs.sendMessage(tabId, { type: 'withdrawDraft' }, { frameId: 0 }),
+  tabUrl: async tabId => (await chrome.tabs.get(tabId)).url,
 });
 
 const clearTarget = clipboardTarget();

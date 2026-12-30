@@ -537,6 +537,7 @@ async function handleRequest(
           title, uuid: draft.updateUuid, groupUuid,
         });
       } catch {
+        if (sender.tab?.id !== undefined) await deps.pipeline.holdDraft(sender.tab.id).catch(() => {});
         return { saved: false };
       }
       const tabId = sender.tab?.id;

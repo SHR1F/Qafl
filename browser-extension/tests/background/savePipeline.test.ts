@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SavePipeline } from '../../src/background/savePipeline';
+import { SavePipeline, WAIT_TTL_MS } from '../../src/background/savePipeline';
 import type { SessionStorageLike } from '../../src/background/savePipeline';
 import type { SaveDraft, Settings } from '../../src/shared/contract';
 import { DEFAULT_SETTINGS } from '../../src/shared/settings';
@@ -282,3 +282,105 @@ describe('save pipeline', () => {
     });
   });
 });
+
+describe('a sign-in while the vault is locked', () => {
+  function lockedSetup(existing: Candidate[] = []) {
+    const storage = fakeStorage();
+    const sent: Array<{ tabId: number; draft: SaveDraft }> = [];
+    let now = 1_000_000;
+    let locked = true;
+    const tab = { url: signIn as string | undefined };
+    const make = () => new SavePipeline({
+      session: {
+        findForSave: async () => {
+          if (locked) throw new Error('Vault is locked');
+          return existing;
+        },
+        getState: () => ({ connection: { kind: locked ? 'locked' : 'unlocked' } }),
+      } as unknown as Session,
+      getSettings: async () => DEFAULT_SETTINGS,
+      storage,
+      sendToTopFrame: async (tabId, draft) => { sent.push({ tabId, draft }); },
+      withdraw: async () => {},
+      tabUrl: async () => tab.url,
+      now: () => now,
+    });
+    const signedIn = async (pipeline = make()) => {
+      pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'new-secret', intent: 'login' });
+      await pipeline.onLoginSucceeded(42);
+      return pipeline;
+    };
+    return { storage, sent, tab, make, signedIn, advance: (ms: number) => { now += ms; }, open: () => { locked = false; } };
+  }
+
+  it('waits without a word, and is offered when the vault opens, also after the worker restarts', async () => {
+    const world = lockedSetup();
+    await world.signedIn();
+    expect(world.sent).toHaveLength(0);
+    world.open();
+    await world.make().onUnlocked();
+    expect(world.sent).toEqual([{ tabId: 42, draft: { site: 'example.co.uk', url: signIn, username: 'alice', password: 'new-secret' } }]);
+    // Nothing of it stays behind, and it is offered once.
+    expect(world.storage.data.has('waitingSaves')).toBe(false);
+    await world.make().onUnlocked();
+    expect(world.sent).toHaveLength(1);
+  });
+
+  it('is dropped without a word when it was saved all along', async () => {
+    const world = lockedSetup([{ uuid: 'u1', username: 'alice', password: 'new-secret' }]);
+    const pipeline = await world.signedIn();
+    world.open();
+    await pipeline.onUnlocked();
+    expect(world.sent).toHaveLength(0);
+    expect(world.storage.data.has('waitingSaves')).toBe(false);
+  });
+
+  it('is forgotten after ten minutes, and with its tab', async () => {
+    const late = lockedSetup();
+    const pipeline = await late.signedIn();
+    late.advance(WAIT_TTL_MS + 1);
+    late.open();
+    await pipeline.onUnlocked();
+    expect(late.sent).toHaveLength(0);
+
+    const closed = lockedSetup();
+    const other = await closed.signedIn();
+    await other.forgetTab(42);
+    expect(closed.storage.data.has('waitingSaves')).toBe(false);
+  });
+
+  it('does not ask over another site: it waits for the way back', async () => {
+    const world = lockedSetup();
+    const pipeline = await world.signedIn();
+    world.tab.url = 'https://news.example.net/';
+    world.open();
+    await pipeline.onUnlocked();
+    expect(world.sent).toHaveLength(0);
+    world.tab.url = 'https://www.example.co.uk/account';
+    await pipeline.onTabComplete(42);
+    expect(world.sent).toHaveLength(1);
+  });
+
+  it('is dropped when the page asks for the password again', async () => {
+    const world = lockedSetup();
+    const pipeline = world.make();
+    pipeline.onLoginSubmitted(42, { url: signIn, username: 'alice', password: 'wrong', intent: 'login' });
+    await pipeline.onNavigation(42);
+    await pipeline.onPageFields(42, { url: signIn, intent: 'login', kinds: ['username', 'password'] });
+    world.open();
+    await pipeline.onUnlocked();
+    expect(world.sent).toHaveLength(0);
+  });
+
+  it('a card that could not save keeps its draft for as long', async () => {
+    const world = lockedSetup();
+    world.open();
+    const pipeline = await world.signedIn();
+    await pipeline.holdDraft(42);
+    world.advance(WAIT_TTL_MS - 1000);
+    expect(await pipeline.getDraft(42)).toBeTruthy();
+    world.advance(2000);
+    expect(await pipeline.getDraft(42)).toBeUndefined();
+  });
+});
+

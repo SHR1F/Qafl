@@ -14,8 +14,8 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import { request } from '../shared/contract';
-import type { Group, SaveDraft, SaveTarget } from '../shared/contract';
-import { endMotion, savedMoment, waitingMoment } from '../shared/motion';
+import type { BackgroundEvent, Group, SaveDraft, SaveTarget } from '../shared/contract';
+import { endMotion, refusedMoment, savedMoment, waitingMoment } from '../shared/motion';
 import { avatar, icon, liveMark } from '../shared/ui';
 import type { IconName } from '../shared/ui';
 import { t } from './strings';
@@ -46,8 +46,10 @@ interface Card {
   draft: SaveDraft;
   targets: SaveTarget[];
   groups: Group[];
-  /** A new login, or a new password for one that is saved. */
-  view: 'new' | 'update' | 'said';
+  /** A new login, a new password for one that is saved, or the wait for a locked vault. */
+  view: 'new' | 'update' | 'kept' | 'said';
+  /** The question the wait goes back to. */
+  asked: 'new' | 'update';
   /** The saved login to update; empty until one is picked. */
   chosen: string;
   title: string;
@@ -177,6 +179,7 @@ function turnLine(id: string, iconName: IconName, title: string, detail: string,
 
 function headingFor(state: Card, target?: SaveTarget): HTMLElement {
   if (state.view === 'said') return sentence('h2', 'prompt-heading', state.said, [state.draft.site]);
+  if (state.view === 'kept') return node('h2', 'prompt-heading', t(language, 'notSavedYet'));
   if (state.view === 'new') return node('h2', 'prompt-heading', t(language, 'saveQuestion'));
   if (!target) return node('h2', 'prompt-heading', t(language, 'whichAccount'));
   const title = target.title || state.draft.site;
@@ -194,7 +197,7 @@ function draw(focus?: string): void {
   if (!state) return;
   const target = state.targets.find(item => item.uuid === state.chosen);
   // The live mark tells the person this card is Qafl's, not the page's.
-  const mark = liveMark(28);
+  const mark = liveMark(28, state.view === 'kept' ? 'locked' : 'open');
   const site = node('bdi', 'prompt-site tech', state.draft.site);
   site.dir = 'ltr';
   const header = node('header', 'prompt-header', mark,
@@ -208,6 +211,11 @@ function draw(focus?: string): void {
     root.replaceChildren(header);
     savedMoment(mark);
     reportHeight();
+    return;
+  }
+
+  if (state.view === 'kept') {
+    drawKept(state, header, mark, statusEl);
     return;
   }
 
@@ -286,6 +294,43 @@ function draw(focus?: string): void {
   reportHeight();
 }
 
+/** The vault is locked: the login stays on the card, and is saved by itself when the vault opens. */
+function drawKept(state: Card, header: HTMLElement, mark: SVGSVGElement, statusEl: HTMLElement): void {
+  const unlock = button('primary', t(language, 'openVault'), () => {
+    if (busy) return;
+    busy = true;
+    unlock.disabled = true;
+    statusEl.textContent = '';
+    waitingMoment(mark);
+    void request('unlock', {}).catch(() => undefined).then(session => {
+      busy = false;
+      if (card !== state || state.view !== 'kept') return;
+      if (session?.connection.kind === 'unlocked') {
+        void resume(state);
+        return;
+      }
+      refusedMoment(mark);
+      unlock.disabled = false;
+      statusEl.textContent = t(language, 'stillLocked');
+      reportHeight();
+    });
+  });
+  root.setAttribute('role', 'dialog');
+  root.replaceChildren(header, node('div', 'prompt-form',
+    node('p', 'kept', icon('lock', 18), node('span', '', t(language, 'keptHere'))),
+    node('div', 'actions', unlock, button('ghost', t(language, 'dropIt'), close)), statusEl));
+  unlock.focus();
+  reportHeight();
+}
+
+/** Back to the question that was answered, and through with the answer. */
+async function resume(state: Card): Promise<void> {
+  if (busy) return;
+  state.view = state.asked;
+  draw();
+  await save(state, root.querySelector<SVGSVGElement>('.live-mark')!);
+}
+
 async function save(state: Card, mark: SVGSVGElement): Promise<void> {
   if (busy || !state.password) return;
   const target = state.view === 'update' ? state.targets.find(item => item.uuid === state.chosen) : undefined;
@@ -319,6 +364,13 @@ async function save(state: Card, mark: SVGSVGElement): Promise<void> {
     const session = await request('getSession', {}).catch(() => undefined);
     const vault = session?.connection.kind === 'unlocked' ? session.connection.databases[0] : undefined;
     say(state, vault ? t(language, 'savedIn', { vault }) : t(language, 'saved'));
+    return;
+  }
+  const session = await request('getSession', {}).catch(() => undefined);
+  if (session?.connection.kind === 'locked') {
+    state.asked = state.view === 'update' ? 'update' : 'new';
+    state.view = 'kept';
+    draw();
     return;
   }
   endMotion(mark);
@@ -368,6 +420,7 @@ async function open(draft: SaveDraft): Promise<void> {
     title: draft.site, username: draft.username, password: draft.password,
     group: (groups.find(group => group.name === 'Browser') ?? groups.find(group => !group.path) ?? groups[0])?.uuid ?? '',
     said: '',
+    asked: 'new',
   };
   draw();
 }
@@ -390,6 +443,12 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     close();
   }
+});
+
+// Opened from the app or the popup: the card that waits goes on by itself.
+chrome.runtime.onMessage?.addListener((message: BackgroundEvent) => {
+  if (message?.type !== 'sessionChanged' || message.session.connection.kind !== 'unlocked') return;
+  if (card?.view === 'kept') void resume(card);
 });
 
 applyAppearance();
